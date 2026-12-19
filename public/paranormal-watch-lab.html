@@ -20,49 +20,60 @@ small{color:#a2bdb0}a{color:#74e8b0}#error{color:#ff9898}
 </style></head><body>
 <header><small>CHESTCO. AFTER DARK / EXPERIMENTAL SYSTEMS</small><h1>PARANORMAL WATCH <span style="color:#72ffb6">// TEST LAB</span></h1>
 <p>Live video + browser-based motion analysis. This unlisted test page is not connected to the public app's navigation.</p></header>
-<div class="notice"><strong>NOT A COURTHOUSE CAMERA.</strong> This is an authorized public test-pattern stream provided by Nyecom. The FOX 29 West Chester courthouse feed remains disconnected pending permission. Motion tracking detects pixel changes, not paranormal entities.</div>
+<div class="notice"><strong>NOT A COURTHOUSE CAMERA.</strong> Choose a real camera or the public test-pattern stream provided by Nyecom. The FOX 29 West Chester courthouse feed remains disconnected pending permission. Motion tracking detects pixel changes, not paranormal entities.</div>
 <div class="stage"><video id="video" muted playsinline controls crossorigin="anonymous"></video><canvas id="overlay"></canvas><div class="hud" id="hud">STREAM INITIALIZING</div></div>
-<div class="controls"><button id="start">Connect live test stream</button><button id="toggle">Tracking: ON</button>
+<div class="controls"><button id="real">Connect real live camera</button><button id="start">Test pattern fallback</button><button id="toggle">Tracking: ON</button>
 <label>Sensitivity <input id="sensitivity" type="range" min="0" max="100" value="40"></label>
 <label class="upload">Test local video <input id="file" type="file" accept="video/*" hidden></label>
 </div>
 <div class="stats"><div><small>Motion coverage</small><strong id="motion">0%</strong></div><div><small>Tracked regions</small><strong id="regions">0</strong></div><div><small>Source</small><strong id="source" style="font-size:15px">Not connected</strong></div></div>
-<p id="error" role="alert"></p><p><a href="https://webcams.nyecom.net/embed-demo.html" target="_blank" rel="noopener">Test stream provider and embedding documentation</a></p>
+<p id="error" role="alert"></p><p><small>Camera 1 may reconnect intermittently. The detector uses grouped motion regions and temporal persistence to reduce noise; tracking identifiers are approximate and not object recognition.</small></p><p><a href="https://webcams.nyecom.net/embed-demo.html" target="_blank" rel="noopener">Test stream provider and embedding documentation</a></p>
 <p><small>Footage is analyzed in this browser only. No frames are uploaded, recorded, or shared. Motion boxes can be triggered by changes in the test counter, lighting, shadows, compression, or moving objects. Cross-origin processing depends on the provider's CORS configuration.</small></p>
 <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js"></script>
 <script>
 (()=>{'use strict';
 const video=document.getElementById('video'),canvas=document.getElementById('overlay'),hud=document.getElementById('hud');
 const motion=document.getElementById('motion'),regions=document.getElementById('regions'),source=document.getElementById('source'),error=document.getElementById('error');
-const start=document.getElementById('start'),toggle=document.getElementById('toggle'),sensitivity=document.getElementById('sensitivity');
+const start=document.getElementById('start'),real=document.getElementById('real'),toggle=document.getElementById('toggle'),sensitivity=document.getElementById('sensitivity');
 const W=160,H=90,CELL=8,COLS=W/CELL,ROWS=Math.ceil(H/CELL),sample=document.createElement('canvas');
 sample.width=W;sample.height=H;canvas.width=W;canvas.height=H;
 const ctx=sample.getContext('2d',{willReadFrequently:true}),out=canvas.getContext('2d');
-let hls=null,objectUrl=null,prev=null,tracking=true,last=0,raf=0;
-function clear(){prev=null;out.clearRect(0,0,W,H);motion.textContent='0%';regions.textContent='0';}
+let hls=null,objectUrl=null,prev=null,tracking=true,last=0,raf=0,tracks=[],nextId=1;
+function clear(){prev=null;tracks=[];out.clearRect(0,0,W,H);motion.textContent='0%';regions.textContent='0';}
 function cleanup(){if(hls){hls.destroy();hls=null;}if(objectUrl){URL.revokeObjectURL(objectUrl);objectUrl=null;}video.pause();video.removeAttribute('src');video.load();clear();}
 function fail(msg){error.textContent=msg;hud.textContent='STREAM ERROR';}
-async function connect(){cleanup();error.textContent='';source.textContent='Nyecom live test';hud.textContent='CONNECTING TO LIVE TEST';
-const url='https://webcams.nyecom.net/memfs/teststream.m3u8';
+async function connect(stream='teststream'){cleanup();error.textContent='';source.textContent=stream==='cam1'?'Nyecom real camera':'Nyecom test pattern';hud.textContent='CONNECTING TO '+(stream==='cam1'?'REAL CAMERA':'TEST PATTERN');
+const url='https://webcams.nyecom.net/memfs/'+stream+'.m3u8';
 if(window.Hls&&Hls.isSupported()){hls=new Hls({lowLatencyMode:true,enableWorker:true});hls.on(Hls.Events.ERROR,(_e,d)=>{if(d.fatal){fail('HLS error: '+d.type);}});hls.on(Hls.Events.MANIFEST_PARSED,()=>{video.play().catch(()=>{hud.textContent='PRESS PLAY TO START';});});hls.loadSource(url);hls.attachMedia(video);}
 else if(video.canPlayType('application/vnd.apple.mpegurl')){video.src=url;video.play().catch(()=>{hud.textContent='PRESS PLAY TO START';});}
 else fail('HLS playback unsupported. Try Chrome or Safari.');}
-start.addEventListener('click',connect);
+start.addEventListener('click',()=>connect('teststream'));real.addEventListener('click',()=>connect('cam1'));
 toggle.addEventListener('click',()=>{tracking=!tracking;toggle.textContent='Tracking: '+(tracking?'ON':'OFF');if(!tracking)clear();});
 document.getElementById('file').addEventListener('change',e=>{const file=e.target.files?.[0];if(!file)return;cleanup();error.textContent='';objectUrl=URL.createObjectURL(file);video.src=objectUrl;source.textContent='Local test file';hud.textContent='LOCAL TEST';video.play().catch(()=>{hud.textContent='PRESS PLAY TO START';});});
-video.addEventListener('playing',()=>{hud.textContent=objectUrl?'LOCAL TEST · TRACKING':'LIVE TEST · TRACKING';});
+video.addEventListener('playing',()=>{hud.textContent=objectUrl?'LOCAL TEST · TRACKING':source.textContent.includes('real')?'REAL CAMERA · TRACKING':'LIVE TEST · TRACKING';});
 function loop(t){raf=requestAnimationFrame(loop);if(!tracking||video.paused||video.readyState<2||t-last<160)return;last=t;
 try{ctx.drawImage(video,0,0,W,H);const pixels=ctx.getImageData(0,0,W,H).data;const previous=prev;prev=new Uint8ClampedArray(pixels);out.clearRect(0,0,W,H);if(!previous)return;
 const threshold=75-Number(sensitivity.value)*.55,active=new Set();
 for(let cy=0;cy<ROWS;cy++)for(let cx=0;cx<COLS;cx++){let n=0,total=0;
 for(let y=cy*CELL;y<Math.min((cy+1)*CELL,H);y+=2)for(let x=cx*CELL;x<(cx+1)*CELL;x+=2){const i=(y*W+x)*4;const diff=(Math.abs(pixels[i]-previous[i])+Math.abs(pixels[i+1]-previous[i+1])+Math.abs(pixels[i+2]-previous[i+2]))/3;if(diff>threshold)n++;total++;}
 if(n/total>.22)active.add(cy*COLS+cx);}
-let count=0,occupied=0;out.strokeStyle='#55ffad';out.fillStyle='#55ffad';out.lineWidth=1;out.font='5px monospace';
+let count=0,occupied=0;const boxes=[];out.strokeStyle='#55ffad';out.fillStyle='#55ffad';out.lineWidth=1;out.font='5px monospace';
 while(active.size){const first=active.values().next().value;active.delete(first);const queue=[first];let minX=first%COLS,maxX=minX,minY=Math.floor(first/COLS),maxY=minY,cells=0;
 while(queue.length){const idx=queue.pop(),x=idx%COLS,y=Math.floor(idx/COLS);cells++;minX=Math.min(minX,x);maxX=Math.max(maxX,x);minY=Math.min(minY,y);maxY=Math.max(maxY,y);
 for(const neighbor of [idx-1,idx+1,idx-COLS,idx+COLS]){const nx=neighbor%COLS,ny=Math.floor(neighbor/COLS);if(nx<0||nx>=COLS||ny<0||ny>=ROWS||Math.abs(nx-x)+Math.abs(ny-y)!==1)continue;if(active.delete(neighbor))queue.push(neighbor);}}
-if(cells<2)continue;count++;occupied+=cells;out.strokeRect(minX*CELL,minY*CELL,(maxX-minX+1)*CELL,(maxY-minY+1)*CELL);out.fillText('MOTION '+count,minX*CELL,Math.max(5,minY*CELL-2));}
-regions.textContent=String(count);motion.textContent=Math.min(100,Math.round(occupied/(COLS*ROWS)*100))+'%';
+if(cells<2)continue;count++;occupied+=cells;boxes.push({x:minX*CELL,y:minY*CELL,w:(maxX-minX+1)*CELL,h:(maxY-minY+1)*CELL,cells});}
+// Associate regions with prior-frame tracks using centroid distance and size.
+const used=new Set(),updated=[];
+for(const box of boxes){const cx=box.x+box.w/2,cy=box.y+box.h/2;let best=null,bestScore=Infinity;
+for(const track of tracks){if(used.has(track.id))continue;const dx=cx-track.cx,dy=cy-track.cy,dist=Math.hypot(dx,dy);
+const maxDist=Math.max(12,Math.min(45,(box.w+box.h+track.w+track.h)/3));if(dist<maxDist&&dist<bestScore){best=track;bestScore=dist;}}
+const id=best?best.id:nextId++;if(best)used.add(best.id);
+updated.push({id,cx,cy,w:box.w,h:box.h,x:box.x,y:box.y,age:best?best.age+1:1,missed:0});}
+for(const old of tracks){if(!used.has(old.id)&&old.missed<3)updated.push({...old,missed:old.missed+1});}
+tracks=updated;
+for(const track of tracks){if(track.missed>0)continue;out.strokeStyle=track.age>=2?'#55ffad':'#e8d66b';out.fillStyle=out.strokeStyle;
+out.strokeRect(track.x,track.y,track.w,track.h);out.fillText('TRACK #'+track.id,track.x,Math.max(5,track.y-2));}
+regions.textContent=String(boxes.length);motion.textContent=Math.min(100,Math.round(occupied/(COLS*ROWS)*100))+'%';
 }catch(e){tracking=false;toggle.textContent='Tracking: OFF';fail('Video plays, but browser cannot read its frames. Cross-origin video analysis may be restricted. '+(e?.message||''));}}
 raf=requestAnimationFrame(loop);
 window.addEventListener('pagehide',()=>{cancelAnimationFrame(raf);cleanup();});
