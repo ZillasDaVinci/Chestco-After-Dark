@@ -1,12 +1,35 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { Loader2, Pause, Play, Square, Volume2, X } from 'lucide-react';
-import { apiUrl } from './assets';
+let engine: Promise<any> | undefined;
+async function renderSpeech(text: string, voice: string) {
+  const url = 'https://cdn.jsdelivr.net/npm/kokoro-js@1.2.1/dist/kokoro.web.min.js';
+  engine ??= import(/* @vite-ignore */ url).then(({ KokoroTTS }) =>
+    KokoroTTS.from_pretrained('onnx-community/Kokoro-82M-v1.0-ONNX', { dtype: 'q8', device: 'wasm' })
+  ).catch(error => { engine = undefined; throw error; });
+  const tts = await engine;
+  const result = await tts.generate(text, { voice, speed: 0.96 });
+  return URL.createObjectURL(result.toBlob());
+}
 
-export type NarrationVoice = 'Charon' | 'Kore' | 'Fenrir' | 'Zephyr';
+function segments(text: string) {
+  const parts: string[] = [];
+  while (text.length > 210) {
+    const head = text.slice(0, 210);
+    const end = Math.max(head.lastIndexOf('. '), head.lastIndexOf('? '), head.lastIndexOf('! '));
+    const cut = end >= 60 ? end + 1 : head.lastIndexOf(' ') > 0 ? head.lastIndexOf(' ') : 210;
+    parts.push(text.slice(0, cut));
+    text = text.slice(cut).trimStart();
+  }
+  if (text) parts.push(text);
+  return parts;
+}
+
+export type NarrationVoice = 'am_michael' | 'af_heart';
 export type NarrationDockMode = 'default' | 'chat';
 
 interface PlayOptions {
   isAutoPlay?: boolean;
+  narrator?: NarrationVoice;
 }
 
 interface NarrationContextValue {
@@ -29,10 +52,8 @@ interface NarrationContextValue {
 const NarrationContext = createContext<NarrationContextValue | null>(null);
 
 const VOICE_OPTIONS: Array<{ id: NarrationVoice; label: string }> = [
-  { id: 'Charon', label: 'Charon (Deep)' },
-  { id: 'Kore', label: 'Kore (Clear)' },
-  { id: 'Fenrir', label: 'Fenrir (Grave)' },
-  { id: 'Zephyr', label: 'Zephyr (Warm)' },
+  { id: 'am_michael', label: 'Michael' },
+  { id: 'af_heart', label: 'Heart' },
 ];
 
 // Minimal valid 1-sample silent WAV used strictly to unlock audio playback inside a direct user gesture (iOS Safari)
@@ -61,7 +82,7 @@ export const AudioNarrationProvider: React.FC<{ children: React.ReactNode }> = (
   const [isLoading, setIsLoading] = useState(false);
   const [autoplayBlocked, setAutoplayBlocked] = useState(false);
   const [error, setError] = useState('');
-  const [voice, setVoice] = useState<NarrationVoice>('Charon');
+  const [voice, setVoice] = useState<NarrationVoice>('am_michael');
   const [usingBrowserFallback, setUsingBrowserFallback] = useState(false);
   const [dockMode, setDockMode] = useState<NarrationDockMode>('default');
 
@@ -168,6 +189,7 @@ export const AudioNarrationProvider: React.FC<{ children: React.ReactNode }> = (
   useEffect(() => {
     const cache = cacheRef.current;
     return () => {
+      requestIdRef.current++;
       if (audioRef.current) {
         audioRef.current.pause();
       }
@@ -186,7 +208,7 @@ export const AudioNarrationProvider: React.FC<{ children: React.ReactNode }> = (
       return;
     }
     window.speechSynthesis.cancel();
-    const utterance = new SpeechSynthesisUtterance(text.slice(0, 3200));
+    const utterance = new SpeechSynthesisUtterance(text);
     utterance.rate = 0.94;
     utterance.pitch = 0.94;
     utterance.onstart = () => {
@@ -214,11 +236,13 @@ export const AudioNarrationProvider: React.FC<{ children: React.ReactNode }> = (
     }
   }, []);
 
+  const story = useRef<{id:string; title:string; rawText:string} | null>(null);
   const playText = useCallback(
     async (id: string, title: string, rawText: string, options?: PlayOptions) => {
       const text = stripMarkdownForSpeech(rawText);
       if (!text) return;
-
+      story.current = {id, title, rawText};
+      const narrator = options?.narrator ?? voice;
       const isAutoPlay = Boolean(options?.isAutoPlay);
 
       // Direct user clicks on the active item toggle play/pause (skip toggle on autoplay)
@@ -274,42 +298,34 @@ export const AudioNarrationProvider: React.FC<{ children: React.ReactNode }> = (
       setUsingBrowserFallback(false);
       const myReq = ++requestIdRef.current;
 
-      const cacheKey = `${voice}::${text.slice(0, 3200)}`;
-      let blobUrl = cacheRef.current.get(cacheKey);
-
+      const parts = segments(text);
+      const playPart = async (index: number): Promise<void> => {
+      if (myReq !== requestIdRef.current) return;
+      setIsLoading(true);
+      setIsPlaying(false);
       try {
+        const key = narrator + '::' + parts[index];
+        let blobUrl = cacheRef.current.get(key);
         if (!blobUrl) {
-          const res = await fetch(apiUrl('/api/tts'), {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ text: text.slice(0, 3200), voice }),
-          });
-          if (!res.ok) {
-            const payload = await res.json().catch(() => ({}));
-            throw new Error(
-              payload.error || 'Studio AI voice backend not connected on this host.'
-            );
+          blobUrl = await renderSpeech(parts[index], narrator);
+          if (myReq !== requestIdRef.current) { URL.revokeObjectURL(blobUrl); return; }
+          cacheRef.current.set(key, blobUrl);
+          if (cacheRef.current.size > 16) {
+            const first = cacheRef.current.keys().next().value;
+            if (first) {
+              URL.revokeObjectURL(cacheRef.current.get(first)!);
+              cacheRef.current.delete(first);
+            }
           }
-          const data = await res.json().catch(() => ({}));
-          if (!data.audioBase64) {
-            throw new Error('Studio AI voice backend unavailable.');
-          }
-          const binary = atob(data.audioBase64);
-          const bytes = new Uint8Array(binary.length);
-          for (let i = 0; i < binary.length; i++) {
-            bytes[i] = binary.charCodeAt(i);
-          }
-          const blob = new Blob([bytes], { type: data.mimeType || 'audio/wav' });
-          blobUrl = URL.createObjectURL(blob);
-          cacheRef.current.set(cacheKey, blobUrl);
         }
-
-        if (requestIdRef.current !== myReq) return;
-
         const audio = ensureAudioElement();
         audio.muted = false;
         audio.src = blobUrl;
-        audio.onended = () => setIsPlaying(false);
+        audio.onended = () => {
+          if (myReq !== requestIdRef.current) return;
+          if (index + 1 < parts.length) void playPart(index + 1);
+          else { setIsPlaying(false); setActiveId(null); audio.removeAttribute('src'); }
+        };
         audio.onerror = () => {
           setError('Audio playback error.');
           setIsPlaying(false);
@@ -344,10 +360,11 @@ export const AudioNarrationProvider: React.FC<{ children: React.ReactNode }> = (
         }
       } catch (err) {
         if (requestIdRef.current !== myReq) return;
-        const msg = err instanceof Error ? err.message : 'Unable to reach AI narration.';
-        setError(`${msg} Switching to device voice.`);
-        playBrowserSpeech(id, title, text);
+        setError('Local narrator unavailable. Using device voice.');
+        playBrowserSpeech(id, title, parts.slice(index).join(' '));
       }
+      };
+      await playPart(0);
     },
     [ensureAudioElement, playBrowserSpeech, unlockAudio, usingBrowserFallback, voice]
   );
@@ -423,12 +440,12 @@ export const AudioNarrationProvider: React.FC<{ children: React.ReactNode }> = (
               <div className="min-w-0">
                 <p className="text-[11px] font-medium text-[#9B8050] truncate">
                   {isLoading
-                    ? 'Preparing voice...'
+                    ? 'Loading local voice · first play may take a minute'
                     : autoplayBlocked
                     ? 'Ready — tap Play to listen'
                     : usingBrowserFallback
                     ? 'Device Voice'
-                    : `AI Narrator · ${voice}`}
+                    : `Narrator · ${voice === 'am_michael' ? 'Michael' : 'Heart'}`}
                 </p>
                 <p className="text-xs text-[#E5E5E5] truncate">
                   {activeTitle || 'Audio Narration'}
@@ -440,7 +457,15 @@ export const AudioNarrationProvider: React.FC<{ children: React.ReactNode }> = (
               <select
                 aria-label="Select narration voice"
                 value={voice}
-                onChange={(e) => setVoice(e.target.value as NarrationVoice)}
+                onChange={(e) => {
+                  const narrator = e.target.value as NarrationVoice;
+                  setVoice(narrator);
+                  const item = story.current;
+                  if (item && activeId === item.id) {
+                    unlockAudio();
+                    void playText(item.id, item.title, item.rawText, { isAutoPlay: true, narrator });
+                  }
+                }}
                 className="bg-[#08090B] border border-white/15 rounded-lg px-2 py-1 text-[11px] text-[#D8C7A3] focus:outline-none"
               >
                 {VOICE_OPTIONS.map((v) => (
