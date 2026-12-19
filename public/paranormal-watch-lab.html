@@ -38,19 +38,20 @@ const start=document.getElementById('start'),real=document.getElementById('real'
 const W=160,H=90,CELL=8,COLS=W/CELL,ROWS=Math.ceil(H/CELL),sample=document.createElement('canvas');
 sample.width=W;sample.height=H;canvas.width=W;canvas.height=H;
 const ctx=sample.getContext('2d',{willReadFrequently:true}),out=canvas.getContext('2d');
-let hls=null,objectUrl=null,prev=null,tracking=true,last=0,raf=0,tracks=[],nextId=1;
+let hls=null,objectUrl=null,prev=null,tracking=true,last=0,raf=0,tracks=[],nextId=1,retryTimer=null,retryCount=0,activeStream=null;
 function clear(){prev=null;tracks=[];out.clearRect(0,0,W,H);motion.textContent='0%';regions.textContent='0';}
-function cleanup(){if(hls){hls.destroy();hls=null;}if(objectUrl){URL.revokeObjectURL(objectUrl);objectUrl=null;}video.pause();video.removeAttribute('src');video.load();clear();}
+function cleanup(){if(retryTimer){clearTimeout(retryTimer);retryTimer=null;}if(hls){hls.destroy();hls=null;}if(objectUrl){URL.revokeObjectURL(objectUrl);objectUrl=null;}video.pause();video.removeAttribute('src');video.load();clear();}
 function fail(msg){error.textContent=msg;hud.textContent='STREAM ERROR';}
-async function connect(stream='teststream'){cleanup();error.textContent='';source.textContent=stream==='cam1'?'Nyecom real camera':'Nyecom test pattern';hud.textContent='CONNECTING TO '+(stream==='cam1'?'REAL CAMERA':'TEST PATTERN');
+function scheduleRetry(message){if(activeStream!=='cam1'||retryTimer)return;retryCount++;const wait=Math.min(30000,2000*Math.pow(1.6,Math.min(retryCount,6)));error.textContent=message+' — retrying in '+Math.round(wait/1000)+' seconds (attempt '+retryCount+').';hud.textContent='CAMERA RECONNECTING';retryTimer=setTimeout(()=>{retryTimer=null;connect('cam1',true);},wait);}
+async function connect(stream='teststream',retry=false){cleanup();activeStream=stream;if(!retry)retryCount=0;error.textContent='';source.textContent=stream==='cam1'?'Nyecom real camera':'Nyecom test pattern';hud.textContent='CONNECTING TO '+(stream==='cam1'?'REAL CAMERA':'TEST PATTERN');
 const url='https://webcams.nyecom.net/memfs/'+stream+'.m3u8';
-if(window.Hls&&Hls.isSupported()){hls=new Hls({lowLatencyMode:true,enableWorker:true});hls.on(Hls.Events.ERROR,(_e,d)=>{if(d.fatal){fail('HLS error: '+d.type);}});hls.on(Hls.Events.MANIFEST_PARSED,()=>{video.play().catch(()=>{hud.textContent='PRESS PLAY TO START';});});hls.loadSource(url);hls.attachMedia(video);}
+if(window.Hls&&Hls.isSupported()){hls=new Hls({lowLatencyMode:true,enableWorker:true});hls.on(Hls.Events.ERROR,(_e,d)=>{if(d.fatal){if(stream==='cam1')scheduleRetry('Camera connection unavailable ('+d.type+')');else fail('HLS error: '+d.type);}});hls.on(Hls.Events.MANIFEST_PARSED,()=>{error.textContent='';video.play().catch(()=>{hud.textContent='PRESS PLAY TO START';});});hls.loadSource(url);hls.attachMedia(video);}
 else if(video.canPlayType('application/vnd.apple.mpegurl')){video.src=url;video.play().catch(()=>{hud.textContent='PRESS PLAY TO START';});}
 else fail('HLS playback unsupported. Try Chrome or Safari.');}
 start.addEventListener('click',()=>connect('teststream'));real.addEventListener('click',()=>connect('cam1'));
 toggle.addEventListener('click',()=>{tracking=!tracking;toggle.textContent='Tracking: '+(tracking?'ON':'OFF');if(!tracking)clear();});
-document.getElementById('file').addEventListener('change',e=>{const file=e.target.files?.[0];if(!file)return;cleanup();error.textContent='';objectUrl=URL.createObjectURL(file);video.src=objectUrl;source.textContent='Local test file';hud.textContent='LOCAL TEST';video.play().catch(()=>{hud.textContent='PRESS PLAY TO START';});});
-video.addEventListener('playing',()=>{hud.textContent=objectUrl?'LOCAL TEST · TRACKING':source.textContent.includes('real')?'REAL CAMERA · TRACKING':'LIVE TEST · TRACKING';});
+document.getElementById('file').addEventListener('change',e=>{const file=e.target.files?.[0];if(!file)return;cleanup();activeStream=null;error.textContent='';objectUrl=URL.createObjectURL(file);video.src=objectUrl;source.textContent='Local test file';hud.textContent='LOCAL TEST';video.play().catch(()=>{hud.textContent='PRESS PLAY TO START';});});
+video.addEventListener('playing',()=>{retryCount=0;error.textContent='';hud.textContent=objectUrl?'LOCAL TEST · TRACKING':source.textContent.includes('real')?'REAL CAMERA · TRACKING':'LIVE TEST · TRACKING';});
 function loop(t){raf=requestAnimationFrame(loop);if(!tracking||video.paused||video.readyState<2||t-last<160)return;last=t;
 try{ctx.drawImage(video,0,0,W,H);const pixels=ctx.getImageData(0,0,W,H).data;const previous=prev;prev=new Uint8ClampedArray(pixels);out.clearRect(0,0,W,H);if(!previous)return;
 const threshold=75-Number(sensitivity.value)*.55,active=new Set();
