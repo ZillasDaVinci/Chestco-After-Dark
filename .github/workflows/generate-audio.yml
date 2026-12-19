@@ -1,0 +1,152 @@
+name: Generate Podcast Audio Archive
+
+on:
+  workflow_dispatch:
+    inputs:
+      case_filter:
+        description: 'Optional comma-separated case IDs (e.g. CADA-0001,CADA-0004) or leave blank for all'
+        required: false
+        default: ''
+      voice:
+        description: 'Narrator voice to render'
+        required: true
+        type: choice
+        options:
+          - both
+          - michael
+          - heart
+        default: both
+      bitrate:
+        description: 'Mono MP3 bitrate'
+        required: true
+        type: choice
+        options:
+          - 64k
+          - 80k
+          - 96k
+        default: 64k
+      force:
+        description: 'Regenerate recordings even if content hash is unchanged'
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: "audio-generation"
+  cancel-in-progress: false
+
+jobs:
+  render:
+    name: Render shard ${{ matrix.shard }}/4
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3]
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: 'npm'
+
+      - name: Install app dependencies (for script extraction)
+        run: npm ci
+
+      - name: Install FFmpeg
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+
+      - name: Cache Kokoro model and audio tools
+        uses: actions/cache@v4
+        with:
+          path: |
+            .audio-tools
+            ~/.cache/huggingface
+          key: kokoro-audio-tools-v1-${{ runner.os }}
+
+      - name: Refresh narration scripts
+        run: npm run generate:scripts
+
+      - name: Install isolated Kokoro generator
+        run: npm run generate:audio -- --install-tools
+
+      - name: Render audio shard ${{ matrix.shard }}/4
+        run: |
+          ARGS="--shard ${{ matrix.shard }}/4 --voice ${{ inputs.voice || 'both' }} --bitrate ${{ inputs.bitrate || '64k' }}"
+          if [ -n "${{ inputs.case_filter }}" ]; then
+            ARGS="$ARGS --case ${{ inputs.case_filter }}"
+          fi
+          if [ "${{ inputs.force }}" = "true" ]; then
+            ARGS="$ARGS --force"
+          fi
+          npm run generate:audio -- $ARGS
+
+      - name: Upload shard audio artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: audio-shard-${{ matrix.shard }}
+          path: public/audio/CADA-*/**/*.mp3
+          if-no-files-found: ignore
+
+  commit-audio:
+    name: Validate, update manifest & commit
+    runs-on: ubuntu-latest
+    needs: render
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          ref: main
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: 'npm'
+
+      - name: Install app dependencies
+        run: npm ci
+
+      - name: Install FFmpeg
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+
+      - name: Download rendered shards
+        uses: actions/download-artifact@v4
+        with:
+          pattern: audio-shard-*
+          path: _shards
+          merge-multiple: false
+
+      - name: Merge shard MP3 files into public/audio/
+        run: |
+          mkdir -p public/audio
+          for dir in _shards/audio-shard-*; do
+            if [ -d "$dir" ]; then
+              cp -rn "$dir"/* public/audio/ || cp -r "$dir"/* public/audio/
+            fi
+          done
+          rm -rf _shards
+
+      - name: Rebuild narration scripts & validate manifest
+        run: |
+          npm run generate:scripts
+          npm run validate:audio
+
+      - name: Commit verified MP3 archive and manifest
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add audio/scripts public/audio
+          if git diff --cached --quiet; then
+            echo "No audio changes to commit."
+          else
+            git commit -m "chore(audio): update prerecorded Kokoro MP3 archive and manifest"
+            git push origin main
+          fi

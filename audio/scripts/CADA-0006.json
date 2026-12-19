@@ -1,0 +1,74 @@
+{
+  "caseId": "cada-0006",
+  "caseNumber": "CADA-0006",
+  "title": "Stottsville Inn",
+  "municipality": "Sadsbury Township",
+  "scriptVersion": "1.0.0",
+  "generatedAt": "2026-12-19T18:28:08.314Z",
+  "sections": {
+    "overview": {
+      "label": "Overview",
+      "source": "documentary-generated",
+      "scriptHash": "e9a7c78912fc0585",
+      "wordCount": 97,
+      "estimatedDurationSec": 39,
+      "script": "In Stottsville, in Sadsbury Township, Chester County, Pennsylvania, there is a place shaped by the era of Early 19th Century to the present. This is Stottsville Inn.\n\nAn early 19th-century inn along Strasburg Road in western Chester County tied to the Stott family. Local folklore connects the inn to the documented murder-suicide of Josephine Stott Chandler Emery and Horace G. Emery, inspiring ghost tales across Sadsbury Township.\n\nOver the years, local memory has also referred to it as Stott Family Inn.\n\nToday, visitors can still stand near the ground where both documented history and local memory endure."
+    },
+    "history": {
+      "label": "Historical Record",
+      "source": "documentary-generated",
+      "scriptHash": "30397080dc423b0a",
+      "wordCount": 107,
+      "estimatedDurationSec": 43,
+      "script": "Before the stories took on a life of their own, Stottsville Inn began in the historical record.\n\nAnchor of the historic Stottsville community connecting western Chester County agricultural traffic.\n\nIts key dates trace back to Early 1800s, originally established as Drovers' tavern and rural hospitality hub along Strasburg Road.\n\nHistorical stewardship and ownership included Stott family and subsequent innkeepers.\n\nHere is what primary records confirm. Early 19th century: Inn serves travelers and drovers along Strasburg Road. Turn of 20th century: Chester County Death Records (1893, 1907) record the tragic deaths of Josephine Stott Chandler Emery and Horace G. Emery.\n\nAs it stands today: Preserved historic inn structure."
+    },
+    "legend": {
+      "label": "The Legend",
+      "source": "documentary-generated",
+      "scriptHash": "5e10c5d313ee3f9b",
+      "wordCount": 51,
+      "estimatedDurationSec": 21,
+      "script": "Where the ledger ends, folklore begins.\n\nFolklore links the inn's upper hallways and dining spaces to Josephine, describing unexplained activity paired with retellings of an unusual note reportedly left by Horace G. Emery.\n\nTracing when the story first surfaced: Local newspaper archives and regional folklore anthologies citing county death ledger entries."
+    },
+    "activity": {
+      "label": "Reported Activity",
+      "source": "documentary-generated",
+      "scriptHash": "fac9373c4794fad0",
+      "wordCount": 66,
+      "estimatedDurationSec": 27,
+      "script": "What follows are reported experiences connected to Stottsville Inn. Remember, a reported account reflects what someone described, not scientific proof.\n\nReports compiled by local writers include unexplained noises, perceived presences, and cold drafts attributed in folklore to Josephine. This account is reported across Late 20th, 21st century, and attributed to Regional Chester County press and folklore sources. In the archive, it rests on Secondary folklore summary."
+    },
+    "alternatives": {
+      "label": "Alternative Explanations",
+      "source": "documentary-generated",
+      "scriptHash": "1889bcdafaeae223",
+      "wordCount": 46,
+      "estimatedDurationSec": 19,
+      "script": "Before jumping to supernatural conclusions, careful history asks what else could explain the stories surrounding Stottsville Inn.\n\nOlder rural hospitality buildings commonly exhibit creaking joists, seasonal humidity shifts, and resonant hallways.\n\nWeighing those ordinary factors does not erase local folklore. It simply keeps the mystery honest."
+    },
+    "fact-vs-folklore": {
+      "label": "Fact vs. Folklore",
+      "source": "documentary-generated",
+      "scriptHash": "7cb1e10b415af1b7",
+      "wordCount": 114,
+      "estimatedDurationSec": 46,
+      "script": "Every dossier in Chestco After Dark separates what history proves from what tradition repeats. Here is where Stottsville Inn stands.\n\nFirst, documented historical fact. Stottsville Inn served travelers along Strasburg Road since the early 19th century. Chester County Death Records (1893, 1907) document the deaths of Josephine Stott Chandler Emery and Horace G. Emery.\n\nNext, documented folklore that appears in published sources or collected tradition. Local tales asserting that Josephine remains inside the inn.\n\nThen, reported experiences, which remain personal accounts rather than verified phenomena. Anecdotal staff and visitor accounts repeated in regional press.\n\nFinally, what remains unknown. Primary contemporary transcript of the alleged suicide note requires independent archival retrieval from county court files."
+    },
+    "timeline": {
+      "label": "Timeline",
+      "source": "documentary-generated",
+      "scriptHash": "8fcf1e8597b78333",
+      "wordCount": 41,
+      "estimatedDurationSec": 17,
+      "script": "To see how history and legend unfolded side by side, follow the timeline for Stottsville Inn.\n\nIn 1800s, Tavern Era. Serves drovers and travelers along Strasburg Road.\n\nIn 1893, 1907, County Death Ledger Entry. Chester County archives record the Emery tragedy."
+    },
+    "sources": {
+      "label": "Sources",
+      "source": "documentary-generated",
+      "scriptHash": "ae8d2cea697195c2",
+      "wordCount": 82,
+      "estimatedDurationSec": 33,
+      "script": "A good mystery deserves verifiable footnotes. The record for Stottsville Inn draws on 2 cited sources.\n\nChester County Death Records Index (1893, 1907), published by Chester County Archives and Records Services, classified as Primary Historical Record. It supports details on Documented names and period of the Emery deaths.\n\nSadsbury History Documentation, published by Sadsbury Historical Records, classified as Historical Society Archive. It supports details on Township context and inn lineage.\n\nFull citation records and holding archives are listed directly below this file."
+    }
+  }
+}

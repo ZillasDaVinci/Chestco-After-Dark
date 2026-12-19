@@ -1,0 +1,2612 @@
+{
+  "version": "1.0.0",
+  "updatedAt": "2026-12-19T18:28:08.384Z",
+  "totalCases": 46,
+  "totalSections": 361,
+  "totalRecordingsBothVoices": 722,
+  "editorialOverrides": 8,
+  "totalWords": 34164,
+  "sectionCounts": {
+    "overview": 46,
+    "history": 46,
+    "legend": 46,
+    "activity": 41,
+    "alternatives": 44,
+    "fact-vs-folklore": 46,
+    "timeline": 46,
+    "sources": 46
+  },
+  "storageProjection": {
+    "estimatedMinutesOneVoice": 230.8,
+    "estimatedMinutesBothVoices": 461.7,
+    "estimatedMB64kbpsMono": 221.6,
+    "estimatedMB80kbpsMono": 277,
+    "estimatedMB96kbpsMono": 332.4,
+    "githubPagesLimitMB": 1024,
+    "githubIndividualFileLimitMB": 100,
+    "githubMonthlyBandwidthSoftLimitGB": 100,
+    "fitsGitHubPages": true
+  },
+  "cases": [
+    {
+      "caseId": "cada-0001",
+      "caseNumber": "CADA-0001",
+      "title": "Paoli Battlefield & Memorial Grounds",
+      "sectionCount": 8,
+      "wordCount": 982,
+      "sections": {
+        "overview": {
+          "scriptHash": "71d8288f1d25693b",
+          "wordCount": 139,
+          "estimatedDurationSec": 56,
+          "source": "editorial"
+        },
+        "history": {
+          "scriptHash": "fac8a6e3529e0ea9",
+          "wordCount": 177,
+          "estimatedDurationSec": 72,
+          "source": "editorial"
+        },
+        "legend": {
+          "scriptHash": "7436464486c490f4",
+          "wordCount": 117,
+          "estimatedDurationSec": 47,
+          "source": "editorial"
+        },
+        "activity": {
+          "scriptHash": "8cbad16c876782ac",
+          "wordCount": 82,
+          "estimatedDurationSec": 33,
+          "source": "documentary-generated"
+        },
+        "alternatives": {
+          "scriptHash": "9db970b93421ca44",
+          "wordCount": 96,
+          "estimatedDurationSec": 39,
+          "source": "editorial"
+        },
+        "fact-vs-folklore": {
+          "scriptHash": "887ed6acfd51cdc1",
+          "wordCount": 146,
+          "estimatedDurationSec": 59,
+          "source": "editorial"
+        },
+        "timeline": {
+          "scriptHash": "7392e75d5db1f8f5",
+          "wordCount": 101,
+          "estimatedDurationSec": 41,
+          "source": "documentary-generated"
+        },
+        "sources": {
+          "scriptHash": "0e610ff4ae4d2fc4",
+          "wordCount": 124,
+          "estimatedDurationSec": 50,
+          "source": "documentary-generated"
+        }
+      }
+    },
+    {
+      "caseId": "cada-0002",
+      "caseNumber": "CADA-0002",
+      "title": "Battle of the Clouds",
+      "sectionCount": 7,
+      "wordCount": 638,
+      "sections": {
+        "overview": {
+          "scriptHash": "d53d70125a0f8b81",
+          "wordCount": 97,
+          "estimatedDurationSec": 39,
+          "source": "documentary-generated"
+        },
+        "history": {
+          "scriptHash": "ae54317ce18a1040",
+          "wordCount": 135,
+          "estimatedDurationSec": 55,
+          "source": "documentary-generated"
+        },
+        "legend": {
+          "scriptHash": "45d7b76243f71307",
+          "wordCount": 60,
+          "estimatedDurationSec": 24,
+          "source": "documentary-generated"
+        },
+        "alternatives": {
+          "scriptHash": "be3d3f8a847c3b70",
+          "wordCount": 48,
+          "estimatedDurationSec": 19,
+          "source": "documentary-generated"
+        },
+        "fact-vs-folklore": {
+          "scriptHash": "9e5cdb2d1d31608a",
+          "wordCount": 126,
+          "estimatedDurationSec": 51,
+          "source": "documentary-generated"
+        },
+        "timeline": {
+          "scriptHash": "3b915882a33386e0",
+          "wordCount": 68,
+          "estimatedDurationSec": 28,
+          "source": "documentary-generated"
+        },
+        "sources": {
+          "scriptHash": "a9e8cd6ff99cc1f7",
+          "wordCount": 104,
+          "estimatedDurationSec": 42,
+          "source": "documentary-generated"
+        }
+      }
+    },
+    {
+      "caseId": "cada-0003",
+      "caseNumber": "CADA-0003",
+      "title": "Pennhurst State School and Hospital",
+      "sectionCount": 8,
+      "wordCount": 939,
+      "sections": {
+        "overview": {
+          "scriptHash": "aa6eeffdd125af37",
+          "wordCount": 130,
+          "estimatedDurationSec": 53,
+          "source": "documentary-generated"
+        },
+        "history": {
+          "scriptHash": "825ee4c0b44af173",
+          "wordCount": 197,
+          "estimatedDurationSec": 80,
+          "source": "documentary-generated"
+        },
+        "legend": {
+          "scriptHash": "7d135f2ca4d85e32",
+          "wordCount": 88,
+          "estimatedDurationSec": 36,
+          "source": "documentary-generated"
+        },
+        "activity": {
+          "scriptHash": "92f7e3c8f0a31bc2",
+          "wordCount": 76,
+          "estimatedDurationSec": 31,
+          "source": "documentary-generated"
+        },
+        "alternatives": {
+          "scriptHash": "7fd84050800eb296",
+          "wordCount": 62,
+          "estimatedDurationSec": 25,
+          "source": "documentary-generated"
+        },
+        "fact-vs-folklore": {
+          "scriptHash": "f6a6319c0b550182",
+          "wordCount": 174,
+          "estimatedDurationSec": 71,
+          "source": "documentary-generated"
+        },
+        "timeline": {
+          "scriptHash": "8fff57e210deb319",
+          "wordCount": 84,
+          "estimatedDurationSec": 34,
+          "source": "documentary-generated"
+        },
+        "sources": {
+          "scriptHash": "100b11e99e3fde99",
+          "wordCount": 128,
+          "estimatedDurationSec": 52,
+          "source": "documentary-generated"
+        }
+      }
+    },
+    {
+      "caseId": "cada-0004",
+      "caseNumber": "CADA-0004",
+      "title": "Duffy’s Cut",
+      "sectionCount": 8,
+      "wordCount": 830,
+      "sections": {
+        "overview": {
+          "scriptHash": "6b6a8e8547f65e33",
+          "wordCount": 140,
+          "estimatedDurationSec": 57,
+          "source": "editorial"
+        },
+        "history": {
+          "scriptHash": "f07a2b352d1d00c3",
+          "wordCount": 154,
+          "estimatedDurationSec": 62,
+          "source": "editorial"
+        },
+        "legend": {
+          "scriptHash": "4ee51308b54c9b88",
+          "wordCount": 66,
+          "estimatedDurationSec": 27,
+          "source": "documentary-generated"
+        },
+        "activity": {
+          "scriptHash": "41b2247f61693953",
+          "wordCount": 74,
+          "estimatedDurationSec": 30,
+          "source": "documentary-generated"
+        },
+        "alternatives": {
+          "scriptHash": "f916c7ecb9e509bc",
+          "wordCount": 47,
+          "estimatedDurationSec": 19,
+          "source": "documentary-generated"
+        },
+        "fact-vs-folklore": {
+          "scriptHash": "62bec97d48fbf288",
+          "wordCount": 161,
+          "estimatedDurationSec": 65,
+          "source": "documentary-generated"
+        },
+        "timeline": {
+          "scriptHash": "99c300d0b0977f7c",
+          "wordCount": 59,
+          "estimatedDurationSec": 24,
+          "source": "documentary-generated"
+        },
+        "sources": {
+          "scriptHash": "a08151ef4f5a0b83",
+          "wordCount": 129,
+          "estimatedDurationSec": 52,
+          "source": "documentary-generated"
+        }
+      }
+    },
+    {
+      "caseId": "cada-0005",
+      "caseNumber": "CADA-0005",
+      "title": "General Warren Inne",
+      "sectionCount": 8,
+      "wordCount": 740,
+      "sections": {
+        "overview": {
+          "scriptHash": "e9f76d46a9477660",
+          "wordCount": 104,
+          "estimatedDurationSec": 42,
+          "source": "documentary-generated"
+        },
+        "history": {
+          "scriptHash": "028afa2c09fc0f8f",
+          "wordCount": 145,
+          "estimatedDurationSec": 59,
+          "source": "documentary-generated"
+        },
+        "legend": {
+          "scriptHash": "36df566989411536",
+          "wordCount": 59,
+          "estimatedDurationSec": 24,
+          "source": "documentary-generated"
+        },
+        "activity": {
+          "scriptHash": "8077eb78bc02ba31",
+          "wordCount": 78,
+          "estimatedDurationSec": 32,
+          "source": "documentary-generated"
+        },
+        "alternatives": {
+          "scriptHash": "21c64aef4a02fe2c",
+          "wordCount": 53,
+          "estimatedDurationSec": 21,
+          "source": "documentary-generated"
+        },
+        "fact-vs-folklore": {
+          "scriptHash": "d0068d3c9c3501cc",
+          "wordCount": 152,
+          "estimatedDurationSec": 62,
+          "source": "documentary-generated"
+        },
+        "timeline": {
+          "scriptHash": "cae5c0422c8d16c6",
+          "wordCount": 61,
+          "estimatedDurationSec": 25,
+          "source": "documentary-generated"
+        },
+        "sources": {
+          "scriptHash": "822317f67714a7fd",
+          "wordCount": 88,
+          "estimatedDurationSec": 36,
+          "source": "documentary-generated"
+        }
+      }
+    },
+    {
+      "caseId": "cada-0006",
+      "caseNumber": "CADA-0006",
+      "title": "Stottsville Inn",
+      "sectionCount": 8,
+      "wordCount": 604,
+      "sections": {
+        "overview": {
+          "scriptHash": "e9a7c78912fc0585",
+          "wordCount": 97,
+          "estimatedDurationSec": 39,
+          "source": "documentary-generated"
+        },
+        "history": {
+          "scriptHash": "30397080dc423b0a",
+          "wordCount": 107,
+          "estimatedDurationSec": 43,
+          "source": "documentary-generated"
+        },
+        "legend": {
+          "scriptHash": "5e10c5d313ee3f9b",
+          "wordCount": 51,
+          "estimatedDurationSec": 21,
+          "source": "documentary-generated"
+        },
+        "activity": {
+          "scriptHash": "fac9373c4794fad0",
+          "wordCount": 66,
+          "estimatedDurationSec": 27,
+          "source": "documentary-generated"
+        },
+        "alternatives": {
+          "scriptHash": "1889bcdafaeae223",
+          "wordCount": 46,
+          "estimatedDurationSec": 19,
+          "source": "documentary-generated"
+        },
+        "fact-vs-folklore": {
+          "scriptHash": "7cb1e10b415af1b7",
+          "wordCount": 114,
+          "estimatedDurationSec": 46,
+          "source": "documentary-generated"
+        },
+        "timeline": {
+          "scriptHash": "8fcf1e8597b78333",
+          "wordCount": 41,
+          "estimatedDurationSec": 17,
+          "source": "documentary-generated"
+        },
+        "sources": {
+          "scriptHash": "ae8d2cea697195c2",
+          "wordCount": 82,
+          "estimatedDurationSec": 33,
+          "source": "documentary-generated"
+        }
+      }
+    },
+    {
+      "caseId": "cada-0007",
+      "caseNumber": "CADA-0007",
+      "title": "Red Rose Inn",
+      "sectionCount": 8,
+      "wordCount": 680,
+      "sections": {
+        "overview": {
+          "scriptHash": "4ec270d444c20197",
+          "wordCount": 87,
+          "estimatedDurationSec": 35,
+          "source": "documentary-generated"
+        },
+        "history": {
+          "scriptHash": "c85ee9f396e7cf68",
+          "wordCount": 132,
+          "estimatedDurationSec": 54,
+          "source": "documentary-generated"
+        },
+        "legend": {
+          "scriptHash": "92eb27ba30a2c0bc",
+          "wordCount": 60,
+          "estimatedDurationSec": 24,
+          "source": "documentary-generated"
+        },
+        "activity": {
+          "scriptHash": "76046c765e01b66c",
+          "wordCount": 67,
+          "estimatedDurationSec": 27,
+          "source": "documentary-generated"
+        },
+        "alternatives": {
+          "scriptHash": "b0e79ccb246c56fd",
+          "wordCount": 49,
+          "estimatedDurationSec": 20,
+          "source": "documentary-generated"
+        },
+        "fact-vs-folklore": {
+          "scriptHash": "75b5865c444466a9",
+          "wordCount": 144,
+          "estimatedDurationSec": 58,
+          "source": "documentary-generated"
+        },
+        "timeline": {
+          "scriptHash": "dbe1f3d2c099aae8",
+          "wordCount": 49,
+          "estimatedDurationSec": 20,
+          "source": "documentary-generated"
+        },
+        "sources": {
+          "scriptHash": "b9b2663b8a789042",
+          "wordCount": 92,
+          "estimatedDurationSec": 37,
+          "source": "documentary-generated"
+        }
+      }
+    },
+    {
+      "caseId": "cada-0008",
+      "caseNumber": "CADA-0008",
+      "title": "Octoraro Hotel & Tavern (“OTE”)",
+      "sectionCount": 6,
+      "wordCount": 431,
+      "sections": {
+        "overview": {
+          "scriptHash": "c0674f084f8d77d8",
+          "wordCount": 87,
+          "estimatedDurationSec": 35,
+          "source": "documentary-generated"
+        },
+        "history": {
+          "scriptHash": "0dd0af219950eab2",
+          "wordCount": 80,
+          "estimatedDurationSec": 32,
+          "source": "documentary-generated"
+        },
+        "legend": {
+          "scriptHash": "ab9b3ce46c9068eb",
+          "wordCount": 37,
+          "estimatedDurationSec": 15,
+          "source": "documentary-generated"
+        },
+        "fact-vs-folklore": {
+          "scriptHash": "38b39fe86aebbecb",
+          "wordCount": 99,
+          "estimatedDurationSec": 40,
+          "source": "documentary-generated"
+        },
+        "timeline": {
+          "scriptHash": "2b10029c08f635b4",
+          "wordCount": 46,
+          "estimatedDurationSec": 19,
+          "source": "documentary-generated"
+        },
+        "sources": {
+          "scriptHash": "fd5156538cbe4a21",
+          "wordCount": 82,
+          "estimatedDurationSec": 33,
+          "source": "documentary-generated"
+        }
+      }
+    },
+    {
+      "caseId": "cada-0009",
+      "caseNumber": "CADA-0009",
+      "title": "The Ticking Tombstone of London Tract",
+      "sectionCount": 8,
+      "wordCount": 822,
+      "sections": {
+        "overview": {
+          "scriptHash": "a7d1d5a7cd60c9ee",
+          "wordCount": 111,
+          "estimatedDurationSec": 45,
+          "source": "documentary-generated"
+        },
+        "history": {
+          "scriptHash": "2f95c8b88f7fb364",
+          "wordCount": 135,
+          "estimatedDurationSec": 55,
+          "source": "documentary-generated"
+        },
+        "legend": {
+          "scriptHash": "a7f3dd231ab8b0c7",
+          "wordCount": 103,
+          "estimatedDurationSec": 42,
+          "source": "documentary-generated"
+        },
+        "activity": {
+          "scriptHash": "b50106b2ed4a7eda",
+          "wordCount": 76,
+          "estimatedDurationSec": 31,
+          "source": "documentary-generated"
+        },
+        "alternatives": {
+          "scriptHash": "f9c82bc8fbbf6b23",
+          "wordCount": 58,
+          "estimatedDurationSec": 24,
+          "source": "documentary-generated"
+        },
+        "fact-vs-folklore": {
+          "scriptHash": "0074ee6841cf3e6d",
+          "wordCount": 162,
+          "estimatedDurationSec": 66,
+          "source": "documentary-generated"
+        },
+        "timeline": {
+          "scriptHash": "7985b7a9a1065cb1",
+          "wordCount": 57,
+          "estimatedDurationSec": 23,
+          "source": "documentary-generated"
+        },
+        "sources": {
+          "scriptHash": "2eba10a7adb69024",
+          "wordCount": 120,
+          "estimatedDurationSec": 49,
+          "source": "documentary-generated"
+        }
+      }
+    },
+    {
+      "caseId": "cada-0010",
+      "caseNumber": "CADA-0010",
+      "title": "Blue Ball Inn & Tavern",
+      "sectionCount": 8,
+      "wordCount": 770,
+      "sections": {
+        "overview": {
+          "scriptHash": "a9eb659a97d4d07a",
+          "wordCount": 120,
+          "estimatedDurationSec": 49,
+          "source": "documentary-generated"
+        },
+        "history": {
+          "scriptHash": "0bc1129b2b835bd5",
+          "wordCount": 145,
+          "estimatedDurationSec": 59,
+          "source": "documentary-generated"
+        },
+        "legend": {
+          "scriptHash": "1ab831aa850c65ad",
+          "wordCount": 65,
+          "estimatedDurationSec": 26,
+          "source": "documentary-generated"
+        },
+        "activity": {
+          "scriptHash": "59d0ff469dc7c34f",
+          "wordCount": 66,
+          "estimatedDurationSec": 27,
+          "source": "documentary-generated"
+        },
+        "alternatives": {
+          "scriptHash": "31ce4d53876c31e1",
+          "wordCount": 52,
+          "estimatedDurationSec": 21,
+          "source": "documentary-generated"
+        },
+        "fact-vs-folklore": {
+          "scriptHash": "04de9323e5501577",
+          "wordCount": 154,
+          "estimatedDurationSec": 62,
+          "source": "documentary-generated"
+        },
+        "timeline": {
+          "scriptHash": "3ebd75625f6a5c00",
+          "wordCount": 71,
+          "estimatedDurationSec": 29,
+          "source": "documentary-generated"
+        },
+        "sources": {
+          "scriptHash": "77f0713e2f46c5ef",
+          "wordCount": 97,
+          "estimatedDurationSec": 39,
+          "source": "documentary-generated"
+        }
+      }
+    },
+    {
+      "caseId": "cada-0011",
+      "caseNumber": "CADA-0011",
+      "title": "Cossart Road (“Devil’s Road”)",
+      "sectionCount": 8,
+      "wordCount": 662,
+      "sections": {
+        "overview": {
+          "scriptHash": "3838c5b1b8678166",
+          "wordCount": 122,
+          "estimatedDurationSec": 49,
+          "source": "editorial"
+        },
+        "history": {
+          "scriptHash": "a72f89cc2906ca05",
+          "wordCount": 94,
+          "estimatedDurationSec": 38,
+          "source": "documentary-generated"
+        },
+        "legend": {
+          "scriptHash": "f3e2ab77e440428f",
+          "wordCount": 58,
+          "estimatedDurationSec": 24,
+          "source": "documentary-generated"
+        },
+        "activity": {
+          "scriptHash": "e1e918f0299b2646",
+          "wordCount": 64,
+          "estimatedDurationSec": 26,
+          "source": "documentary-generated"
+        },
+        "alternatives": {
+          "scriptHash": "14cc22c02654f846",
+          "wordCount": 75,
+          "estimatedDurationSec": 30,
+          "source": "documentary-generated"
+        },
+        "fact-vs-folklore": {
+          "scriptHash": "802a1a2ccbbba872",
+          "wordCount": 120,
+          "estimatedDurationSec": 49,
+          "source": "documentary-generated"
+        },
+        "timeline": {
+          "scriptHash": "ca2d6472ff710cc3",
+          "wordCount": 44,
+          "estimatedDurationSec": 18,
+          "source": "documentary-generated"
+        },
+        "sources": {
+          "scriptHash": "eae03b97d3e42e65",
+          "wordCount": 85,
+          "estimatedDurationSec": 34,
+          "source": "documentary-generated"
+        }
+      }
+    },
+    {
+      "caseId": "cada-0012",
+      "caseNumber": "CADA-0012",
+      "title": "Downingtown Twin Tunnels",
+      "sectionCount": 8,
+      "wordCount": 729,
+      "sections": {
+        "overview": {
+          "scriptHash": "f7323d11ebd549e2",
+          "wordCount": 116,
+          "estimatedDurationSec": 47,
+          "source": "documentary-generated"
+        },
+        "history": {
+          "scriptHash": "0da075969df4a27e",
+          "wordCount": 153,
+          "estimatedDurationSec": 62,
+          "source": "documentary-generated"
+        },
+        "legend": {
+          "scriptHash": "2cb17268950884cf",
+          "wordCount": 58,
+          "estimatedDurationSec": 24,
+          "source": "documentary-generated"
+        },
+        "activity": {
+          "scriptHash": "a439fccae49cf8bc",
+          "wordCount": 71,
+          "estimatedDurationSec": 29,
+          "source": "documentary-generated"
+        },
+        "alternatives": {
+          "scriptHash": "1607825159eb8ac2",
+          "wordCount": 64,
+          "estimatedDurationSec": 26,
+          "source": "documentary-generated"
+        },
+        "fact-vs-folklore": {
+          "scriptHash": "65972d34e011438d",
+          "wordCount": 141,
+          "estimatedDurationSec": 57,
+          "source": "documentary-generated"
+        },
+        "timeline": {
+          "scriptHash": "db05c352122813fa",
+          "wordCount": 46,
+          "estimatedDurationSec": 19,
+          "source": "documentary-generated"
+        },
+        "sources": {
+          "scriptHash": "9023bf8f38f832da",
+          "wordCount": 80,
+          "estimatedDurationSec": 32,
+          "source": "documentary-generated"
+        }
+      }
+    },
+    {
+      "caseId": "cada-0013",
+      "caseNumber": "CADA-0013",
+      "title": "Historic Lincoln Building & Courthouse Clock Tower",
+      "sectionCount": 8,
+      "wordCount": 796,
+      "sections": {
+        "overview": {
+          "scriptHash": "d190919bb52cf6c6",
+          "wordCount": 118,
+          "estimatedDurationSec": 48,
+          "source": "documentary-generated"
+        },
+        "history": {
+          "scriptHash": "c228da61e6d35a9f",
+          "wordCount": 153,
+          "estimatedDurationSec": 62,
+          "source": "documentary-generated"
+        },
+        "legend": {
+          "scriptHash": "123eca469b2e1f04",
+          "wordCount": 75,
+          "estimatedDurationSec": 30,
+          "source": "documentary-generated"
+        },
+        "activity": {
+          "scriptHash": "2422e05e9cc34f8f",
+          "wordCount": 86,
+          "estimatedDurationSec": 35,
+          "source": "documentary-generated"
+        },
+        "alternatives": {
+          "scriptHash": "c7feefd03e2e5340",
+          "wordCount": 55,
+          "estimatedDurationSec": 22,
+          "source": "documentary-generated"
+        },
+        "fact-vs-folklore": {
+          "scriptHash": "6d0902f502c9adee",
+          "wordCount": 135,
+          "estimatedDurationSec": 55,
+          "source": "documentary-generated"
+        },
+        "timeline": {
+          "scriptHash": "2695c826617373bb",
+          "wordCount": 72,
+          "estimatedDurationSec": 29,
+          "source": "documentary-generated"
+        },
+        "sources": {
+          "scriptHash": "84a151ff89184b6e",
+          "wordCount": 102,
+          "estimatedDurationSec": 41,
+          "source": "documentary-generated"
+        }
+      }
+    },
+    {
+      "caseId": "cada-0014",
+      "caseNumber": "CADA-0014",
+      "title": "Philips Memorial Building (WCU)",
+      "sectionCount": 8,
+      "wordCount": 649,
+      "sections": {
+        "overview": {
+          "scriptHash": "1bbe0aad86fa8b4e",
+          "wordCount": 104,
+          "estimatedDurationSec": 42,
+          "source": "documentary-generated"
+        },
+        "history": {
+          "scriptHash": "3528023cf182e384",
+          "wordCount": 129,
+          "estimatedDurationSec": 52,
+          "source": "documentary-generated"
+        },
+        "legend": {
+          "scriptHash": "b234c4c9d50a3295",
+          "wordCount": 36,
+          "estimatedDurationSec": 15,
+          "source": "documentary-generated"
+        },
+        "activity": {
+          "scriptHash": "f6987ebfbb9ea5ca",
+          "wordCount": 74,
+          "estimatedDurationSec": 30,
+          "source": "documentary-generated"
+        },
+        "alternatives": {
+          "scriptHash": "8d592bd0fabb7319",
+          "wordCount": 57,
+          "estimatedDurationSec": 23,
+          "source": "documentary-generated"
+        },
+        "fact-vs-folklore": {
+          "scriptHash": "594cc31e55778a83",
+          "wordCount": 111,
+          "estimatedDurationSec": 45,
+          "source": "documentary-generated"
+        },
+        "timeline": {
+          "scriptHash": "f80a407189d3e0fa",
+          "wordCount": 48,
+          "estimatedDurationSec": 19,
+          "source": "documentary-generated"
+        },
+        "sources": {
+          "scriptHash": "e0bcb19de1abe312",
+          "wordCount": 90,
+          "estimatedDurationSec": 36,
+          "source": "documentary-generated"
+        }
+      }
+    },
+    {
+      "caseId": "cada-0015",
+      "caseNumber": "CADA-0015",
+      "title": "Colonial Theatre",
+      "sectionCount": 8,
+      "wordCount": 625,
+      "sections": {
+        "overview": {
+          "scriptHash": "f95e20785a7618cb",
+          "wordCount": 90,
+          "estimatedDurationSec": 36,
+          "source": "documentary-generated"
+        },
+        "history": {
+          "scriptHash": "f2e131803d8b7df5",
+          "wordCount": 133,
+          "estimatedDurationSec": 54,
+          "source": "documentary-generated"
+        },
+        "legend": {
+          "scriptHash": "6ce664130c8e60f8",
+          "wordCount": 33,
+          "estimatedDurationSec": 13,
+          "source": "documentary-generated"
+        },
+        "activity": {
+          "scriptHash": "3b91c1d1e0bcc9d9",
+          "wordCount": 72,
+          "estimatedDurationSec": 29,
+          "source": "documentary-generated"
+        },
+        "alternatives": {
+          "scriptHash": "6a482533b92c74e2",
+          "wordCount": 54,
+          "estimatedDurationSec": 22,
+          "source": "documentary-generated"
+        },
+        "fact-vs-folklore": {
+          "scriptHash": "17eb2fddfc5ef190",
+          "wordCount": 102,
+          "estimatedDurationSec": 41,
+          "source": "documentary-generated"
+        },
+        "timeline": {
+          "scriptHash": "cc3538b7056e24e3",
+          "wordCount": 59,
+          "estimatedDurationSec": 24,
+          "source": "documentary-generated"
+        },
+        "sources": {
+          "scriptHash": "36cc35248fa251a9",
+          "wordCount": 82,
+          "estimatedDurationSec": 33,
+          "source": "documentary-generated"
+        }
+      }
+    },
+    {
+      "caseId": "cada-0016",
+      "caseNumber": "CADA-0016",
+      "title": "Historic Yellow Springs & Washington Hall",
+      "sectionCount": 6,
+      "wordCount": 568,
+      "sections": {
+        "overview": {
+          "scriptHash": "6031a3cc7b1822fe",
+          "wordCount": 109,
+          "estimatedDurationSec": 44,
+          "source": "documentary-generated"
+        },
+        "history": {
+          "scriptHash": "5dc64fd3ca838ba2",
+          "wordCount": 143,
+          "estimatedDurationSec": 58,
+          "source": "documentary-generated"
+        },
+        "legend": {
+          "scriptHash": "74d4ae8c6ab060d9",
+          "wordCount": 45,
+          "estimatedDurationSec": 18,
+          "source": "documentary-generated"
+        },
+        "fact-vs-folklore": {
+          "scriptHash": "233126e1f7529e89",
+          "wordCount": 122,
+          "estimatedDurationSec": 49,
+          "source": "documentary-generated"
+        },
+        "timeline": {
+          "scriptHash": "ef5c99e5b2bf1fed",
+          "wordCount": 60,
+          "estimatedDurationSec": 24,
+          "source": "documentary-generated"
+        },
+        "sources": {
+          "scriptHash": "d5701940ed8719e4",
+          "wordCount": 89,
+          "estimatedDurationSec": 36,
+          "source": "documentary-generated"
+        }
+      }
+    },
+    {
+      "caseId": "cada-0017",
+      "caseNumber": "CADA-0017",
+      "title": "Brandywine Battlefield & Thornbury Farm",
+      "sectionCount": 8,
+      "wordCount": 850,
+      "sections": {
+        "overview": {
+          "scriptHash": "a4eca9473ee31a12",
+          "wordCount": 101,
+          "estimatedDurationSec": 41,
+          "source": "documentary-generated"
+        },
+        "history": {
+          "scriptHash": "68b53b5886917f2a",
+          "wordCount": 175,
+          "estimatedDurationSec": 71,
+          "source": "documentary-generated"
+        },
+        "legend": {
+          "scriptHash": "f33c752b4212226c",
+          "wordCount": 116,
+          "estimatedDurationSec": 47,
+          "source": "documentary-generated"
+        },
+        "activity": {
+          "scriptHash": "0f21d2cc26c5b872",
+          "wordCount": 84,
+          "estimatedDurationSec": 34,
+          "source": "documentary-generated"
+        },
+        "alternatives": {
+          "scriptHash": "080857926dbac037",
+          "wordCount": 60,
+          "estimatedDurationSec": 24,
+          "source": "documentary-generated"
+        },
+        "fact-vs-folklore": {
+          "scriptHash": "ccd2c281c5744f34",
+          "wordCount": 165,
+          "estimatedDurationSec": 67,
+          "source": "documentary-generated"
+        },
+        "timeline": {
+          "scriptHash": "35194843b10d79a0",
+          "wordCount": 59,
+          "estimatedDurationSec": 24,
+          "source": "documentary-generated"
+        },
+        "sources": {
+          "scriptHash": "cec76ec8c663ad23",
+          "wordCount": 90,
+          "estimatedDurationSec": 36,
+          "source": "documentary-generated"
+        }
+      }
+    },
+    {
+      "caseId": "cada-0018",
+      "caseNumber": "CADA-0018",
+      "title": "The Pear at Dilworthtown Inn",
+      "sectionCount": 8,
+      "wordCount": 731,
+      "sections": {
+        "overview": {
+          "scriptHash": "57d489c17c21d802",
+          "wordCount": 95,
+          "estimatedDurationSec": 39,
+          "source": "documentary-generated"
+        },
+        "history": {
+          "scriptHash": "1ea5cf73cbce47db",
+          "wordCount": 133,
+          "estimatedDurationSec": 54,
+          "source": "documentary-generated"
+        },
+        "legend": {
+          "scriptHash": "c6bb4569ff6c430a",
+          "wordCount": 80,
+          "estimatedDurationSec": 32,
+          "source": "documentary-generated"
+        },
+        "activity": {
+          "scriptHash": "7c0a4549bfe7bc4b",
+          "wordCount": 70,
+          "estimatedDurationSec": 28,
+          "source": "documentary-generated"
+        },
+        "alternatives": {
+          "scriptHash": "7398a2cf9c2b407d",
+          "wordCount": 56,
+          "estimatedDurationSec": 23,
+          "source": "documentary-generated"
+        },
+        "fact-vs-folklore": {
+          "scriptHash": "7101f2bd58f65069",
+          "wordCount": 141,
+          "estimatedDurationSec": 57,
+          "source": "documentary-generated"
+        },
+        "timeline": {
+          "scriptHash": "0a9ac73975945e0f",
+          "wordCount": 52,
+          "estimatedDurationSec": 21,
+          "source": "documentary-generated"
+        },
+        "sources": {
+          "scriptHash": "2d72e794c24e4805",
+          "wordCount": 104,
+          "estimatedDurationSec": 42,
+          "source": "documentary-generated"
+        }
+      }
+    },
+    {
+      "caseId": "cada-0019",
+      "caseNumber": "CADA-0019",
+      "title": "Iron Hill Building (3 E. Gay Street)",
+      "sectionCount": 8,
+      "wordCount": 728,
+      "sections": {
+        "overview": {
+          "scriptHash": "84528013b00e3b89",
+          "wordCount": 118,
+          "estimatedDurationSec": 48,
+          "source": "documentary-generated"
+        },
+        "history": {
+          "scriptHash": "523e9dc044518c0c",
+          "wordCount": 116,
+          "estimatedDurationSec": 47,
+          "source": "documentary-generated"
+        },
+        "legend": {
+          "scriptHash": "88958c613dd0de3f",
+          "wordCount": 46,
+          "estimatedDurationSec": 19,
+          "source": "documentary-generated"
+        },
+        "activity": {
+          "scriptHash": "011893adf75aca34",
+          "wordCount": 67,
+          "estimatedDurationSec": 27,
+          "source": "documentary-generated"
+        },
+        "alternatives": {
+          "scriptHash": "540be8a6b10413bd",
+          "wordCount": 64,
+          "estimatedDurationSec": 26,
+          "source": "documentary-generated"
+        },
+        "fact-vs-folklore": {
+          "scriptHash": "b9feeda4766cf28c",
+          "wordCount": 164,
+          "estimatedDurationSec": 66,
+          "source": "documentary-generated"
+        },
+        "timeline": {
+          "scriptHash": "7d71e74e53ae0f9a",
+          "wordCount": 62,
+          "estimatedDurationSec": 25,
+          "source": "documentary-generated"
+        },
+        "sources": {
+          "scriptHash": "5a960e388dbe0dff",
+          "wordCount": 91,
+          "estimatedDurationSec": 37,
+          "source": "documentary-generated"
+        }
+      }
+    },
+    {
+      "caseId": "cada-0020",
+      "caseNumber": "CADA-0020",
+      "title": "The Side Bar — Former Telegraph & Pool Hall",
+      "sectionCount": 8,
+      "wordCount": 581,
+      "sections": {
+        "overview": {
+          "scriptHash": "f493e75b294ec55b",
+          "wordCount": 104,
+          "estimatedDurationSec": 42,
+          "source": "documentary-generated"
+        },
+        "history": {
+          "scriptHash": "6edd4ff5436b1440",
+          "wordCount": 83,
+          "estimatedDurationSec": 34,
+          "source": "documentary-generated"
+        },
+        "legend": {
+          "scriptHash": "3952d3b09d878280",
+          "wordCount": 47,
+          "estimatedDurationSec": 19,
+          "source": "documentary-generated"
+        },
+        "activity": {
+          "scriptHash": "23a2ecced13a71ff",
+          "wordCount": 71,
+          "estimatedDurationSec": 29,
+          "source": "documentary-generated"
+        },
+        "alternatives": {
+          "scriptHash": "9c69aaa6b191060e",
+          "wordCount": 66,
+          "estimatedDurationSec": 27,
+          "source": "documentary-generated"
+        },
+        "fact-vs-folklore": {
+          "scriptHash": "5ad27f857fe30f0f",
+          "wordCount": 100,
+          "estimatedDurationSec": 41,
+          "source": "documentary-generated"
+        },
+        "timeline": {
+          "scriptHash": "3f20f4aad15f3cce",
+          "wordCount": 49,
+          "estimatedDurationSec": 20,
+          "source": "documentary-generated"
+        },
+        "sources": {
+          "scriptHash": "931e60db9c8e36dc",
+          "wordCount": 61,
+          "estimatedDurationSec": 25,
+          "source": "documentary-generated"
+        }
+      }
+    },
+    {
+      "caseId": "cada-0021",
+      "caseNumber": "CADA-0021",
+      "title": "Embreeville — Chester County Poorhouse & Potter’s Field",
+      "sectionCount": 8,
+      "wordCount": 763,
+      "sections": {
+        "overview": {
+          "scriptHash": "6de564ae11c72dc5",
+          "wordCount": 114,
+          "estimatedDurationSec": 46,
+          "source": "documentary-generated"
+        },
+        "history": {
+          "scriptHash": "028ff902ef9b72bd",
+          "wordCount": 154,
+          "estimatedDurationSec": 62,
+          "source": "documentary-generated"
+        },
+        "legend": {
+          "scriptHash": "325088ae5316d8aa",
+          "wordCount": 54,
+          "estimatedDurationSec": 22,
+          "source": "documentary-generated"
+        },
+        "activity": {
+          "scriptHash": "9b8607b3faee5f59",
+          "wordCount": 77,
+          "estimatedDurationSec": 31,
+          "source": "documentary-generated"
+        },
+        "alternatives": {
+          "scriptHash": "c4d03499f064fb6e",
+          "wordCount": 59,
+          "estimatedDurationSec": 24,
+          "source": "documentary-generated"
+        },
+        "fact-vs-folklore": {
+          "scriptHash": "ad6dd26fcdc91234",
+          "wordCount": 156,
+          "estimatedDurationSec": 63,
+          "source": "documentary-generated"
+        },
+        "timeline": {
+          "scriptHash": "9321fd9e6d2171ae",
+          "wordCount": 53,
+          "estimatedDurationSec": 21,
+          "source": "documentary-generated"
+        },
+        "sources": {
+          "scriptHash": "5de26f568d368b9b",
+          "wordCount": 96,
+          "estimatedDurationSec": 39,
+          "source": "documentary-generated"
+        }
+      }
+    },
+    {
+      "caseId": "cada-0022",
+      "caseNumber": "CADA-0022",
+      "title": "Lukens Historic District — Terracina & Greystone Mansion",
+      "sectionCount": 8,
+      "wordCount": 662,
+      "sections": {
+        "overview": {
+          "scriptHash": "9b03cf6c1d7a0a8e",
+          "wordCount": 111,
+          "estimatedDurationSec": 45,
+          "source": "documentary-generated"
+        },
+        "history": {
+          "scriptHash": "c8af852a693bac73",
+          "wordCount": 150,
+          "estimatedDurationSec": 61,
+          "source": "documentary-generated"
+        },
+        "legend": {
+          "scriptHash": "1a65aed9cd9ab7c2",
+          "wordCount": 55,
+          "estimatedDurationSec": 22,
+          "source": "documentary-generated"
+        },
+        "activity": {
+          "scriptHash": "d7fa8bf42a1291b2",
+          "wordCount": 64,
+          "estimatedDurationSec": 26,
+          "source": "documentary-generated"
+        },
+        "alternatives": {
+          "scriptHash": "793ef340db08574e",
+          "wordCount": 50,
+          "estimatedDurationSec": 20,
+          "source": "documentary-generated"
+        },
+        "fact-vs-folklore": {
+          "scriptHash": "2c69dd0affc4d022",
+          "wordCount": 111,
+          "estimatedDurationSec": 45,
+          "source": "documentary-generated"
+        },
+        "timeline": {
+          "scriptHash": "0f72ae2b01ac585c",
+          "wordCount": 54,
+          "estimatedDurationSec": 22,
+          "source": "documentary-generated"
+        },
+        "sources": {
+          "scriptHash": "2f00719fcfaf44e1",
+          "wordCount": 67,
+          "estimatedDurationSec": 27,
+          "source": "documentary-generated"
+        }
+      }
+    },
+    {
+      "caseId": "cada-0023",
+      "caseNumber": "CADA-0023",
+      "title": "Warwick Furnace Ruins",
+      "sectionCount": 7,
+      "wordCount": 566,
+      "sections": {
+        "overview": {
+          "scriptHash": "c82472e37e302b77",
+          "wordCount": 102,
+          "estimatedDurationSec": 41,
+          "source": "documentary-generated"
+        },
+        "history": {
+          "scriptHash": "9d72fac427c3b44f",
+          "wordCount": 115,
+          "estimatedDurationSec": 47,
+          "source": "documentary-generated"
+        },
+        "legend": {
+          "scriptHash": "48e2465cd434bd3d",
+          "wordCount": 52,
+          "estimatedDurationSec": 21,
+          "source": "documentary-generated"
+        },
+        "alternatives": {
+          "scriptHash": "6712c39b778457bb",
+          "wordCount": 46,
+          "estimatedDurationSec": 19,
+          "source": "documentary-generated"
+        },
+        "fact-vs-folklore": {
+          "scriptHash": "2cede0fdc1039161",
+          "wordCount": 100,
+          "estimatedDurationSec": 41,
+          "source": "documentary-generated"
+        },
+        "timeline": {
+          "scriptHash": "5862ea63eab00915",
+          "wordCount": 50,
+          "estimatedDurationSec": 20,
+          "source": "documentary-generated"
+        },
+        "sources": {
+          "scriptHash": "386119460a9ceac5",
+          "wordCount": 101,
+          "estimatedDurationSec": 41,
+          "source": "documentary-generated"
+        }
+      }
+    },
+    {
+      "caseId": "cada-0024",
+      "caseNumber": "CADA-0024",
+      "title": "Marshallton Historic Village & Stables",
+      "sectionCount": 8,
+      "wordCount": 591,
+      "sections": {
+        "overview": {
+          "scriptHash": "b6b47e149a9a95a3",
+          "wordCount": 96,
+          "estimatedDurationSec": 39,
+          "source": "documentary-generated"
+        },
+        "history": {
+          "scriptHash": "efe634bc6f779a26",
+          "wordCount": 110,
+          "estimatedDurationSec": 45,
+          "source": "documentary-generated"
+        },
+        "legend": {
+          "scriptHash": "afda9a6cc08e95a5",
+          "wordCount": 50,
+          "estimatedDurationSec": 20,
+          "source": "documentary-generated"
+        },
+        "activity": {
+          "scriptHash": "8b8f6adec6ce135c",
+          "wordCount": 69,
+          "estimatedDurationSec": 28,
+          "source": "documentary-generated"
+        },
+        "alternatives": {
+          "scriptHash": "eb619561e98dda94",
+          "wordCount": 48,
+          "estimatedDurationSec": 19,
+          "source": "documentary-generated"
+        },
+        "fact-vs-folklore": {
+          "scriptHash": "46ae8a74bac03571",
+          "wordCount": 106,
+          "estimatedDurationSec": 43,
+          "source": "documentary-generated"
+        },
+        "timeline": {
+          "scriptHash": "d6181396ab8bf6b3",
+          "wordCount": 51,
+          "estimatedDurationSec": 21,
+          "source": "documentary-generated"
+        },
+        "sources": {
+          "scriptHash": "95577be3af44ecd8",
+          "wordCount": 61,
+          "estimatedDurationSec": 25,
+          "source": "documentary-generated"
+        }
+      }
+    },
+    {
+      "caseId": "cada-0025",
+      "caseNumber": "CADA-0025",
+      "title": "Cedarcroft — Bayard Taylor Estate",
+      "sectionCount": 7,
+      "wordCount": 544,
+      "sections": {
+        "overview": {
+          "scriptHash": "d8c616ddf3742f4e",
+          "wordCount": 111,
+          "estimatedDurationSec": 45,
+          "source": "documentary-generated"
+        },
+        "history": {
+          "scriptHash": "81f941b9a9cb90ed",
+          "wordCount": 127,
+          "estimatedDurationSec": 51,
+          "source": "documentary-generated"
+        },
+        "legend": {
+          "scriptHash": "87e3355cf8f8648c",
+          "wordCount": 42,
+          "estimatedDurationSec": 17,
+          "source": "documentary-generated"
+        },
+        "alternatives": {
+          "scriptHash": "26e58aff9d4c60bb",
+          "wordCount": 50,
+          "estimatedDurationSec": 20,
+          "source": "documentary-generated"
+        },
+        "fact-vs-folklore": {
+          "scriptHash": "67f8497c9efdf82d",
+          "wordCount": 92,
+          "estimatedDurationSec": 37,
+          "source": "documentary-generated"
+        },
+        "timeline": {
+          "scriptHash": "43c1bf12dadbc153",
+          "wordCount": 54,
+          "estimatedDurationSec": 22,
+          "source": "documentary-generated"
+        },
+        "sources": {
+          "scriptHash": "9e2360a26ce1a803",
+          "wordCount": 68,
+          "estimatedDurationSec": 28,
+          "source": "documentary-generated"
+        }
+      }
+    },
+    {
+      "caseId": "cada-0026",
+      "caseNumber": "CADA-0026",
+      "title": "Rapps Dam Covered Bridge",
+      "sectionCount": 8,
+      "wordCount": 654,
+      "sections": {
+        "overview": {
+          "scriptHash": "27d145cdfeabe6e4",
+          "wordCount": 108,
+          "estimatedDurationSec": 44,
+          "source": "documentary-generated"
+        },
+        "history": {
+          "scriptHash": "b73669d73e3378e3",
+          "wordCount": 110,
+          "estimatedDurationSec": 45,
+          "source": "documentary-generated"
+        },
+        "legend": {
+          "scriptHash": "85562e82dfe74969",
+          "wordCount": 50,
+          "estimatedDurationSec": 20,
+          "source": "documentary-generated"
+        },
+        "activity": {
+          "scriptHash": "06bf2e6a3b964689",
+          "wordCount": 67,
+          "estimatedDurationSec": 27,
+          "source": "documentary-generated"
+        },
+        "alternatives": {
+          "scriptHash": "8c70a5a104aa3745",
+          "wordCount": 61,
+          "estimatedDurationSec": 25,
+          "source": "documentary-generated"
+        },
+        "fact-vs-folklore": {
+          "scriptHash": "ed096c772385da85",
+          "wordCount": 127,
+          "estimatedDurationSec": 51,
+          "source": "documentary-generated"
+        },
+        "timeline": {
+          "scriptHash": "456cdb47ce021949",
+          "wordCount": 55,
+          "estimatedDurationSec": 22,
+          "source": "documentary-generated"
+        },
+        "sources": {
+          "scriptHash": "c0c811fbac1adc83",
+          "wordCount": 76,
+          "estimatedDurationSec": 31,
+          "source": "documentary-generated"
+        }
+      }
+    },
+    {
+      "caseId": "cada-0027",
+      "caseNumber": "CADA-0027",
+      "title": "Knox Covered Bridge",
+      "sectionCount": 8,
+      "wordCount": 641,
+      "sections": {
+        "overview": {
+          "scriptHash": "f8d534311510aae1",
+          "wordCount": 107,
+          "estimatedDurationSec": 43,
+          "source": "documentary-generated"
+        },
+        "history": {
+          "scriptHash": "7872d07b42c0a8f7",
+          "wordCount": 128,
+          "estimatedDurationSec": 52,
+          "source": "documentary-generated"
+        },
+        "legend": {
+          "scriptHash": "3c8b59e6add06e19",
+          "wordCount": 47,
+          "estimatedDurationSec": 19,
+          "source": "documentary-generated"
+        },
+        "activity": {
+          "scriptHash": "71330cecbdcbaa53",
+          "wordCount": 67,
+          "estimatedDurationSec": 27,
+          "source": "documentary-generated"
+        },
+        "alternatives": {
+          "scriptHash": "39d89cfd6b52ac20",
+          "wordCount": 48,
+          "estimatedDurationSec": 19,
+          "source": "documentary-generated"
+        },
+        "fact-vs-folklore": {
+          "scriptHash": "a8a531bf53f34b1b",
+          "wordCount": 140,
+          "estimatedDurationSec": 57,
+          "source": "documentary-generated"
+        },
+        "timeline": {
+          "scriptHash": "26de9dc3fca06ea9",
+          "wordCount": 38,
+          "estimatedDurationSec": 15,
+          "source": "documentary-generated"
+        },
+        "sources": {
+          "scriptHash": "c64a04dd64888467",
+          "wordCount": 66,
+          "estimatedDurationSec": 27,
+          "source": "documentary-generated"
+        }
+      }
+    },
+    {
+      "caseId": "cada-0028",
+      "caseNumber": "CADA-0028",
+      "title": "The Coatesville Creature of 1939",
+      "sectionCount": 8,
+      "wordCount": 616,
+      "sections": {
+        "overview": {
+          "scriptHash": "4b7106525aef1474",
+          "wordCount": 84,
+          "estimatedDurationSec": 34,
+          "source": "documentary-generated"
+        },
+        "history": {
+          "scriptHash": "4ba685f6eea3c4b0",
+          "wordCount": 98,
+          "estimatedDurationSec": 40,
+          "source": "documentary-generated"
+        },
+        "legend": {
+          "scriptHash": "019ef0d217ca424f",
+          "wordCount": 52,
+          "estimatedDurationSec": 21,
+          "source": "documentary-generated"
+        },
+        "activity": {
+          "scriptHash": "c2f692b92048dc66",
+          "wordCount": 64,
+          "estimatedDurationSec": 26,
+          "source": "documentary-generated"
+        },
+        "alternatives": {
+          "scriptHash": "062775294cf9a80e",
+          "wordCount": 68,
+          "estimatedDurationSec": 28,
+          "source": "documentary-generated"
+        },
+        "fact-vs-folklore": {
+          "scriptHash": "bb8077b38f1c6f4b",
+          "wordCount": 136,
+          "estimatedDurationSec": 55,
+          "source": "documentary-generated"
+        },
+        "timeline": {
+          "scriptHash": "17930220b7c551e4",
+          "wordCount": 44,
+          "estimatedDurationSec": 18,
+          "source": "documentary-generated"
+        },
+        "sources": {
+          "scriptHash": "68bd5eaa8cafce93",
+          "wordCount": 70,
+          "estimatedDurationSec": 28,
+          "source": "documentary-generated"
+        }
+      }
+    },
+    {
+      "caseId": "cada-0029",
+      "caseNumber": "CADA-0029",
+      "title": "Historic Waynesborough & General Anthony Wayne",
+      "sectionCount": 8,
+      "wordCount": 855,
+      "sections": {
+        "overview": {
+          "scriptHash": "6fb7bdd979dd9694",
+          "wordCount": 110,
+          "estimatedDurationSec": 45,
+          "source": "documentary-generated"
+        },
+        "history": {
+          "scriptHash": "a37b69c66e3778b4",
+          "wordCount": 185,
+          "estimatedDurationSec": 75,
+          "source": "documentary-generated"
+        },
+        "legend": {
+          "scriptHash": "fa83f191701918bb",
+          "wordCount": 82,
+          "estimatedDurationSec": 33,
+          "source": "documentary-generated"
+        },
+        "activity": {
+          "scriptHash": "44fe41aedf77911f",
+          "wordCount": 75,
+          "estimatedDurationSec": 30,
+          "source": "documentary-generated"
+        },
+        "alternatives": {
+          "scriptHash": "527e2afd361e4a17",
+          "wordCount": 66,
+          "estimatedDurationSec": 27,
+          "source": "documentary-generated"
+        },
+        "fact-vs-folklore": {
+          "scriptHash": "ff17f347efddd86a",
+          "wordCount": 172,
+          "estimatedDurationSec": 70,
+          "source": "documentary-generated"
+        },
+        "timeline": {
+          "scriptHash": "c83f3a31f5142a66",
+          "wordCount": 69,
+          "estimatedDurationSec": 28,
+          "source": "documentary-generated"
+        },
+        "sources": {
+          "scriptHash": "786d192cecbf5f60",
+          "wordCount": 96,
+          "estimatedDurationSec": 39,
+          "source": "documentary-generated"
+        }
+      }
+    },
+    {
+      "caseId": "cada-0030",
+      "caseNumber": "CADA-0030",
+      "title": "The Inn at Saint Peter’s Village",
+      "sectionCount": 8,
+      "wordCount": 854,
+      "sections": {
+        "overview": {
+          "scriptHash": "e75b4b5f4bcfff02",
+          "wordCount": 119,
+          "estimatedDurationSec": 48,
+          "source": "documentary-generated"
+        },
+        "history": {
+          "scriptHash": "f048ab69a16c35ca",
+          "wordCount": 154,
+          "estimatedDurationSec": 62,
+          "source": "documentary-generated"
+        },
+        "legend": {
+          "scriptHash": "1cd08634d5430f39",
+          "wordCount": 64,
+          "estimatedDurationSec": 26,
+          "source": "documentary-generated"
+        },
+        "activity": {
+          "scriptHash": "d898547c1b4db423",
+          "wordCount": 124,
+          "estimatedDurationSec": 50,
+          "source": "documentary-generated"
+        },
+        "alternatives": {
+          "scriptHash": "24ed3ec1a7b1c4c5",
+          "wordCount": 68,
+          "estimatedDurationSec": 28,
+          "source": "documentary-generated"
+        },
+        "fact-vs-folklore": {
+          "scriptHash": "5a2af4ad15f89e17",
+          "wordCount": 164,
+          "estimatedDurationSec": 66,
+          "source": "documentary-generated"
+        },
+        "timeline": {
+          "scriptHash": "b5e8a05d48bda0e3",
+          "wordCount": 63,
+          "estimatedDurationSec": 26,
+          "source": "documentary-generated"
+        },
+        "sources": {
+          "scriptHash": "8b78bac37b6c75ed",
+          "wordCount": 98,
+          "estimatedDurationSec": 40,
+          "source": "documentary-generated"
+        }
+      }
+    },
+    {
+      "caseId": "cada-0031",
+      "caseNumber": "CADA-0031",
+      "title": "The Ship Inn",
+      "sectionCount": 8,
+      "wordCount": 748,
+      "sections": {
+        "overview": {
+          "scriptHash": "e7134a5523eb1146",
+          "wordCount": 116,
+          "estimatedDurationSec": 47,
+          "source": "documentary-generated"
+        },
+        "history": {
+          "scriptHash": "da820c4e11c3f06c",
+          "wordCount": 136,
+          "estimatedDurationSec": 55,
+          "source": "documentary-generated"
+        },
+        "legend": {
+          "scriptHash": "c8eaaa3ea09f1a79",
+          "wordCount": 52,
+          "estimatedDurationSec": 21,
+          "source": "documentary-generated"
+        },
+        "activity": {
+          "scriptHash": "ec554e77673ec5aa",
+          "wordCount": 111,
+          "estimatedDurationSec": 45,
+          "source": "documentary-generated"
+        },
+        "alternatives": {
+          "scriptHash": "a0aefa41448d8964",
+          "wordCount": 65,
+          "estimatedDurationSec": 26,
+          "source": "documentary-generated"
+        },
+        "fact-vs-folklore": {
+          "scriptHash": "0239e0ea110e3199",
+          "wordCount": 140,
+          "estimatedDurationSec": 57,
+          "source": "documentary-generated"
+        },
+        "timeline": {
+          "scriptHash": "119f1610cd841170",
+          "wordCount": 44,
+          "estimatedDurationSec": 18,
+          "source": "documentary-generated"
+        },
+        "sources": {
+          "scriptHash": "39af4237e0905da5",
+          "wordCount": 84,
+          "estimatedDurationSec": 34,
+          "source": "documentary-generated"
+        }
+      }
+    },
+    {
+      "caseId": "cada-0032",
+      "caseNumber": "CADA-0032",
+      "title": "The 1874 Wild Men of Parkesburg & Welsh Mountain",
+      "sectionCount": 8,
+      "wordCount": 796,
+      "sections": {
+        "overview": {
+          "scriptHash": "0d8e08024845f05c",
+          "wordCount": 110,
+          "estimatedDurationSec": 45,
+          "source": "documentary-generated"
+        },
+        "history": {
+          "scriptHash": "0dea98b6156b800e",
+          "wordCount": 141,
+          "estimatedDurationSec": 57,
+          "source": "documentary-generated"
+        },
+        "legend": {
+          "scriptHash": "db25b738ba76ed01",
+          "wordCount": 75,
+          "estimatedDurationSec": 30,
+          "source": "documentary-generated"
+        },
+        "activity": {
+          "scriptHash": "a7a3e12afa39bf35",
+          "wordCount": 78,
+          "estimatedDurationSec": 32,
+          "source": "documentary-generated"
+        },
+        "alternatives": {
+          "scriptHash": "ab906bd4bba4893d",
+          "wordCount": 70,
+          "estimatedDurationSec": 28,
+          "source": "documentary-generated"
+        },
+        "fact-vs-folklore": {
+          "scriptHash": "8017c7be9098c6ff",
+          "wordCount": 177,
+          "estimatedDurationSec": 72,
+          "source": "documentary-generated"
+        },
+        "timeline": {
+          "scriptHash": "97165ab4d3b263e9",
+          "wordCount": 71,
+          "estimatedDurationSec": 29,
+          "source": "documentary-generated"
+        },
+        "sources": {
+          "scriptHash": "de84a6840e9ec9cb",
+          "wordCount": 74,
+          "estimatedDurationSec": 30,
+          "source": "documentary-generated"
+        }
+      }
+    },
+    {
+      "caseId": "cada-0033",
+      "caseNumber": "CADA-0033",
+      "title": "Everhart Park (“Everhart Grove”)",
+      "sectionCount": 8,
+      "wordCount": 836,
+      "sections": {
+        "overview": {
+          "scriptHash": "35ade1519ac27bd2",
+          "wordCount": 125,
+          "estimatedDurationSec": 51,
+          "source": "documentary-generated"
+        },
+        "history": {
+          "scriptHash": "aca8990e6d5537e9",
+          "wordCount": 186,
+          "estimatedDurationSec": 75,
+          "source": "documentary-generated"
+        },
+        "legend": {
+          "scriptHash": "04a2453548bcc2a9",
+          "wordCount": 57,
+          "estimatedDurationSec": 23,
+          "source": "documentary-generated"
+        },
+        "activity": {
+          "scriptHash": "264a5dd4cc368283",
+          "wordCount": 78,
+          "estimatedDurationSec": 32,
+          "source": "documentary-generated"
+        },
+        "alternatives": {
+          "scriptHash": "a25ababb56b2a919",
+          "wordCount": 63,
+          "estimatedDurationSec": 26,
+          "source": "documentary-generated"
+        },
+        "fact-vs-folklore": {
+          "scriptHash": "011cf6c7653c1d00",
+          "wordCount": 153,
+          "estimatedDurationSec": 62,
+          "source": "documentary-generated"
+        },
+        "timeline": {
+          "scriptHash": "e99bba5d9865813b",
+          "wordCount": 79,
+          "estimatedDurationSec": 32,
+          "source": "documentary-generated"
+        },
+        "sources": {
+          "scriptHash": "4cf8ad4c1d70d0ec",
+          "wordCount": 95,
+          "estimatedDurationSec": 39,
+          "source": "documentary-generated"
+        }
+      }
+    },
+    {
+      "caseId": "cada-0034",
+      "caseNumber": "CADA-0034",
+      "title": "The Midnight Ghost Rider of Paoli",
+      "sectionCount": 8,
+      "wordCount": 826,
+      "sections": {
+        "overview": {
+          "scriptHash": "878e6b5bbc414f0f",
+          "wordCount": 129,
+          "estimatedDurationSec": 52,
+          "source": "documentary-generated"
+        },
+        "history": {
+          "scriptHash": "992465fc8e6852ec",
+          "wordCount": 142,
+          "estimatedDurationSec": 58,
+          "source": "documentary-generated"
+        },
+        "legend": {
+          "scriptHash": "4ce628ff34e5da7a",
+          "wordCount": 83,
+          "estimatedDurationSec": 34,
+          "source": "documentary-generated"
+        },
+        "activity": {
+          "scriptHash": "b89b52400b543bbf",
+          "wordCount": 87,
+          "estimatedDurationSec": 35,
+          "source": "documentary-generated"
+        },
+        "alternatives": {
+          "scriptHash": "24ff08fbeb7157e6",
+          "wordCount": 70,
+          "estimatedDurationSec": 28,
+          "source": "documentary-generated"
+        },
+        "fact-vs-folklore": {
+          "scriptHash": "7b45defe1be594e8",
+          "wordCount": 178,
+          "estimatedDurationSec": 72,
+          "source": "documentary-generated"
+        },
+        "timeline": {
+          "scriptHash": "293c5e2e4928c1ea",
+          "wordCount": 68,
+          "estimatedDurationSec": 28,
+          "source": "documentary-generated"
+        },
+        "sources": {
+          "scriptHash": "e06fbaf70d2caf53",
+          "wordCount": 69,
+          "estimatedDurationSec": 28,
+          "source": "documentary-generated"
+        }
+      }
+    },
+    {
+      "caseId": "cada-0035",
+      "caseNumber": "CADA-0035",
+      "title": "The Seven Stars Inn",
+      "sectionCount": 8,
+      "wordCount": 916,
+      "sections": {
+        "overview": {
+          "scriptHash": "ea1c4d730e71f567",
+          "wordCount": 134,
+          "estimatedDurationSec": 54,
+          "source": "documentary-generated"
+        },
+        "history": {
+          "scriptHash": "6641ba91254c94c8",
+          "wordCount": 170,
+          "estimatedDurationSec": 69,
+          "source": "documentary-generated"
+        },
+        "legend": {
+          "scriptHash": "601d18e185988a79",
+          "wordCount": 93,
+          "estimatedDurationSec": 38,
+          "source": "documentary-generated"
+        },
+        "activity": {
+          "scriptHash": "46d222405fd6a850",
+          "wordCount": 80,
+          "estimatedDurationSec": 32,
+          "source": "documentary-generated"
+        },
+        "alternatives": {
+          "scriptHash": "9bb2abc1b6b8b8cd",
+          "wordCount": 70,
+          "estimatedDurationSec": 28,
+          "source": "documentary-generated"
+        },
+        "fact-vs-folklore": {
+          "scriptHash": "1e833c1205f049f0",
+          "wordCount": 185,
+          "estimatedDurationSec": 75,
+          "source": "documentary-generated"
+        },
+        "timeline": {
+          "scriptHash": "b37b9ce30ba30698",
+          "wordCount": 79,
+          "estimatedDurationSec": 32,
+          "source": "documentary-generated"
+        },
+        "sources": {
+          "scriptHash": "5f76024976066f4b",
+          "wordCount": 105,
+          "estimatedDurationSec": 43,
+          "source": "documentary-generated"
+        }
+      }
+    },
+    {
+      "caseId": "cada-0036",
+      "caseNumber": "CADA-0036",
+      "title": "Phoenixville Public Library",
+      "sectionCount": 8,
+      "wordCount": 840,
+      "sections": {
+        "overview": {
+          "scriptHash": "5828fd052c03ccb9",
+          "wordCount": 115,
+          "estimatedDurationSec": 47,
+          "source": "documentary-generated"
+        },
+        "history": {
+          "scriptHash": "db6e521c91c09b37",
+          "wordCount": 175,
+          "estimatedDurationSec": 71,
+          "source": "documentary-generated"
+        },
+        "legend": {
+          "scriptHash": "7278c301286c9ad9",
+          "wordCount": 69,
+          "estimatedDurationSec": 28,
+          "source": "documentary-generated"
+        },
+        "activity": {
+          "scriptHash": "7473785d5cf4d201",
+          "wordCount": 85,
+          "estimatedDurationSec": 34,
+          "source": "documentary-generated"
+        },
+        "alternatives": {
+          "scriptHash": "06b7af2641955436",
+          "wordCount": 63,
+          "estimatedDurationSec": 26,
+          "source": "documentary-generated"
+        },
+        "fact-vs-folklore": {
+          "scriptHash": "d831ab8828d77b83",
+          "wordCount": 173,
+          "estimatedDurationSec": 70,
+          "source": "documentary-generated"
+        },
+        "timeline": {
+          "scriptHash": "3a01cf9f788a257e",
+          "wordCount": 69,
+          "estimatedDurationSec": 28,
+          "source": "documentary-generated"
+        },
+        "sources": {
+          "scriptHash": "e266064512174537",
+          "wordCount": 91,
+          "estimatedDurationSec": 37,
+          "source": "documentary-generated"
+        }
+      }
+    },
+    {
+      "caseId": "cada-0037",
+      "caseNumber": "CADA-0037",
+      "title": "Birmingham Friends Meetinghouse",
+      "sectionCount": 8,
+      "wordCount": 823,
+      "sections": {
+        "overview": {
+          "scriptHash": "26a2948f7ad89388",
+          "wordCount": 127,
+          "estimatedDurationSec": 51,
+          "source": "documentary-generated"
+        },
+        "history": {
+          "scriptHash": "6d6a9a5116696661",
+          "wordCount": 169,
+          "estimatedDurationSec": 69,
+          "source": "documentary-generated"
+        },
+        "legend": {
+          "scriptHash": "6f71595f5032a995",
+          "wordCount": 64,
+          "estimatedDurationSec": 26,
+          "source": "documentary-generated"
+        },
+        "activity": {
+          "scriptHash": "d3b82107af591f43",
+          "wordCount": 75,
+          "estimatedDurationSec": 30,
+          "source": "documentary-generated"
+        },
+        "alternatives": {
+          "scriptHash": "c34cc87f855f174d",
+          "wordCount": 61,
+          "estimatedDurationSec": 25,
+          "source": "documentary-generated"
+        },
+        "fact-vs-folklore": {
+          "scriptHash": "f84aac2d88da1e00",
+          "wordCount": 165,
+          "estimatedDurationSec": 67,
+          "source": "documentary-generated"
+        },
+        "timeline": {
+          "scriptHash": "edabc80492540fbd",
+          "wordCount": 65,
+          "estimatedDurationSec": 26,
+          "source": "documentary-generated"
+        },
+        "sources": {
+          "scriptHash": "98b410b2594ae1ac",
+          "wordCount": 97,
+          "estimatedDurationSec": 39,
+          "source": "documentary-generated"
+        }
+      }
+    },
+    {
+      "caseId": "cada-0038",
+      "caseNumber": "CADA-0038",
+      "title": "The Spirit of Hammer Hollow",
+      "sectionCount": 8,
+      "wordCount": 781,
+      "sections": {
+        "overview": {
+          "scriptHash": "175e8716cba7a662",
+          "wordCount": 142,
+          "estimatedDurationSec": 58,
+          "source": "documentary-generated"
+        },
+        "history": {
+          "scriptHash": "6523f9b4721498b2",
+          "wordCount": 119,
+          "estimatedDurationSec": 48,
+          "source": "documentary-generated"
+        },
+        "legend": {
+          "scriptHash": "0fb4521c5cab74c3",
+          "wordCount": 89,
+          "estimatedDurationSec": 36,
+          "source": "documentary-generated"
+        },
+        "activity": {
+          "scriptHash": "4be2dcafc0e77300",
+          "wordCount": 74,
+          "estimatedDurationSec": 30,
+          "source": "documentary-generated"
+        },
+        "alternatives": {
+          "scriptHash": "42d4f381e10ab2a8",
+          "wordCount": 56,
+          "estimatedDurationSec": 23,
+          "source": "documentary-generated"
+        },
+        "fact-vs-folklore": {
+          "scriptHash": "f0ed4adb6939bc19",
+          "wordCount": 170,
+          "estimatedDurationSec": 69,
+          "source": "documentary-generated"
+        },
+        "timeline": {
+          "scriptHash": "d9aefa8ee00a976e",
+          "wordCount": 55,
+          "estimatedDurationSec": 22,
+          "source": "documentary-generated"
+        },
+        "sources": {
+          "scriptHash": "0053a3ef6f2f6f7a",
+          "wordCount": 76,
+          "estimatedDurationSec": 31,
+          "source": "documentary-generated"
+        }
+      }
+    },
+    {
+      "caseId": "cada-0039",
+      "caseNumber": "CADA-0039",
+      "title": "The Eagle Tavern",
+      "sectionCount": 8,
+      "wordCount": 735,
+      "sections": {
+        "overview": {
+          "scriptHash": "ea815a4dbb936b2d",
+          "wordCount": 126,
+          "estimatedDurationSec": 51,
+          "source": "documentary-generated"
+        },
+        "history": {
+          "scriptHash": "8c412cc44c391368",
+          "wordCount": 139,
+          "estimatedDurationSec": 56,
+          "source": "documentary-generated"
+        },
+        "legend": {
+          "scriptHash": "380268d76c455561",
+          "wordCount": 48,
+          "estimatedDurationSec": 19,
+          "source": "documentary-generated"
+        },
+        "activity": {
+          "scriptHash": "a3e2570c25e06dde",
+          "wordCount": 74,
+          "estimatedDurationSec": 30,
+          "source": "documentary-generated"
+        },
+        "alternatives": {
+          "scriptHash": "c77d77bf81d82f54",
+          "wordCount": 64,
+          "estimatedDurationSec": 26,
+          "source": "documentary-generated"
+        },
+        "fact-vs-folklore": {
+          "scriptHash": "c5122f7ac2b35741",
+          "wordCount": 141,
+          "estimatedDurationSec": 57,
+          "source": "documentary-generated"
+        },
+        "timeline": {
+          "scriptHash": "644c3fa7ab356011",
+          "wordCount": 52,
+          "estimatedDurationSec": 21,
+          "source": "documentary-generated"
+        },
+        "sources": {
+          "scriptHash": "a0cca20f8ea06548",
+          "wordCount": 91,
+          "estimatedDurationSec": 37,
+          "source": "documentary-generated"
+        }
+      }
+    },
+    {
+      "caseId": "cada-0040",
+      "caseNumber": "CADA-0040",
+      "title": "Marshall Square Park & Hemlock Alley",
+      "sectionCount": 8,
+      "wordCount": 847,
+      "sections": {
+        "overview": {
+          "scriptHash": "1ec814634dda3e1a",
+          "wordCount": 126,
+          "estimatedDurationSec": 51,
+          "source": "documentary-generated"
+        },
+        "history": {
+          "scriptHash": "fc9aabad84c23b44",
+          "wordCount": 168,
+          "estimatedDurationSec": 68,
+          "source": "documentary-generated"
+        },
+        "legend": {
+          "scriptHash": "466dc42355ebf3b2",
+          "wordCount": 62,
+          "estimatedDurationSec": 25,
+          "source": "documentary-generated"
+        },
+        "activity": {
+          "scriptHash": "2d7be0dad0694ff0",
+          "wordCount": 88,
+          "estimatedDurationSec": 36,
+          "source": "documentary-generated"
+        },
+        "alternatives": {
+          "scriptHash": "5bafbdf51c2aee06",
+          "wordCount": 68,
+          "estimatedDurationSec": 28,
+          "source": "documentary-generated"
+        },
+        "fact-vs-folklore": {
+          "scriptHash": "d0a8caa3e1047c40",
+          "wordCount": 159,
+          "estimatedDurationSec": 64,
+          "source": "documentary-generated"
+        },
+        "timeline": {
+          "scriptHash": "c5b03b2e76726c0f",
+          "wordCount": 77,
+          "estimatedDurationSec": 31,
+          "source": "documentary-generated"
+        },
+        "sources": {
+          "scriptHash": "ab04b5bcbe1a4d40",
+          "wordCount": 99,
+          "estimatedDurationSec": 40,
+          "source": "documentary-generated"
+        }
+      }
+    },
+    {
+      "caseId": "cada-0041",
+      "caseNumber": "CADA-0041",
+      "title": "Nottingham Glen Roy Road Vocalizations (BFRO #30531)",
+      "sectionCount": 8,
+      "wordCount": 815,
+      "sections": {
+        "overview": {
+          "scriptHash": "10dba0e6533fa276",
+          "wordCount": 140,
+          "estimatedDurationSec": 57,
+          "source": "documentary-generated"
+        },
+        "history": {
+          "scriptHash": "8f46077dc23f32b8",
+          "wordCount": 121,
+          "estimatedDurationSec": 49,
+          "source": "documentary-generated"
+        },
+        "legend": {
+          "scriptHash": "7be067a72aa243ea",
+          "wordCount": 64,
+          "estimatedDurationSec": 26,
+          "source": "documentary-generated"
+        },
+        "activity": {
+          "scriptHash": "9dbeff2de8cb0911",
+          "wordCount": 88,
+          "estimatedDurationSec": 36,
+          "source": "documentary-generated"
+        },
+        "alternatives": {
+          "scriptHash": "d49c6cb8ef5e69aa",
+          "wordCount": 82,
+          "estimatedDurationSec": 33,
+          "source": "documentary-generated"
+        },
+        "fact-vs-folklore": {
+          "scriptHash": "cfca93d7e61f8cf6",
+          "wordCount": 170,
+          "estimatedDurationSec": 69,
+          "source": "documentary-generated"
+        },
+        "timeline": {
+          "scriptHash": "7aef964420978168",
+          "wordCount": 61,
+          "estimatedDurationSec": 25,
+          "source": "documentary-generated"
+        },
+        "sources": {
+          "scriptHash": "3d4c5c2fd0ff9075",
+          "wordCount": 89,
+          "estimatedDurationSec": 36,
+          "source": "documentary-generated"
+        }
+      }
+    },
+    {
+      "caseId": "cada-0042",
+      "caseNumber": "CADA-0042",
+      "title": "Ramsey Hall & the “April 31” Plaque (WCU)",
+      "sectionCount": 8,
+      "wordCount": 845,
+      "sections": {
+        "overview": {
+          "scriptHash": "f57d4c8b6a48b816",
+          "wordCount": 143,
+          "estimatedDurationSec": 58,
+          "source": "documentary-generated"
+        },
+        "history": {
+          "scriptHash": "4254a5a5f285ca3c",
+          "wordCount": 149,
+          "estimatedDurationSec": 60,
+          "source": "documentary-generated"
+        },
+        "legend": {
+          "scriptHash": "1631e4a24b9832d2",
+          "wordCount": 61,
+          "estimatedDurationSec": 25,
+          "source": "documentary-generated"
+        },
+        "activity": {
+          "scriptHash": "f1592cde81a0d75c",
+          "wordCount": 73,
+          "estimatedDurationSec": 30,
+          "source": "documentary-generated"
+        },
+        "alternatives": {
+          "scriptHash": "7fa840c5bdbe8598",
+          "wordCount": 63,
+          "estimatedDurationSec": 26,
+          "source": "documentary-generated"
+        },
+        "fact-vs-folklore": {
+          "scriptHash": "cebf476e59466b0a",
+          "wordCount": 177,
+          "estimatedDurationSec": 72,
+          "source": "documentary-generated"
+        },
+        "timeline": {
+          "scriptHash": "d3a3e96b3318a5e1",
+          "wordCount": 79,
+          "estimatedDurationSec": 32,
+          "source": "documentary-generated"
+        },
+        "sources": {
+          "scriptHash": "34e227540265fa43",
+          "wordCount": 100,
+          "estimatedDurationSec": 41,
+          "source": "documentary-generated"
+        }
+      }
+    },
+    {
+      "caseId": "cada-0043",
+      "caseNumber": "CADA-0043",
+      "title": "Hollinger Field House (WCU)",
+      "sectionCount": 8,
+      "wordCount": 731,
+      "sections": {
+        "overview": {
+          "scriptHash": "e18c0a351aff7959",
+          "wordCount": 113,
+          "estimatedDurationSec": 46,
+          "source": "documentary-generated"
+        },
+        "history": {
+          "scriptHash": "ee303810f1cc4894",
+          "wordCount": 117,
+          "estimatedDurationSec": 47,
+          "source": "documentary-generated"
+        },
+        "legend": {
+          "scriptHash": "045db243f0fcfd95",
+          "wordCount": 73,
+          "estimatedDurationSec": 30,
+          "source": "documentary-generated"
+        },
+        "activity": {
+          "scriptHash": "9583eb6b8a442e15",
+          "wordCount": 71,
+          "estimatedDurationSec": 29,
+          "source": "documentary-generated"
+        },
+        "alternatives": {
+          "scriptHash": "1cbfd8928c027c6e",
+          "wordCount": 58,
+          "estimatedDurationSec": 24,
+          "source": "documentary-generated"
+        },
+        "fact-vs-folklore": {
+          "scriptHash": "77cb37a38c633529",
+          "wordCount": 157,
+          "estimatedDurationSec": 64,
+          "source": "documentary-generated"
+        },
+        "timeline": {
+          "scriptHash": "158f01dbf32cc1c5",
+          "wordCount": 48,
+          "estimatedDurationSec": 19,
+          "source": "documentary-generated"
+        },
+        "sources": {
+          "scriptHash": "f40e9ecc1340b20a",
+          "wordCount": 94,
+          "estimatedDurationSec": 38,
+          "source": "documentary-generated"
+        }
+      }
+    },
+    {
+      "caseId": "cada-0044",
+      "caseNumber": "CADA-0044",
+      "title": "The Waynebrook Inn (Bull’s Head Tavern)",
+      "sectionCount": 8,
+      "wordCount": 781,
+      "sections": {
+        "overview": {
+          "scriptHash": "affd04fe692e3720",
+          "wordCount": 130,
+          "estimatedDurationSec": 53,
+          "source": "documentary-generated"
+        },
+        "history": {
+          "scriptHash": "a75f7a659dfdbef5",
+          "wordCount": 150,
+          "estimatedDurationSec": 61,
+          "source": "documentary-generated"
+        },
+        "legend": {
+          "scriptHash": "0f09daece7f8aa83",
+          "wordCount": 77,
+          "estimatedDurationSec": 31,
+          "source": "documentary-generated"
+        },
+        "activity": {
+          "scriptHash": "6ed70b269927d7de",
+          "wordCount": 77,
+          "estimatedDurationSec": 31,
+          "source": "documentary-generated"
+        },
+        "alternatives": {
+          "scriptHash": "18cff348fba78807",
+          "wordCount": 56,
+          "estimatedDurationSec": 23,
+          "source": "documentary-generated"
+        },
+        "fact-vs-folklore": {
+          "scriptHash": "58c6c02d14095b2f",
+          "wordCount": 165,
+          "estimatedDurationSec": 67,
+          "source": "documentary-generated"
+        },
+        "timeline": {
+          "scriptHash": "32b98c4361215a09",
+          "wordCount": 60,
+          "estimatedDurationSec": 24,
+          "source": "documentary-generated"
+        },
+        "sources": {
+          "scriptHash": "d93da39ca99b0e11",
+          "wordCount": 66,
+          "estimatedDurationSec": 27,
+          "source": "documentary-generated"
+        }
+      }
+    },
+    {
+      "caseId": "cada-0045",
+      "caseNumber": "CADA-0045",
+      "title": "Oaklands Cemetery & the 1944 B-25 Crash",
+      "sectionCount": 8,
+      "wordCount": 847,
+      "sections": {
+        "overview": {
+          "scriptHash": "f84df885cb085bf2",
+          "wordCount": 134,
+          "estimatedDurationSec": 54,
+          "source": "documentary-generated"
+        },
+        "history": {
+          "scriptHash": "61e23936bd21f8c7",
+          "wordCount": 184,
+          "estimatedDurationSec": 75,
+          "source": "documentary-generated"
+        },
+        "legend": {
+          "scriptHash": "575c8a6fa5e8b890",
+          "wordCount": 60,
+          "estimatedDurationSec": 24,
+          "source": "documentary-generated"
+        },
+        "activity": {
+          "scriptHash": "a21f335100db7c80",
+          "wordCount": 80,
+          "estimatedDurationSec": 32,
+          "source": "documentary-generated"
+        },
+        "alternatives": {
+          "scriptHash": "03c704e1d11039f3",
+          "wordCount": 55,
+          "estimatedDurationSec": 22,
+          "source": "documentary-generated"
+        },
+        "fact-vs-folklore": {
+          "scriptHash": "08778f02878b2e9b",
+          "wordCount": 167,
+          "estimatedDurationSec": 68,
+          "source": "documentary-generated"
+        },
+        "timeline": {
+          "scriptHash": "f89a78540594bf80",
+          "wordCount": 65,
+          "estimatedDurationSec": 26,
+          "source": "documentary-generated"
+        },
+        "sources": {
+          "scriptHash": "c4f4bab00da4c278",
+          "wordCount": 102,
+          "estimatedDurationSec": 41,
+          "source": "documentary-generated"
+        }
+      }
+    },
+    {
+      "caseId": "cada-0046",
+      "caseNumber": "CADA-0046",
+      "title": "St. Peter’s Church in the Great Valley",
+      "sectionCount": 8,
+      "wordCount": 896,
+      "sections": {
+        "overview": {
+          "scriptHash": "80f92d377b5916ee",
+          "wordCount": 143,
+          "estimatedDurationSec": 58,
+          "source": "documentary-generated"
+        },
+        "history": {
+          "scriptHash": "dc17bb7e9d0e0f54",
+          "wordCount": 204,
+          "estimatedDurationSec": 83,
+          "source": "documentary-generated"
+        },
+        "legend": {
+          "scriptHash": "58cf7336221a09db",
+          "wordCount": 59,
+          "estimatedDurationSec": 24,
+          "source": "documentary-generated"
+        },
+        "activity": {
+          "scriptHash": "ad50c54593d059a2",
+          "wordCount": 77,
+          "estimatedDurationSec": 31,
+          "source": "documentary-generated"
+        },
+        "alternatives": {
+          "scriptHash": "012f1e4446337e1e",
+          "wordCount": 54,
+          "estimatedDurationSec": 22,
+          "source": "documentary-generated"
+        },
+        "fact-vs-folklore": {
+          "scriptHash": "6ca54a68d8c79545",
+          "wordCount": 166,
+          "estimatedDurationSec": 67,
+          "source": "documentary-generated"
+        },
+        "timeline": {
+          "scriptHash": "18031cdce39f514e",
+          "wordCount": 75,
+          "estimatedDurationSec": 30,
+          "source": "documentary-generated"
+        },
+        "sources": {
+          "scriptHash": "b6d5c26761d85357",
+          "wordCount": 118,
+          "estimatedDurationSec": 48,
+          "source": "documentary-generated"
+        }
+      }
+    }
+  ]
+}

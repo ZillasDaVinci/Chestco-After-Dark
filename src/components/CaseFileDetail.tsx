@@ -164,6 +164,8 @@ export const CaseFileDetail: React.FC<CaseFileDetailProps> = ({
           </p>
           <NarrateButton
             id={`${caseFile.id}-overview`}
+            caseId={caseFile.id}
+            section="overview"
             title={`${caseFile.caseNumber} Overview`}
             label="Listen to Overview"
             text={`${caseFile.title}, in ${caseFile.municipality}, Chester County, Pennsylvania. Case file ${caseFile.caseNumber}. ${caseFile.summary}`}
@@ -263,6 +265,8 @@ export const CaseFileDetail: React.FC<CaseFileDetailProps> = ({
                 <NarrateButton
                   compact
                   id={`${caseFile.id}-history`}
+                  caseId={caseFile.id}
+                  section="history"
                   title={`${caseFile.caseNumber} Historical Record`}
                   text={`The Historical Record for ${caseFile.title}. ${caseFile.historicalRecord.significance}. Original purpose: ${caseFile.historicalRecord.originalPurpose}. Documented events: ${caseFile.historicalRecord.documentedEvents.join('. ')}`}
                 />
@@ -315,6 +319,8 @@ export const CaseFileDetail: React.FC<CaseFileDetailProps> = ({
                 <NarrateButton
                   compact
                   id={`${caseFile.id}-legend`}
+                  caseId={caseFile.id}
+                  section="legend"
                   title={`${caseFile.caseNumber} The Legend`}
                   text={`The Legend of ${caseFile.title}. ${caseFile.legend.overview}. ${caseFile.legend.earliestPublished ? `Earliest documented version: ${caseFile.legend.earliestPublished}.` : ''} ${(caseFile.legend.variations || []).join('. ')}`}
                 />
@@ -347,6 +353,8 @@ export const CaseFileDetail: React.FC<CaseFileDetailProps> = ({
                   <NarrateButton
                     compact
                     id={`${caseFile.id}-activity`}
+                    caseId={caseFile.id}
+                    section="activity"
                     title={`${caseFile.caseNumber} Reported Activity`}
                     text={`Reported paranormal activity for ${caseFile.title}. ${caseFile.reportedActivity.map((a) => `${a.summary} Period: ${a.period}. Attribution: ${a.attribution}.`).join(' ')}`}
                   />
@@ -380,6 +388,8 @@ export const CaseFileDetail: React.FC<CaseFileDetailProps> = ({
                   <NarrateButton
                     compact
                     id={`${caseFile.id}-alternatives`}
+                    caseId={caseFile.id}
+                    section="alternatives"
                     title={`${caseFile.caseNumber} Alternative Explanations`}
                     text={`Alternative explanations for ${caseFile.title}. ${caseFile.alternativeExplanations.join('. ')}`}
                   />
@@ -550,6 +560,8 @@ export const CaseFileDetail: React.FC<CaseFileDetailProps> = ({
             <NarrateButton
               compact
               id={`${caseFile.id}-fvf-all`}
+              caseId={caseFile.id}
+              section="fact-vs-folklore"
               title={`${caseFile.caseNumber} Fact vs Folklore`}
               label="Listen to Full Matrix"
               text={`Fact versus folklore matrix for ${caseFile.title}. Historical facts: ${caseFile.factVsFolklore.historicalFact.join('. ') || 'None'}. Documented folklore: ${caseFile.factVsFolklore.documentedFolklore.join('. ') || 'None'}. Reported experiences: ${caseFile.factVsFolklore.reportedExperience.join('. ') || 'None'}. Disputed claims: ${caseFile.factVsFolklore.disputedClaim.join('. ') || 'None'}. Unknown: ${caseFile.factVsFolklore.unknown.join('. ') || 'None'}.`}
@@ -594,6 +606,8 @@ export const CaseFileDetail: React.FC<CaseFileDetailProps> = ({
             <NarrateButton
               compact
               id={`${caseFile.id}-timeline`}
+              caseId={caseFile.id}
+              section="timeline"
               title={`${caseFile.caseNumber} Timeline`}
               label="Listen to Timeline"
               text={`Timeline for ${caseFile.title}. ${caseFile.timeline.map((t) => `${t.year}: ${t.title}. ${t.description}`).join(' ')}`}
@@ -624,6 +638,8 @@ export const CaseFileDetail: React.FC<CaseFileDetailProps> = ({
             <NarrateButton
               compact
               id={`${caseFile.id}-sources`}
+              caseId={caseFile.id}
+              section="sources"
               title={`${caseFile.caseNumber} Sources`}
               label="Listen to Sources"
               text={`Sources cited for ${caseFile.title}. ${caseFile.sources.map((s, i) => `Source ${i + 1}: ${s.title}, published by ${s.publisher}. Supports: ${s.claimsSupported}`).join(' ')}`}

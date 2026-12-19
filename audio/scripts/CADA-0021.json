@@ -1,0 +1,74 @@
+{
+  "caseId": "cada-0021",
+  "caseNumber": "CADA-0021",
+  "title": "Embreeville — Chester County Poorhouse & Potter’s Field",
+  "municipality": "Newlin Township",
+  "scriptVersion": "1.0.0",
+  "generatedAt": "2026-12-19T18:28:08.349Z",
+  "sections": {
+    "overview": {
+      "label": "Overview",
+      "source": "documentary-generated",
+      "scriptHash": "6de564ae11c72dc5",
+      "wordCount": 114,
+      "estimatedDurationSec": 46,
+      "script": "In Embreeville, in Newlin Township, Chester County, Pennsylvania, there is a place shaped by the era of 1799, 1997. This is Embreeville, Chester County Poorhouse and Potter's Field.\n\nEstablished in 1799 as the Chester County Almshouse and later expanded into Embreeville State Hospital (1937, 1997), this sprawling institutional complex cared for indigent residents, orphans, and patients. Its historic potter's field holds hundreds of unclaimed individuals marked only by numbered stones.\n\nOver the years, local memory has also referred to it as Chester County Almshouse and Embreeville State Hospital Grounds.\n\nA quick archival note before you go exploring. This location is marked restricted, so please respect posted boundaries and observe only from public access points."
+    },
+    "history": {
+      "label": "Historical Record",
+      "source": "documentary-generated",
+      "scriptHash": "028ff902ef9b72bd",
+      "wordCount": 154,
+      "estimatedDurationSec": 62,
+      "script": "Before the stories took on a life of their own, Embreeville, Chester County Poorhouse and Potter's Field began in the historical record.\n\nOne of Pennsylvania's earliest county poorhouse institutions. Preserved ledger books at the Chester County Archives document nearly two centuries of social welfare history and marginalized residents.\n\nIts key dates trace back to 1799 (original almshouse); 1937, 1950s (state hospital expansion), originally established as County poorhouse, farm, insane asylum, and later state psychiatric hospital.\n\nHistorical stewardship and ownership included Chester County; Commonwealth of Pennsylvania.\n\nHere is what primary records confirm. 1799: Chester County Directors of the Poor establish the almshouse along the West Branch of Brandywine Creek. 1937: Commonwealth acquires grounds to expand Embreeville State Hospital. 1997: State hospital formally closes. 2000s, 2020s: Substantial acreage preserved as public natural land while remaining structures face redevelopment and strict trespass enforcement.\n\nAs it stands today: Mixed, portions demolished, remaining buildings restricted, adjacent open space preserved."
+    },
+    "legend": {
+      "label": "The Legend",
+      "source": "documentary-generated",
+      "scriptHash": "325088ae5316d8aa",
+      "wordCount": 54,
+      "estimatedDurationSec": 22,
+      "script": "Where the ledger ends, folklore begins.\n\nQuiet fog over the creek valley, the sheer scale of the shuttered wards, and the sobering potter's field of numbered markers have drawn persistent folklore of distant voices, cold drafts, and melancholic sightings.\n\nTracing when the story first surfaced: Late 20th-century regional folklore forums and local preservation reporting."
+    },
+    "activity": {
+      "label": "Reported Activity",
+      "source": "documentary-generated",
+      "scriptHash": "9b8607b3faee5f59",
+      "wordCount": 77,
+      "estimatedDurationSec": 31,
+      "script": "What follows are reported experiences connected to Embreeville, Chester County Poorhouse and Potter's Field. Remember, a reported account reflects what someone described, not scientific proof.\n\nPassersby and local rumor describe heavy silence near the burial field and shadowy movement glimpsed near shuttered windows along the valley road. This account is reported across 1997 to the present, and attributed to Regional oral tradition and secondary online summaries. In the archive, it rests on Unverified testimony or Oral tradition."
+    },
+    "alternatives": {
+      "label": "Alternative Explanations",
+      "source": "documentary-generated",
+      "scriptHash": "c4d03499f064fb6e",
+      "wordCount": 59,
+      "estimatedDurationSec": 24,
+      "script": "Before jumping to supernatural conclusions, careful history asks what else could explain the stories surrounding Embreeville, Chester County Poorhouse and Potter's Field.\n\nLow-lying Brandywine Creek valley mist creates stark shadows across empty institutional facades.\n\nCultural stigma around former state hospitals strongly amplifies perceived dread.\n\nWeighing those ordinary factors does not erase local folklore. It simply keeps the mystery honest."
+    },
+    "fact-vs-folklore": {
+      "label": "Fact vs. Folklore",
+      "source": "documentary-generated",
+      "scriptHash": "ad6dd26fcdc91234",
+      "wordCount": 156,
+      "estimatedDurationSec": 63,
+      "script": "Every dossier in Chestco After Dark separates what history proves from what tradition repeats. Here is where Embreeville, Chester County Poorhouse and Potter's Field stands.\n\nFirst, documented historical fact. The Chester County Almshouse opened in 1799 and operated for nearly 200 years through its state hospital phase. An authentic potter's field contains numbered markers for unclaimed residents. Original inmate and poorhouse ledgers survive at Chester County Archives.\n\nNext, documented folklore that appears in published sources or collected tradition. Generalized haunted-asylum tropes circulating online after the 1997 closure.\n\nThen, reported experiences, which remain personal accounts rather than verified phenomena. Unattributed anecdotes of somber atmospheres and shadow sightings near perimeter roads.\n\nThere are also disputed claims that clash with surviving records or lack primary backup. Sensationalized online claims alleging hidden tunnels or mass murder pits lack any archival support.\n\nFinally, what remains unknown. Full individual biographies for many numbered burials prior to late 19th-century death registration remain incomplete."
+    },
+    "timeline": {
+      "label": "Timeline",
+      "source": "documentary-generated",
+      "scriptHash": "9321fd9e6d2171ae",
+      "wordCount": 53,
+      "estimatedDurationSec": 21,
+      "script": "To see how history and legend unfolded side by side, follow the timeline for Embreeville, Chester County Poorhouse and Potter's Field.\n\nIn 1799, Almshouse Opens. Chester County Poorhouse begins operating in Embreeville.\n\nIn 1937, State Hospital Transfer. Commonwealth transforms campus into Embreeville State Hospital.\n\nIn 1997, Hospital Closure. Facility formally ceases inpatient operations."
+    },
+    "sources": {
+      "label": "Sources",
+      "source": "documentary-generated",
+      "scriptHash": "5de26f568d368b9b",
+      "wordCount": 96,
+      "estimatedDurationSec": 39,
+      "script": "A good mystery deserves verifiable footnotes. The record for Embreeville, Chester County Poorhouse and Potter's Field draws on 2 cited sources.\n\nChester County Almshouse Records Guide, published by Chester County Archives and Records Services, classified as Primary Historical Record. It supports details on 1799 establishment, admission ledgers, and institutional history.\n\nHistory of Chester County, Pennsylvania, by J. Smith Futhey and Gilbert Cope, published by Louis H. Everts, from 1881, classified as Historical Society Archive. It supports details on 19th-century poorhouse farm and township oversight.\n\nFull citation records and holding archives are listed directly below this file."
+    }
+  }
+}

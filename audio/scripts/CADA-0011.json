@@ -1,0 +1,74 @@
+{
+  "caseId": "cada-0011",
+  "caseNumber": "CADA-0011",
+  "title": "Cossart Road (“Devil’s Road”)",
+  "municipality": "Pennsbury Township",
+  "scriptVersion": "1.0.0",
+  "generatedAt": "2026-12-19T18:28:08.327Z",
+  "sections": {
+    "overview": {
+      "label": "Overview",
+      "source": "editorial",
+      "scriptHash": "3838c5b1b8678166",
+      "wordCount": 122,
+      "estimatedDurationSec": 49,
+      "script": "Every county has a road teenagers dare each other to drive after midnight. In southern Chester County, along the winding border with Delaware, that road is Cossart Road, better known in local rumor as Devil's Road.\n\nTales whispered for decades claim it holds a secret cult mansion, inverted-cross windows, leaning cursed trees, and sinister guards patrolling in unlit trucks. Yet careful investigation tells a far quieter story. Cossart Road is an ordinary private residential lane in the Brandywine Valley, whose enduring legends grow from unusual architecture, trees leaning toward sunlight, and homeowners exhausted by decades of late-night trespassing.\n\nBecause this is a quiet private residential corridor, visitors must never trespass, stop in driveways, or disturb residents. Local police actively enforce trespassing laws."
+    },
+    "history": {
+      "label": "Historical Record",
+      "source": "documentary-generated",
+      "scriptHash": "a72f89cc2906ca05",
+      "wordCount": 94,
+      "estimatedDurationSec": 38,
+      "script": "Before the stories took on a life of their own, Cossart Road (\"Devil's Road\") began in the historical record.\n\nA textbook case study in modern folklore evolution, illustrating how confirmation bias, insular wealth myths, and local trespassing conflicts create durable urban legends.\n\noriginally established as Scenic Brandywine Valley rural road.\n\nHere is what primary records confirm. Late 20th century: High school legend-tripping spreads rumors of cults and \"skull trees.\". Repeated theft of street signs leads municipalities to reinforce signage and increase patrols.\n\nAs it stands today: Private residential Brandywine Valley homes (approximate marker shown)."
+    },
+    "legend": {
+      "label": "The Legend",
+      "source": "documentary-generated",
+      "scriptHash": "f3e2ab77e440428f",
+      "wordCount": 58,
+      "estimatedDurationSec": 24,
+      "script": "Where the ledger ends, folklore begins.\n\nOral myths allege a satanic cult or secret DuPont compound occupied a stone mansion, that windows displayed inverted crosses, that trees leaned violently away from a curse, and that sinister \"guards\" chased visitors in unlit trucks.\n\nTracing when the story first surfaced: Late 20th-century oral tradition; documented in Matt Lake's Weird Pennsylvania."
+    },
+    "activity": {
+      "label": "Reported Activity",
+      "source": "documentary-generated",
+      "scriptHash": "e1e918f0299b2646",
+      "wordCount": 64,
+      "estimatedDurationSec": 26,
+      "script": "What follows are reported experiences connected to Cossart Road (\"Devil's Road\"). Remember, a reported account reflects what someone described, not scientific proof.\n\nVisitors routinely report vehicles following them down the dark road, actually local homeowners deterring late-night trespassers. This account is reported across 1980s, present, and attributed to Regional essays and community folklore archives. In the archive, it rests on Debunked urban legend reports."
+    },
+    "alternatives": {
+      "label": "Alternative Explanations",
+      "source": "documentary-generated",
+      "scriptHash": "14cc22c02654f846",
+      "wordCount": 75,
+      "estimatedDurationSec": 30,
+      "script": "Before jumping to supernatural conclusions, careful history asks what else could explain the stories surrounding Cossart Road (\"Devil's Road\").\n\nWindow mullions and ordinary grilles are misinterpreted as \"inverted crosses\" through confirmation bias.\n\nBotanical phototropism causes trees along narrow sunken ravines to lean toward open overhead sunlight.\n\n\"Guards in dark trucks\" are simply frustrated residents protecting private property from night trespassers.\n\nWeighing those ordinary factors does not erase local folklore. It simply keeps the mystery honest."
+    },
+    "fact-vs-folklore": {
+      "label": "Fact vs. Folklore",
+      "source": "documentary-generated",
+      "scriptHash": "802a1a2ccbbba872",
+      "wordCount": 120,
+      "estimatedDurationSec": 49,
+      "script": "Every dossier in Chestco After Dark separates what history proves from what tradition repeats. Here is where Cossart Road (\"Devil's Road\") stands.\n\nFirst, documented historical fact. Cossart Road is a quiet residential area in the Brandywine Valley near the Delaware line. Municipal authorities have dealt with stolen street signs and chronic trespassing.\n\nNext, documented folklore that appears in published sources or collected tradition. Myths of a \"Cult House,\" \"skull trees,\" and cursed leaning trunks.\n\nThen, reported experiences, which remain personal accounts rather than verified phenomena. Accounts of aggressive trucks chasing night explorers.\n\nThere are also disputed claims that clash with surviving records or lack primary backup. DuPont incest or cult claims are unfounded, hyperbolic urban legends with zero factual corroboration."
+    },
+    "timeline": {
+      "label": "Timeline",
+      "source": "documentary-generated",
+      "scriptHash": "ca2d6472ff710cc3",
+      "wordCount": 44,
+      "estimatedDurationSec": 18,
+      "script": "To see how history and legend unfolded side by side, follow the timeline for Cossart Road (\"Devil's Road\").\n\nIn 1970s, 1990s, Legend-Tripping Peaks. Teenagers popularize \"Devil's Road\" stories across Pennsylvania and Delaware.\n\nIn 2005, Weird Pennsylvania Entry. Regional folklore book records Pennsylvania legend-tripping lore."
+    },
+    "sources": {
+      "label": "Sources",
+      "source": "documentary-generated",
+      "scriptHash": "eae03b97d3e42e65",
+      "wordCount": 85,
+      "estimatedDurationSec": 34,
+      "script": "A good mystery deserves verifiable footnotes. The record for Cossart Road (\"Devil's Road\") draws on 2 cited sources.\n\nWeird Pennsylvania, by Matt Lake, published by Sterling Publishing, from 2005, classified as Published Folklore. It supports details on Documentation of regional urban legend motif.\n\nBrandywine Valley Regional Archive Context, published by Chester County or Brandywine Historical Context, classified as Historical Society Archive. It supports details on Residential context separating actual valley history from legend.\n\nFull citation records and holding archives are listed directly below this file."
+    }
+  }
+}

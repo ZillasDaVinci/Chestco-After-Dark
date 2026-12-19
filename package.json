@@ -9,7 +9,10 @@
     "start": "node server.js",
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
-    "lint": "tsc --noEmit"
+    "lint": "tsc --noEmit",
+    "generate:scripts": "node scripts/build-narration-scripts.mjs",
+    "generate:audio": "node scripts/generate-audio.mjs",
+    "validate:audio": "node scripts/generate-audio.mjs --validate-only"
   },
   "dependencies": {
     "@firebase/eslint-plugin-security-rules": "^0.0.2",

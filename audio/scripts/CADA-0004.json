@@ -1,0 +1,74 @@
+{
+  "caseId": "cada-0004",
+  "caseNumber": "CADA-0004",
+  "title": "Duffy’s Cut",
+  "municipality": "East Whiteland Township",
+  "scriptVersion": "1.0.0",
+  "generatedAt": "2026-12-19T18:28:08.308Z",
+  "sections": {
+    "overview": {
+      "label": "Overview",
+      "source": "editorial",
+      "scriptHash": "6b6a8e8547f65e33",
+      "wordCount": 140,
+      "estimatedDurationSec": 57,
+      "script": "Along a quiet, active stretch of railroad embankment near Malvern, Pennsylvania, sits one of the most startling rediscoveries in Chester County history. Known as Mile fifty-nine, this steep cut through the hillside carries a name locals remember with quiet grief: Duffy's Cut.\n\nIn the summer of eighteen thirty-two, fifty-seven Irish immigrant laborers hired by contractor Philip Duffy died here during a cholera outbreak amid fear and alleged violence. For more than a century and a half, their story faded into rumor. Then, starting in two thousand nine, archaeological excavations confirmed human remains bearing signs of blunt-force trauma.\n\nPlease note that Duffy's Cut sits along an active Amtrak and Septa corridor. The embankment itself is strictly restricted and dangerous, so the site should only be viewed from the public Pennsylvania Historical and Museum Commission marker near King Road and Sugartown Road."
+    },
+    "history": {
+      "label": "Historical Record",
+      "source": "editorial",
+      "scriptHash": "f07a2b352d1d00c3",
+      "wordCount": 154,
+      "estimatedDurationSec": 62,
+      "script": "The story of Duffy's Cut begins on the Atlantic in the spring of eighteen thirty-two, when the ship John Stamp reached Philadelphia carrying Irish laborers from Donegal, Tyrone, and Londonderry.\n\nHired to grade a demanding mile of the Philadelphia and Columbia Railroad under contractor Philip Duffy, the men worked through the blistering summer of eighteen thirty-two just as cholera arrived in the region. All fifty-seven laborers died and were buried along the rail fill. For generations, their fate lingered only as fragmented railroad ledgers and whispered local tradition.\n\nThen came a watershed Chester County investigation. In two thousand four, the Pennsylvania Historical and Museum Commission dedicated the Duffy's Cut Mass Grave marker. Beginning in two thousand nine, researchers from Immaculata University, the University of Maryland, and Penn Museum forensic specialists excavated remains from the embankment. Their findings reshaped the historical record, uncovering evidence of both cholera-era burials and cranial trauma consistent with violent conflict."
+    },
+    "legend": {
+      "label": "The Legend",
+      "source": "documentary-generated",
+      "scriptHash": "4ee51308b54c9b88",
+      "wordCount": 66,
+      "estimatedDurationSec": 27,
+      "script": "Where the ledger ends, folklore begins.\n\nFor more than a century, local rail workers and neighbors preserved oral rumors of an unmarked mass grave and flickering ghostly lights along the tracks, stories long dismissed as railway folklore until historians rediscovered the corporate ledger file in 2002.\n\nTracing when the story first surfaced: Mid-19th to 20th-century railroad oral traditions; formalized in Watson and Watson's 2006 historical study."
+    },
+    "activity": {
+      "label": "Reported Activity",
+      "source": "documentary-generated",
+      "scriptHash": "41b2247f61693953",
+      "wordCount": 74,
+      "estimatedDurationSec": 30,
+      "script": "What follows are reported experiences connected to Duffy's Cut. Remember, a reported account reflects what someone described, not scientific proof.\n\nLocal lore cited by railroad men spoke of ghostly figures or unexplained lights seen near the fill after dusk before the mass grave was officially excavated. This account is reported across Late 19th, 20th century, and attributed to oral histories collected by the Duffy's Cut Project. In the archive, it rests on oral Tradition."
+    },
+    "alternatives": {
+      "label": "Alternative Explanations",
+      "source": "documentary-generated",
+      "scriptHash": "f916c7ecb9e509bc",
+      "wordCount": 47,
+      "estimatedDurationSec": 19,
+      "script": "Before jumping to supernatural conclusions, careful history asks what else could explain the stories surrounding Duffy's Cut.\n\nRail signal reflections, locomotive headlamps, and night mist along the embankment easily explain perceived lights.\n\nWeighing those ordinary factors does not erase local folklore. It simply keeps the mystery honest."
+    },
+    "fact-vs-folklore": {
+      "label": "Fact vs. Folklore",
+      "source": "documentary-generated",
+      "scriptHash": "62bec97d48fbf288",
+      "wordCount": 161,
+      "estimatedDurationSec": 65,
+      "script": "Every dossier in Chestco After Dark separates what history proves from what tradition repeats. Here is where Duffy's Cut stands.\n\nFirst, documented historical fact. 57 Irish immigrant workers worked on Mile 59 under contractor Philip Duffy in 1832. Excavations beginning in 2009 recovered human remains analyzed by Penn Museum anthropologists. Forensic CT scans documented evidence of perimortem trauma on recovered skulls. Pennsylvania Historical and Museum Commission dedicated the official marker in 2004.\n\nNext, documented folklore that appears in published sources or collected tradition. Long-standing whispers of \"green lights\" and restless figures near the embankment.\n\nThen, reported experiences, which remain personal accounts rather than verified phenomena. Historical oral anecdotes from nearby residents and rail workers recounted in project documentation.\n\nThere are also disputed claims that clash with surviving records or lack primary backup. The exact proportion of deaths caused by cholera versus violence remains under ongoing scholarly inquiry.\n\nFinally, what remains unknown. Many of the 57 workers remain individually unidentified and unexcavated."
+    },
+    "timeline": {
+      "label": "Timeline",
+      "source": "documentary-generated",
+      "scriptHash": "99c300d0b0977f7c",
+      "wordCount": 59,
+      "estimatedDurationSec": 24,
+      "script": "To see how history and legend unfolded side by side, follow the timeline for Duffy's Cut.\n\nIn 1832, Tragedy at Mile 59. Fifty-seven Irish immigrant railroad workers die during construction.\n\nIn 2004, Pennsylvania Historical and Museum Commission Marker Installed. State marker placed near King and Sugartown Roads.\n\nIn 2009, First Remains Excavated. Archaeological team recovers first documented human remains."
+    },
+    "sources": {
+      "label": "Sources",
+      "source": "documentary-generated",
+      "scriptHash": "a08151ef4f5a0b83",
+      "wordCount": 129,
+      "estimatedDurationSec": 52,
+      "script": "A good mystery deserves verifiable footnotes. The record for Duffy's Cut draws on 3 cited sources.\n\nThe Ghosts of Duffy's Cut, by William E. Watson and Frank Watson, published by Praeger, from 2006, classified as Academic or Forensic. It supports details on Ship manifests, contractor ledgers, and oral history research.\n\nDuffy's Cut, Encyclopedia of Greater Philadelphia, published by Rutgers University or Encyclopedia of Greater Philadelphia, classified as Academic or Forensic. It supports details on 1832 cholera context and Penn Museum forensic findings.\n\nDuffy's Cut Mass Grave Marker, published by Pennsylvania Historical and Museum Commission or Historical Marker Database, classified as Government or National Register of Historic Places. It supports details on Official marker coordinates and verified inscription.\n\nFull citation records and holding archives are listed directly below this file."
+    }
+  }
+}
