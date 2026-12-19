@@ -369,6 +369,17 @@ export const AudioNarrationProvider: React.FC<{ children: React.ReactNode }> = (
     [ensureAudioElement, playBrowserSpeech, unlockAudio, usingBrowserFallback, voice]
   );
 
+  const changeVoice = (narrator: NarrationVoice) => {
+    if (voice === narrator) return;
+    setVoice(narrator);
+    const item = story.current;
+    if (item && activeId === item.id) {
+      if (!isPlaying && !isLoading) { stop(); return; }
+      unlockAudio();
+      void playText(item.id, item.title, item.rawText, { isAutoPlay: true, narrator });
+    }
+  };
+
   const togglePause = useCallback(() => {
     if (usingBrowserFallback && typeof window !== 'undefined' && 'speechSynthesis' in window) {
       if (isPlaying) {
@@ -414,7 +425,7 @@ export const AudioNarrationProvider: React.FC<{ children: React.ReactNode }> = (
         autoplayBlocked,
         error,
         voice,
-        setVoice,
+        setVoice: changeVoice,
         setDockMode,
         unlockAudio,
         playText,
@@ -457,15 +468,7 @@ export const AudioNarrationProvider: React.FC<{ children: React.ReactNode }> = (
               <select
                 aria-label="Select narration voice"
                 value={voice}
-                onChange={(e) => {
-                  const narrator = e.target.value as NarrationVoice;
-                  setVoice(narrator);
-                  const item = story.current;
-                  if (item && activeId === item.id) {
-                    unlockAudio();
-                    void playText(item.id, item.title, item.rawText, { isAutoPlay: true, narrator });
-                  }
-                }}
+                onChange={(e) => changeVoice(e.target.value as NarrationVoice)}
                 className="bg-[#08090B] border border-white/15 rounded-lg px-2 py-1 text-[11px] text-[#D8C7A3] focus:outline-none"
               >
                 {VOICE_OPTIONS.map((v) => (
@@ -534,17 +537,18 @@ export const NarrateButton: React.FC<NarrateButtonProps> = ({
   compact = false,
   className = '',
 }) => {
-  const { activeId, isPlaying, isLoading, autoplayBlocked, playText } = useNarration();
+  const { activeId, isPlaying, isLoading, autoplayBlocked, playText, voice, setVoice } = useNarration();
   const isThis = activeId === id;
   const activePlaying = isThis && isPlaying;
   const activeLoading = isThis && isLoading;
   const activeReady = isThis && autoplayBlocked && !isPlaying && !isLoading;
 
   return (
+    <span className="inline-flex max-w-full flex-wrap items-center gap-1.5">
     <button
       type="button"
       onClick={() => playText(id, title, text)}
-      disabled={!text.trim()}
+      disabled={activeLoading || !text.trim()}
       aria-label={`${activePlaying ? 'Pause' : 'Listen to'} ${title}`}
       className={`inline-flex items-center gap-1.5 rounded-lg border transition-colors cursor-pointer whitespace-nowrap disabled:opacity-40 ${
         compact ? 'px-2.5 py-1.5 text-[11px]' : 'min-h-[36px] px-3 py-1.5 text-xs font-medium'
@@ -565,5 +569,15 @@ export const NarrateButton: React.FC<NarrateButtonProps> = ({
         {activeLoading ? 'Preparing...' : activePlaying ? 'Pause' : activeReady ? 'Play Audio' : label}
       </span>
     </button>
+    <select
+      aria-label={`Narrator for ${title}`}
+      title="Voice for all sections"
+      className="rounded-lg border border-white/15 bg-[#15171B] px-2 py-1.5 text-xs text-[#D8C7A3]"
+      value={voice}
+      onChange={(e) => setVoice(e.target.value as NarrationVoice)}
+    >
+      {VOICE_OPTIONS.map(v => <option key={v.id} value={v.id}>{v.label}</option>)}
+    </select>
+    </span>
   );
 };
