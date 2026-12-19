@@ -33,24 +33,27 @@ export const CaseCoverPlate: React.FC<CaseCoverPlateProps> = ({
   const Icon = CATEGORY_ICON[caseFile.category] || Flame;
 
   const original = caseFile.coverImage;
-  const thumb = original?.replace('/src/assets/images/', '/thumbs/');
+  const thumb =
+    original && original.includes('/src/assets/images/')
+      ? original.replace('/src/assets/images/', '/thumbs/')
+      : undefined;
   const [failure, setFailure] = React.useState({ source: '', count: 0 });
   const attempt = failure.source === original ? failure.count : 0;
-  const useThumb = import.meta.env.PROD && !captionInside && thumb !== original;
-  const limit = useThumb ? 3 : 2;
-  const image = useThumb && attempt === 0 ? thumb : original;
+  const useThumb = Boolean(!captionInside && thumb && thumb !== original);
+  const candidates = useThumb ? [thumb!, original!] : original ? [original] : [];
+  const image = candidates[attempt];
 
-  if (image && attempt < limit) {
+  if (image) {
     return (
-      <div className={`relative w-full bg-[#08090B] overflow-hidden ${className}`}>
+      <div className={`relative w-full bg-[#0B0D11] overflow-hidden ${className}`}>
         <img
-          key={image + attempt}
-          src={attempt === limit - 1 ? image + '?retry=1' : image}
+          key={image}
+          src={image}
           decoding="async"
           onError={() => setFailure({ source: original || '', count: attempt + 1 })}
-          alt={`Illustrative atmospheric artwork created specifically for ${caseFile.title}`}
+          alt={`${caseFile.title} — illustrative archival artwork`}
           referrerPolicy="no-referrer"
-          loading="lazy"
+          loading={captionInside ? 'eager' : 'lazy'}
           className="w-full h-full object-cover opacity-85"
         />
         <div className="absolute inset-0 bg-gradient-to-t from-[#15171B] via-transparent to-transparent" />

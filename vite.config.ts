@@ -55,9 +55,18 @@ export default defineConfig(({command}) => {
           globPatterns: ['**/*.{js,css,html,ico,svg,woff,woff2,webmanifest}'],
           globIgnores: ['audio/**'],
           navigateFallback: `${base}index.html`,
-          navigateFallbackDenylist: [/^\/api\//, /\/audio\//],
+          navigateFallbackDenylist: [/^\/api\//, /\/audio\//, /\/thumbs\//, /\/src\/assets\/images\//],
           maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
           runtimeCaching: [
+            {
+              urlPattern: /\/thumbs\/.*\.(?:jpg|jpeg|png|webp)$/i,
+              handler: 'CacheFirst',
+              options: {
+                cacheName: 'case-thumbs-cache',
+                expiration: { maxEntries: 100, maxAgeSeconds: 60 * 60 * 24 * 30 },
+                cacheableResponse: { statuses: [0, 200] },
+              },
+            },
             {
               urlPattern: /\/src\/assets\/images\/.*\.(?:jpg|jpeg|png|webp)$/i,
               handler: 'CacheFirst',

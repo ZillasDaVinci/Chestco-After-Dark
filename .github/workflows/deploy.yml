@@ -33,20 +33,33 @@ jobs:
 
       - name: Build production bundle for GitHub Pages
         env:
-          VITE_BASE_PATH: /
+          VITE_BASE_PATH: /Chestco-After-Dark/
           VITE_API_BASE_URL: ${{ vars.VITE_API_BASE_URL || '' }}
           VITE_AUDIO_BASE_URL: ${{ vars.VITE_AUDIO_BASE_URL || '' }}
         run: |
           npm run build
           touch dist/.nojekyll
-          if ! command -v convert >/dev/null; then
-            sudo apt-get update
-            sudo apt-get install -y imagemagick
+          if ls src/assets/images/*.jpg >/dev/null 2>&1; then
+            mkdir -p dist/thumbs
+            MISSING=0
+            for f in src/assets/images/*.jpg; do
+              if [ ! -f "dist/thumbs/$(basename "$f")" ]; then
+                MISSING=1
+                break
+              fi
+            done
+            if [ "$MISSING" -eq 1 ]; then
+              if ! command -v convert >/dev/null; then
+                sudo apt-get update && sudo apt-get install -y imagemagick
+              fi
+              for f in src/assets/images/*.jpg; do
+                dest="dist/thumbs/$(basename "$f")"
+                if [ ! -f "$dest" ]; then
+                  convert "$f" -auto-orient -thumbnail '640x480>' -strip -quality 78 "$dest"
+                fi
+              done
+            fi
           fi
-          mkdir -p dist/thumbs
-          for f in src/assets/images/*.jpg; do
-            convert "$f" -auto-orient -thumbnail '640x480>' -strip -quality 78 "dist/thumbs/$(basename "$f")"
-          done
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v5
