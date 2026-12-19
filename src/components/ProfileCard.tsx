@@ -21,6 +21,8 @@ interface ProfileCardProps {
   onSaveProfile: (next: UserProfileData) => Promise<void>;
   onSignIn: () => void;
   onSignOut: () => void;
+  authError?: string;
+  authLoading?: boolean;
 }
 
 const USERNAME_REGEX = /^[a-zA-Z0-9_.-]{2,32}$/;
@@ -105,6 +107,8 @@ export const ProfileCard: React.FC<ProfileCardProps> = ({
   onSaveProfile,
   onSignIn,
   onSignOut,
+  authError,
+  authLoading = false,
 }) => {
   const [editing, setEditing] = useState(false);
   const [usernameInput, setUsernameInput] = useState(profile.username || '');
@@ -273,13 +277,25 @@ export const ProfileCard: React.FC<ProfileCardProps> = ({
             <button
               type="button"
               onClick={onSignIn}
-              className="min-h-[42px] px-5 py-2 text-xs font-medium bg-[#8B0000] hover:bg-[#B32632] text-[#E5E5E5] rounded-sm flex items-center gap-2 cursor-pointer"
+              disabled={authLoading}
+              className="min-h-[42px] px-5 py-2 text-xs font-medium bg-[#8B0000] hover:bg-[#B32632] text-[#E5E5E5] rounded-sm flex items-center gap-2 cursor-pointer disabled:opacity-60"
             >
-              <LogIn className="w-3.5 h-3.5" /> Sign In with Google
+              {authLoading ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              ) : (
+                <LogIn className="w-3.5 h-3.5" />
+              )}
+              {authLoading ? 'Signing In...' : 'Sign In with Google'}
             </button>
           )}
         </div>
       </div>
+
+      {authError && !user && (
+        <p className="text-xs text-[#F2A6AC] bg-[#8B0000]/15 border border-[#B32632]/40 rounded-sm px-3 py-2 leading-relaxed">
+          {authError}
+        </p>
+      )}
 
       {savedBanner && !editing && (
         <div className="flex items-center gap-2 text-xs text-[#D8C7A3] pt-1">

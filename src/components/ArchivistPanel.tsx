@@ -9,12 +9,10 @@ import {
   Globe,
   RotateCcw,
   SquarePen,
-  Volume2,
-  VolumeX,
 } from 'lucide-react';
 import { CaseFile } from '../types';
 import { ARCHIVE_CONSTANTS } from '../data/archiveMedia';
-import { NarrateButton, useNarration } from '../lib/narration';
+import { useNarration } from '../lib/narration';
 import { apiUrl } from '../lib/assets';
 
 interface ArchivistPanelProps {
@@ -49,8 +47,6 @@ const SUGGESTED_QUESTIONS = [
     prompt: 'Tell me about the 1939 Coatesville Creature lead.',
   },
 ];
-
-const AUTO_READ_STORAGE_KEY = 'chestco_archivist_autoread';
 
 // Lightweight XSS-safe formatter for inline **bold**, headings, and bullet lines
 function renderInlineBold(line: string, keyPrefix: string) {
@@ -108,13 +104,6 @@ function FormattedArchivistText({ text }: { text: string }) {
 export const ArchivistPanel: React.FC<ArchivistPanelProps> = ({ cases, onOpenCase, userAvatar }) => {
   const [question, setQuestion] = useState('');
   const [allowWeb, setAllowWeb] = useState(false);
-  const [autoRead, setAutoRead] = useState<boolean>(() => {
-    try {
-      return window.localStorage.getItem(AUTO_READ_STORAGE_KEY) === 'true';
-    } catch {
-      return false;
-    }
-  });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [lastFailedQuery, setLastFailedQuery] = useState('');
@@ -122,20 +111,9 @@ export const ArchivistPanel: React.FC<ArchivistPanelProps> = ({ cases, onOpenCas
   const [messages, setMessages] = useState<Message[]>([]);
   const [healthState, setHealthState] = useState<'checking' | 'ready' | 'offline'>('checking');
 
-  const { playText, unlockAudio, setDockMode, stop } = useNarration();
+  const { setDockMode } = useNarration();
   const scrollEndRef = useRef<HTMLDivElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
-  const autoReadRef = useRef(autoRead);
-
-  // Sync ref immediately so async fetch handlers always read the latest toggle state
-  useEffect(() => {
-    autoReadRef.current = autoRead;
-    try {
-      window.localStorage.setItem(AUTO_READ_STORAGE_KEY, String(autoRead));
-    } catch {
-      // Ignore storage denials
-    }
-  }, [autoRead]);
 
   // Dock narration player below top header on mobile while inside the chat view
   useEffect(() => {
@@ -173,17 +151,7 @@ export const ArchivistPanel: React.FC<ArchivistPanelProps> = ({ cases, onOpenCas
     el.style.height = `${Math.min(el.scrollHeight, 128)}px`;
   }, [question]);
 
-  const toggleAutoRead = () => {
-    const next = !autoReadRef.current;
-    autoReadRef.current = next;
-    setAutoRead(next);
-    if (next) {
-      // Direct user tap unlocks persistent audio element for mobile Safari autoplay
-      unlockAudio();
-    }
-  };
-
-  // Smart context selection: compact index of ALL 28 cases + full excerpts for top 6 matching cases
+  // Smart context selection: compact index of ALL cases + full excerpts for top 6 matching cases
   const buildSmartContext = (query: string) => {
     const tokens = query
       .toLowerCase()
@@ -224,11 +192,6 @@ export const ArchivistPanel: React.FC<ArchivistPanelProps> = ({ cases, onOpenCas
   const askArchivist = async (rawQuery: string, isRetry = false) => {
     const q = rawQuery.trim();
     if (!q || loading) return;
-
-    // MUST run synchronously inside the user's Send / Prompt click gesture for iOS Safari autoplay
-    if (autoReadRef.current) {
-      unlockAudio();
-    }
 
     setError('');
     setLastFailedQuery('');
@@ -288,9 +251,6 @@ export const ArchivistPanel: React.FC<ArchivistPanelProps> = ({ cases, onOpenCas
             timestamp: replyTime,
           },
         ]);
-        if (autoReadRef.current) {
-          void playText(`archivist-${msgId}`, 'The Archivist', data.answer, { isAutoPlay: true });
-        }
       }
     } catch (err) {
       setLastFailedQuery(q);
@@ -323,7 +283,6 @@ export const ArchivistPanel: React.FC<ArchivistPanelProps> = ({ cases, onOpenCas
   };
 
   const handleNewChat = () => {
-    stop();
     setMessages([]);
     setError('');
     setLastFailedQuery('');
@@ -347,27 +306,12 @@ export const ArchivistPanel: React.FC<ArchivistPanelProps> = ({ cases, onOpenCas
             <p className="text-xs text-[#9B8050] mt-1 truncate">
               {healthState === 'offline'
                 ? 'Research service unavailable'
-                : `${cases.length} Chester County dossiers · ${autoRead ? 'Auto-speak on' : 'Facts & folklore separated'}`}
+                : `${cases.length} Chester County dossiers · Facts & folklore separated`}
             </p>
           </div>
         </div>
 
         <div className="flex items-center gap-1.5 shrink-0">
-          <button
-            type="button"
-            onClick={toggleAutoRead}
-            aria-label={autoRead ? 'Turn off auto-speak' : 'Turn on auto-speak'}
-            className={`min-h-[38px] px-3 rounded-xl border text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap shrink-0 ${
-              autoRead
-                ? 'bg-[#8B0000]/25 border-[#B32632] text-[#E5E5E5]'
-                : 'bg-[#15171B] hover:bg-[#1D2026] border-white/12 text-[#D8C7A3]'
-            }`}
-          >
-            {autoRead ? <Volume2 className="w-3.5 h-3.5 text-[#B32632]" /> : <VolumeX className="w-3.5 h-3.5" />}
-            <span className="hidden sm:inline">Auto-Speak {autoRead ? 'On' : 'Off'}</span>
-            <span className="sm:hidden">{autoRead ? 'On' : 'Off'}</span>
-          </button>
-
           {messages.length > 0 && (
             <button
               type="button"
@@ -386,7 +330,7 @@ export const ArchivistPanel: React.FC<ArchivistPanelProps> = ({ cases, onOpenCas
         <div className="mt-3 mx-2 sm:mx-0 p-3 bg-[#8B0000]/15 border border-[#B32632]/45 rounded-xl flex items-start gap-2.5 text-xs text-[#E5E5E5]">
           <AlertTriangle className="w-4 h-4 text-[#B32632] shrink-0 mt-0.5" />
           <span>
-            The Archivist AI requires the separately hosted <span className="font-mono">server.ts</span> backend (set <span className="font-mono">VITE_API_BASE_URL</span> when ready). All {cases.length} case files, maps, photos, TikTok episodes, citations, and device narration work independently.
+            The Archivist AI requires the separately hosted <span className="font-mono">server.ts</span> backend (set <span className="font-mono">VITE_API_BASE_URL</span> when ready). All {cases.length} case files, maps, photos, TikTok episodes, and citations work independently.
           </span>
         </div>
       )}
@@ -397,7 +341,7 @@ export const ArchivistPanel: React.FC<ArchivistPanelProps> = ({ cases, onOpenCas
           <div className="min-h-full flex flex-col items-center justify-center text-center px-2 py-6 max-w-xl mx-auto">
             <img
               src={ARCHIVE_CONSTANTS.logoPath}
-              alt="Chestco. After Dark Archivist"
+              alt="ChestCo. After Dark Archivist"
               className="w-16 h-16 rounded-full border border-[#9B8050]/50 object-cover mb-5 shadow-lg"
             />
             <h3 className="text-3xl sm:text-4xl font-editorial font-semibold text-[#E5E5E5] leading-tight">
@@ -505,13 +449,6 @@ export const ArchivistPanel: React.FC<ArchivistPanelProps> = ({ cases, onOpenCas
 
                 {/* Subtle AI Assistant Action Bar */}
                 <div className="flex flex-wrap items-center gap-2 pt-0.5">
-                  <NarrateButton
-                    compact
-                    id={`archivist-${m.id}`}
-                    title="The Archivist"
-                    label="Listen"
-                    text={m.text}
-                  />
                   <button
                     type="button"
                     onClick={() => handleCopy(m.id, m.text)}
@@ -620,19 +557,6 @@ export const ArchivistPanel: React.FC<ArchivistPanelProps> = ({ cases, onOpenCas
               >
                 <Globe className="w-3.5 h-3.5" />
                 Web {allowWeb ? 'On' : 'Off'}
-              </button>
-
-              <button
-                type="button"
-                onClick={toggleAutoRead}
-                className={`min-h-[30px] px-2.5 rounded-full text-[11px] font-medium inline-flex items-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap ${
-                  autoRead
-                    ? 'bg-[#8B0000]/25 text-[#F0EAE0] border border-[#B32632]/60'
-                    : 'text-[#D8C7A3]/70 hover:text-[#E5E5E5] hover:bg-white/5'
-                }`}
-              >
-                {autoRead ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5" />}
-                Voice {autoRead ? 'On' : 'Off'}
               </button>
             </div>
 

@@ -4,14 +4,11 @@ on:
   push:
     branches:
       - main
-  workflow_dispatch:
   workflow_run:
-    workflows:
-      - Generate Podcast Audio Archive
+    workflows: ["Generate Podcast Audio Archive"]
     types:
       - completed
-    branches:
-      - main
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -24,10 +21,10 @@ concurrency:
 
 jobs:
   build:
-    if: ${{ github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success' }}
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout latest main (including generated audio)
+      - name: Checkout repository
         uses: actions/checkout@v7
         with:
           ref: main
@@ -70,6 +67,28 @@ jobs:
               done
             fi
           fi
+
+      - name: Verify audio archive in dist
+        run: |
+          test -f dist/audio/manifest.json
+          MP3_COUNT=$(find dist/audio -type f -name '*.mp3' | wc -l | tr -d ' ')
+          node -e "
+            const fs = require('fs');
+            const m = JSON.parse(fs.readFileSync('dist/audio/manifest.json', 'utf8'));
+            const s = m.stats || {};
+            const ready = s.readyRecordings || 0;
+            const actual = Number(process.argv[1]);
+            console.log('Manifest stats:', JSON.stringify(s));
+            if (typeof ready !== 'number' || ready === 0) {
+              console.error('ERROR: audio manifest has no ready recordings.');
+              process.exit(1);
+            }
+            if (actual < ready) {
+              console.error(\`ERROR: Found \${actual} MP3s in dist/audio, expected at least \${ready}.\`);
+              process.exit(1);
+            }
+            console.log(\`OK: \${actual} MP3 files packaged (\${ready} ready in manifest).\`);
+          " "$MP3_COUNT"
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v5

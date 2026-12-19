@@ -84,6 +84,29 @@ export async function signOutUser() {
   return signOut(auth);
 }
 
+export function formatAuthError(error: unknown): string {
+  const code =
+    typeof error === 'object' && error !== null && 'code' in error
+      ? String((error as { code?: unknown }).code || '')
+      : '';
+  const host = typeof window !== 'undefined' ? window.location.hostname : 'this domain';
+  switch (code) {
+    case 'auth/unauthorized-domain':
+      return `Google Sign-In is not enabled for ${host} yet. Add "${host}" in Firebase Console → Authentication → Settings → Authorized domains.`;
+    case 'auth/popup-blocked':
+      return 'Your browser blocked the sign-in pop-up. Allow pop-ups for this site and try again.';
+    case 'auth/popup-closed-by-user':
+    case 'auth/cancelled-popup-request':
+      return 'Sign-in pop-up was closed before finishing.';
+    case 'auth/network-request-failed':
+      return 'Network error during sign-in. Check your connection and try again.';
+    case 'auth/operation-not-allowed':
+      return 'Google Sign-In is disabled in Firebase Authentication settings.';
+    default:
+      return 'Sign-in could not be completed. Please try again.';
+  }
+}
+
 export function isVerifiedAdminEmail(email?: string | null, emailVerified?: boolean | null): boolean {
   return Boolean(
     emailVerified &&

@@ -259,7 +259,7 @@ export const SubmitSightingView: React.FC<SubmitSightingViewProps> = ({ user, on
               onChange={(e) => setPermissionToPublish(e.target.checked)}
               className="mt-0.5 accent-[#8B0000]"
             />
-            <span>I grant Chestco. After Dark permission to review, redact personal details, and reference this account in research archives.</span>
+            <span>I grant ChestCo. After Dark permission to review, redact personal details, and reference this account in research archives.</span>
           </label>
         </div>
 

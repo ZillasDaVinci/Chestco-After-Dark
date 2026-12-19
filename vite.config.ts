@@ -7,7 +7,7 @@ import {VitePWA} from 'vite-plugin-pwa';
 
 export default defineConfig(({command}) => {
   const rawBase =
-    process.env.VITE_BASE_PATH || (command === 'build' ? '/Chestco-After-Dark/' : '/');
+    process.env.VITE_BASE_PATH || (command === 'build' ? '/' : '/');
   const base = rawBase.endsWith('/') ? rawBase : `${rawBase}/`;
   const logoIcon = `${base}assets/aistudio/927085F8-C40B-473C-93A2-3A8828E09501_b20f1b65.png`;
 
@@ -21,8 +21,8 @@ export default defineConfig(({command}) => {
         includeAssets: ['assets/aistudio/927085F8-C40B-473C-93A2-3A8828E09501_b20f1b65.png'],
         manifest: {
           id: base,
-          name: 'Chestco. After Dark',
-          short_name: 'ChestcoDark',
+          name: 'ChestCo. After Dark',
+          short_name: 'ChestCo. Dark',
           description:
             'Where History Meets the Unknown. Chester County, PA paranormal and historical research archive.',
           theme_color: '#08090B',

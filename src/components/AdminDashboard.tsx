@@ -233,7 +233,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const exportJson = () => {
     const payload = {
       exportedAt: new Date().toISOString(),
-      archive: 'Chestco. After Dark',
+      archive: 'ChestCo. After Dark',
       caseFiles: cases,
       researchQueue: INITIAL_RESEARCH_QUEUE,
       tiktokVideos,
@@ -570,7 +570,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         <div className="p-6 bg-[#15171B] border border-[#9B8050]/25 rounded-sm space-y-4 max-w-2xl">
           <h3 className="text-2xl font-editorial text-[#D8C7A3]">Archive Export & Independence</h3>
           <p className="text-sm text-[#E5E5E5]/75 leading-relaxed">
-            Download the entire Chestco. After Dark archive index in portable JSON or CSV format so your research database can always be backed up independently.
+            Download the entire ChestCo. After Dark archive index in portable JSON or CSV format so your research database can always be backed up independently.
           </p>
           <div className="flex flex-wrap gap-3">
             <button

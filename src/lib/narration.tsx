@@ -82,6 +82,7 @@ interface PlayOptions {
   narrator?: NarrationVoice;
   caseId?: string;
   section?: NarrationSectionSlug;
+  forceReload?: boolean;
 }
 
 type PlaybackMode = 'prerecorded' | 'fallback-kokoro' | 'fallback-device';
@@ -125,6 +126,7 @@ interface NarrationContextValue {
     section?: NarrationSectionSlug
   ) => ManifestVoiceEntry | null;
   playText: (id: string, title: string, text: string, options?: PlayOptions) => Promise<void>;
+  retryPlayback: () => void;
   togglePause: () => void;
   stop: () => void;
   clearError: () => void;
@@ -302,20 +304,35 @@ export const AudioNarrationProvider: React.FC<{ children: React.ReactNode }> = (
     if (audioRef.current) audioRef.current.muted = isMuted;
   }, [isMuted]);
 
-  const fetchManifest = useCallback(async (): Promise<AudioManifest | null> => {
-    if (manifest) return manifest;
+  const fetchManifest = useCallback(async (force = false): Promise<AudioManifest | null> => {
+    if (!force && manifest) return manifest;
+    if (force) {
+      manifestPromiseRef.current = null;
+    }
     if (!manifestPromiseRef.current) {
       manifestPromiseRef.current = fetch(audioUrl('audio/manifest.json'), { cache: 'no-cache' })
         .then(async (res) => {
-          if (!res.ok) return null;
+          if (!res.ok) {
+            manifestPromiseRef.current = null;
+            return null;
+          }
           const ct = res.headers.get('content-type') || '';
-          if (!ct.includes('json')) return null;
+          if (!ct.includes('json')) {
+            manifestPromiseRef.current = null;
+            return null;
+          }
           const data = (await res.json()) as AudioManifest;
-          if (!data || typeof data.cases !== 'object') return null;
+          if (!data || typeof data.cases !== 'object') {
+            manifestPromiseRef.current = null;
+            return null;
+          }
           setManifest(data);
           return data;
         })
-        .catch(() => null)
+        .catch(() => {
+          manifestPromiseRef.current = null;
+          return null;
+        })
         .finally(() => {
           setManifestLoaded(true);
         });
@@ -585,7 +602,16 @@ export const AudioNarrationProvider: React.FC<{ children: React.ReactNode }> = (
         setIsLoading(false);
         setIsBuffering(false);
         setIsPlaying(false);
-        setError('Prerecorded audio failed to load. Please retry or check your connection.');
+        const mediaErrCode = audio.error?.code;
+        if (mediaErrCode === 2) {
+          setError('Network error while loading this recording. Check your connection and tap Retry.');
+        } else if (mediaErrCode === 3) {
+          setError('Audio could not be decoded on this device. Tap Retry to try again.');
+        } else if (mediaErrCode === 4) {
+          setError('This recording is temporarily unavailable on the server. Tap Retry to try again.');
+        } else {
+          setError('Prerecorded audio failed to load. Tap Retry to try again.');
+        }
       };
 
       try {
@@ -599,16 +625,18 @@ export const AudioNarrationProvider: React.FC<{ children: React.ReactNode }> = (
       } catch (playErr) {
         if (requestIdRef.current !== myReq) return true;
         if (errorOccurred) return false;
-        const isNotAllowed =
-          playErr instanceof DOMException &&
-          (playErr.name === 'NotAllowedError' || playErr.name === 'AbortError');
+        const errName = playErr instanceof DOMException ? playErr.name : '';
         setIsLoading(false);
         setIsPlaying(false);
-        if (isNotAllowed) {
+        if (errName === 'NotAllowedError') {
           setAutoplayBlocked(true);
           setError('');
           return true;
         }
+        if (errName === 'AbortError') {
+          return true;
+        }
+        setError('Unable to start audio playback. Tap Retry to try again.');
         return false;
       }
     },
@@ -755,7 +783,13 @@ export const AudioNarrationProvider: React.FC<{ children: React.ReactNode }> = (
           : parseArchiveId(id);
 
       // Direct click on active item toggles pause/resume smoothly
-      if (!isAutoPlay && activeIdRef.current === id && !isLoadingRef.current && !options?.narrator) {
+      if (
+        !isAutoPlay &&
+        !options?.forceReload &&
+        activeIdRef.current === id &&
+        !isLoadingRef.current &&
+        !options?.narrator
+      ) {
         if (playbackModeRef.current === 'fallback-device' && typeof window !== 'undefined' && 'speechSynthesis' in window) {
           if (isPlayingRef.current) {
             window.speechSynthesis.pause();
@@ -826,16 +860,20 @@ export const AudioNarrationProvider: React.FC<{ children: React.ReactNode }> = (
       const myReq = ++requestIdRef.current;
 
       // 1) ALWAYS prioritize prerecorded MP3 if available in manifest.json
-      const loadedManifest = manifest ?? (await fetchManifest());
+      const loadedManifest = options?.forceReload
+        ? await fetchManifest(true)
+        : manifest ?? (await fetchManifest());
       if (requestIdRef.current !== myReq) return;
 
       const recorded = lookupRecording(loadedManifest, id, narrator, parsed?.caseId, parsed?.section);
       if (recorded) {
-        const started = await playPrerecorded(recorded, myReq, startRatio);
-        if (started || requestIdRef.current !== myReq) return;
+        await playPrerecorded(recorded, myReq, startRatio);
+        // Never silently download the 86 MB Kokoro WASM fallback when a ready studio MP3 fails;
+        // leave the error message visible so the listener can tap Retry cleanly.
+        return;
       }
 
-      // 2) Safe fallback ONLY for dynamic chat messages or pending recordings
+      // 2) Safe fallback ONLY for dynamic chat messages or genuinely pending recordings
       const cleaned = stripMarkdownForSpeech(rawText);
       if (!cleaned) {
         setIsLoading(false);
@@ -847,6 +885,18 @@ export const AudioNarrationProvider: React.FC<{ children: React.ReactNode }> = (
     },
     [fetchManifest, lookupRecording, manifest, playLegacyStream, playPrerecorded, unlockAudio]
   );
+
+  const retryPlayback = useCallback(() => {
+    const item = activeTrackRef.current;
+    if (!item) return;
+    unlockAudio();
+    void playText(item.id, item.title, item.rawText, {
+      narrator: voiceRef.current,
+      caseId: item.caseId,
+      section: item.section,
+      forceReload: true,
+    });
+  }, [playText, unlockAudio]);
 
   const changeVoice = useCallback(
     (narrator: NarrationVoice) => {
@@ -1004,6 +1054,7 @@ export const AudioNarrationProvider: React.FC<{ children: React.ReactNode }> = (
       unlockAudio,
       getRecordingEntry,
       playText,
+      retryPlayback,
       togglePause,
       stop,
       clearError: () => setError(''),
@@ -1025,6 +1076,7 @@ export const AudioNarrationProvider: React.FC<{ children: React.ReactNode }> = (
       playText,
       playbackMode,
       playbackRate,
+      retryPlayback,
       seek,
       setPlaybackRate,
       setVolume,
@@ -1229,7 +1281,18 @@ export const AudioNarrationProvider: React.FC<{ children: React.ReactNode }> = (
           )}
 
           {error && (
-            <p className="text-[11px] text-[#D8C7A3]/85 leading-snug">{error}</p>
+            <div className="flex items-center justify-between gap-2.5 pt-0.5">
+              <p className="text-[11px] text-[#D8C7A3]/85 leading-snug">{error}</p>
+              {activeId && !isLoading && !isPlaying && (
+                <button
+                  type="button"
+                  onClick={retryPlayback}
+                  className="shrink-0 px-2.5 py-1 rounded-lg bg-[#8B0000] hover:bg-[#B32632] text-[#E5E5E5] text-[11px] font-medium cursor-pointer transition-colors"
+                >
+                  Retry
+                </button>
+              )}
+            </div>
           )}
         </div>
       )}

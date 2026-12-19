@@ -40,6 +40,7 @@ import { ARCHIVE_CONSTANTS, INITIAL_TIKTOK_VIDEOS, NEWSPAPER_ARCHIVE } from './d
 import {
   auth,
   db,
+  formatAuthError,
   handleFirestoreError,
   isVerifiedAdminEmail,
   OperationType,
@@ -103,6 +104,8 @@ function AppInner() {
 
   // Auth & Firestore state
   const [authReady, setAuthReady] = useState(false);
+  const [authLoading, setAuthLoading] = useState(false);
+  const [authError, setAuthError] = useState('');
   const [user, setUser] = useState<User | null>(null);
   const [userProfile, setUserProfile] = useState<UserProfileData>(() => {
     try {
@@ -142,29 +145,36 @@ function AppInner() {
     };
 
     if (user && user.emailVerified) {
-      const ref = doc(db, 'users', user.uid);
-      const snap = await getDoc(ref);
-      if (snap.exists()) {
-        await updateDoc(ref, {
-          displayName: sanitized.displayName || user.displayName || 'Researcher',
-          username: sanitized.username || '',
-          avatarUrl: sanitized.avatarUrl || '',
-          updatedAt: serverTimestamp(),
-        });
-      } else {
-        await setDoc(ref, {
-          uid: user.uid,
-          email: (user.email || '').slice(0, 254),
-          displayName: sanitized.displayName || user.displayName || 'Researcher',
-          username: sanitized.username || '',
-          avatarUrl: sanitized.avatarUrl || '',
-          createdAt: serverTimestamp(),
-          updatedAt: serverTimestamp(),
-        });
+      try {
+        const ref = doc(db, 'users', user.uid);
+        const snap = await getDoc(ref);
+        if (snap.exists()) {
+          await updateDoc(ref, {
+            displayName: sanitized.displayName || user.displayName || 'Researcher',
+            username: sanitized.username || '',
+            avatarUrl: sanitized.avatarUrl || '',
+            updatedAt: serverTimestamp(),
+          });
+        } else {
+          await setDoc(ref, {
+            uid: user.uid,
+            email: (user.email || '').slice(0, 254),
+            displayName: sanitized.displayName || user.displayName || 'Researcher',
+            username: sanitized.username || '',
+            avatarUrl: sanitized.avatarUrl || '',
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+        }
+        persistLocalProfile(sanitized, user.uid);
+        setUserProfile(sanitized);
+        showToast('Profile saved to your account.');
+      } catch (err) {
+        console.error('Profile save failed:', err);
+        persistLocalProfile(sanitized, user.uid);
+        setUserProfile(sanitized);
+        throw new Error('Could not sync profile to the cloud right now. Changes were saved on this device.');
       }
-      persistLocalProfile(sanitized, user.uid);
-      setUserProfile(sanitized);
-      showToast('Profile saved to your account.');
     } else {
       persistLocalProfile(sanitized);
       setUserProfile(sanitized);
@@ -388,16 +398,24 @@ function AppInner() {
   };
 
   const handleSignIn = async () => {
+    setAuthError('');
+    setAuthLoading(true);
     try {
       await signInWithGoogle();
-      showToast('Signed in to Chestco. After Dark.');
+      setAuthError('');
+      showToast('Signed in to ChestCo. After Dark.');
     } catch (error) {
-      console.error(error);
-      showToast('Sign-in was canceled or unavailable.');
+      console.error('Sign-in failed:', error);
+      const message = formatAuthError(error);
+      setAuthError(message);
+      showToast(message);
+    } finally {
+      setAuthLoading(false);
     }
   };
 
   const handleSignOut = async () => {
+    setAuthError('');
     await signOutUser();
     showToast('Signed out.');
   };
@@ -441,11 +459,11 @@ function AppInner() {
         >
           <img
             src={ARCHIVE_CONSTANTS.logoPath}
-            alt="Chestco. After Dark logo"
+            alt="ChestCo. After Dark logo"
             className="w-7 h-7 sm:w-8 sm:h-8 rounded-full border border-[#9B8050]/45 object-cover shrink-0"
           />
           <span className="font-editorial text-[16px] sm:text-xl font-semibold tracking-tight text-[#E5E5E5] whitespace-nowrap truncate">
-            Chestco. After Dark
+            ChestCo. After Dark
           </span>
         </button>
 
@@ -950,6 +968,8 @@ function AppInner() {
               onSaveProfile={handleSaveProfile}
               onSignIn={handleSignIn}
               onSignOut={handleSignOut}
+              authError={authError}
+              authLoading={authLoading}
             />
 
             {isAdmin && (
@@ -1043,7 +1063,7 @@ function AppInner() {
                 </button>
               </div>
               <p className="pt-2 border-t border-white/10 leading-relaxed">
-                Chestco. After Dark ({ARCHIVE_CONSTANTS.tiktokHandle}) is an independent research archive. Citations to museums, libraries, government databases, or historical societies never imply endorsement. Paranormal claims are presented strictly as documented folklore or attributed testimony—never as scientifically established fact.
+                ChestCo. After Dark ({ARCHIVE_CONSTANTS.tiktokHandle}) is an independent research archive. Citations to museums, libraries, government databases, or historical societies never imply endorsement. Paranormal claims are presented strictly as documented folklore or attributed testimony—never as scientifically established fact.
               </p>
             </section>
           </div>
@@ -1055,7 +1075,7 @@ function AppInner() {
       {subView !== 'archivist' && (
       <footer className="hidden md:block border-t border-[#9B8050]/15 py-6 px-8 text-xs text-[#E5E5E5]/50">
         <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-4">
-          <span>© 2026 Chestco. After Dark · Chester County, Pennsylvania</span>
+          <span>© 2026 ChestCo. After Dark · Chester County, Pennsylvania</span>
           <div className="flex items-center gap-5">
             <button onClick={() => openSubView('newspapers')} className="hover:text-[#D8C7A3] cursor-pointer">Newspapers</button>
             <button onClick={() => openSubView('gallery')} className="hover:text-[#D8C7A3] cursor-pointer">Media Index</button>

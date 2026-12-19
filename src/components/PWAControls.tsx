@@ -83,7 +83,7 @@ export const PWAInstallButton: React.FC = () => {
         {showGuide && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4">
             <div className="max-w-sm w-full bg-[#15171B] border border-[#9B8050]/40 rounded-md p-6 space-y-4">
-              <h3 className="text-2xl font-editorial text-[#D8C7A3]">Install Chestco. After Dark</h3>
+              <h3 className="text-2xl font-editorial text-[#D8C7A3]">Install ChestCo. After Dark</h3>
               <p className="text-sm text-[#E5E5E5]/85 leading-relaxed">
                 1. Tap the <strong>Share</strong> button in Safari.<br />
                 2. Scroll down and select <strong>Add to Home Screen</strong>.

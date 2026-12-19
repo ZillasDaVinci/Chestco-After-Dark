@@ -19,7 +19,7 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({
     <div
       className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#08090B] text-[#E5E5E5] overflow-hidden px-6"
       role="dialog"
-      aria-label="Chestco. After Dark title screen"
+      aria-label="ChestCo. After Dark title screen"
     >
       {/* Atmospheric fog backdrop */}
       <img
@@ -54,7 +54,7 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({
         <div className="w-32 h-32 sm:w-40 sm:h-40 rounded-full overflow-hidden border border-[#9B8050]/55 shadow-2xl shadow-black/95 mb-7 bg-[#08090B]">
           <img
             src={ARCHIVE_CONSTANTS.logoPath}
-            alt="Chestco. After Dark official emblem"
+            alt="ChestCo. After Dark official emblem"
             referrerPolicy="no-referrer"
             className="w-full h-full object-cover"
           />
@@ -65,7 +65,7 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({
         </p>
 
         <h1 className="font-editorial text-4xl sm:text-5xl font-semibold tracking-tight text-[#E5E5E5] leading-none">
-          Chestco. After Dark
+          ChestCo. After Dark
         </h1>
 
         <p className="mt-3 text-lg sm:text-xl font-editorial italic text-[#D8C7A3]">

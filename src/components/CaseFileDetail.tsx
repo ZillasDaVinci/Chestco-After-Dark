@@ -49,7 +49,7 @@ export const CaseFileDetail: React.FC<CaseFileDetailProps> = ({
     .filter(Boolean) as CaseFile[];
 
   const handleShare = async () => {
-    const shareText = `${caseFile.caseNumber} — ${caseFile.title} (${caseFile.municipality}, Chester County, PA) | Chestco. After Dark`;
+    const shareText = `${caseFile.caseNumber} — ${caseFile.title} (${caseFile.municipality}, Chester County, PA) | ChestCo. After Dark`;
     try {
       await navigator.clipboard.writeText(shareText);
       setShareNote('Copied');
@@ -410,7 +410,7 @@ export const CaseFileDetail: React.FC<CaseFileDetailProps> = ({
               <h3 className="text-xl font-editorial text-[#D8C7A3]">Media Archive</h3>
               {caseFile.media.length === 0 ? (
                 <div className="p-4 bg-[#08090B] border border-white/10 rounded-sm text-xs text-[#E5E5E5]/60 leading-relaxed">
-                  No authentic, license-cleared archival photograph is currently bundled for this dossier. Chestco. After Dark never substitutes AI-generated imagery as historical evidence.
+                  No authentic, license-cleared archival photograph is currently bundled for this dossier. ChestCo. After Dark never substitutes AI-generated imagery as historical evidence.
                 </div>
               ) : (
                 caseFile.media.map((m) => (

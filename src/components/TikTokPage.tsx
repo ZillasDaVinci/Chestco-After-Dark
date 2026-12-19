@@ -100,7 +100,7 @@ export const TikTokPage: React.FC<TikTokPageProps> = ({
         <div className="flex items-center gap-5">
           <img
             src={ARCHIVE_CONSTANTS.logoPath}
-            alt="Chestco. After Dark TikTok channel emblem"
+            alt="ChestCo. After Dark TikTok channel emblem"
             className="w-20 h-20 sm:w-24 sm:h-24 rounded-full border border-[#9B8050]/55 object-cover shrink-0"
           />
           <div className="space-y-1.5">
