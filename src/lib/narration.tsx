@@ -1,22 +1,54 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { Loader2, Pause, Play, Square, Volume2, X } from 'lucide-react';
 let engine: Promise<any> | undefined;
-async function renderSpeech(text: string, voice: string) {
+function loadEngine() {
   const url = 'https://cdn.jsdelivr.net/npm/kokoro-js@1.2.1/dist/kokoro.web.min.js';
   engine ??= import(/* @vite-ignore */ url).then(({ KokoroTTS }) =>
     KokoroTTS.from_pretrained('onnx-community/Kokoro-82M-v1.0-ONNX', { dtype: 'q8', device: 'wasm' })
   ).catch(error => { engine = undefined; throw error; });
-  const tts = await engine;
+  return engine;
+}
+
+function warmVoice() {
+  try { if (!engine && !sessionStorage.getItem("chestco-listened")) return; } catch { return; }
+  const connection = (navigator as any).connection;
+  if (!connection?.saveData && !/2g/.test(connection?.effectiveType || '')) {
+    void loadEngine().catch(() => {});
+  }
+}
+
+async function renderSpeech(text: string, voice: string, archive: boolean) {
+  let cache: Cache | undefined;
+  let key = '';
+  if (archive && window.caches && crypto.subtle) {
+    try {
+      const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(voice + ':' + text));
+      key = new URL('./_speech/' + Array.from(new Uint8Array(bytes)).join('-'), document.baseURI).href;
+      cache = await caches.open('chestco-narration-v1');
+      const hit = await cache.match(key);
+      if (hit) return URL.createObjectURL(await hit.blob());
+    } catch { cache = undefined; }
+  }
+  try { sessionStorage.setItem("chestco-listened", "1"); } catch {}
+  const tts = await loadEngine();
   const result = await tts.generate(text, { voice, speed: 0.96 });
-  return URL.createObjectURL(result.toBlob());
+  const blob = result.toBlob();
+  if (cache) {
+    const bucket = cache;
+    void bucket.put(key, new Response(blob)).then(async () => {
+      const keys = await bucket.keys();
+      for (const old of keys.slice(0, Math.max(0, keys.length - 64))) await bucket.delete(old);
+    }).catch(() => {});
+  }
+  return URL.createObjectURL(blob);
 }
 
 function segments(text: string) {
   const parts: string[] = [];
-  while (text.length > 210) {
-    const head = text.slice(0, 210);
+  while (text.length > (parts.length ? 180 : 85)) {
+    const head = text.slice(0, parts.length ? 180 : 85);
     const end = Math.max(head.lastIndexOf('. '), head.lastIndexOf('? '), head.lastIndexOf('! '));
-    const cut = end >= 60 ? end + 1 : head.lastIndexOf(' ') > 0 ? head.lastIndexOf(' ') : 210;
+    const cut = end >= 32 ? end + 1 : head.lastIndexOf(' ') > 0 ? head.lastIndexOf(' ') : head.length;
     parts.push(text.slice(0, cut));
     text = text.slice(cut).trimStart();
   }
@@ -299,28 +331,42 @@ export const AudioNarrationProvider: React.FC<{ children: React.ReactNode }> = (
       const myReq = ++requestIdRef.current;
 
       const parts = segments(text);
+      const archive = /-(overview|history|legend|activity|alternatives|fvf-all|timeline|sources)$/.test(id);
+      let ahead: Promise<string | undefined> | undefined;
+      const prepare = async (i: number) => {
+        if (myReq !== requestIdRef.current) return;
+        const k = narrator + '::' + parts[i];
+        const cached = cacheRef.current.get(k);
+        if (cached) return cached;
+        const url = await renderSpeech(parts[i], narrator, archive);
+        if (myReq !== requestIdRef.current) { URL.revokeObjectURL(url); return; }
+        cacheRef.current.set(k, url);
+        if (cacheRef.current.size > 16) {
+          const first = cacheRef.current.keys().next().value;
+          if (first) {
+            URL.revokeObjectURL(cacheRef.current.get(first)!);
+            cacheRef.current.delete(first);
+          }
+        }
+        return url;
+      };
       const playPart = async (index: number): Promise<void> => {
       if (myReq !== requestIdRef.current) return;
       setIsLoading(true);
       setIsPlaying(false);
       try {
-        const key = narrator + '::' + parts[index];
-        let blobUrl = cacheRef.current.get(key);
-        if (!blobUrl) {
-          blobUrl = await renderSpeech(parts[index], narrator);
-          if (myReq !== requestIdRef.current) { URL.revokeObjectURL(blobUrl); return; }
-          cacheRef.current.set(key, blobUrl);
-          if (cacheRef.current.size > 16) {
-            const first = cacheRef.current.keys().next().value;
-            if (first) {
-              URL.revokeObjectURL(cacheRef.current.get(first)!);
-              cacheRef.current.delete(first);
-            }
-          }
-        }
+        const pending = ahead;
+        ahead = undefined;
+        const blobUrl = await pending ?? await prepare(index);
+        if (!blobUrl || myReq !== requestIdRef.current) return;
         const audio = ensureAudioElement();
         audio.muted = false;
         audio.src = blobUrl;
+        audio.onplaying = () => {
+          if (myReq === requestIdRef.current && !ahead && index + 1 < parts.length) {
+            ahead = prepare(index + 1).catch(() => undefined);
+          }
+        };
         audio.onended = () => {
           if (myReq !== requestIdRef.current) return;
           if (index + 1 < parts.length) void playPart(index + 1);
@@ -451,7 +497,7 @@ export const AudioNarrationProvider: React.FC<{ children: React.ReactNode }> = (
               <div className="min-w-0">
                 <p className="text-[11px] font-medium text-[#9B8050] truncate">
                   {isLoading
-                    ? 'Loading local voice · first play may take a minute'
+                    ? 'Preparing narration…'
                     : autoplayBlocked
                     ? 'Ready — tap Play to listen'
                     : usingBrowserFallback
@@ -547,6 +593,8 @@ export const NarrateButton: React.FC<NarrateButtonProps> = ({
     <span className="inline-flex max-w-full flex-wrap items-center gap-1.5">
     <button
       type="button"
+      onPointerEnter={warmVoice}
+      onFocus={warmVoice}
       onClick={() => playText(id, title, text)}
       disabled={activeLoading || !text.trim()}
       aria-label={`${activePlaying ? 'Pause' : 'Listen to'} ${title}`}
