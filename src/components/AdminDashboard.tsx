@@ -11,6 +11,7 @@ import {
   updateDoc,
 } from 'firebase/firestore';
 import { User } from 'firebase/auth';
+import { apiUrl } from '../lib/assets';
 import {
   AlertTriangle,
   Database,
@@ -120,7 +121,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     setResearchBusy(true);
     setStatusMsg('Running Google Search-grounded historical research...');
     try {
-      const res = await fetch('/api/admin/research', {
+      const res = await fetch(apiUrl('/api/admin/research'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -129,9 +130,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           notes: candNotes.trim(),
         }),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setStatusMsg(data.error || 'Research draft failed.');
+        setStatusMsg(data.error || 'Research backend not connected on this host (requires server.ts).');
       } else {
         await addDoc(collection(db, 'researchDrafts'), {
           candidateName: candName.trim().slice(0, 200),
@@ -189,14 +190,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     setScriptBusy(true);
     setScriptOutput('');
     try {
-      const res = await fetch('/api/admin/script', {
+      const res = await fetch(apiUrl('/api/admin/script'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ caseFile: cf, duration: scriptDuration }),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setStatusMsg(data.error || 'Script generation failed.');
+        setStatusMsg(data.error || 'Script backend not connected on this host (requires server.ts).');
       } else {
         setScriptOutput(data.script || '');
       }

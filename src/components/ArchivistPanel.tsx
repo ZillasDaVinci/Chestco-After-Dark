@@ -15,6 +15,7 @@ import {
 import { CaseFile } from '../types';
 import { ARCHIVE_CONSTANTS } from '../data/archiveMedia';
 import { NarrateButton, useNarration } from '../lib/narration';
+import { apiUrl } from '../lib/assets';
 
 interface ArchivistPanelProps {
   cases: CaseFile[];
@@ -145,7 +146,7 @@ export const ArchivistPanel: React.FC<ArchivistPanelProps> = ({ cases, onOpenCas
   // Check backend AI availability on mount
   useEffect(() => {
     let active = true;
-    fetch('/api/health')
+    fetch(apiUrl('/api/health'))
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
         if (!active) return;
@@ -247,7 +248,7 @@ export const ArchivistPanel: React.FC<ArchivistPanelProps> = ({ cases, onOpenCas
       const controller = new AbortController();
       const timeoutId = window.setTimeout(() => controller.abort(), 55000);
 
-      const res = await fetch('/api/archivist', {
+      const res = await fetch(apiUrl('/api/archivist'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         signal: controller.signal,
@@ -265,7 +266,7 @@ export const ArchivistPanel: React.FC<ArchivistPanelProps> = ({ cases, onOpenCas
       try {
         data = JSON.parse(rawText);
       } catch {
-        throw new Error('The research server returned an unexpected response. Please try again.');
+        throw new Error('The Archivist AI backend is not connected on this static deployment. All archive dossiers, maps, photos, and device audio still work offline.');
       }
 
       if (!res.ok) {
@@ -385,7 +386,7 @@ export const ArchivistPanel: React.FC<ArchivistPanelProps> = ({ cases, onOpenCas
         <div className="mt-3 mx-2 sm:mx-0 p-3 bg-[#8B0000]/15 border border-[#B32632]/45 rounded-xl flex items-start gap-2.5 text-xs text-[#E5E5E5]">
           <AlertTriangle className="w-4 h-4 text-[#B32632] shrink-0 mt-0.5" />
           <span>
-            The Archivist AI service is currently unavailable. Confirm <span className="font-mono">GEMINI_API_KEY</span> is set in Secrets.
+            The Archivist AI requires the separately hosted <span className="font-mono">server.ts</span> backend (set <span className="font-mono">VITE_API_BASE_URL</span> when ready). All {cases.length} case files, maps, photos, TikTok episodes, citations, and device narration work independently.
           </span>
         </div>
       )}

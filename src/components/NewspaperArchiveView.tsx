@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { ExternalLink, FileText, ScanLine, Search } from 'lucide-react';
 import { NEWSPAPER_ARCHIVE } from '../data/archiveMedia';
 import { CaseFile } from '../types';
+import { apiUrl } from '../lib/assets';
 
 interface NewspaperArchiveViewProps {
   cases: CaseFile[];
@@ -48,7 +49,7 @@ export const NewspaperArchiveView: React.FC<NewspaperArchiveViewProps> = ({ case
     try {
       const reader = new FileReader();
       reader.onload = async () => {
-        const res = await fetch('/api/admin/ocr', {
+        const res = await fetch(apiUrl('/api/admin/ocr'), {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -56,9 +57,9 @@ export const NewspaperArchiveView: React.FC<NewspaperArchiveViewProps> = ({ case
             mimeType: file.type,
           }),
         });
-        const data = await res.json();
+        const data = await res.json().catch(() => ({}));
         if (!res.ok) {
-          setOcrError(data.error || 'OCR transcription failed.');
+          setOcrError(data.error || 'OCR requires the separately hosted server.ts backend.');
         } else {
           setOcrOutput({ text: data.transcription, disclaimer: data.disclaimer });
         }

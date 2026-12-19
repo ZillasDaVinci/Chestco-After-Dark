@@ -15,6 +15,29 @@ const PORT = Number(process.env.PORT) || 3000;
 
 app.use(express.json({ limit: '6mb' }));
 
+// Opt-in CORS support when frontend is hosted on GitHub Pages and calls this backend separately
+const allowedOrigins = new Set(
+  (process.env.ALLOWED_ORIGINS || 'https://zillasdavinci.github.io')
+    .split(',')
+    .map((o) => o.trim().replace(/\/+$/, ''))
+    .filter(Boolean)
+);
+
+app.use('/api', (req, res, next) => {
+  const origin = req.headers.origin;
+  if (origin && allowedOrigins.has(origin.replace(/\/+$/, ''))) {
+    res.setHeader('Access-Control-Allow-Origin', origin);
+    res.setHeader('Vary', 'Origin');
+    res.setHeader('Access-Control-Allow-Methods', 'GET,POST,OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+  }
+  if (req.method === 'OPTIONS') {
+    res.sendStatus(204);
+    return;
+  }
+  next();
+});
+
 // Shared Gemini client utility (server-side only, never exposed to client)
 function getGeminiClient(): GoogleGenAI | null {
   const apiKey = process.env.GEMINI_API_KEY;

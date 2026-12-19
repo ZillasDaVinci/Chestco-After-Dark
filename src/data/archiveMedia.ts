@@ -1,4 +1,5 @@
 import { NewspaperRecord, TikTokVideoItem } from '../types';
+import { withBase } from '../lib/assets';
 
 export const NEWSPAPER_ARCHIVE: NewspaperRecord[] = [
   {
@@ -158,19 +159,19 @@ export const INITIAL_TIKTOK_VIDEOS: TikTokVideoItem[] = [
 ];
 
 export const CASE_ARTWORK = {
-  battlefield: '/src/assets/images/case_battlefield_mist_1797651456590.jpg',
-  institution: '/src/assets/images/case_institution_hall_1797651456807.jpg',
-  railTunnel: '/src/assets/images/case_rail_tunnel_1797651457657.jpg',
-  colonialInn: '/src/assets/images/case_colonial_inn_1797651457567.jpg',
-  courthouse: '/src/assets/images/case_courthouse_tower_1797651458746.jpg',
-  cemetery: '/src/assets/images/case_cemetery_stone_1797651459357.jpg',
-  heroMist: '/src/assets/images/hero_chester_mist_1797650602298.jpg',
-  parchment: '/src/assets/images/parchment_archive_bg_1797650604286.jpg',
-  creekFog: '/src/assets/images/creek_fog_atmosphere_1797650602420.jpg',
+  battlefield: withBase('/src/assets/images/case_battlefield_mist_1797651456590.jpg'),
+  institution: withBase('/src/assets/images/case_institution_hall_1797651456807.jpg'),
+  railTunnel: withBase('/src/assets/images/case_rail_tunnel_1797651457657.jpg'),
+  colonialInn: withBase('/src/assets/images/case_colonial_inn_1797651457567.jpg'),
+  courthouse: withBase('/src/assets/images/case_courthouse_tower_1797651458746.jpg'),
+  cemetery: withBase('/src/assets/images/case_cemetery_stone_1797651459357.jpg'),
+  heroMist: withBase('/src/assets/images/hero_chester_mist_1797650602298.jpg'),
+  parchment: withBase('/src/assets/images/parchment_archive_bg_1797650604286.jpg'),
+  creekFog: withBase('/src/assets/images/creek_fog_atmosphere_1797650602420.jpg'),
 } as const;
 
 export const ARCHIVE_CONSTANTS = {
-  logoPath: '/assets/aistudio/927085F8-C40B-473C-93A2-3A8828E09501_b20f1b65.png',
+  logoPath: withBase('/assets/aistudio/927085F8-C40B-473C-93A2-3A8828E09501_b20f1b65.png'),
   heroMistBg: CASE_ARTWORK.heroMist,
   parchmentBg: CASE_ARTWORK.parchment,
   creekFogBg: CASE_ARTWORK.creekFog,

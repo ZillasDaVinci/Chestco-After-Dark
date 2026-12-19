@@ -5,8 +5,14 @@ import path from 'path';
 import {defineConfig} from 'vite';
 import {VitePWA} from 'vite-plugin-pwa';
 
-export default defineConfig(() => {
+export default defineConfig(({command}) => {
+  const rawBase =
+    process.env.VITE_BASE_PATH || (command === 'build' ? '/Chestco-After-Dark/' : '/');
+  const base = rawBase.endsWith('/') ? rawBase : `${rawBase}/`;
+  const logoIcon = `${base}assets/aistudio/927085F8-C40B-473C-93A2-3A8828E09501_b20f1b65.png`;
+
   return {
+    base,
     plugins: [
       react(),
       tailwindcss(),
@@ -14,7 +20,7 @@ export default defineConfig(() => {
         registerType: 'autoUpdate',
         includeAssets: ['assets/aistudio/927085F8-C40B-473C-93A2-3A8828E09501_b20f1b65.png'],
         manifest: {
-          id: '/',
+          id: base,
           name: 'Chestco. After Dark',
           short_name: 'ChestcoDark',
           description:
@@ -22,23 +28,23 @@ export default defineConfig(() => {
           theme_color: '#08090B',
           background_color: '#08090B',
           display: 'standalone',
-          start_url: '/',
-          scope: '/',
+          start_url: base,
+          scope: base,
           icons: [
             {
-              src: '/assets/aistudio/927085F8-C40B-473C-93A2-3A8828E09501_b20f1b65.png',
+              src: logoIcon,
               sizes: '192x192',
               type: 'image/png',
               purpose: 'any',
             },
             {
-              src: '/assets/aistudio/927085F8-C40B-473C-93A2-3A8828E09501_b20f1b65.png',
+              src: logoIcon,
               sizes: '512x512',
               type: 'image/png',
               purpose: 'any',
             },
             {
-              src: '/assets/aistudio/927085F8-C40B-473C-93A2-3A8828E09501_b20f1b65.png',
+              src: logoIcon,
               sizes: '512x512',
               type: 'image/png',
               purpose: 'maskable',
@@ -46,9 +52,29 @@ export default defineConfig(() => {
           ],
         },
         workbox: {
-          globPatterns: ['**/*.{js,css,html,ico,svg,woff,woff2}'],
+          globPatterns: ['**/*.{js,css,html,ico,svg,woff,woff2,webmanifest}'],
+          navigateFallback: `${base}index.html`,
+          navigateFallbackDenylist: [/^\/api\//],
           maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
           runtimeCaching: [
+            {
+              urlPattern: /\/src\/assets\/images\/.*\.(?:jpg|jpeg|png|webp)$/i,
+              handler: 'CacheFirst',
+              options: {
+                cacheName: 'case-artwork-cache',
+                expiration: { maxEntries: 80, maxAgeSeconds: 60 * 60 * 24 * 30 },
+                cacheableResponse: { statuses: [0, 200] },
+              },
+            },
+            {
+              urlPattern: /\/assets\/aistudio\/.*\.(?:png|jpg|jpeg|webp)$/i,
+              handler: 'CacheFirst',
+              options: {
+                cacheName: 'brand-assets-cache',
+                expiration: { maxEntries: 20, maxAgeSeconds: 60 * 60 * 24 * 30 },
+                cacheableResponse: { statuses: [0, 200] },
+              },
+            },
             {
               urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
               handler: 'CacheFirst',
@@ -73,9 +99,9 @@ export default defineConfig(() => {
           enabled: false,
         },
       }),
-      // Copies src/assets into dist/ so root-relative URLs like
-      // "/src/assets/images/..." (e.g. generate_image output) still resolve
-      // in production builds. Do not remove.
+      // Copies src/assets into dist/ so base-resolved URLs like
+      // "/Chestco-After-Dark/src/assets/images/..." resolve in production builds.
+      // Also emits 404.html and .nojekyll for GitHub Pages SPA hosting.
       {
         name: 'copy-unbundled-src-assets',
         apply: 'build',
@@ -88,6 +114,15 @@ export default defineConfig(() => {
           const distAssets = path.resolve(distDir, 'src/assets');
           if (fs.existsSync(distDir) && fs.existsSync(srcAssets)) {
             fs.cpSync(srcAssets, distAssets, {recursive: true, force: true});
+          }
+          const indexFile = path.resolve(distDir, 'index.html');
+          const notFoundFile = path.resolve(distDir, '404.html');
+          if (fs.existsSync(indexFile)) {
+            fs.copyFileSync(indexFile, notFoundFile);
+          }
+          const noJekyllFile = path.resolve(distDir, '.nojekyll');
+          if (fs.existsSync(distDir)) {
+            fs.writeFileSync(noJekyllFile, '');
           }
         },
       },

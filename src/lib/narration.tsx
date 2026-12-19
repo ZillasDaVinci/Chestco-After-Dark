@@ -1,5 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { Loader2, Pause, Play, Square, Volume2, X } from 'lucide-react';
+import { apiUrl } from './assets';
 
 export type NarrationVoice = 'Charon' | 'Kore' | 'Fenrir' | 'Zephyr';
 export type NarrationDockMode = 'default' | 'chat';
@@ -278,18 +279,20 @@ export const AudioNarrationProvider: React.FC<{ children: React.ReactNode }> = (
 
       try {
         if (!blobUrl) {
-          const res = await fetch('/api/tts', {
+          const res = await fetch(apiUrl('/api/tts'), {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ text: text.slice(0, 3200), voice }),
           });
           if (!res.ok) {
             const payload = await res.json().catch(() => ({}));
-            throw new Error(payload.error || 'AI voice service unavailable.');
+            throw new Error(
+              payload.error || 'Studio AI voice backend not connected on this host.'
+            );
           }
-          const data = await res.json();
+          const data = await res.json().catch(() => ({}));
           if (!data.audioBase64) {
-            throw new Error('Empty audio payload received.');
+            throw new Error('Studio AI voice backend unavailable.');
           }
           const binary = atob(data.audioBase64);
           const bytes = new Uint8Array(binary.length);

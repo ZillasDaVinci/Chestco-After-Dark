@@ -1,6 +1,7 @@
 import { CaseFile } from '../types';
 import { ADDITIONAL_CASE_FILES } from './additionalCaseFiles';
 import { CASE_ARTWORK } from './archiveMedia';
+import { withBase } from '../lib/assets';
 
 /**
  * Curated, source-grounded Chestco. After Dark launch archive.
@@ -1936,7 +1937,7 @@ export const INITIAL_CASE_FILES: CaseFile[] = [...BASE_CASE_FILES, ...ADDITIONAL
   const art = ARTWORK_MAP[cf.id];
   return {
     ...cf,
-    coverImage: art?.image,
+    coverImage: art?.image ? withBase(art.image) : undefined,
     coverCaption: art?.caption,
   };
 });
