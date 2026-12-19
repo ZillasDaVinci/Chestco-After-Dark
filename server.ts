@@ -17,7 +17,10 @@ app.use(express.json({ limit: '6mb' }));
 
 // Opt-in CORS support when frontend is hosted on GitHub Pages and calls this backend separately
 const allowedOrigins = new Set(
-  (process.env.ALLOWED_ORIGINS || 'https://zillasdavinci.github.io')
+  (
+    process.env.ALLOWED_ORIGINS ||
+    'https://chestcoafterdark.com,https://www.chestcoafterdark.com,https://zillasdavinci.github.io'
+  )
     .split(',')
     .map((o) => o.trim().replace(/\/+$/, ''))
     .filter(Boolean)

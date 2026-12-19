@@ -5,9 +5,8 @@ import path from 'path';
 import {defineConfig} from 'vite';
 import {VitePWA} from 'vite-plugin-pwa';
 
-export default defineConfig(({command}) => {
-  const rawBase =
-    process.env.VITE_BASE_PATH || (command === 'build' ? '/Chestco-After-Dark/' : '/');
+export default defineConfig(() => {
+  const rawBase = process.env.VITE_BASE_PATH || '/';
   const base = rawBase.endsWith('/') ? rawBase : `${rawBase}/`;
   const logoIcon = `${base}assets/aistudio/927085F8-C40B-473C-93A2-3A8828E09501_b20f1b65.png`;
 
