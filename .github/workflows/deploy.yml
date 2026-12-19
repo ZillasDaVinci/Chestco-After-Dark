@@ -38,6 +38,14 @@ jobs:
         run: |
           npm run build
           touch dist/.nojekyll
+          if ! command -v convert >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y imagemagick
+          fi
+          mkdir -p dist/thumbs
+          for f in src/assets/images/*.jpg; do
+            convert "$f" -auto-orient -thumbnail '640x480>' -strip -quality 78 "dist/thumbs/$(basename "$f")"
+          done
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v5

@@ -32,11 +32,22 @@ export const CaseCoverPlate: React.FC<CaseCoverPlateProps> = ({
 }) => {
   const Icon = CATEGORY_ICON[caseFile.category] || Flame;
 
-  if (caseFile.coverImage) {
+  const original = caseFile.coverImage;
+  const thumb = original?.replace('/src/assets/images/', '/thumbs/');
+  const [failure, setFailure] = React.useState({ source: '', count: 0 });
+  const attempt = failure.source === original ? failure.count : 0;
+  const useThumb = import.meta.env.PROD && !captionInside && thumb !== original;
+  const limit = useThumb ? 3 : 2;
+  const image = useThumb && attempt === 0 ? thumb : original;
+
+  if (image && attempt < limit) {
     return (
       <div className={`relative w-full bg-[#08090B] overflow-hidden ${className}`}>
         <img
-          src={caseFile.coverImage}
+          key={image + attempt}
+          src={attempt === limit - 1 ? image + '?retry=1' : image}
+          decoding="async"
+          onError={() => setFailure({ source: original || '', count: attempt + 1 })}
           alt={`Illustrative atmospheric artwork created specifically for ${caseFile.title}`}
           referrerPolicy="no-referrer"
           loading="lazy"
@@ -87,7 +98,7 @@ export const CaseCoverPlate: React.FC<CaseCoverPlateProps> = ({
         </p>
         {showBadge && (
           <p className="text-[9px] font-mono uppercase tracking-wider text-[#9B8050]/80 mt-0.5">
-            Unique Photo Queued
+            {original ? 'Image unavailable' : 'Unique Photo Queued'}
           </p>
         )}
       </div>
