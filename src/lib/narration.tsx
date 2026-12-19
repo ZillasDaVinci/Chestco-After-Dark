@@ -1,0 +1,541 @@
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { Loader2, Pause, Play, Square, Volume2, X } from 'lucide-react';
+
+export type NarrationVoice = 'Charon' | 'Kore' | 'Fenrir' | 'Zephyr';
+export type NarrationDockMode = 'default' | 'chat';
+
+interface PlayOptions {
+  isAutoPlay?: boolean;
+}
+
+interface NarrationContextValue {
+  activeId: string | null;
+  activeTitle: string;
+  isPlaying: boolean;
+  isLoading: boolean;
+  autoplayBlocked: boolean;
+  error: string;
+  voice: NarrationVoice;
+  setVoice: (v: NarrationVoice) => void;
+  setDockMode: (mode: NarrationDockMode) => void;
+  unlockAudio: () => void;
+  playText: (id: string, title: string, text: string, options?: PlayOptions) => Promise<void>;
+  togglePause: () => void;
+  stop: () => void;
+  clearError: () => void;
+}
+
+const NarrationContext = createContext<NarrationContextValue | null>(null);
+
+const VOICE_OPTIONS: Array<{ id: NarrationVoice; label: string }> = [
+  { id: 'Charon', label: 'Charon (Deep)' },
+  { id: 'Kore', label: 'Kore (Clear)' },
+  { id: 'Fenrir', label: 'Fenrir (Grave)' },
+  { id: 'Zephyr', label: 'Zephyr (Warm)' },
+];
+
+// Minimal valid 1-sample silent WAV used strictly to unlock audio playback inside a direct user gesture (iOS Safari)
+const SILENT_WAV_DATA_URI =
+  'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
+
+function stripMarkdownForSpeech(raw: string): string {
+  return raw
+    .replace(/```[\s\S]*?```/g, ' ')
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+    .replace(/https?:\/\/\S+/g, ' ')
+    .replace(/^#{1,6}\s+/gm, '')
+    .replace(/\*\*([^*]+)\*\*/g, '$1')
+    .replace(/\*([^*]+)\*/g, '$1')
+    .replace(/`([^`]+)`/g, '$1')
+    .replace(/^---$/gm, ' ')
+    .replace(/^[*•◆-]\s+/gm, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+export const AudioNarrationProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const [activeId, setActiveId] = useState<string | null>(null);
+  const [activeTitle, setActiveTitle] = useState('');
+  const [isPlaying, setIsPlaying] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
+  const [autoplayBlocked, setAutoplayBlocked] = useState(false);
+  const [error, setError] = useState('');
+  const [voice, setVoice] = useState<NarrationVoice>('Charon');
+  const [usingBrowserFallback, setUsingBrowserFallback] = useState(false);
+  const [dockMode, setDockMode] = useState<NarrationDockMode>('default');
+
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const audioUnlockedRef = useRef(false);
+  const cacheRef = useRef<Map<string, string>>(new Map());
+  const requestIdRef = useRef(0);
+  const activeIdRef = useRef<string | null>(null);
+  const isPlayingRef = useRef(false);
+  const isLoadingRef = useRef(false);
+
+  useEffect(() => {
+    activeIdRef.current = activeId;
+  }, [activeId]);
+  useEffect(() => {
+    isPlayingRef.current = isPlaying;
+  }, [isPlaying]);
+  useEffect(() => {
+    isLoadingRef.current = isLoading;
+  }, [isLoading]);
+
+  const ensureAudioElement = useCallback(() => {
+    if (!audioRef.current) {
+      const el = new Audio();
+      el.preload = 'auto';
+      el.setAttribute('playsinline', 'true');
+      el.setAttribute('webkit-playsinline', 'true');
+      audioRef.current = el;
+    }
+    return audioRef.current;
+  }, []);
+
+  /**
+   * Synchronously unlocks the persistent <audio> element during a direct user tap/submit
+   * so asynchronous TTS audio fetched moments later can auto-play reliably on iOS Safari.
+   */
+  const unlockAudio = useCallback(() => {
+    if (typeof window === 'undefined') return;
+    const audio = ensureAudioElement();
+    // Do not interrupt active speech playback if already playing real audio
+    if (audioUnlockedRef.current && isPlayingRef.current) return;
+
+    try {
+      const prevSrc = audio.src;
+      const wasEmpty = !prevSrc || prevSrc === SILENT_WAV_DATA_URI || audio.paused;
+      if (wasEmpty && !isPlayingRef.current) {
+        audio.src = SILENT_WAV_DATA_URI;
+        audio.muted = true;
+        const p = audio.play();
+        if (p && typeof p.then === 'function') {
+          p.then(() => {
+            audio.pause();
+            audio.currentTime = 0;
+            audio.muted = false;
+            audioUnlockedRef.current = true;
+          }).catch(() => {
+            audio.muted = false;
+          });
+        } else {
+          audio.muted = false;
+          audioUnlockedRef.current = true;
+        }
+      }
+    } catch {
+      audio.muted = false;
+    }
+
+    // Gently prime browser speechSynthesis queue only if not already speaking
+    if ('speechSynthesis' in window && !window.speechSynthesis.speaking && !audioUnlockedRef.current) {
+      try {
+        const silentUtt = new SpeechSynthesisUtterance(' ');
+        silentUtt.volume = 0;
+        silentUtt.rate = 2;
+        window.speechSynthesis.speak(silentUtt);
+        window.speechSynthesis.cancel();
+      } catch {
+        // Ignore browser speech priming denials
+      }
+    }
+  }, [ensureAudioElement]);
+
+  const stop = useCallback(() => {
+    requestIdRef.current += 1;
+    if (audioRef.current) {
+      audioRef.current.pause();
+      try {
+        audioRef.current.currentTime = 0;
+      } catch {
+        // Ignore seek errors on unloaded media
+      }
+      audioRef.current.muted = false;
+    }
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      window.speechSynthesis.cancel();
+    }
+    setIsPlaying(false);
+    setIsLoading(false);
+    setAutoplayBlocked(false);
+    setActiveId(null);
+    setActiveTitle('');
+    setUsingBrowserFallback(false);
+  }, []);
+
+  useEffect(() => {
+    const cache = cacheRef.current;
+    return () => {
+      if (audioRef.current) {
+        audioRef.current.pause();
+      }
+      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+      }
+      cache.forEach((url) => URL.revokeObjectURL(url));
+      cache.clear();
+    };
+  }, []);
+
+  const playBrowserSpeech = useCallback((id: string, title: string, text: string) => {
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
+      setError('Voice playback is not supported in this browser.');
+      setIsLoading(false);
+      return;
+    }
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(text.slice(0, 3200));
+    utterance.rate = 0.94;
+    utterance.pitch = 0.94;
+    utterance.onstart = () => {
+      setActiveId(id);
+      setActiveTitle(title);
+      setUsingBrowserFallback(true);
+      setAutoplayBlocked(false);
+      setIsLoading(false);
+      setIsPlaying(true);
+    };
+    utterance.onend = () => {
+      setIsPlaying(false);
+      setUsingBrowserFallback(false);
+    };
+    utterance.onerror = () => {
+      setIsPlaying(false);
+      setIsLoading(false);
+      setUsingBrowserFallback(false);
+    };
+    try {
+      window.speechSynthesis.speak(utterance);
+    } catch {
+      setAutoplayBlocked(true);
+      setIsLoading(false);
+    }
+  }, []);
+
+  const playText = useCallback(
+    async (id: string, title: string, rawText: string, options?: PlayOptions) => {
+      const text = stripMarkdownForSpeech(rawText);
+      if (!text) return;
+
+      const isAutoPlay = Boolean(options?.isAutoPlay);
+
+      // Direct user clicks on the active item toggle play/pause (skip toggle on autoplay)
+      if (!isAutoPlay && activeIdRef.current === id && !isLoadingRef.current) {
+        if (usingBrowserFallback && 'speechSynthesis' in window) {
+          if (isPlayingRef.current) {
+            window.speechSynthesis.pause();
+            setIsPlaying(false);
+          } else {
+            window.speechSynthesis.resume();
+            setIsPlaying(true);
+          }
+          return;
+        }
+        if (audioRef.current && audioRef.current.src && audioRef.current.src !== SILENT_WAV_DATA_URI) {
+          if (isPlayingRef.current) {
+            audioRef.current.pause();
+            setIsPlaying(false);
+          } else {
+            try {
+              audioRef.current.muted = false;
+              await audioRef.current.play();
+              setAutoplayBlocked(false);
+              setIsPlaying(true);
+            } catch {
+              setIsPlaying(false);
+              setAutoplayBlocked(true);
+            }
+          }
+          return;
+        }
+      }
+
+      // If this is a direct gesture, ensure the audio element is primed immediately before awaiting fetch
+      if (!isAutoPlay) {
+        unlockAudio();
+      }
+
+      // Cancel previous playback safely without resetting requestId incorrectly
+      if (audioRef.current) {
+        audioRef.current.pause();
+      }
+      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+      }
+
+      setError('');
+      setAutoplayBlocked(false);
+      setActiveId(id);
+      setActiveTitle(title);
+      setIsLoading(true);
+      setIsPlaying(false);
+      setUsingBrowserFallback(false);
+      const myReq = ++requestIdRef.current;
+
+      const cacheKey = `${voice}::${text.slice(0, 3200)}`;
+      let blobUrl = cacheRef.current.get(cacheKey);
+
+      try {
+        if (!blobUrl) {
+          const res = await fetch('/api/tts', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ text: text.slice(0, 3200), voice }),
+          });
+          if (!res.ok) {
+            const payload = await res.json().catch(() => ({}));
+            throw new Error(payload.error || 'AI voice service unavailable.');
+          }
+          const data = await res.json();
+          if (!data.audioBase64) {
+            throw new Error('Empty audio payload received.');
+          }
+          const binary = atob(data.audioBase64);
+          const bytes = new Uint8Array(binary.length);
+          for (let i = 0; i < binary.length; i++) {
+            bytes[i] = binary.charCodeAt(i);
+          }
+          const blob = new Blob([bytes], { type: data.mimeType || 'audio/wav' });
+          blobUrl = URL.createObjectURL(blob);
+          cacheRef.current.set(cacheKey, blobUrl);
+        }
+
+        if (requestIdRef.current !== myReq) return;
+
+        const audio = ensureAudioElement();
+        audio.muted = false;
+        audio.src = blobUrl;
+        audio.onended = () => setIsPlaying(false);
+        audio.onerror = () => {
+          setError('Audio playback error.');
+          setIsPlaying(false);
+          setIsLoading(false);
+        };
+
+        try {
+          await audio.play();
+          if (requestIdRef.current === myReq) {
+            audioUnlockedRef.current = true;
+            setIsLoading(false);
+            setIsPlaying(true);
+            setAutoplayBlocked(false);
+            setUsingBrowserFallback(false);
+          }
+        } catch (playErr) {
+          // If the browser blocked async autoplay (common on iOS Safari), keep the ready AI audio
+          // queued and offer an instant one-tap Play button rather than falling back silently.
+          const isNotAllowed =
+            playErr instanceof DOMException &&
+            (playErr.name === 'NotAllowedError' || playErr.name === 'AbortError');
+          if (requestIdRef.current === myReq) {
+            setIsLoading(false);
+            setIsPlaying(false);
+            if (isNotAllowed) {
+              setAutoplayBlocked(true);
+              setError('');
+            } else {
+              setError('Unable to start AI audio playback.');
+            }
+          }
+        }
+      } catch (err) {
+        if (requestIdRef.current !== myReq) return;
+        const msg = err instanceof Error ? err.message : 'Unable to reach AI narration.';
+        setError(`${msg} Switching to device voice.`);
+        playBrowserSpeech(id, title, text);
+      }
+    },
+    [ensureAudioElement, playBrowserSpeech, unlockAudio, usingBrowserFallback, voice]
+  );
+
+  const togglePause = useCallback(() => {
+    if (usingBrowserFallback && typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      if (isPlaying) {
+        window.speechSynthesis.pause();
+        setIsPlaying(false);
+      } else {
+        window.speechSynthesis.resume();
+        setIsPlaying(true);
+      }
+      return;
+    }
+    const audio = audioRef.current;
+    if (!audio) return;
+    if (isPlaying) {
+      audio.pause();
+      setIsPlaying(false);
+    } else {
+      audio.muted = false;
+      audio
+        .play()
+        .then(() => {
+          audioUnlockedRef.current = true;
+          setAutoplayBlocked(false);
+          setIsPlaying(true);
+        })
+        .catch(() => setIsPlaying(false));
+    }
+  }, [isPlaying, usingBrowserFallback]);
+
+  // In chat mode on mobile, dock right below the sticky header so the player never covers the composer.
+  const positionClass =
+    dockMode === 'chat'
+      ? 'top-[62px] md:top-auto md:bottom-5 left-3 right-3 md:left-auto md:right-5 md:w-[390px]'
+      : 'bottom-[68px] md:bottom-5 left-3 right-3 md:left-auto md:right-5 md:w-[400px]';
+
+  return (
+    <NarrationContext.Provider
+      value={{
+        activeId,
+        activeTitle,
+        isPlaying,
+        isLoading,
+        autoplayBlocked,
+        error,
+        voice,
+        setVoice,
+        setDockMode,
+        unlockAudio,
+        playText,
+        togglePause,
+        stop,
+        clearError: () => setError(''),
+      }}
+    >
+      {children}
+      {(activeId || error) && (
+        <div
+          role="region"
+          aria-label="Audio narration player"
+          className={`fixed ${positionClass} z-40 bg-[#15171B]/95 backdrop-blur-md border border-[#9B8050]/45 rounded-xl px-3.5 py-2.5 shadow-2xl`}
+        >
+          <div className="flex items-center justify-between gap-3">
+            <div className="min-w-0 flex items-center gap-2.5">
+              {isLoading ? (
+                <Loader2 className="w-4 h-4 text-[#D8C7A3] animate-spin shrink-0" />
+              ) : (
+                <Volume2 className={`w-4 h-4 shrink-0 ${autoplayBlocked ? 'text-[#D8C7A3]' : 'text-[#B32632]'}`} />
+              )}
+              <div className="min-w-0">
+                <p className="text-[11px] font-medium text-[#9B8050] truncate">
+                  {isLoading
+                    ? 'Preparing voice...'
+                    : autoplayBlocked
+                    ? 'Ready — tap Play to listen'
+                    : usingBrowserFallback
+                    ? 'Device Voice'
+                    : `AI Narrator · ${voice}`}
+                </p>
+                <p className="text-xs text-[#E5E5E5] truncate">
+                  {activeTitle || 'Audio Narration'}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-1.5 shrink-0">
+              <select
+                aria-label="Select narration voice"
+                value={voice}
+                onChange={(e) => setVoice(e.target.value as NarrationVoice)}
+                className="bg-[#08090B] border border-white/15 rounded-lg px-2 py-1 text-[11px] text-[#D8C7A3] focus:outline-none"
+              >
+                {VOICE_OPTIONS.map((v) => (
+                  <option key={v.id} value={v.id}>
+                    {v.label}
+                  </option>
+                ))}
+              </select>
+              {activeId && !isLoading && (
+                <button
+                  onClick={togglePause}
+                  aria-label={isPlaying ? 'Pause narration' : 'Play narration'}
+                  className={`min-h-[34px] rounded-lg flex items-center justify-center gap-1 cursor-pointer transition-colors ${
+                    autoplayBlocked
+                      ? 'px-2.5 bg-[#B32632] hover:bg-[#C92C3A] text-[#E5E5E5] text-[11px] font-medium whitespace-nowrap'
+                      : 'min-w-[34px] bg-[#8B0000] hover:bg-[#B32632] text-[#E5E5E5]'
+                  }`}
+                >
+                  {isPlaying ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
+                  {autoplayBlocked && <span>Play</span>}
+                </button>
+              )}
+              <button
+                onClick={() => {
+                  stop();
+                  setError('');
+                }}
+                aria-label="Stop narration"
+                className="min-w-[34px] min-h-[34px] bg-[#08090B] hover:bg-[#1D2026] border border-white/15 text-[#D8C7A3] rounded-lg flex items-center justify-center cursor-pointer"
+              >
+                {activeId ? <Square className="w-3 h-3" /> : <X className="w-3.5 h-3.5" />}
+              </button>
+            </div>
+          </div>
+          {error && (
+            <p className="mt-1.5 text-[11px] text-[#D8C7A3]/80 leading-snug">{error}</p>
+          )}
+        </div>
+      )}
+    </NarrationContext.Provider>
+  );
+};
+
+export function useNarration() {
+  const ctx = useContext(NarrationContext);
+  if (!ctx) {
+    throw new Error('useNarration must be used inside AudioNarrationProvider');
+  }
+  return ctx;
+}
+
+interface NarrateButtonProps {
+  id: string;
+  title: string;
+  text: string;
+  label?: string;
+  compact?: boolean;
+  className?: string;
+}
+
+export const NarrateButton: React.FC<NarrateButtonProps> = ({
+  id,
+  title,
+  text,
+  label = 'Listen',
+  compact = false,
+  className = '',
+}) => {
+  const { activeId, isPlaying, isLoading, autoplayBlocked, playText } = useNarration();
+  const isThis = activeId === id;
+  const activePlaying = isThis && isPlaying;
+  const activeLoading = isThis && isLoading;
+  const activeReady = isThis && autoplayBlocked && !isPlaying && !isLoading;
+
+  return (
+    <button
+      type="button"
+      onClick={() => playText(id, title, text)}
+      disabled={!text.trim()}
+      aria-label={`${activePlaying ? 'Pause' : 'Listen to'} ${title}`}
+      className={`inline-flex items-center gap-1.5 rounded-lg border transition-colors cursor-pointer whitespace-nowrap disabled:opacity-40 ${
+        compact ? 'px-2.5 py-1.5 text-[11px]' : 'min-h-[36px] px-3 py-1.5 text-xs font-medium'
+      } ${
+        activePlaying || activeLoading || activeReady
+          ? 'bg-[#8B0000]/25 border-[#B32632] text-[#E5E5E5]'
+          : 'bg-[#15171B] hover:bg-[#1D2026] border-white/10 hover:border-[#9B8050]/45 text-[#D8C7A3] hover:text-[#E5E5E5]'
+      } ${className}`}
+    >
+      {activeLoading ? (
+        <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
+      ) : activePlaying ? (
+        <Pause className="w-3.5 h-3.5 shrink-0" />
+      ) : (
+        <Volume2 className="w-3.5 h-3.5 shrink-0" />
+      )}
+      <span>
+        {activeLoading ? 'Preparing...' : activePlaying ? 'Pause' : activeReady ? 'Play Audio' : label}
+      </span>
+    </button>
+  );
+};

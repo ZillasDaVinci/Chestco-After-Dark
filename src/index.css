@@ -1,0 +1,100 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --color-obsidian: #08090B;
+  --color-charcoal: #15171B;
+  --color-charcoal-light: #1D2026;
+  --color-blood: #8B0000;
+  --color-crimson: #B32632;
+  --color-parchment: #D8C7A3;
+  --color-brass: #9B8050;
+  --color-ghost: #E5E5E5;
+  --font-display: "Cormorant Garamond", Georgia, "Times New Roman", serif;
+  --font-sans: "DM Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+@layer base {
+  html {
+    background-color: #08090B;
+    color: #E5E5E5;
+    font-family: var(--font-sans);
+    scroll-behavior: smooth;
+  }
+
+  body {
+    background-color: #08090B;
+    color: #E5E5E5;
+    overflow-x: hidden;
+  }
+
+  h1, h2, h3, .font-editorial {
+    font-family: var(--font-display);
+    text-wrap: balance;
+  }
+}
+
+/* Subtle archival film grain overlay */
+.archive-grain {
+  background-image: radial-gradient(rgba(216, 199, 163, 0.04) 1px, transparent 0);
+  background-size: 24px 24px;
+}
+
+/* Atmospheric fog drift animation (respects reduced motion) */
+@keyframes fogDrift {
+  0% { transform: translate3d(-2%, 0, 0) scale(1.04); opacity: 0.28; }
+  50% { transform: translate3d(2%, -1%, 0) scale(1.08); opacity: 0.42; }
+  100% { transform: translate3d(-2%, 0, 0) scale(1.04); opacity: 0.28; }
+}
+
+.fog-layer {
+  animation: fogDrift 26s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+@keyframes subtleUnlock {
+  0% { transform: scaleX(0); opacity: 0.4; }
+  100% { transform: scaleX(1); opacity: 1; }
+}
+
+.unlock-bar {
+  transform-origin: left;
+  animation: subtleUnlock 1.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.reduced-motion .fog-layer,
+.reduced-motion .unlock-bar,
+.reduced-motion * {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fog-layer,
+  .unlock-bar {
+    animation: none !important;
+  }
+}
+
+/* Safe area padding for mobile PWAs */
+.pb-safe {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+/* Custom dark scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: #08090B;
+}
+::-webkit-scrollbar-thumb {
+  background: #2C2F36;
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #9B8050;
+}

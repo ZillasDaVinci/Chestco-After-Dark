@@ -1,0 +1,592 @@
+import React, { useEffect, useState } from 'react';
+import {
+  addDoc,
+  collection,
+  doc,
+  getDocs,
+  limit,
+  query,
+  serverTimestamp,
+  setDoc,
+  updateDoc,
+} from 'firebase/firestore';
+import { User } from 'firebase/auth';
+import {
+  AlertTriangle,
+  Database,
+  Download,
+  ExternalLink,
+  FilePlus2,
+  Search,
+  Video,
+} from 'lucide-react';
+import {
+  CaseFile,
+  CommunitySubmission,
+  CorrectionReport,
+  ResearchDraft,
+  TikTokVideoItem,
+} from '../types';
+import { ALL_MUNICIPALITY_NAMES } from '../data/municipalities';
+import { INITIAL_CASE_FILES, INITIAL_RESEARCH_QUEUE } from '../data/caseFiles';
+import { db, handleFirestoreError, OperationType } from '../lib/firebase';
+
+interface AdminDashboardProps {
+  user: User;
+  cases: CaseFile[];
+  tiktokVideos: TikTokVideoItem[];
+  onRefreshArchive: () => void;
+}
+
+export const AdminDashboard: React.FC<AdminDashboardProps> = ({
+  user,
+  cases,
+  tiktokVideos,
+  onRefreshArchive,
+}) => {
+  const [tab, setTab] = useState<'pipeline' | 'submissions' | 'corrections' | 'tiktok' | 'backup'>('pipeline');
+  const [submissions, setSubmissions] = useState<CommunitySubmission[]>([]);
+  const [corrections, setCorrections] = useState<CorrectionReport[]>([]);
+  const [drafts, setDrafts] = useState<ResearchDraft[]>([]);
+  const [statusMsg, setStatusMsg] = useState('');
+
+  // Grounded research tool state
+  const [candName, setCandName] = useState('');
+  const [candMuni, setCandMuni] = useState('West Chester');
+  const [candNotes, setCandNotes] = useState('');
+  const [researchBusy, setResearchBusy] = useState(false);
+
+  // TikTok script tool state
+  const [scriptCaseId, setScriptCaseId] = useState(cases[0]?.id || 'cada-0001');
+  const [scriptDuration, setScriptDuration] = useState<60 | 120>(60);
+  const [scriptOutput, setScriptOutput] = useState('');
+  const [scriptBusy, setScriptBusy] = useState(false);
+  const [newTtTitle, setNewTtTitle] = useState('');
+  const [newTtUrl, setNewTtUrl] = useState('https://www.tiktok.com/@chestcoafterdark');
+
+  const loadAdminQueues = async () => {
+    try {
+      const [subSnap, corrSnap, draftSnap] = await Promise.all([
+        getDocs(query(collection(db, 'submissions'), limit(50))),
+        getDocs(query(collection(db, 'corrections'), limit(50))),
+        getDocs(query(collection(db, 'researchDrafts'), limit(50))),
+      ]);
+      setSubmissions(subSnap.docs.map((d) => ({ id: d.id, ...(d.data() as CommunitySubmission) })));
+      setCorrections(corrSnap.docs.map((d) => ({ id: d.id, ...(d.data() as CorrectionReport) })));
+      setDrafts(draftSnap.docs.map((d) => ({ id: d.id, ...(d.data() as ResearchDraft) })));
+    } catch (error) {
+      handleFirestoreError(error, OperationType.LIST, 'admin-queues');
+    }
+  };
+
+  useEffect(() => {
+    loadAdminQueues();
+  }, []);
+
+  const handleSeedArchive = async () => {
+    setStatusMsg('Syncing flagship verified case files to Cloud Firestore...');
+    try {
+      const slice = INITIAL_CASE_FILES.slice(0, 10);
+      for (const cf of slice) {
+        await setDoc(doc(db, 'caseFiles', cf.id), {
+          id: cf.id,
+          caseNumber: cf.caseNumber,
+          title: cf.title,
+          municipality: cf.municipality,
+          category: cf.category,
+          workflowStage: 'Published',
+          accessStatus: cf.accessStatus,
+          summary: cf.summary.slice(0, 4000),
+          historicalPeriod: cf.historicalPeriod,
+          earliestAccount: cf.earliestDocumentedAccount || '',
+          classifications: cf.classifications,
+          featured: Boolean(cf.featured),
+          updatedBy: user.uid,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      }
+      setStatusMsg(`Synced ${slice.length} verified case file headers to Firestore.`);
+      onRefreshArchive();
+    } catch (error) {
+      setStatusMsg('Failed to seed archive records.');
+      handleFirestoreError(error, OperationType.WRITE, 'caseFiles');
+    }
+  };
+
+  const handleRunResearch = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!candName.trim() || researchBusy) return;
+    setResearchBusy(true);
+    setStatusMsg('Running Google Search-grounded historical research...');
+    try {
+      const res = await fetch('/api/admin/research', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          candidateName: candName.trim(),
+          municipality: candMuni,
+          notes: candNotes.trim(),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setStatusMsg(data.error || 'Research draft failed.');
+      } else {
+        await addDoc(collection(db, 'researchDrafts'), {
+          candidateName: candName.trim().slice(0, 200),
+          municipality: candMuni.slice(0, 120),
+          stage: 'Source Review',
+          summary: String(data.draftSummary || '').slice(0, 11000),
+          flags: (data.flags || []).slice(0, 20),
+          flagsCount: (data.flags || []).length,
+          citations: (data.citations || []).slice(0, 20),
+          createdBy: user.uid,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+        setCandName('');
+        setCandNotes('');
+        setStatusMsg('Research draft saved to Source Review queue (unpublished).');
+        await loadAdminQueues();
+      }
+    } catch (error) {
+      setStatusMsg('Could not save draft.');
+      console.error(error);
+    } finally {
+      setResearchBusy(false);
+    }
+  };
+
+  const updateSubmissionStatus = async (subId: string, nextStatus: CommunitySubmission['status']) => {
+    try {
+      await updateDoc(doc(db, 'submissions', subId), {
+        status: nextStatus,
+        updatedAt: serverTimestamp(),
+      });
+      setStatusMsg(`Submission marked ${nextStatus}.`);
+      await loadAdminQueues();
+    } catch (error) {
+      handleFirestoreError(error, OperationType.UPDATE, `submissions/${subId}`);
+    }
+  };
+
+  const updateCorrectionStatus = async (corrId: string, nextStatus: CorrectionReport['status']) => {
+    try {
+      await updateDoc(doc(db, 'corrections', corrId), {
+        status: nextStatus,
+      });
+      setStatusMsg(`Correction marked ${nextStatus}.`);
+      await loadAdminQueues();
+    } catch (error) {
+      handleFirestoreError(error, OperationType.UPDATE, `corrections/${corrId}`);
+    }
+  };
+
+  const handleGenerateScript = async () => {
+    const cf = cases.find((c) => c.id === scriptCaseId);
+    if (!cf) return;
+    setScriptBusy(true);
+    setScriptOutput('');
+    try {
+      const res = await fetch('/api/admin/script', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ caseFile: cf, duration: scriptDuration }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setStatusMsg(data.error || 'Script generation failed.');
+      } else {
+        setScriptOutput(data.script || '');
+      }
+    } catch {
+      setStatusMsg('Failed to reach script service.');
+    } finally {
+      setScriptBusy(false);
+    }
+  };
+
+  const handleAddTikTok = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const cf = cases.find((c) => c.id === scriptCaseId);
+    if (!cf || !newTtTitle.trim() || !newTtUrl.startsWith('https://')) return;
+    try {
+      await addDoc(collection(db, 'tiktokVideos'), {
+        title: newTtTitle.trim().slice(0, 200),
+        videoUrl: newTtUrl.trim().slice(0, 500),
+        caseId: cf.id,
+        caseNumber: cf.caseNumber,
+        caption: cf.summary.slice(0, 240),
+        publishedDate: new Date().toISOString().slice(0, 10),
+        createdAt: serverTimestamp(),
+      });
+      setNewTtTitle('');
+      setStatusMsg('TikTok video linked to case file.');
+      onRefreshArchive();
+    } catch (error) {
+      handleFirestoreError(error, OperationType.CREATE, 'tiktokVideos');
+    }
+  };
+
+  const exportJson = () => {
+    const payload = {
+      exportedAt: new Date().toISOString(),
+      archive: 'Chestco. After Dark',
+      caseFiles: cases,
+      researchQueue: INITIAL_RESEARCH_QUEUE,
+      tiktokVideos,
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `chestco-after-dark-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+  };
+
+  const exportCsv = () => {
+    const headers = ['CaseNumber', 'Title', 'Municipality', 'Category', 'AccessStatus', 'Period', 'SourcesCount'];
+    const rows = cases.map((c) => [
+      c.caseNumber,
+      `"${c.title.replace(/"/g, '""')}"`,
+      `"${c.municipality}"`,
+      `"${c.category}"`,
+      c.accessStatus,
+      `"${c.historicalPeriod}"`,
+      c.sources.length,
+    ]);
+    const csv = [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
+    const blob = new Blob([csv], { type: 'text/csv' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `chestco-after-dark-index-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+  };
+
+  return (
+    <div className="space-y-6 pb-12">
+      <div className="border-b border-[#9B8050]/25 pb-5 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+        <div>
+          <p className="text-xs font-mono text-[#B32632] uppercase tracking-widest mb-1">
+            Administrator Research Portal
+          </p>
+          <h2 className="text-3xl sm:text-4xl font-editorial text-[#E5E5E5]">
+            Editorial & Research Operations
+          </h2>
+          <p className="text-xs text-[#E5E5E5]/60 mt-1">
+            Workflow: Discovered → Researching → Source Review → Editorial Review → Published
+          </p>
+        </div>
+
+        <button
+          onClick={handleSeedArchive}
+          className="min-h-[40px] px-4 py-2 text-xs font-medium bg-[#15171B] hover:bg-[#1D2026] border border-[#9B8050]/40 text-[#D8C7A3] rounded-sm flex items-center gap-2 cursor-pointer whitespace-nowrap"
+        >
+          <Database className="w-3.5 h-3.5" />
+          Sync Seed Cases to Firestore
+        </button>
+      </div>
+
+      {statusMsg && (
+        <div className="p-3 bg-[#15171B] border border-[#9B8050]/35 rounded-sm text-xs text-[#D8C7A3]">
+          {statusMsg}
+        </div>
+      )}
+
+      {/* Segmented Admin Tabs */}
+      <div className="flex flex-wrap gap-1 p-1 bg-[#15171B] border border-[#9B8050]/20 rounded-sm w-fit">
+        {(
+          [
+            ['pipeline', `Research Pipeline (${drafts.length + INITIAL_RESEARCH_QUEUE.length})`],
+            ['submissions', `Moderation Queue (${submissions.length})`],
+            ['corrections', `Corrections (${corrections.length})`],
+            ['tiktok', 'TikTok & Scripts'],
+            ['backup', 'Import / Export'],
+          ] as const
+        ).map(([k, label]) => (
+          <button
+            key={k}
+            onClick={() => setTab(k)}
+            className={`min-h-[38px] px-3.5 py-1.5 text-xs font-medium rounded-sm cursor-pointer whitespace-nowrap ${
+              tab === k ? 'bg-[#8B0000] text-[#E5E5E5]' : 'text-[#D8C7A3]/80 hover:text-[#E5E5E5]'
+            }`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {tab === 'pipeline' && (
+        <div className="space-y-6">
+          {/* Grounded AI Researcher */}
+          <form onSubmit={handleRunResearch} className="p-5 bg-[#15171B] border border-[#9B8050]/25 rounded-sm space-y-4">
+            <h3 className="text-2xl font-editorial text-[#D8C7A3] flex items-center gap-2">
+              <Search className="w-5 h-5 text-[#9B8050]" />
+              Draft New Research Candidate (Grounded Web Search)
+            </h3>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <input
+                value={candName}
+                onChange={(e) => setCandName(e.target.value)}
+                required
+                placeholder="Candidate location or legend name"
+                className="min-h-[42px] bg-[#08090B] border border-white/15 rounded-sm px-3 text-sm text-[#E5E5E5]"
+              />
+              <select
+                value={candMuni}
+                onChange={(e) => setCandMuni(e.target.value)}
+                className="min-h-[42px] bg-[#08090B] border border-white/15 rounded-sm px-3 text-sm text-[#E5E5E5]"
+              >
+                {ALL_MUNICIPALITY_NAMES.map((m) => (
+                  <option key={m} value={m}>{m}</option>
+                ))}
+              </select>
+            </div>
+            <input
+              value={candNotes}
+              onChange={(e) => setCandNotes(e.target.value)}
+              placeholder="Optional archival lead notes..."
+              className="w-full min-h-[42px] bg-[#08090B] border border-white/15 rounded-sm px-3 text-sm text-[#E5E5E5]"
+            />
+            <button
+              type="submit"
+              disabled={researchBusy}
+              className="min-h-[42px] px-5 bg-[#8B0000] hover:bg-[#B32632] text-xs font-medium text-[#E5E5E5] rounded-sm flex items-center gap-2 cursor-pointer disabled:opacity-50"
+            >
+              <FilePlus2 className="w-4 h-4" />
+              {researchBusy ? 'Researching...' : 'Generate Unpublished Research Draft'}
+            </button>
+          </form>
+
+          {/* Firestore Saved Drafts */}
+          {drafts.length > 0 && (
+            <div className="space-y-3">
+              <h4 className="text-xl font-editorial text-[#D8C7A3]">Saved Drafts in Firestore</h4>
+              {drafts.map((d) => (
+                <div key={d.id} className="p-5 bg-[#15171B] border border-[#9B8050]/20 rounded-sm space-y-2">
+                  <div className="flex flex-wrap justify-between text-xs font-mono text-[#9B8050]">
+                    <span>{d.municipality} · {d.stage}</span>
+                    <span>{d.flagsCount || 0} auto-flag(s)</span>
+                  </div>
+                  <h5 className="text-xl font-editorial text-[#E5E5E5]">{d.candidateName}</h5>
+                  {d.flags && d.flags.length > 0 && (
+                    <div className="space-y-1 text-xs text-[#B32632]">
+                      {d.flags.map((f, i) => (
+                        <p key={i} className="flex items-center gap-1.5">
+                          <AlertTriangle className="w-3.5 h-3.5 shrink-0" /> {f}
+                        </p>
+                      ))}
+                    </div>
+                  )}
+                  <p className="text-xs text-[#E5E5E5]/80 whitespace-pre-wrap max-h-48 overflow-y-auto pt-2 border-t border-white/10">
+                    {d.summary}
+                  </p>
+                  {d.citations && d.citations.length > 0 && (
+                    <div className="pt-2 flex flex-wrap gap-3">
+                      {d.citations.map((cit) => (
+                        <a
+                          key={cit.url}
+                          href={cit.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-xs text-[#D8C7A3] hover:text-[#E5E5E5] flex items-center gap-1"
+                        >
+                          <ExternalLink className="w-3 h-3" /> {cit.title || 'Source'}
+                        </a>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+
+          {/* Static Unpublished Queue */}
+          <div className="space-y-3">
+            <h4 className="text-xl font-editorial text-[#D8C7A3]">Pending Archival Verification Queue</h4>
+            <div className="divide-y divide-white/10 border border-[#9B8050]/20 bg-[#15171B] rounded-sm">
+              {INITIAL_RESEARCH_QUEUE.map((q) => (
+                <div key={q.name} className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div>
+                    <p className="text-sm font-medium text-[#E5E5E5]">{q.name}</p>
+                    <p className="text-xs text-[#E5E5E5]/65 mt-0.5">{q.note}</p>
+                  </div>
+                  <div className="text-xs font-mono text-[#9B8050] shrink-0">
+                    {q.municipality} · {q.status}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {tab === 'submissions' && (
+        <div className="space-y-3">
+          {submissions.length === 0 ? (
+            <p className="text-sm text-[#E5E5E5]/60 py-8 text-center bg-[#15171B] border border-[#9B8050]/20 rounded-sm">
+              No community submissions in the queue yet.
+            </p>
+          ) : (
+            submissions.map((s) => (
+              <div key={s.id} className="p-5 bg-[#15171B] border border-[#9B8050]/20 rounded-sm space-y-3">
+                <div className="flex flex-wrap justify-between text-xs font-mono text-[#9B8050]">
+                  <span>{s.municipality} · {s.encounterDate || 'Date unspecified'}</span>
+                  <span>Status: {s.status}</span>
+                </div>
+                <h4 className="text-xl font-editorial text-[#E5E5E5]">{s.locationName}</h4>
+                <p className="text-sm text-[#E5E5E5]/85 whitespace-pre-wrap">{s.description}</p>
+                <p className="text-xs text-[#D8C7A3]/75">
+                  Witness: {s.witnessName || 'Not provided'} ({s.anonymousPublic ? 'Anonymous publicly' : 'Public credit allowed'}) · Permission: {s.permissionToPublish ? 'Yes' : 'No'}
+                </p>
+                <div className="flex flex-wrap gap-2 pt-2">
+                  {(['Approved', 'Needs Info', 'Rejected'] as const).map((st) => (
+                    <button
+                      key={st}
+                      onClick={() => s.id && updateSubmissionStatus(s.id, st)}
+                      className="px-3 py-1.5 text-xs bg-[#08090B] hover:bg-[#8B0000]/40 border border-[#9B8050]/35 text-[#D8C7A3] rounded-sm cursor-pointer"
+                    >
+                      Mark {st}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+      )}
+
+      {tab === 'corrections' && (
+        <div className="space-y-3">
+          {corrections.length === 0 ? (
+            <p className="text-sm text-[#E5E5E5]/60 py-8 text-center bg-[#15171B] border border-[#9B8050]/20 rounded-sm">
+              No reader corrections currently open.
+            </p>
+          ) : (
+            corrections.map((c) => (
+              <div key={c.id} className="p-5 bg-[#15171B] border border-[#9B8050]/20 rounded-sm space-y-2">
+                <div className="text-xs font-mono text-[#9B8050] flex justify-between">
+                  <span>{c.caseTitle || c.caseId}</span>
+                  <span>{c.status}</span>
+                </div>
+                <p className="text-sm text-[#E5E5E5]/90">{c.message}</p>
+                {c.sourceReference && <p className="text-xs text-[#D8C7A3]/80">Ref: {c.sourceReference}</p>}
+                <div className="flex gap-2 pt-2">
+                  <button
+                    onClick={() => c.id && updateCorrectionStatus(c.id, 'Resolved')}
+                    className="px-3 py-1.5 text-xs bg-[#08090B] border border-[#9B8050]/35 text-[#D8C7A3] rounded-sm cursor-pointer"
+                  >
+                    Resolve
+                  </button>
+                  <button
+                    onClick={() => c.id && updateCorrectionStatus(c.id, 'Dismissed')}
+                    className="px-3 py-1.5 text-xs bg-[#08090B] border border-white/15 text-[#E5E5E5]/70 rounded-sm cursor-pointer"
+                  >
+                    Dismiss
+                  </button>
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+      )}
+
+      {tab === 'tiktok' && (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div className="p-5 bg-[#15171B] border border-[#9B8050]/25 rounded-sm space-y-4">
+            <h3 className="text-2xl font-editorial text-[#D8C7A3] flex items-center gap-2">
+              <Video className="w-5 h-5 text-[#9B8050]" />
+              Narration Script Generator
+            </h3>
+            <p className="text-xs text-[#E5E5E5]/70">
+              Generate a strictly source-grounded @chestcoafterdark TikTok script directly from an approved case file.
+            </p>
+            <select
+              value={scriptCaseId}
+              onChange={(e) => setScriptCaseId(e.target.value)}
+              className="w-full min-h-[42px] bg-[#08090B] border border-white/15 rounded-sm px-3 text-sm text-[#E5E5E5]"
+            >
+              {cases.map((c) => (
+                <option key={c.id} value={c.id}>{c.caseNumber} — {c.title}</option>
+              ))}
+            </select>
+            <div className="flex gap-2">
+              {([60, 120] as const).map((sec) => (
+                <button
+                  key={sec}
+                  onClick={() => setScriptDuration(sec)}
+                  className={`px-4 py-2 text-xs rounded-sm border cursor-pointer ${
+                    scriptDuration === sec
+                      ? 'bg-[#8B0000] border-[#B32632] text-[#E5E5E5]'
+                      : 'bg-[#08090B] border-white/15 text-[#D8C7A3]'
+                  }`}
+                >
+                  {sec}-Second Script
+                </button>
+              ))}
+            </div>
+            <button
+              onClick={handleGenerateScript}
+              disabled={scriptBusy}
+              className="min-h-[42px] px-5 bg-[#8B0000] hover:bg-[#B32632] text-xs font-medium text-[#E5E5E5] rounded-sm cursor-pointer disabled:opacity-50"
+            >
+              {scriptBusy ? 'Writing Script...' : 'Generate Script & Captions'}
+            </button>
+            {scriptOutput && (
+              <pre className="p-4 bg-[#08090B] border border-[#9B8050]/25 rounded-sm text-xs text-[#E5E5E5]/90 whitespace-pre-wrap font-sans leading-relaxed max-h-80 overflow-y-auto">
+                {scriptOutput}
+              </pre>
+            )}
+          </div>
+
+          <form onSubmit={handleAddTikTok} className="p-5 bg-[#15171B] border border-[#9B8050]/25 rounded-sm space-y-4 h-fit">
+            <h3 className="text-2xl font-editorial text-[#D8C7A3]">Associate TikTok Episode</h3>
+            <input
+              value={newTtTitle}
+              onChange={(e) => setNewTtTitle(e.target.value)}
+              required
+              placeholder="Episode title"
+              className="w-full min-h-[42px] bg-[#08090B] border border-white/15 rounded-sm px-3 text-sm text-[#E5E5E5]"
+            />
+            <input
+              value={newTtUrl}
+              onChange={(e) => setNewTtUrl(e.target.value)}
+              required
+              placeholder="https://www.tiktok.com/@chestcoafterdark/video/..."
+              className="w-full min-h-[42px] bg-[#08090B] border border-white/15 rounded-sm px-3 text-sm text-[#E5E5E5]"
+            />
+            <button
+              type="submit"
+              className="min-h-[42px] px-5 bg-[#1D2026] hover:bg-[#8B0000] border border-[#9B8050]/35 text-xs font-medium text-[#E5E5E5] rounded-sm cursor-pointer transition-colors"
+            >
+              Link Video to Selected Case
+            </button>
+          </form>
+        </div>
+      )}
+
+      {tab === 'backup' && (
+        <div className="p-6 bg-[#15171B] border border-[#9B8050]/25 rounded-sm space-y-4 max-w-2xl">
+          <h3 className="text-2xl font-editorial text-[#D8C7A3]">Archive Export & Independence</h3>
+          <p className="text-sm text-[#E5E5E5]/75 leading-relaxed">
+            Download the entire Chestco. After Dark archive index in portable JSON or CSV format so your research database can always be backed up independently.
+          </p>
+          <div className="flex flex-wrap gap-3">
+            <button
+              onClick={exportJson}
+              className="min-h-[44px] px-5 bg-[#8B0000] hover:bg-[#B32632] text-xs font-medium text-[#E5E5E5] rounded-sm flex items-center gap-2 cursor-pointer"
+            >
+              <Download className="w-4 h-4" /> Export Full JSON Backup
+            </button>
+            <button
+              onClick={exportCsv}
+              className="min-h-[44px] px-5 bg-[#08090B] hover:bg-[#1D2026] border border-[#9B8050]/35 text-xs font-medium text-[#D8C7A3] rounded-sm flex items-center gap-2 cursor-pointer"
+            >
+              <Download className="w-4 h-4" /> Export Case Index CSV
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};

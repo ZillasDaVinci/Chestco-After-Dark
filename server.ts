@@ -1,0 +1,445 @@
+import dotenv from 'dotenv';
+import express from 'express';
+import path from 'path';
+import fs from 'fs';
+import { fileURLToPath } from 'url';
+import { GoogleGenAI } from '@google/genai';
+
+dotenv.config();
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+const app = express();
+const PORT = Number(process.env.PORT) || 3000;
+
+app.use(express.json({ limit: '6mb' }));
+
+// Shared Gemini client utility (server-side only, never exposed to client)
+function getGeminiClient(): GoogleGenAI | null {
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey || apiKey === 'MY_GEMINI_API_KEY') {
+    return null;
+  }
+  return new GoogleGenAI({
+    apiKey,
+    httpOptions: { headers: { 'User-Agent': 'aistudio-build' } },
+  });
+}
+
+// Dedicated v1beta Gemini client for TTS audio generation (keeps standard client untouched)
+const ALLOWED_TTS_VOICES = new Set(['Charon', 'Kore', 'Fenrir', 'Puck', 'Zephyr']);
+let cachedAudioAi: GoogleGenAI | null = null;
+let cachedAudioKey: string | undefined;
+
+function getAudioGeminiClient(): GoogleGenAI | null {
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey || apiKey === 'MY_GEMINI_API_KEY') {
+    return null;
+  }
+  if (!cachedAudioAi || cachedAudioKey !== apiKey) {
+    cachedAudioKey = apiKey;
+    cachedAudioAi = new GoogleGenAI({
+      apiKey,
+      apiVersion: 'v1beta',
+      httpOptions: { headers: { 'User-Agent': 'aistudio-build' } },
+    });
+  }
+  return cachedAudioAi;
+}
+
+// Health check
+app.get('/api/health', (_req, res) => {
+  res.json({
+    ok: true,
+    service: 'chestco-after-dark',
+    aiConfigured: Boolean(process.env.GEMINI_API_KEY && process.env.GEMINI_API_KEY !== 'MY_GEMINI_API_KEY'),
+  });
+});
+
+// THE ARCHIVIST — Source-grounded AI research assistant (fast routing + multi-turn support)
+app.post('/api/archivist', async (req, res) => {
+  try {
+    const { question, archiveContext, allowWebGrounding, history } = req.body ?? {};
+    if (typeof question !== 'string' || question.trim().length < 2 || question.trim().length > 1000) {
+      res.status(400).json({ error: 'Please enter a concise research question (2–1000 characters).' });
+      return;
+    }
+
+    const ai = getGeminiClient();
+    if (!ai) {
+      res.status(503).json({
+        error: 'The Archivist AI service is not yet configured. Please set GEMINI_API_KEY in Settings > Secrets.',
+      });
+      return;
+    }
+
+    const safeContext = typeof archiveContext === 'string' ? archiveContext.slice(0, 14000) : '';
+    const safeHistory = Array.isArray(history)
+      ? history
+          .slice(-6)
+          .filter(
+            (m): m is { role: 'user' | 'assistant'; text: string } =>
+              Boolean(m) &&
+              (m.role === 'user' || m.role === 'assistant') &&
+              typeof m.text === 'string'
+          )
+          .map((m) => `${m.role === 'user' ? 'User' : 'The Archivist'}: ${m.text.slice(0, 600)}`)
+          .join('\n')
+      : '';
+
+    const systemInstruction = `You are THE ARCHIVIST, the research assistant for Chestco. After Dark — a documented historical and paranormal research archive dedicated exclusively to Chester County, Pennsylvania.
+
+NON-NEGOTIABLE RULES:
+1. NEVER fabricate stories, eyewitness accounts, quotations, dates, documents, or URLs.
+2. NEVER present paranormal claims as scientifically proven facts. Always distinguish documented historical fact, published folklore, attributed reports, disputed claims, debunked legends, and unknown information.
+3. Prioritize and cite exact case file numbers (e.g., CADA-0001) and source titles provided in the APPROVED ARCHIVE RECORDS below.
+4. If the archive does not contain enough verified information to answer a question, explicitly state that clearly rather than guessing.
+5. Maintain a measured, scholarly, concise documentary tone. Use clean short sections and bullet points with zero sensationalism.
+6. Only include locations connected to Chester County, Pennsylvania (note boundary caveats like Brandywine/Valley Forge clearly).`;
+
+    const promptParts = [
+      safeContext ? `APPROVED ARCHIVE RECORDS:\n${safeContext}` : '',
+      safeHistory ? `RECENT CONVERSATION:\n${safeHistory}` : '',
+      `RESEARCH QUESTION:\n${question.trim()}`,
+    ].filter(Boolean);
+
+    const prompt = promptParts.join('\n\n');
+    const useSearch = Boolean(allowWebGrounding);
+
+    // Fast primary model for snappy archive chat; fall back cleanly to gemini-helium if unavailable
+    const candidateModels = useSearch
+      ? ['gemini-helium']
+      : ['gemini-3.5-flash-lite', 'gemini-helium'];
+
+    let interaction: Awaited<ReturnType<typeof ai.interactions.create>> | null = null;
+    let lastError: unknown = null;
+
+    for (const model of candidateModels) {
+      try {
+        interaction = await ai.interactions.create({
+          model,
+          input: prompt,
+          system_instruction: systemInstruction,
+          ...(useSearch ? { tools: [{ type: 'google_search' as const }] } : {}),
+          store: false,
+        });
+        break;
+      } catch (err) {
+        lastError = err;
+        console.warn(`Archivist model ${model} failed, trying fallback:`, err);
+      }
+    }
+
+    if (!interaction) {
+      throw lastError instanceof Error ? lastError : new Error('All AI models failed to respond.');
+    }
+
+    const citations: Array<{ url: string; title?: string }> = [];
+    for (const step of interaction.steps ?? []) {
+      if (step.type === 'model_output') {
+        for (const block of step.content ?? []) {
+          if (block.type === 'text') {
+            for (const ann of block.annotations ?? []) {
+              if (ann.type === 'url_citation' && ann.url && /^https?:\/\//i.test(ann.url)) {
+                if (!citations.some((c) => c.url === ann.url)) {
+                  citations.push({ url: ann.url, title: ann.title });
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+
+    res.json({
+      answer: interaction.output_text || 'The archive could not generate a verified response for this inquiry.',
+      citations,
+      groundedWithWeb: useSearch && citations.length > 0,
+    });
+  } catch (err) {
+    console.error('Archivist error:', err);
+    const message = err instanceof Error ? err.message : 'Unexpected server error.';
+    res.status(500).json({ error: `The Archivist encountered an error: ${message}` });
+  }
+});
+
+// ADMIN — Automated research draft pipeline with Google Search grounding
+app.post('/api/admin/research', async (req, res) => {
+  try {
+    const { candidateName, municipality, notes } = req.body ?? {};
+    if (typeof candidateName !== 'string' || candidateName.trim().length < 2 || candidateName.trim().length > 200) {
+      res.status(400).json({ error: 'Candidate location or legend name is required.' });
+      return;
+    }
+
+    const ai = getGeminiClient();
+    if (!ai) {
+      res.status(503).json({
+        error: 'GEMINI_API_KEY is required in Settings > Secrets to run grounded historical research.',
+      });
+      return;
+    }
+
+    const safeMunicipality = typeof municipality === 'string' ? municipality.trim().slice(0, 120) : 'Chester County';
+    const safeNotes = typeof notes === 'string' ? notes.trim().slice(0, 1000) : '';
+
+    const systemInstruction = `You are a historical research analyst preparing an UNPUBLISHED research draft for the Chestco. After Dark archive (Chester County, Pennsylvania ONLY).
+Verify whether the subject is genuinely inside or historically tied to Chester County, PA.
+Separate:
+- Documented Historical Facts
+- Published Folklore / Earliest Known Sources
+- Reported Paranormal Claims (attributed only)
+- Alternative / Debunking Explanations
+- Missing Citations & Research Flags (e.g., private property caution, county boundary overlap, uncertain dates, lack of primary archival record, copyright restrictions).
+NEVER invent citations, URLs, or paranormal accounts. If no credible folklore exists, explicitly note that.`;
+
+    const prompt = `Research candidate: "${candidateName.trim()}"\nMunicipality (Chester County, PA): ${safeMunicipality}\nResearcher notes: ${safeNotes || 'None'}\n\nProvide a concise, source-grounded editorial dossier draft plus a bulleted list of verification flags for administrator review.`;
+
+    const interaction = await ai.interactions.create({
+      model: 'gemini-helium',
+      input: prompt,
+      system_instruction: systemInstruction,
+      tools: [{ type: 'google_search' as const }],
+      store: false,
+    });
+
+    const citations: Array<{ url: string; title?: string }> = [];
+    for (const step of interaction.steps ?? []) {
+      if (step.type === 'model_output') {
+        for (const block of step.content ?? []) {
+          if (block.type === 'text') {
+            for (const ann of block.annotations ?? []) {
+              if (ann.type === 'url_citation' && ann.url && /^https?:\/\//i.test(ann.url)) {
+                if (!citations.some((c) => c.url === ann.url)) {
+                  citations.push({ url: ann.url, title: ann.title });
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+
+    const draftText = interaction.output_text || '';
+    const autoFlags: string[] = [];
+    if (citations.length === 0) autoFlags.push('Missing verifiable web citations — manual archival lookup required');
+    if (citations.length < 2) autoFlags.push('Single source only — seek independent corroboration before publishing');
+    if (/private|residential|trespass/i.test(draftText)) autoFlags.push('Access caution — verify public vs. private property status');
+    if (/montgomery|delaware county|berks|lancaster/i.test(draftText)) autoFlags.push('County boundary review — confirm Chester County connection');
+    if (/copyright|subscription|paywall/i.test(draftText)) autoFlags.push('Possible copyright restriction — cite without reproducing full text');
+    if (/unverified|unclear|unknown|no evidence/i.test(draftText)) autoFlags.push('Contains uncertain/unknown claims — mark clearly in Fact vs. Folklore');
+
+    res.json({
+      draftSummary: draftText,
+      citations,
+      flags: autoFlags,
+      stage: 'Source Review',
+    });
+  } catch (err) {
+    console.error('Admin research error:', err);
+    const message = err instanceof Error ? err.message : 'Unexpected research error.';
+    res.status(500).json({ error: `Research pipeline failed: ${message}` });
+  }
+});
+
+// ADMIN — TikTok narration script & caption generator (strictly source-grounded)
+app.post('/api/admin/script', async (req, res) => {
+  try {
+    const { caseFile, duration } = req.body ?? {};
+    if (!caseFile || typeof caseFile.title !== 'string') {
+      res.status(400).json({ error: 'Valid case file data is required.' });
+      return;
+    }
+
+    const ai = getGeminiClient();
+    if (!ai) {
+      res.status(503).json({
+        error: 'GEMINI_API_KEY is required in Settings > Secrets to generate scripts.',
+      });
+      return;
+    }
+
+    const targetSeconds = duration === 120 ? 120 : 60;
+    const context = JSON.stringify({
+      caseNumber: caseFile.caseNumber,
+      title: caseFile.title,
+      municipality: caseFile.municipality,
+      category: caseFile.category,
+      historicalFacts: caseFile.factVsFolklore?.historicalFact,
+      documentedFolklore: caseFile.factVsFolklore?.documentedFolklore,
+      reportedExperience: caseFile.factVsFolklore?.reportedExperience,
+      alternativeExplanations: caseFile.alternativeExplanations,
+      sources: (caseFile.sources || []).map((s: { title: string; author?: string; publisher?: string }) => ({
+        title: s.title,
+        author: s.author,
+        publisher: s.publisher,
+      })),
+    });
+
+    const interaction = await ai.interactions.create({
+      model: 'gemini-helium',
+      input: `Create a source-grounded ${targetSeconds}-second TikTok script for @chestcoafterdark based ONLY on this approved archive case file:\n${context}\n\nReturn:\n1. Hook (first 3 seconds)\n2. Narration Script (marked with estimated timestamps, calm atmospheric documentary tone)\n3. On-Screen Source Citations Checklist\n4. TikTok Caption & Hashtags (including #ChestcoAfterDark #ChesterCountyPA)\n5. Respectful reminder regarding private property / public access if applicable.\n\nNEVER add fictional details or unverified claims not present in the case file.`,
+      system_instruction:
+        'You are the lead documentary scriptwriter for @chestcoafterdark (Chestco. After Dark). Write grounded, respectful, cinematic historical scripts that clearly distinguish history from folklore.',
+      store: false,
+    });
+
+    res.json({
+      script: interaction.output_text || '',
+      duration: targetSeconds,
+    });
+  } catch (err) {
+    console.error('Script generator error:', err);
+    const message = err instanceof Error ? err.message : 'Unexpected script generation error.';
+    res.status(500).json({ error: `Script generator failed: ${message}` });
+  }
+});
+
+// OCR — Archival Document Scan Transcription (explicitly labeled machine-generated)
+app.post('/api/admin/ocr', async (req, res) => {
+  try {
+    const { imageBase64, mimeType } = req.body ?? {};
+    if (typeof imageBase64 !== 'string' || typeof mimeType !== 'string' || !/^image\/(png|jpeg|webp|gif)$/i.test(mimeType)) {
+      res.status(400).json({ error: 'Valid base64 image (PNG, JPEG, WebP, or GIF) is required.' });
+      return;
+    }
+
+    const ai = getGeminiClient();
+    if (!ai) {
+      res.status(503).json({
+        error: 'GEMINI_API_KEY is required in Settings > Secrets for OCR transcription.',
+      });
+      return;
+    }
+
+    const cleaned = imageBase64.replace(/^data:[^;]+;base64,/, '');
+    if (cleaned.length > 5_000_000) {
+      res.status(400).json({ error: 'Image is too large (max ~3.5MB).' });
+      return;
+    }
+
+    const interaction = await ai.interactions.create({
+      model: 'gemini-helium',
+      input: [
+        { type: 'image', mime_type: mimeType, data: cleaned },
+        {
+          type: 'text',
+          text: 'Transcribe all visible historical text from this archival document scan accurately. Mark illegible words as [illegible]. Do not guess missing dates or fabricate unreadable names.',
+        },
+      ],
+      store: false,
+    });
+
+    res.json({
+      transcription: interaction.output_text || '',
+      disclaimer: 'Machine-generated OCR transcription — verify against original archival scan.',
+    });
+  } catch (err) {
+    console.error('OCR error:', err);
+    const message = err instanceof Error ? err.message : 'Unexpected OCR error.';
+    res.status(500).json({ error: `OCR failed: ${message}` });
+  }
+});
+
+// AI VOICE NARRATION — Gemini Flash Lite TTS (returns WAV base64)
+app.post('/api/tts', async (req, res) => {
+  try {
+    const { text, voice } = req.body ?? {};
+    if (typeof text !== 'string' || text.trim().length < 2) {
+      res.status(400).json({ error: 'Please provide text to narrate.' });
+      return;
+    }
+
+    const audioAi = getAudioGeminiClient();
+    if (!audioAi) {
+      res.status(503).json({
+        error: 'AI narration requires GEMINI_API_KEY configured in Settings > Secrets.',
+      });
+      return;
+    }
+
+    const selectedVoice = typeof voice === 'string' && ALLOWED_TTS_VOICES.has(voice) ? voice : 'Charon';
+    const cleanedText = text
+      .replace(/[#*_`>]+/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 3200);
+
+    const interaction = await audioAi.interactions.create({
+      model: 'gemini-3.8-flash-lite-tts',
+      input: [
+        {
+          type: 'text',
+          text: cleanedText,
+          annotations: [
+            {
+              type: 'speech_metadata',
+              style: 'Calm, measured, authoritative historical documentary narrator with subtle atmospheric gravity.',
+            },
+          ],
+        },
+      ],
+      response_format: { type: 'audio' },
+      generation_config: {
+        speech_config: [
+          {
+            language: 'en-US',
+            voice: selectedVoice,
+          },
+        ],
+      },
+      store: false,
+    });
+
+    const audioBase64 = interaction.output_audio?.data;
+    if (!audioBase64) {
+      res.status(502).json({ error: 'Voice service returned no audio stream.' });
+      return;
+    }
+
+    res.json({
+      audioBase64,
+      mimeType: 'audio/wav',
+      voice: selectedVoice,
+      truncated: text.trim().length > 3200,
+    });
+  } catch (err) {
+    console.error('TTS error:', err);
+    const message = err instanceof Error ? err.message : 'Unexpected narration error.';
+    res.status(500).json({ error: `Narration failed: ${message}` });
+  }
+});
+
+async function startServer() {
+  const isProd = process.env.NODE_ENV === 'production';
+
+  if (!isProd) {
+    const { createServer: createViteServer } = await import('vite');
+    const vite = await createViteServer({
+      server: { middlewareMode: true },
+      appType: 'spa',
+    });
+    app.use(vite.middlewares);
+  } else {
+    const distPath = path.resolve(__dirname, 'dist');
+    app.use(express.static(distPath));
+    app.get('*', (_req, res) => {
+      const indexFile = path.resolve(distPath, 'index.html');
+      if (fs.existsSync(indexFile)) {
+        res.sendFile(indexFile);
+      } else {
+        res.status(404).send('Build output not found. Run npm run build.');
+      }
+    });
+  }
+
+  app.listen(PORT, '0.0.0.0', () => {
+    console.log(`Chestco. After Dark server listening on http://localhost:${PORT}`);
+  });
+}
+
+startServer().catch((err) => {
+  console.error('Failed to start server:', err);
+  process.exit(1);
+});

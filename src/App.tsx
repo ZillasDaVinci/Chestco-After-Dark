@@ -1,0 +1,1160 @@
+import React, { Suspense, useEffect, useMemo, useState } from 'react';
+import {
+  Archive,
+  Compass,
+  Home as HomeIcon,
+  Image as ImageIcon,
+  Map as MapIcon,
+  Newspaper,
+  Search,
+  Send,
+  Shield,
+  Sparkles,
+  User as UserIcon,
+  Video,
+  X,
+} from 'lucide-react';
+import { onAuthStateChanged, User } from 'firebase/auth';
+import {
+  collection,
+  deleteDoc,
+  doc,
+  getDoc,
+  getDocs,
+  serverTimestamp,
+  setDoc,
+  updateDoc,
+} from 'firebase/firestore';
+import {
+  ArchiveCategory,
+  CaseFile,
+  NavTab,
+  SavedCaseEntry,
+  SubView,
+  TikTokVideoItem,
+  UserProfileData,
+} from './types';
+import { CATEGORY_LIST, INITIAL_CASE_FILES, INITIAL_RESEARCH_QUEUE } from './data/caseFiles';
+import { CHESTER_COUNTY_MUNICIPALITIES } from './data/municipalities';
+import { ARCHIVE_CONSTANTS, INITIAL_TIKTOK_VIDEOS, NEWSPAPER_ARCHIVE } from './data/archiveMedia';
+import {
+  auth,
+  db,
+  handleFirestoreError,
+  isVerifiedAdminEmail,
+  OperationType,
+  signInWithGoogle,
+  signOutUser,
+  testConnection,
+} from './lib/firebase';
+import { AudioNarrationProvider } from './lib/narration';
+import { ErrorBoundary } from './components/ErrorBoundary';
+import { CaseCoverPlate } from './components/CaseCoverPlate';
+import { ProfileCard } from './components/ProfileCard';
+import { SplashScreen } from './components/SplashScreen';
+import { OfflineIndicator } from './components/PWAControls';
+
+const InteractiveMap = React.lazy(() =>
+  import('./components/InteractiveMap').then((m) => ({ default: m.InteractiveMap }))
+);
+const CaseFileDetail = React.lazy(() =>
+  import('./components/CaseFileDetail').then((m) => ({ default: m.CaseFileDetail }))
+);
+const ArchivistPanel = React.lazy(() =>
+  import('./components/ArchivistPanel').then((m) => ({ default: m.ArchivistPanel }))
+);
+const SubmitSightingView = React.lazy(() =>
+  import('./components/SubmitSightingView').then((m) => ({ default: m.SubmitSightingView }))
+);
+const NewspaperArchiveView = React.lazy(() =>
+  import('./components/NewspaperArchiveView').then((m) => ({ default: m.NewspaperArchiveView }))
+);
+const PhotoGalleryView = React.lazy(() =>
+  import('./components/PhotoGalleryView').then((m) => ({ default: m.PhotoGalleryView }))
+);
+const AdminDashboard = React.lazy(() =>
+  import('./components/AdminDashboard').then((m) => ({ default: m.AdminDashboard }))
+);
+const TikTokPage = React.lazy(() =>
+  import('./components/TikTokPage').then((m) => ({ default: m.TikTokPage }))
+);
+
+function ViewFallback() {
+  return (
+    <div className="py-16 text-center text-xs font-mono text-[#9B8050] uppercase tracking-widest">
+      Loading archive dossier...
+    </div>
+  );
+}
+
+function AppInner() {
+  const [showSplash, setShowSplash] = useState(true);
+  const [reducedMotion, setReducedMotion] = useState(false);
+
+  const [activeTab, setActiveTab] = useState<NavTab>('home');
+  const [subView, setSubView] = useState<SubView>(null);
+  const [selectedCase, setSelectedCase] = useState<CaseFile | null>(null);
+
+  // Global search & archive filters
+  const [searchQuery, setSearchQuery] = useState('');
+  const [archiveCategory, setArchiveCategory] = useState<'All' | ArchiveCategory>('All');
+  const [archiveMunicipality, setArchiveMunicipality] = useState<string>('All');
+  const [searchOpen, setSearchOpen] = useState(false);
+
+  // Auth & Firestore state
+  const [authReady, setAuthReady] = useState(false);
+  const [user, setUser] = useState<User | null>(null);
+  const [userProfile, setUserProfile] = useState<UserProfileData>(() => {
+    try {
+      const raw = window.localStorage.getItem('chestco_user_profile');
+      return raw ? (JSON.parse(raw) as UserProfileData) : {};
+    } catch {
+      return {};
+    }
+  });
+  const [savedCases, setSavedCases] = useState<SavedCaseEntry[]>([]);
+  const [readingHistory, setReadingHistory] = useState<SavedCaseEntry[]>([]);
+  const [tiktokVideos, setTiktokVideos] = useState<TikTokVideoItem[]>(INITIAL_TIKTOK_VIDEOS);
+  const [toast, setToast] = useState<string>('');
+
+  const allCases = INITIAL_CASE_FILES;
+  const isAdmin = isVerifiedAdminEmail(user?.email, user?.emailVerified);
+
+  const showToast = (msg: string) => {
+    setToast(msg);
+    window.setTimeout(() => setToast(''), 2600);
+  };
+
+  const persistLocalProfile = (data: UserProfileData, uid?: string) => {
+    try {
+      const key = uid ? `chestco_user_profile_${uid}` : 'chestco_user_profile';
+      window.localStorage.setItem(key, JSON.stringify(data));
+    } catch {
+      // Ignore storage quota/denial errors
+    }
+  };
+
+  const handleSaveProfile = async (next: UserProfileData) => {
+    const sanitized: UserProfileData = {
+      displayName: (next.displayName || '').trim().slice(0, 120),
+      username: (next.username || '').trim().replace(/^@+/, '').slice(0, 32),
+      avatarUrl: (next.avatarUrl || '').slice(0, 40000),
+    };
+
+    if (user && user.emailVerified) {
+      const ref = doc(db, 'users', user.uid);
+      const snap = await getDoc(ref);
+      if (snap.exists()) {
+        await updateDoc(ref, {
+          displayName: sanitized.displayName || user.displayName || 'Researcher',
+          username: sanitized.username || '',
+          avatarUrl: sanitized.avatarUrl || '',
+          updatedAt: serverTimestamp(),
+        });
+      } else {
+        await setDoc(ref, {
+          uid: user.uid,
+          email: (user.email || '').slice(0, 254),
+          displayName: sanitized.displayName || user.displayName || 'Researcher',
+          username: sanitized.username || '',
+          avatarUrl: sanitized.avatarUrl || '',
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      }
+      persistLocalProfile(sanitized, user.uid);
+      setUserProfile(sanitized);
+      showToast('Profile saved to your account.');
+    } else {
+      persistLocalProfile(sanitized);
+      setUserProfile(sanitized);
+      showToast('Profile saved on this device.');
+    }
+  };
+
+  // Defer non-critical Firestore connectivity & TikTok load slightly so initial paint is instant
+  useEffect(() => {
+    const t = window.setTimeout(() => {
+      testConnection();
+      void loadTikToks();
+    }, 180);
+    const unsub = onAuthStateChanged(auth, async (nextUser) => {
+      setUser(nextUser);
+      setAuthReady(true);
+      if (nextUser && nextUser.emailVerified) {
+        try {
+          const cached = window.localStorage.getItem(`chestco_user_profile_${nextUser.uid}`);
+          if (cached) {
+            setUserProfile(JSON.parse(cached) as UserProfileData);
+          }
+        } catch {
+          // Ignore cache read error
+        }
+
+        try {
+          const userRef = doc(db, 'users', nextUser.uid);
+          const snap = await getDoc(userRef);
+          if (snap.exists()) {
+            const data = snap.data() as UserProfileData;
+            const loaded: UserProfileData = {
+              displayName: data.displayName || nextUser.displayName || 'Researcher',
+              username: data.username || '',
+              avatarUrl: data.avatarUrl || '',
+            };
+            setUserProfile(loaded);
+            persistLocalProfile(loaded, nextUser.uid);
+          } else {
+            // Seed initial profile doc once (carrying over any guest username/avatar if created first)
+            let guest: UserProfileData = {};
+            try {
+              const rawGuest = window.localStorage.getItem('chestco_user_profile');
+              guest = rawGuest ? (JSON.parse(rawGuest) as UserProfileData) : {};
+            } catch {
+              guest = {};
+            }
+            const seeded: UserProfileData = {
+              displayName: (guest.displayName || nextUser.displayName || 'Researcher').slice(0, 120),
+              username: (guest.username || '').slice(0, 32),
+              avatarUrl: (guest.avatarUrl || '').slice(0, 40000),
+            };
+            await setDoc(userRef, {
+              uid: nextUser.uid,
+              email: (nextUser.email || '').slice(0, 254),
+              displayName: seeded.displayName,
+              username: seeded.username,
+              avatarUrl: seeded.avatarUrl,
+              createdAt: serverTimestamp(),
+              updatedAt: serverTimestamp(),
+            });
+            setUserProfile(seeded);
+            persistLocalProfile(seeded, nextUser.uid);
+          }
+        } catch {
+          // Non-blocking profile load failure
+        }
+      } else if (!nextUser) {
+        try {
+          const raw = window.localStorage.getItem('chestco_user_profile');
+          setUserProfile(raw ? (JSON.parse(raw) as UserProfileData) : {});
+        } catch {
+          setUserProfile({});
+        }
+      }
+    });
+    return () => {
+      window.clearTimeout(t);
+      unsub();
+    };
+  }, []);
+
+  // Load user-saved cases & history + public TikTok links
+  const loadUserCollections = async (uid: string) => {
+    try {
+      const [savedSnap, histSnap] = await Promise.all([
+        getDocs(collection(db, 'users', uid, 'savedCases')),
+        getDocs(collection(db, 'users', uid, 'history')),
+      ]);
+      setSavedCases(savedSnap.docs.map((d) => d.data() as SavedCaseEntry));
+      setReadingHistory(histSnap.docs.map((d) => d.data() as SavedCaseEntry));
+    } catch (error) {
+      handleFirestoreError(error, OperationType.LIST, `users/${uid}/collections`);
+    }
+  };
+
+  const loadTikToks = async () => {
+    try {
+      const snap = await getDocs(collection(db, 'tiktokVideos'));
+      if (!snap.empty) {
+        const remote = snap.docs.map((d) => ({
+          id: d.id,
+          ...(d.data() as Omit<TikTokVideoItem, 'id'>),
+        }));
+        setTiktokVideos([...remote, ...INITIAL_TIKTOK_VIDEOS]);
+      }
+    } catch {
+      // Keep bundled official links if rules/offline block fetch
+    }
+  };
+
+  useEffect(() => {
+    if (authReady && user) {
+      loadUserCollections(user.uid);
+    } else {
+      setSavedCases([]);
+      setReadingHistory([]);
+    }
+  }, [authReady, user]);
+
+  // Live statistics computed strictly from real published archive data
+  const stats = useMemo(() => {
+    const representedMunicipalities = new Set(allCases.map((c) => c.municipality));
+    const totalSources = allCases.reduce((acc, c) => acc + c.sources.length, 0);
+    const totalMediaRecords = allCases.reduce((acc, c) => acc + c.media.length, 0);
+    const totalReports = allCases.reduce((acc, c) => acc + c.reportedActivity.length, 0);
+    return {
+      publishedCases: allCases.length,
+      municipalitiesRepresented: representedMunicipalities.size,
+      totalMunicipalities: CHESTER_COUNTY_MUNICIPALITIES.length,
+      totalSources,
+      totalMediaRecords,
+      totalReports,
+      pendingQueue: INITIAL_RESEARCH_QUEUE.length,
+    };
+  }, [allCases]);
+
+  const featuredCase = allCases.find((c) => c.featured) || allCases[0];
+
+  const filteredCases = useMemo(() => {
+    return allCases.filter((c) => {
+      if (archiveCategory !== 'All' && c.category !== archiveCategory) return false;
+      if (archiveMunicipality !== 'All' && c.municipality !== archiveMunicipality) return false;
+      if (searchQuery.trim()) {
+        const q = searchQuery.toLowerCase();
+        return (
+          c.title.toLowerCase().includes(q) ||
+          c.caseNumber.toLowerCase().includes(q) ||
+          c.municipality.toLowerCase().includes(q) ||
+          c.category.toLowerCase().includes(q) ||
+          c.summary.toLowerCase().includes(q)
+        );
+      }
+      return true;
+    });
+  }, [allCases, archiveCategory, archiveMunicipality, searchQuery]);
+
+  const navigateTab = (tab: NavTab) => {
+    setActiveTab(tab);
+    setSubView(null);
+    setSelectedCase(null);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const openSubView = (view: SubView) => {
+    setSubView(view);
+    setSelectedCase(null);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const openCaseFile = async (cf: CaseFile) => {
+    setSelectedCase(cf);
+    setSubView('case-detail');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+
+    if (user && user.emailVerified) {
+      try {
+        await setDoc(doc(db, 'users', user.uid, 'history', cf.id), {
+          caseId: cf.id,
+          caseNumber: cf.caseNumber,
+          title: cf.title.slice(0, 200),
+          municipality: cf.municipality.slice(0, 120),
+          collectionName: 'Recently Viewed',
+          userId: user.uid,
+          createdAt: serverTimestamp(),
+        });
+        await loadUserCollections(user.uid);
+      } catch {
+        // Non-blocking reading history update
+      }
+    }
+  };
+
+  const handleToggleSave = async (cf: CaseFile) => {
+    if (!user) {
+      handleSignIn();
+      return;
+    }
+    const existing = savedCases.find((s) => s.caseId === cf.id);
+    try {
+      const ref = doc(db, 'users', user.uid, 'savedCases', cf.id);
+      if (existing) {
+        await deleteDoc(ref);
+        showToast('Removed from saved collection.');
+      } else {
+        await setDoc(ref, {
+          caseId: cf.id,
+          caseNumber: cf.caseNumber,
+          title: cf.title.slice(0, 200),
+          municipality: cf.municipality.slice(0, 120),
+          collectionName: 'Research Bookmarks',
+          userId: user.uid,
+          createdAt: serverTimestamp(),
+        });
+        showToast(`Saved ${cf.caseNumber} to your collection.`);
+      }
+      await loadUserCollections(user.uid);
+    } catch (error) {
+      handleFirestoreError(error, OperationType.WRITE, `users/${user.uid}/savedCases/${cf.id}`);
+    }
+  };
+
+  const handleSignIn = async () => {
+    try {
+      await signInWithGoogle();
+      showToast('Signed in to Chestco. After Dark.');
+    } catch (error) {
+      console.error(error);
+      showToast('Sign-in was canceled or unavailable.');
+    }
+  };
+
+  const handleSignOut = async () => {
+    await signOutUser();
+    showToast('Signed out.');
+  };
+
+  // Search overlay quick results
+  const searchResults = useMemo(() => {
+    if (!searchQuery.trim()) return [];
+    const q = searchQuery.toLowerCase();
+    return allCases
+      .filter(
+        (c) =>
+          c.title.toLowerCase().includes(q) ||
+          c.caseNumber.toLowerCase().includes(q) ||
+          c.municipality.toLowerCase().includes(q) ||
+          c.summary.toLowerCase().includes(q)
+      )
+      .slice(0, 8);
+  }, [allCases, searchQuery]);
+
+  if (showSplash) {
+    return (
+      <div className={reducedMotion ? 'reduced-motion' : ''}>
+        <SplashScreen
+          onEnter={() => setShowSplash(false)}
+          reducedMotion={reducedMotion}
+          onToggleReducedMotion={() => setReducedMotion((v) => !v)}
+          caseCount={allCases.length}
+        />
+      </div>
+    );
+  }
+
+  return (
+    <div className={`min-h-screen bg-[#08090B] text-[#E5E5E5] flex flex-col ${reducedMotion ? 'reduced-motion' : ''}`}>
+      {/* Persistent Top Header (compact mobile spacing so Ask button never clips) */}
+      <header className="sticky top-0 z-30 h-[56px] bg-[#08090B]/96 border-b border-[#9B8050]/20 px-3 sm:px-6 lg:px-8 flex items-center justify-between gap-2 sm:gap-6">
+        {/* Zone 1: Single-line Brand Wordmark */}
+        <button
+          onClick={() => navigateTab('home')}
+          className="min-w-0 flex items-center gap-2 sm:gap-2.5 text-left cursor-pointer"
+        >
+          <img
+            src={ARCHIVE_CONSTANTS.logoPath}
+            alt="Chestco. After Dark logo"
+            className="w-7 h-7 sm:w-8 sm:h-8 rounded-full border border-[#9B8050]/45 object-cover shrink-0"
+          />
+          <span className="font-editorial text-[16px] sm:text-xl font-semibold tracking-tight text-[#E5E5E5] whitespace-nowrap truncate">
+            Chestco. After Dark
+          </span>
+        </button>
+
+        {/* Zone 2: Desktop Single-Line Navigation */}
+        <nav className="hidden md:flex items-center gap-6 text-sm font-medium text-[#D8C7A3]/80 shrink-0">
+          {(
+            [
+              ['home', 'Home'],
+              ['archive', 'Archive'],
+              ['map', 'Map'],
+              ['submit', 'Submit'],
+              ['profile', 'Profile'],
+            ] as const
+          ).map(([id, label]) => (
+            <button
+              key={id}
+              onClick={() => navigateTab(id)}
+              className={`cursor-pointer whitespace-nowrap shrink-0 pb-0.5 transition-colors ${
+                activeTab === id && !subView
+                  ? 'text-[#E5E5E5] border-b border-[#B32632]'
+                  : 'hover:text-[#E5E5E5]'
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+          <button
+            onClick={() => openSubView('tiktok')}
+            className={`cursor-pointer whitespace-nowrap shrink-0 pb-0.5 transition-colors ${
+              subView === 'tiktok'
+                ? 'text-[#E5E5E5] border-b border-[#B32632]'
+                : 'hover:text-[#E5E5E5]'
+            }`}
+          >
+            TikTok
+          </button>
+        </nav>
+
+        {/* Zone 3: Primary Action + Mobile quick search & TikTok */}
+        <div className="flex items-center gap-0.5 sm:gap-2 shrink-0">
+          <button
+            onClick={() => openSubView('tiktok')}
+            aria-label="Open TikTok page"
+            className="min-w-[36px] min-h-[36px] flex items-center justify-center text-[#D8C7A3] hover:text-[#E5E5E5] cursor-pointer md:hidden"
+          >
+            <Video className="w-4 h-4" />
+          </button>
+          <button
+            onClick={() => setSearchOpen(true)}
+            aria-label="Search archive"
+            className="min-w-[36px] min-h-[36px] flex items-center justify-center text-[#D8C7A3] hover:text-[#E5E5E5] cursor-pointer md:hidden"
+          >
+            <Search className="w-4 h-4" />
+          </button>
+          <button
+            onClick={() => openSubView('archivist')}
+            className="min-h-[36px] px-2.5 sm:px-4 py-1.5 text-xs font-medium bg-[#8B0000] hover:bg-[#B32632] text-[#E5E5E5] rounded-sm transition-colors cursor-pointer whitespace-nowrap shrink-0 flex items-center gap-1 sm:gap-1.5"
+          >
+            <Sparkles className="w-3.5 h-3.5 shrink-0" />
+            <span className="hidden sm:inline">The Archivist</span>
+            <span className="sm:hidden">Ask</span>
+          </button>
+        </div>
+      </header>
+
+      {/* Main Content Container */}
+      <main
+        className={`flex-1 w-full mx-auto ${
+          subView === 'archivist'
+            ? 'max-w-4xl px-2 sm:px-6 pt-0 pb-[60px] md:pb-0'
+            : 'max-w-7xl px-4 sm:px-6 lg:px-8 pt-6 pb-24 md:pb-16'
+        }`}
+      >
+        {/* Sub-views take priority over tabs */}
+        <Suspense fallback={<ViewFallback />}>
+        {subView === 'case-detail' && selectedCase ? (
+          <CaseFileDetail
+            caseFile={selectedCase}
+            allCases={allCases}
+            isSaved={savedCases.some((s) => s.caseId === selectedCase.id)}
+            onToggleSave={handleToggleSave}
+            onBack={() => {
+              setSubView(null);
+              setSelectedCase(null);
+            }}
+            onOpenCase={openCaseFile}
+            user={user}
+            onRequireSignIn={handleSignIn}
+          />
+        ) : subView === 'archivist' ? (
+          <ArchivistPanel
+            cases={allCases}
+            onOpenCase={openCaseFile}
+            userAvatar={userProfile.avatarUrl || user?.photoURL || undefined}
+          />
+        ) : subView === 'newspapers' ? (
+          <NewspaperArchiveView cases={allCases} onOpenCase={openCaseFile} />
+        ) : subView === 'gallery' ? (
+          <PhotoGalleryView cases={allCases} onOpenCase={openCaseFile} />
+        ) : subView === 'admin' && isAdmin && user ? (
+          <AdminDashboard
+            user={user}
+            cases={allCases}
+            tiktokVideos={tiktokVideos}
+            onRefreshArchive={loadTikToks}
+          />
+        ) : subView === 'municipalities' ? (
+          <div className="space-y-6 pb-10">
+            <div className="border-b border-[#9B8050]/25 pb-5 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+              <div>
+                <p className="text-xs font-mono text-[#9B8050] uppercase tracking-widest mb-1">
+                  Complete County Index
+                </p>
+                <h2 className="text-3xl sm:text-4xl font-editorial text-[#E5E5E5]">
+                  All 73 Municipalities of Chester County
+                </h2>
+                <p className="text-sm text-[#E5E5E5]/70 mt-1">
+                  1 City · 15 Boroughs · 57 Townships. Select any municipality to filter published case files.
+                </p>
+              </div>
+              <button
+                onClick={() => setSubView(null)}
+                className="text-xs text-[#D8C7A3] hover:text-[#E5E5E5] cursor-pointer"
+              >
+                Back to Home
+              </button>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              {CHESTER_COUNTY_MUNICIPALITIES.map((m) => {
+                const count = allCases.filter((c) => c.municipality === m.name).length;
+                return (
+                  <button
+                    key={m.name}
+                    onClick={() => {
+                      setArchiveMunicipality(m.name);
+                      setArchiveCategory('All');
+                      navigateTab('archive');
+                    }}
+                    className="text-left p-4 bg-[#15171B] hover:bg-[#1D2026] border border-[#9B8050]/15 hover:border-[#9B8050]/45 rounded-sm transition-colors cursor-pointer flex items-center justify-between gap-3"
+                  >
+                    <div>
+                      <p className="text-sm font-medium text-[#E5E5E5]">{m.name}</p>
+                      <p className="text-xs text-[#9B8050]">
+                        {m.type} · {m.region}
+                      </p>
+                    </div>
+                    <span className="font-mono text-xs tabular-nums text-[#D8C7A3]">
+                      {count > 0 ? `${count} case${count === 1 ? '' : 's'}` : '0'}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        ) : subView === 'tiktok' ? (
+          <TikTokPage
+            videos={tiktokVideos}
+            cases={allCases}
+            onOpenCase={openCaseFile}
+            isAdmin={isAdmin}
+            user={user}
+            onRefresh={loadTikToks}
+          />
+        ) : activeTab === 'home' ? (
+          /* ================= HOME SCREEN ================= */
+          <div className="space-y-12">
+            {/* Cinematic Hero Banner */}
+            <section className="relative overflow-hidden border border-[#9B8050]/25 rounded-sm bg-[#15171B] min-h-[360px] sm:min-h-[410px] flex items-end">
+              <img
+                src={ARCHIVE_CONSTANTS.heroMistBg}
+                alt="Atmospheric midnight mist over rolling hills"
+                className="absolute inset-0 w-full h-full object-cover opacity-55"
+              />
+              <div className="absolute inset-0 bg-gradient-to-t from-[#08090B] via-[#08090B]/70 to-[#08090B]/30" />
+
+              <div className="relative z-10 w-full p-6 sm:p-10 lg:p-12 flex flex-col lg:flex-row lg:items-end justify-between gap-8">
+                <div className="max-w-2xl space-y-4">
+                  <p className="text-xs font-mono text-[#D8C7A3] tracking-[0.2em] uppercase">
+                    Featured Case File · {featuredCase.caseNumber} · {featuredCase.municipality}
+                  </p>
+                  <h1 className="text-4xl sm:text-5xl lg:text-6xl font-editorial font-semibold text-[#E5E5E5] leading-[1.06]">
+                    Where History Meets the Unknown
+                  </h1>
+                  <p className="text-sm sm:text-base text-[#E5E5E5]/85 leading-relaxed max-w-xl">
+                    A source-grounded digital archive of documented historical mysteries, haunted landmarks, and folklore exclusively across Chester County, Pennsylvania.
+                  </p>
+                  <div className="flex flex-wrap items-center gap-3 pt-2">
+                    <button
+                      onClick={() => navigateTab('archive')}
+                      className="min-h-[46px] px-7 bg-[#8B0000] hover:bg-[#B32632] text-sm font-medium tracking-wider uppercase text-[#E5E5E5] rounded-sm transition-colors cursor-pointer"
+                    >
+                      Enter the Archives
+                    </button>
+                    <button
+                      onClick={() => openCaseFile(featuredCase)}
+                      className="min-h-[46px] px-6 bg-[#08090B]/80 hover:bg-[#1D2026] border border-[#9B8050]/45 text-sm font-medium text-[#D8C7A3] rounded-sm transition-colors cursor-pointer"
+                    >
+                      Read {featuredCase.caseNumber}
+                    </button>
+                  </div>
+                </div>
+
+                {/* Live Search Card inside Hero */}
+                <div className="w-full lg:w-80 bg-[#08090B]/85 backdrop-blur-sm border border-[#9B8050]/30 p-4 rounded-sm space-y-2">
+                  <label htmlFor="home-search" className="text-[11px] font-mono text-[#9B8050] uppercase tracking-wider">
+                    Global Archive Search
+                  </label>
+                  <div className="relative">
+                    <Search className="w-4 h-4 text-[#9B8050] absolute left-3 top-1/2 -translate-y-1/2" />
+                    <input
+                      id="home-search"
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' && searchQuery.trim()) {
+                          navigateTab('archive');
+                        }
+                      }}
+                      placeholder="Paoli, Duffy's Cut, West Chester..."
+                      className="w-full min-h-[42px] bg-[#15171B] border border-white/15 rounded-sm pl-9 pr-3 text-sm text-[#E5E5E5] focus:outline-none focus:border-[#B32632]"
+                    />
+                  </div>
+                  <p className="text-[11px] text-[#E5E5E5]/55">
+                    Press Enter to filter {stats.publishedCases} published dossiers
+                  </p>
+                </div>
+              </div>
+            </section>
+
+            {/* Live Database Statistics (strictly calculated from actual content) */}
+            <section className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-x-6 gap-y-5 py-6 border-y border-[#9B8050]/20">
+              {[
+                { label: 'Published Case Files', val: stats.publishedCases },
+                { label: 'Municipalities Mapped', val: `${stats.municipalitiesRepresented}/${stats.totalMunicipalities}` },
+                { label: 'Historical Sources', val: stats.totalSources },
+                { label: 'Media Citations', val: stats.totalMediaRecords },
+                { label: 'Documented Reports', val: stats.totalReports },
+                { label: 'In Research Queue', val: stats.pendingQueue },
+              ].map((s) => (
+                <div key={s.label}>
+                  <div className="font-mono text-2xl sm:text-3xl font-medium text-[#D8C7A3] tabular-nums">
+                    {s.val}
+                  </div>
+                  <div className="text-xs text-[#E5E5E5]/65 mt-1">{s.label}</div>
+                </div>
+              ))}
+            </section>
+
+            {/* Recently Added / Flagship Investigations */}
+            <section className="space-y-5">
+              <div className="flex items-end justify-between gap-4 border-b border-white/10 pb-3">
+                <div>
+                  <p className="text-xs font-mono text-[#9B8050] uppercase tracking-wider">Featured Dossiers</p>
+                  <h2 className="text-3xl font-editorial text-[#E5E5E5]">Investigations Across Chester County</h2>
+                </div>
+                <button
+                  onClick={() => navigateTab('archive')}
+                  className="text-xs font-medium text-[#D8C7A3] hover:text-[#E5E5E5] cursor-pointer whitespace-nowrap"
+                >
+                  View All ({stats.publishedCases}) →
+                </button>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+                {allCases.slice(0, 6).map((c) => (
+                  <button
+                    key={c.id}
+                    onClick={() => openCaseFile(c)}
+                    className="text-left bg-[#15171B] hover:bg-[#1D2026] border border-[#9B8050]/20 hover:border-[#9B8050]/50 rounded-sm overflow-hidden transition-colors cursor-pointer flex flex-col justify-between"
+                  >
+                    <CaseCoverPlate caseFile={c} className="h-40" />
+                    <div className="p-5 flex-1 flex flex-col justify-between gap-4">
+                      <div className="space-y-1.5">
+                        <p className="text-xs font-mono text-[#9B8050]">
+                          {c.caseNumber} · {c.municipality}
+                        </p>
+                        <h3 className="text-2xl font-editorial text-[#E5E5E5] leading-snug">
+                          {c.title}
+                        </h3>
+                        <p className="text-xs text-[#D8C7A3]/75">
+                          {c.category} · {c.accessStatus}
+                        </p>
+                        <p className="text-sm text-[#E5E5E5]/75 line-clamp-3 leading-relaxed">
+                          {c.summary}
+                        </p>
+                      </div>
+                      <p className="text-xs text-[#9B8050] pt-3 border-t border-white/10 tabular-nums">
+                        {c.sources.length} source{c.sources.length === 1 ? '' : 's'} · Reviewed {c.dateLastReviewed}
+                      </p>
+                    </div>
+                  </button>
+                ))}
+              </div>
+            </section>
+
+            {/* Research Vault Quick Access Cards */}
+            <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              {[
+                {
+                  title: 'Newspaper Archive',
+                  desc: `${NEWSPAPER_ARCHIVE.length} cataloged periodicals, ledgers & OCR scan tool.`,
+                  icon: Newspaper,
+                  action: () => openSubView('newspapers'),
+                },
+                {
+                  title: 'Historical Media Index',
+                  desc: 'Licensing-verified archive photo citations and source links.',
+                  icon: ImageIcon,
+                  action: () => openSubView('gallery'),
+                },
+                {
+                  title: '73 Municipalities',
+                  desc: 'Explore every city, borough & township in Chester County.',
+                  icon: Compass,
+                  action: () => openSubView('municipalities'),
+                },
+                {
+                  title: 'From the Archives',
+                  desc: 'Latest @chestcoafterdark TikTok episodes linked to dossiers.',
+                  icon: Video,
+                  action: () => openSubView('tiktok'),
+                },
+              ].map((card) => (
+                <button
+                  key={card.title}
+                  onClick={card.action}
+                  className="text-left p-5 bg-[#15171B] hover:bg-[#1D2026] border border-[#9B8050]/20 rounded-sm transition-colors cursor-pointer space-y-2"
+                >
+                  <card.icon className="w-5 h-5 text-[#9B8050]" />
+                  <h3 className="text-xl font-editorial text-[#E5E5E5]">{card.title}</h3>
+                  <p className="text-xs text-[#E5E5E5]/70 leading-relaxed">{card.desc}</p>
+                </button>
+              ))}
+            </section>
+
+            {/* Explore by Category */}
+            <section className="space-y-4">
+              <h2 className="text-3xl font-editorial text-[#E5E5E5] border-b border-white/10 pb-2">
+                Explore by Research Category
+              </h2>
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+                {CATEGORY_LIST.map((cat) => {
+                  const count = allCases.filter((c) => c.category === cat).length;
+                  return (
+                    <button
+                      key={cat}
+                      onClick={() => {
+                        setArchiveCategory(cat);
+                        setArchiveMunicipality('All');
+                        navigateTab('archive');
+                      }}
+                      className="text-left p-4 bg-[#15171B] hover:bg-[#1D2026] border border-[#9B8050]/15 rounded-sm transition-colors cursor-pointer"
+                    >
+                      <p className="text-sm font-medium text-[#E5E5E5]">{cat}</p>
+                      <p className="text-xs font-mono text-[#9B8050] mt-1 tabular-nums">
+                        {count} published
+                      </p>
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+
+            {/* Atmospheric Banner linking to Map */}
+            <section className="relative overflow-hidden border border-[#9B8050]/25 rounded-sm min-h-[200px] flex items-center p-6 sm:p-10">
+              <img
+                src={ARCHIVE_CONSTANTS.creekFogBg}
+                alt="Midnight creek fog atmosphere"
+                referrerPolicy="no-referrer"
+                className="absolute inset-0 w-full h-full object-cover opacity-40"
+              />
+              <div className="absolute inset-0 bg-gradient-to-r from-[#08090B]/95 via-[#08090B]/75 to-transparent" />
+              <div className="relative z-10 max-w-xl space-y-3">
+                <p className="text-xs font-mono text-[#9B8050] uppercase tracking-wider">Interactive Field Atlas</p>
+                <h2 className="text-3xl font-editorial text-[#E5E5E5]">
+                  Explore Documented Locations Across the Map
+                </h2>
+                <p className="text-sm text-[#E5E5E5]/75">
+                  Filter by public access, municipality, or folklore classification across Chester County.
+                </p>
+                <button
+                  onClick={() => navigateTab('map')}
+                  className="min-h-[42px] px-5 bg-[#8B0000] hover:bg-[#B32632] text-xs font-medium uppercase tracking-wider text-[#E5E5E5] rounded-sm cursor-pointer transition-colors"
+                >
+                  Open Interactive Map
+                </button>
+              </div>
+            </section>
+          </div>
+        ) : activeTab === 'archive' ? (
+          /* ================= ARCHIVE DIRECTORY ================= */
+          <div className="space-y-6 pb-10">
+            <div className="border-b border-[#9B8050]/25 pb-5">
+              <p className="text-xs font-mono text-[#9B8050] uppercase tracking-widest mb-1">
+                Published Dossiers
+              </p>
+              <h2 className="text-3xl sm:text-4xl font-editorial text-[#E5E5E5]">
+                Chester County Case Archive
+              </h2>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3 bg-[#15171B] p-4 border border-[#9B8050]/20 rounded-sm">
+              <div className="relative">
+                <Search className="w-4 h-4 text-[#9B8050] absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Search case number, title, notes..."
+                  className="w-full min-h-[42px] bg-[#08090B] border border-white/15 rounded-sm pl-9 pr-3 text-sm text-[#E5E5E5] focus:outline-none focus:border-[#B32632]"
+                />
+              </div>
+              <select
+                value={archiveCategory}
+                onChange={(e) => setArchiveCategory(e.target.value as 'All' | ArchiveCategory)}
+                className="min-h-[42px] bg-[#08090B] border border-white/15 rounded-sm px-3 text-sm text-[#E5E5E5]"
+              >
+                <option value="All">All Categories</option>
+                {CATEGORY_LIST.map((cat) => (
+                  <option key={cat} value={cat}>{cat}</option>
+                ))}
+              </select>
+              <select
+                value={archiveMunicipality}
+                onChange={(e) => setArchiveMunicipality(e.target.value)}
+                className="min-h-[42px] bg-[#08090B] border border-white/15 rounded-sm px-3 text-sm text-[#E5E5E5]"
+              >
+                <option value="All">All 73 Municipalities</option>
+                {CHESTER_COUNTY_MUNICIPALITIES.map((m) => (
+                  <option key={m.name} value={m.name}>{m.name}</option>
+                ))}
+              </select>
+            </div>
+
+            <p className="text-xs text-[#D8C7A3]/80 tabular-nums">
+              Showing {filteredCases.length} of {allCases.length} published case files
+              {(archiveCategory !== 'All' || archiveMunicipality !== 'All' || searchQuery) && (
+                <button
+                  onClick={() => {
+                    setArchiveCategory('All');
+                    setArchiveMunicipality('All');
+                    setSearchQuery('');
+                  }}
+                  className="ml-3 text-[#B32632] underline cursor-pointer"
+                >
+                  Clear filters
+                </button>
+              )}
+            </p>
+
+            {filteredCases.length === 0 ? (
+              <div className="p-10 text-center bg-[#15171B] border border-[#9B8050]/20 rounded-sm space-y-2">
+                <p className="font-editorial text-2xl text-[#D8C7A3]">No Published Case Files Found</p>
+                <p className="text-xs text-[#E5E5E5]/65">
+                  This municipality or filter may still be in our unpublished research queue. Never invent records — submit a verified lead instead.
+                </p>
+                <button
+                  onClick={() => navigateTab('submit')}
+                  className="mt-2 px-4 py-2 text-xs bg-[#8B0000] text-[#E5E5E5] rounded-sm cursor-pointer"
+                >
+                  Submit a Lead
+                </button>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+                {filteredCases.map((c) => (
+                  <button
+                    key={c.id}
+                    onClick={() => openCaseFile(c)}
+                    className="text-left bg-[#15171B] hover:bg-[#1D2026] border border-[#9B8050]/20 hover:border-[#9B8050]/50 rounded-sm overflow-hidden transition-colors cursor-pointer flex flex-col justify-between"
+                  >
+                    <CaseCoverPlate caseFile={c} className="h-36" />
+                    <div className="p-5 flex-1 flex flex-col justify-between gap-4">
+                      <div className="space-y-1.5">
+                        <p className="text-xs font-mono text-[#9B8050]">
+                          {c.caseNumber} · {c.municipality}
+                        </p>
+                        <h3 className="text-2xl font-editorial text-[#E5E5E5] leading-snug">{c.title}</h3>
+                        <p className="text-xs text-[#D8C7A3]/80">
+                          {c.category} · {c.accessStatus}
+                        </p>
+                        <p className="text-sm text-[#E5E5E5]/75 line-clamp-3 leading-relaxed">{c.summary}</p>
+                      </div>
+                      <p className="text-xs text-[#9B8050] pt-3 border-t border-white/10">
+                        {c.classifications.join(' · ')}
+                      </p>
+                    </div>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        ) : activeTab === 'map' ? (
+          <InteractiveMap cases={allCases} onOpenCase={openCaseFile} />
+        ) : activeTab === 'submit' ? (
+          <SubmitSightingView user={user} onRequireSignIn={handleSignIn} />
+        ) : (
+          /* ================= PROFILE / COLLECTIONS / ADMIN ENTRY ================= */
+          <div className="space-y-8 max-w-4xl mx-auto pb-10">
+            <ProfileCard
+              user={user}
+              isAdmin={isAdmin}
+              profile={userProfile}
+              onSaveProfile={handleSaveProfile}
+              onSignIn={handleSignIn}
+              onSignOut={handleSignOut}
+            />
+
+            {isAdmin && (
+              <div className="p-5 bg-[#8B0000]/12 border border-[#B32632]/45 rounded-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div>
+                  <h3 className="text-2xl font-editorial text-[#E5E5E5] flex items-center gap-2">
+                    <Shield className="w-5 h-5 text-[#B32632]" />
+                    Administrator Research Portal
+                  </h3>
+                  <p className="text-xs text-[#E5E5E5]/75 mt-1">
+                    Moderate submissions, run grounded historical research drafts, link TikTok episodes, write scripts, and export backups.
+                  </p>
+                </div>
+                <button
+                  onClick={() => openSubView('admin')}
+                  className="min-h-[42px] px-5 bg-[#8B0000] hover:bg-[#B32632] text-xs font-medium text-[#E5E5E5] rounded-sm cursor-pointer whitespace-nowrap"
+                >
+                  Open Admin Dashboard
+                </button>
+              </div>
+            )}
+
+            {/* Saved Collections */}
+            <section className="space-y-3">
+              <h3 className="text-2xl font-editorial text-[#D8C7A3]">Saved Case Files</h3>
+              {savedCases.length === 0 ? (
+                <p className="text-sm text-[#E5E5E5]/60 p-5 bg-[#15171B] border border-[#9B8050]/15 rounded-sm">
+                  {user
+                    ? 'You have not bookmarked any case files yet.'
+                    : 'Sign in to save personal collections across devices.'}
+                </p>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {savedCases.map((sc) => {
+                    const cf = allCases.find((c) => c.id === sc.caseId);
+                    return (
+                      <button
+                        key={sc.caseId}
+                        onClick={() => cf && openCaseFile(cf)}
+                        className="text-left p-4 bg-[#15171B] hover:bg-[#1D2026] border border-[#9B8050]/20 rounded-sm cursor-pointer"
+                      >
+                        <p className="text-xs font-mono text-[#9B8050]">{sc.caseNumber} · {sc.municipality}</p>
+                        <p className="text-lg font-editorial text-[#E5E5E5]">{sc.title}</p>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </section>
+
+            {/* Recently Viewed */}
+            {readingHistory.length > 0 && (
+              <section className="space-y-3">
+                <h3 className="text-2xl font-editorial text-[#D8C7A3]">Recently Viewed</h3>
+                <div className="divide-y divide-white/10 border border-[#9B8050]/15 bg-[#15171B] rounded-sm">
+                  {readingHistory.slice(0, 6).map((h) => {
+                    const cf = allCases.find((c) => c.id === h.caseId);
+                    return (
+                      <button
+                        key={h.caseId}
+                        onClick={() => cf && openCaseFile(cf)}
+                        className="w-full text-left px-4 py-3 hover:bg-[#1D2026] flex items-center justify-between cursor-pointer"
+                      >
+                        <span className="text-sm text-[#E5E5E5]">{h.title}</span>
+                        <span className="font-mono text-xs text-[#9B8050]">{h.caseNumber}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </section>
+            )}
+
+            {/* Quick Preferences & Legal */}
+            <section className="p-5 bg-[#15171B] border border-[#9B8050]/20 rounded-sm space-y-3 text-xs text-[#E5E5E5]/75">
+              <div className="flex items-center justify-between">
+                <span>Reduced Animations</span>
+                <button
+                  onClick={() => setReducedMotion((v) => !v)}
+                  className="px-3 py-1.5 bg-[#08090B] border border-[#9B8050]/35 text-[#D8C7A3] rounded-sm cursor-pointer"
+                >
+                  {reducedMotion ? 'On' : 'Off'}
+                </button>
+              </div>
+              <div className="flex items-center justify-between pt-2 border-t border-white/10">
+                <span>Intro Sequence</span>
+                <button
+                  onClick={() => setShowSplash(true)}
+                  className="px-3 py-1.5 bg-[#08090B] border border-[#9B8050]/35 text-[#D8C7A3] rounded-sm cursor-pointer"
+                >
+                  Replay Intro
+                </button>
+              </div>
+              <p className="pt-2 border-t border-white/10 leading-relaxed">
+                Chestco. After Dark ({ARCHIVE_CONSTANTS.tiktokHandle}) is an independent research archive. Citations to museums, libraries, government databases, or historical societies never imply endorsement. Paranormal claims are presented strictly as documented folklore or attributed testimony—never as scientifically established fact.
+              </p>
+            </section>
+          </div>
+        )}
+        </Suspense>
+      </main>
+
+      {/* Desktop Quiet Footer */}
+      {subView !== 'archivist' && (
+      <footer className="hidden md:block border-t border-[#9B8050]/15 py-6 px-8 text-xs text-[#E5E5E5]/50">
+        <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-4">
+          <span>© 2026 Chestco. After Dark · Chester County, Pennsylvania</span>
+          <div className="flex items-center gap-5">
+            <button onClick={() => openSubView('newspapers')} className="hover:text-[#D8C7A3] cursor-pointer">Newspapers</button>
+            <button onClick={() => openSubView('gallery')} className="hover:text-[#D8C7A3] cursor-pointer">Media Index</button>
+            <button onClick={() => openSubView('municipalities')} className="hover:text-[#D8C7A3] cursor-pointer">73 Municipalities</button>
+            <button onClick={() => openSubView('tiktok')} className="hover:text-[#D8C7A3] cursor-pointer">
+              TikTok @chestcoafterdark
+            </button>
+          </div>
+        </div>
+      </footer>
+      )}
+
+      {/* Mobile 5-Button Bottom Navigation Bar (Home | Archive | Map | Submit | Profile) */}
+      <nav
+        aria-label="Primary navigation"
+        className="md:hidden fixed bottom-0 left-0 right-0 z-40 h-[60px] pb-safe bg-[#08090B]/98 border-t border-[#9B8050]/25 grid grid-cols-5 items-center"
+      >
+        {(
+          [
+            ['home', 'Home', HomeIcon],
+            ['archive', 'Archive', Archive],
+            ['map', 'Map', MapIcon],
+            ['submit', 'Submit', Send],
+            ['profile', 'Profile', UserIcon],
+          ] as const
+        ).map(([id, label, Icon]) => {
+          const active = activeTab === id && !subView;
+          return (
+            <button
+              key={id}
+              onClick={() => navigateTab(id)}
+              className={`min-h-[48px] flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-colors ${
+                active ? 'text-[#B32632]' : 'text-[#D8C7A3]/65 hover:text-[#E5E5E5]'
+              }`}
+            >
+              <Icon className="w-[20px] h-[20px]" />
+              <span className="text-[10px] font-medium tracking-tight">{label}</span>
+            </button>
+          );
+        })}
+      </nav>
+
+      {/* Mobile Search Modal */}
+      {searchOpen && (
+        <div className="fixed inset-0 z-50 bg-black/80 p-4 flex items-start justify-center pt-16">
+          <div className="w-full max-w-md bg-[#15171B] border border-[#9B8050]/35 rounded-sm p-4 space-y-3">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-mono text-[#9B8050] uppercase">Search Archive</span>
+              <button onClick={() => setSearchOpen(false)} className="text-[#D8C7A3] cursor-pointer">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <input
+              autoFocus
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search case files, towns, legends..."
+              className="w-full min-h-[44px] bg-[#08090B] border border-white/15 rounded-sm px-3 text-sm text-[#E5E5E5]"
+            />
+            <div className="max-h-60 overflow-y-auto divide-y divide-white/10">
+              {searchResults.map((r) => (
+                <button
+                  key={r.id}
+                  onClick={() => {
+                    setSearchOpen(false);
+                    openCaseFile(r);
+                  }}
+                  className="w-full text-left py-2.5 hover:text-[#D8C7A3] cursor-pointer"
+                >
+                  <p className="text-[11px] font-mono text-[#9B8050]">{r.caseNumber} · {r.municipality}</p>
+                  <p className="text-sm">{r.title}</p>
+                </button>
+              ))}
+              {searchQuery && searchResults.length === 0 && (
+                <p className="text-xs text-[#E5E5E5]/55 py-4">No matching case files found.</p>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Toast Notification */}
+      {toast && (
+        <div className="fixed bottom-20 md:bottom-6 right-4 z-50 bg-[#15171B] border border-[#9B8050] px-4 py-2.5 rounded-sm text-xs text-[#D8C7A3] shadow-xl">
+          {toast}
+        </div>
+      )}
+
+      <OfflineIndicator />
+    </div>
+  );
+}
+
+export default function App() {
+  return (
+    <ErrorBoundary>
+      <AudioNarrationProvider>
+        <AppInner />
+      </AudioNarrationProvider>
+    </ErrorBoundary>
+  );
+}

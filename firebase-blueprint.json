@@ -1,0 +1,172 @@
+{
+  "entities": {
+    "CaseFile": {
+      "title": "CaseFile",
+      "description": "A structured Chester County historical and paranormal archive dossier.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "caseNumber": { "type": "string", "maxLength": 24, "pattern": "^CADA-[0-9]{4}$" },
+        "title": { "type": "string", "maxLength": 200 },
+        "municipality": { "type": "string", "maxLength": 120 },
+        "category": { "type": "string", "maxLength": 80 },
+        "workflowStage": {
+          "type": "string",
+          "enum": ["Discovered", "Researching", "Source Review", "Editorial Review", "Published"]
+        },
+        "accessStatus": {
+          "type": "string",
+          "enum": ["Public", "Private Property", "Restricted", "Demolished", "Closed", "By Appointment", "Unknown"]
+        },
+        "summary": { "type": "string", "maxLength": 4000 },
+        "updatedBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "caseNumber", "title", "municipality", "category", "workflowStage", "accessStatus", "createdAt", "updatedAt"]
+    },
+    "CommunitySubmission": {
+      "title": "CommunitySubmission",
+      "description": "A private moderation queue submission from a Chester County resident.",
+      "type": "object",
+      "properties": {
+        "locationName": { "type": "string", "maxLength": 200 },
+        "municipality": { "type": "string", "maxLength": 120 },
+        "encounterDate": { "type": "string", "maxLength": 60 },
+        "encounterTime": { "type": "string", "maxLength": 60 },
+        "description": { "type": "string", "maxLength": 5000 },
+        "witnessName": { "type": "string", "maxLength": 120 },
+        "anonymousPublic": { "type": "boolean" },
+        "referenceNotes": { "type": "string", "maxLength": 1500 },
+        "mediaNotes": { "type": "string", "maxLength": 1000 },
+        "permissionToPublish": { "type": "boolean" },
+        "status": {
+          "type": "string",
+          "enum": ["Pending", "Needs Info", "Approved", "Rejected"]
+        },
+        "adminNotes": { "type": "string", "maxLength": 2000 },
+        "submitterUid": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["locationName", "municipality", "description", "anonymousPublic", "permissionToPublish", "status", "submitterUid", "createdAt", "updatedAt"]
+    },
+    "ResearchDraft": {
+      "title": "ResearchDraft",
+      "description": "Unpublished admin research queue item awaiting source verification.",
+      "type": "object",
+      "properties": {
+        "candidateName": { "type": "string", "maxLength": 200 },
+        "municipality": { "type": "string", "maxLength": 120 },
+        "stage": {
+          "type": "string",
+          "enum": ["Discovered", "Researching", "Source Review", "Editorial Review"]
+        },
+        "summary": { "type": "string", "maxLength": 6000 },
+        "flagsCount": { "type": "integer" },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["candidateName", "municipality", "stage", "summary", "createdBy", "createdAt", "updatedAt"]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private researcher profile isolated per user UID.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "username": { "type": "string", "maxLength": 32, "pattern": "^$|^[a-zA-Z0-9_.-]{2,32}$" },
+        "avatarUrl": { "type": "string", "maxLength": 40000, "pattern": "^$|^data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$|^https://.*" },
+        "email": { "type": "string", "maxLength": 254 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "email", "createdAt", "updatedAt"]
+    },
+    "SavedCase": {
+      "title": "SavedCase",
+      "description": "User bookmark or research collection entry.",
+      "type": "object",
+      "properties": {
+        "caseId": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "caseNumber": { "type": "string", "maxLength": 24 },
+        "title": { "type": "string", "maxLength": 200 },
+        "municipality": { "type": "string", "maxLength": 120 },
+        "collectionName": { "type": "string", "maxLength": 80 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["caseId", "caseNumber", "title", "collectionName", "userId", "createdAt"]
+    },
+    "CorrectionReport": {
+      "title": "CorrectionReport",
+      "description": "Reader-submitted factual correction or broken link report.",
+      "type": "object",
+      "properties": {
+        "caseId": { "type": "string", "maxLength": 64 },
+        "caseTitle": { "type": "string", "maxLength": 200 },
+        "message": { "type": "string", "maxLength": 2000 },
+        "sourceReference": { "type": "string", "maxLength": 500 },
+        "status": { "type": "string", "enum": ["Open", "Resolved", "Dismissed"] },
+        "submitterUid": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["caseId", "message", "status", "submitterUid", "createdAt"]
+    },
+    "TikTokVideo": {
+      "title": "TikTokVideo",
+      "description": "Authorized @chestcoafterdark TikTok video link associated with a case file.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "maxLength": 200 },
+        "videoUrl": { "type": "string", "maxLength": 500 },
+        "caseId": { "type": "string", "maxLength": 64 },
+        "caseNumber": { "type": "string", "maxLength": 24 },
+        "caption": { "type": "string", "maxLength": 1000 },
+        "publishedDate": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "videoUrl", "caseId", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/caseFiles/{caseId}": {
+      "schema": { "$ref": "#/entities/CaseFile" },
+      "description": "Published archive case files (public read) and drafts (admin only)."
+    },
+    "/submissions/{submissionId}": {
+      "schema": { "$ref": "#/entities/CommunitySubmission" },
+      "description": "Private moderation queue for community sighting submissions."
+    },
+    "/researchDrafts/{draftId}": {
+      "schema": { "$ref": "#/entities/ResearchDraft" },
+      "description": "Admin-only research pipeline drafts and automated flags."
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profile PII strictly isolated to owner and admin."
+    },
+    "/users/{userId}/savedCases/{caseId}": {
+      "schema": { "$ref": "#/entities/SavedCase" },
+      "description": "User-saved case files and personal research collections."
+    },
+    "/users/{userId}/history/{caseId}": {
+      "schema": { "$ref": "#/entities/SavedCase" },
+      "description": "User recently viewed archive entries."
+    },
+    "/corrections/{correctionId}": {
+      "schema": { "$ref": "#/entities/CorrectionReport" },
+      "description": "Editorial correction and broken-citation reports."
+    },
+    "/tiktokVideos/{videoId}": {
+      "schema": { "$ref": "#/entities/TikTokVideo" },
+      "description": "Publicly readable @chestcoafterdark TikTok video associations."
+    },
+    "/admins/{adminUid}": {
+      "schema": "string",
+      "description": "Trusted administrator registry; client writes disabled."
+    }
+  }
+}
