@@ -1,5 +1,5 @@
 const ALLOWED_ORIGINS = new Set(['https://chestcoafterdark.com', 'https://www.chestcoafterdark.com', 'https://zillasdavinci.github.io']);
-const MODEL = '@cf/meta/llama-3.1-8b-instruct';
+const MODEL = '@cf/meta/llama-3.3-70b-instruct-fp8-fast';
 function headers(origin) {
   return { 'Content-Type': 'application/json; charset=utf-8', 'Access-Control-Allow-Origin': ALLOWED_ORIGINS.has(origin) ? origin : 'https://chestcoafterdark.com', 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type', 'Vary': 'Origin', 'Cache-Control': 'no-store' };
 }
