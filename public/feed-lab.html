@@ -364,6 +364,7 @@
       border: 0;
       display: block;
     }
+    .screen-frame iframe.refresh-pending { position: absolute; inset: 0; z-index: 0; opacity: 0; pointer-events: none; }
     /* Restrained surveillance corner ticks */
     .corner {
       position: absolute;
@@ -858,6 +859,67 @@
 
       const el = (id) => document.getElementById(id);
       let activeIndex = 0;
+      const REFRESH_INTERVAL_MS = 5 * 60 * 1000;
+      let refreshTimer = null;
+      let refreshTimeout = null;
+      let refreshSwap = null;
+      let refreshGeneration = 0;
+      let feedStopped = false;
+      let currentEmbedUrl = '';
+
+      function cancelRefresh() {
+        refreshGeneration++;
+        clearInterval(refreshTimer);
+        clearTimeout(refreshTimeout);
+        clearTimeout(refreshSwap);
+        refreshTimer = refreshTimeout = refreshSwap = null;
+        el('screen').querySelectorAll('iframe.refresh-pending').forEach((frame) => frame.remove());
+      }
+
+      function refreshFeed() {
+        if (feedStopped || document.hidden || cams[activeIndex]?.status !== 'live' || !currentEmbedUrl) return;
+        const screen = el('screen');
+        const existing = screen.querySelector('iframe:not(.refresh-pending)');
+        if (!existing || screen.querySelector('iframe.refresh-pending')) return;
+        const generation = refreshGeneration;
+        const replacement = existing.cloneNode(false);
+        replacement.classList.add('refresh-pending');
+        replacement.loading = 'eager';
+        replacement.setAttribute('aria-hidden', 'true');
+        replacement.tabIndex = -1;
+        replacement.src = currentEmbedUrl;
+        let finished = false;
+        const discard = () => {
+          if (finished) return;
+          finished = true;
+          clearTimeout(refreshTimeout);
+          clearTimeout(refreshSwap);
+          refreshTimeout = refreshSwap = null;
+          replacement.remove();
+        };
+        replacement.addEventListener('error', discard, { once: true });
+        replacement.addEventListener('load', () => {
+          if (finished || generation !== refreshGeneration || feedStopped || document.hidden) return discard();
+          // Cross-origin iframe load does not guarantee video playback; warm the player before swapping.
+          refreshSwap = setTimeout(() => {
+            if (generation !== refreshGeneration || feedStopped || document.hidden) return discard();
+            finished = true;
+            clearTimeout(refreshTimeout);
+            refreshTimeout = refreshSwap = null;
+            replacement.classList.remove('refresh-pending');
+            replacement.removeAttribute('aria-hidden');
+            replacement.removeAttribute('tabindex');
+            existing.replaceWith(replacement);
+          }, 1800);
+        }, { once: true });
+        screen.appendChild(replacement);
+        refreshTimeout = setTimeout(discard, 25000);
+      }
+
+      function startRefresh() {
+        clearInterval(refreshTimer);
+        if (!feedStopped && cams[activeIndex]?.status === 'live') refreshTimer = setInterval(refreshFeed, REFRESH_INTERVAL_MS);
+      }
 
       function externalLink(label, url) {
         const a = document.createElement('a');
@@ -892,6 +954,8 @@
       }
 
       function stopFeed() {
+        feedStopped = true;
+        cancelRefresh();
         const cam = cams[activeIndex];
         renderPlaceholder('Feed Stopped', 'Stream connection closed. Select Resume Feed or choose another camera from the directory below.');
         el('monitor-status').className = 'status-pill offline';
@@ -902,6 +966,9 @@
       }
 
       function show(index) {
+        cancelRefresh();
+        feedStopped = false;
+        currentEmbedUrl = '';
         activeIndex = index;
         const cam = cams[index];
         const watchBase = 'https://www.watchthiscam.com/';
@@ -952,7 +1019,9 @@
           iframe.allowFullscreen = true;
           iframe.referrerPolicy = 'strict-origin-when-cross-origin';
           iframe.src = embedUrl;
+          currentEmbedUrl = embedUrl;
           screen.appendChild(iframe);
+          startRefresh();
 
           el('stop').disabled = false;
           el('reload').disabled = false;
@@ -1006,9 +1075,20 @@
         list.appendChild(btn);
       });
 
-      el('reload').addEventListener('click', () => show(activeIndex));
+      el('reload').addEventListener('click', () => {
+        if (feedStopped) show(activeIndex);
+        else refreshFeed();
+      });
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden) cancelRefresh();
+        else if (!feedStopped && cams[activeIndex]?.status === 'live') {
+          startRefresh();
+          refreshFeed();
+        }
+      });
       el('stop').addEventListener('click', stopFeed);
       window.addEventListener('pagehide', () => {
+        cancelRefresh();
         if (cams[activeIndex]?.status === 'live') {
           el('screen').replaceChildren();
         }
