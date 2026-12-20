@@ -785,18 +785,17 @@
   },
   {
     "id": "CAM-14",
-    "slugHash": "barneston",
-    "place": "Barneston",
-    "name": "Reservoir",
+    "slugHash": "coatesville",
+    "place": "Coatesville",
+    "name": "Lincoln Highway — Public Traffic Cameras",
     "region": "Chester County, PA",
-    "direct": "https://apps.usgs.gov/hivis/camera/PA_Barneston_Reservoir",
-    "embedUrl": "https://usgs-nims-images.s3.amazonaws.com/images/PA_Barneston_Reservoir/latest.jpg",
-    "provider": "USGS HIVIS",
-    "desc": "Latest available USGS camera photograph; not continuous video.",
-    "status": "live",
-    "statusLabel": "Snapshot — unverified",
-    "authLabel": "Public source; playback unverified",
-    "trackingText": "Restricted — cross-origin player prevents pixel analysis."
+    "direct": "https://www.weatherbug.com/traffic-cam/coatesville-pa-19320",
+    "provider": "WeatherBug",
+    "desc": "Open the public camera source to view current road conditions. Embedded playback is not authorized or verified.",
+    "status": "external",
+    "statusLabel": "External viewing",
+    "authLabel": "Public viewing; embedding not verified",
+    "trackingText": "Unavailable for external viewing."
   },
   {
     "id": "CAM-15",
@@ -815,18 +814,17 @@
   },
   {
     "id": "CAM-11",
-    "slugHash": "brandywine-creek",
+    "slugHash": "downingtown",
     "place": "Downingtown",
-    "name": "East Branch Brandywine Creek",
+    "name": "Downtown — Public Traffic Camera",
     "region": "Chester County, PA",
-    "direct": "https://apps.usgs.gov/hivis/camera/PA_Brandywine_Downingtown",
-    "embedUrl": "https://usgs-nims-images.s3.amazonaws.com/images/PA_Brandywine_Downingtown/latest.jpg",
-    "provider": "USGS HIVIS",
-    "desc": "Latest available USGS camera photograph; not continuous video.",
-    "status": "live",
-    "statusLabel": "Snapshot — unverified",
-    "authLabel": "Public source; playback unverified",
-    "trackingText": "Restricted — cross-origin player prevents pixel analysis."
+    "direct": "https://freecam.ai/camera/fc-1744107721",
+    "provider": "FreeCam / 511PA",
+    "desc": "Open the public camera source to view current road conditions. Embedded playback is not authorized or verified.",
+    "status": "external",
+    "statusLabel": "External viewing",
+    "authLabel": "Public viewing; embedding not verified",
+    "trackingText": "Unavailable for external viewing."
   },
   {
     "id": "CAM-01",
@@ -1161,6 +1159,14 @@
           el('stop').disabled = false;
           el('reload').disabled = false;
           el('reload').textContent = 'Retry Feed';
+        } else if (cam.status === 'external') {
+          origBtn.href = cam.direct;
+          origBtn.style.display = 'inline-flex';
+          el('credit').replaceChildren('Public camera: ', externalLink(cam.provider, cam.direct));
+          el('stop').disabled = true;
+          el('reload').disabled = true;
+          el('reload').textContent = 'External viewing';
+          renderPlaceholder('View Public Camera', cam.desc);
         } else {
           origBtn.removeAttribute('href');
           origBtn.style.display = 'none';
@@ -1194,7 +1200,7 @@
         place.textContent = cam.place;
         const badge = document.createElement('span');
         badge.className = `status-pill ${cam.status}`;
-        badge.textContent = cam.status === 'live' ? 'Public' : cam.status === 'offline' ? 'Offline' : cam.status === 'pending' ? 'Pending' : 'Locked';
+        badge.textContent = cam.status === 'live' ? 'Public' : cam.status === 'offline' ? 'Offline' : cam.status === 'pending' ? 'Pending' : cam.status === 'external' ? 'External' : 'Locked';
         top.append(place, badge);
 
         const name = document.createElement('span');
