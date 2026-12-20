@@ -1,16 +1,18 @@
 import { useEffect, useState } from 'react';
 import type { User } from 'firebase/auth';
 import { apiUrl } from '../lib/assets';
+import { AppUserIntelligence } from './AppUserIntelligence';
+import type { Platform, PlatformDay, PlatformReport } from '../lib/installIntelligence';
 
 type Row = { name: string; count: number };
-type Summary = { lifetime:number; detected:number; active:number; returning:number; devices:Row[]; systems:Row[]; trend:Row[] };
-export function InstallIntelligence({user, range, refresh, visits}: {user:User; range:string; refresh:number; visits?:number}) {
+type Summary = { lifetime:number; detected:number; active:number; returning:number; devices:Row[]; systems:Row[]; trend:Row[]; platforms?:Platform[]; platformTrend?:PlatformDay[] };
+export function InstallIntelligence({user, range, refresh, visits, onPlatformReport}: {user:User; range:string; refresh:number; visits?:number; onPlatformReport:(report:PlatformReport|null)=>void}) {
   const [data,setData] = useState<Summary|null>(null);
   const [loading,setLoading] = useState(true);
   const [error,setError] = useState('');
   useEffect(() => {
     const controller = new AbortController();
-    setLoading(true); setError(''); setData(null);
+    setLoading(true); setError(''); setData(null); onPlatformReport(null);
     void (async () => {
       try {
         const token = await user.getIdToken();
@@ -21,13 +23,18 @@ export function InstallIntelligence({user, range, refresh, visits}: {user:User; 
           'Administrator access could not be verified.' : 'Installation reporting is not active or temporarily unavailable.');
         const result = await response.json();
         if (typeof result.lifetime !== 'number' || !Array.isArray(result.devices) || !Array.isArray(result.systems) || !Array.isArray(result.trend)) throw new Error('Installation reporting is not active.');
-        if (!controller.signal.aborted) setData(result);
+        if (!controller.signal.aborted) {
+          setData(result);
+          if (Array.isArray(result.platforms) && ['Android','iOS'].every(os=>result.platforms.some((p:Platform)=>p.name===os)) && Array.isArray(result.platformTrend)) {
+            onPlatformReport({range,platforms:result.platforms,platformTrend:result.platformTrend});
+          }
+        }
       } catch (e) {
         if (!controller.signal.aborted) setError(e instanceof Error ? e.message : 'Installation reporting unavailable.');
       } finally { if (!controller.signal.aborted) setLoading(false); }
     })();
     return () => controller.abort();
-  },[user,range,refresh]);
+  },[user,range,refresh,onPlatformReport]);
   const card = (label:string,value:number) => <div key={label} className="p-3 border border-[#9B8050]/25 rounded-sm"><p className="text-xs text-[#9B8050]">{label}</p><p className="text-xl text-[#D8C7A3] font-mono">{value.toLocaleString()}</p></div>;
   const max = Math.max(1,...(data?.trend || []).map(r=>r.count));
   return <section className="p-5 bg-[#15171B] border border-[#9B8050]/25 rounded-sm space-y-4">
@@ -48,6 +55,9 @@ export function InstallIntelligence({user, range, refresh, visits}: {user:User; 
       <h4 className="text-sm text-[#D8C7A3]">Daily detected installations · last 30 days</h4>
       <div className="flex items-end gap-1 h-20" aria-label="Daily installation growth chart">{data.trend.map(r=><div key={r.name} title={r.name+': '+r.count} className="flex-1 bg-[#9B8050]" style={{height:Math.max(2,r.count/max*100)+'%'}}/>)}</div>
       <p className="text-xs text-[#E5E5E5]/60">Active means at least one installed-mode launch in the selected period. Install totals are deduplicated using an installation-specific random ID; clearing browser storage can reset it.</p>
+      {Array.isArray(data.platforms)&&['Android','iOS'].every(os=>data.platforms?.some(p=>p.name===os))&&Array.isArray(data.platformTrend)
+        ? <AppUserIntelligence report={{range,platforms:data.platforms,platformTrend:data.platformTrend}}/>
+        : <p className="text-xs text-[#D8C7A3]">Platform lifetime and active-device reporting is not available yet.</p>}
     </>}
   </section>;
 }

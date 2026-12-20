@@ -13,6 +13,7 @@ import {
 import { User } from 'firebase/auth';
 import { apiUrl } from '../lib/assets';
 import { InstallIntelligence } from './InstallIntelligence';
+import type { PlatformReport } from '../lib/installIntelligence';
 import { AdvancedVisitorIntelligence } from './AdvancedVisitorIntelligence';
 import {
   AlertTriangle,
@@ -54,6 +55,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [drafts, setDrafts] = useState<ResearchDraft[]>([]);
   const [statusMsg, setStatusMsg] = useState('');
   // Read-only Cloudflare reporting. The Firebase ID token is sent only to the Worker.
+  const [installPlatformReport,setInstallPlatformReport] = useState<PlatformReport|null>(null);
   const [analyticsRange, setAnalyticsRange] = useState<'24h' | '7d' | '30d' | '90d'>('7d');
   const [analytics, setAnalytics] = useState<any>(null);
   const [analyticsLoading, setAnalyticsLoading] = useState(false);
@@ -751,8 +753,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 </div>
               ))}
             </div>
-            <InstallIntelligence user={user} range={analyticsRange} refresh={analyticsRefresh} visits={analytics?.totals?.visitsAvailable ? analytics.totals.visits : undefined} />
-            <AdvancedVisitorIntelligence user={user} range={analyticsRange} refresh={analyticsRefresh} cases={cases} />
+            <InstallIntelligence onPlatformReport={setInstallPlatformReport} user={user} range={analyticsRange} refresh={analyticsRefresh} visits={analytics?.totals?.visitsAvailable ? analytics.totals.visits : undefined} />
+            <AdvancedVisitorIntelligence platformReport={installPlatformReport} user={user} range={analyticsRange} refresh={analyticsRefresh} cases={cases} />
             {analytics && (
               <>
                 <div className="p-5 bg-[#15171B] border border-[#9B8050]/25 rounded-sm space-y-3">

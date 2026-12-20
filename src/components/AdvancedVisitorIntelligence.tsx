@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import type { User } from 'firebase/auth';
 import { apiUrl } from '../lib/assets';
+import { analyticsCsv, platformCSVRows } from '../lib/installIntelligence';
+import type { PlatformReport } from '../lib/installIntelligence';
 
 type Metric = { event:string; dimension:string; count:number; total:number };
 type Summary = { rows:Metric[]; trend:{day:string;count:number}[]; detected:number; since:number; updated:number };
@@ -20,7 +22,7 @@ function MetricList({title,rows,names}:{title:string;rows:Metric[];names?:Map<st
       <div className="h-1 mt-1 bg-[#9B8050]/10"><div className="h-1 bg-[#9B8050]" style={{width:(100*r.count/max)+'%'}}/></div>
     </div>)}</div>}</div>;
 }
-export function AdvancedVisitorIntelligence({user,range,refresh,cases}:{user:User;range:string;refresh:number;cases:{caseNumber:string;title:string}[]}) {
+export function AdvancedVisitorIntelligence({user,range,refresh,cases,platformReport}:{user:User;range:string;refresh:number;cases:{caseNumber:string;title:string}[];platformReport?:PlatformReport|null}) {
   const [data,setData]=useState<Summary|null>(null);
   const [loading,setLoading]=useState(true);
   const [error,setError]=useState('');
@@ -47,9 +49,9 @@ export function AdvancedVisitorIntelligence({user,range,refresh,cases}:{user:Use
   const caseNames=new Map(cases.map(c=>[c.caseNumber,c.title]));
   const exportCsv=()=>{
     if(!data)return;
-    const quote=(v:string|number)=>'"'+String(v).replaceAll('"','""')+'"';
-    const fields=[['range','event','dimension','count','total'],...data.rows.map(r=>[range,r.event,r.dimension,r.count,r.total]),[range,'detected_installations','all',data.detected,0],...data.trend.map(r=>[range,'daily_sessions',r.day,r.count,0])];
-    const blob=new Blob([fields.map(r=>r.map(quote).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'});
+    const fields:(string|number)[][]=[['range','event','dimension','count','total'],...data.rows.map(r=>[range,r.event,r.dimension,r.count,r.total]),[range,'detected_installations','all',data.detected,0],...data.trend.map(r=>[range,'daily_sessions',r.day,r.count,0])];
+    if(platformReport?.range===range)fields.push(...platformCSVRows(platformReport));
+    const blob=new Blob([analyticsCsv(fields)],{type:'text/csv;charset=utf-8'});
     const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='chestco-visitor-intelligence-'+range+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
   };
   return <section className={panel} aria-label="Advanced Visitor Intelligence">
