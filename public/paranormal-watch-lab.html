@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,400&family=DM+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
-  <title>Ghost Hunt — Paranormal Scanner | ChestCo. After Dark</title>
+  <title>Ghost Hunt 3.0 — Advanced Vision Scanner | ChestCo. After Dark</title>
   <style>
     :root {
       color-scheme: dark;
@@ -276,19 +276,155 @@
       height: 100%;
       object-fit: cover;
       background: #000;
-      transition: filter .25s ease;
+      transition: opacity .22s ease;
     }
-    .scanner-stage.night-vision video#video {
-      filter: grayscale(1) sepia(1) hue-rotate(85deg) saturate(1.9) brightness(1.08) contrast(1.22);
+    canvas#vision-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      pointer-events: none;
+      z-index: 2;
+      opacity: 0;
+      transition: opacity .22s ease;
+      background: #000;
     }
-    .scanner-stage.night-vision .vignette {
-      background: radial-gradient(circle at 50% 50%, rgba(16, 48, 36, 0.06) 40%, rgba(2, 12, 8, 0.72) 100%);
-    }
-    .scanner-stage.night-vision .hud-pill {
-      border-color: rgba(95, 255, 208, 0.35);
-      color: #B4FFE6;
+    .scanner-stage.mode-night canvas#vision-canvas,
+    .scanner-stage.mode-thermal canvas#vision-canvas {
+      opacity: 1;
     }
     .scanner-stage.mirror video#video { transform: scaleX(-1); }
+    .scanner-stage.mirror canvas#vision-canvas { transform: scaleX(-1); }
+    .scanner-stage.mode-night .vignette {
+      background: radial-gradient(circle at 50% 50%, rgba(16, 48, 36, 0.05) 42%, rgba(2, 12, 8, 0.7) 100%);
+    }
+    .scanner-stage.mode-night.nv-mono .vignette {
+      background: radial-gradient(circle at 50% 50%, rgba(12, 14, 18, 0.05) 44%, rgba(2, 3, 5, 0.74) 100%);
+    }
+    .scanner-stage.mode-night .hud-pill {
+      border-color: rgba(95, 255, 208, 0.38);
+      color: #B4FFE6;
+    }
+    .scanner-stage.mode-night.nv-mono .hud-pill {
+      border-color: rgba(220, 224, 232, 0.38);
+      color: #E8ECF2;
+    }
+    .scanner-stage.mode-thermal .vignette {
+      background: radial-gradient(circle at 50% 50%, transparent 50%, rgba(6, 4, 12, 0.56) 100%);
+    }
+    .scanner-stage.mode-thermal .hud-pill {
+      border-color: rgba(255, 168, 92, 0.45);
+      color: #FFE4C2;
+    }
+    .split-handle {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 50%;
+      width: 28px;
+      margin-left: -14px;
+      z-index: 10;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      cursor: ew-resize;
+      touch-action: none;
+    }
+    .split-handle.visible { display: flex; }
+    .split-handle::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 50%;
+      width: 2px;
+      margin-left: -1px;
+      background: rgba(216, 199, 163, 0.88);
+      box-shadow: 0 0 10px rgba(0, 0, 0, 0.9);
+    }
+    .split-knob {
+      position: relative;
+      width: 24px;
+      height: 36px;
+      border-radius: 5px;
+      background: rgba(8, 9, 11, 0.88);
+      border: 1px solid var(--gold-light);
+      color: var(--gold-light);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font: 600 10px/1 var(--font-mono);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.6);
+    }
+    .split-labels {
+      position: absolute;
+      bottom: 12px;
+      left: 12px;
+      z-index: 8;
+      display: none;
+      gap: 6px;
+      pointer-events: none;
+    }
+    .split-labels.visible { display: flex; }
+    .split-tag {
+      padding: 4px 8px;
+      border-radius: 3px;
+      background: rgba(8, 9, 11, 0.8);
+      border: 1px solid rgba(155, 128, 80, 0.4);
+      color: var(--gold-light);
+      font: 500 9.5px/1 var(--font-mono);
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+    }
+    .quick-mode-btn {
+      position: absolute;
+      bottom: 12px;
+      left: 12px;
+      z-index: 9;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      min-height: 34px;
+      padding: 0 10px;
+      border-radius: 4px;
+      background: rgba(8, 9, 11, 0.82);
+      backdrop-filter: blur(6px);
+      border: 1px solid rgba(155, 128, 80, 0.45);
+      color: var(--gold-light);
+      font: 500 10px/1 var(--font-mono);
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+    .quick-mode-btn:hover { border-color: var(--gold-light); color: #fff; }
+    .quick-mode-btn.shifted { bottom: 44px; }
+    .thermal-scale {
+      position: absolute;
+      right: 12px;
+      top: 50%;
+      transform: translateY(-50%);
+      z-index: 7;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      pointer-events: none;
+    }
+    .thermal-scale.visible { display: flex; }
+    .thermal-scale-bar {
+      width: 10px;
+      height: 112px;
+      border-radius: 4px;
+      border: 1px solid rgba(255, 255, 255, 0.35);
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.65);
+    }
+    .thermal-scale span {
+      font: 600 8.5px/1 var(--font-mono);
+      letter-spacing: 0.08em;
+      color: rgba(244, 239, 227, 0.88);
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9);
+      text-transform: uppercase;
+    }
     canvas#overlay {
       position: absolute;
       inset: 0;
@@ -466,6 +602,51 @@
       color: var(--muted);
     }
 
+    /* Vision Mode Segmented Control */
+    .vision-switcher {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 4px;
+      padding: 3px;
+      border-radius: 6px;
+      background: #0D0F13;
+      border: 1px solid var(--line);
+    }
+    .vision-tab {
+      min-height: 40px;
+      padding: 5px 6px;
+      border: 1px solid transparent;
+      border-radius: 4px;
+      background: transparent;
+      color: var(--muted);
+      font: 500 10px/1.1 var(--font-mono);
+      letter-spacing: 0.07em;
+      text-transform: uppercase;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      white-space: nowrap;
+      transition: background .16s ease, color .16s ease, border-color .16s ease;
+    }
+    .vision-tab svg { width: 14px; height: 14px; flex-shrink: 0; }
+    .vision-tab:hover { color: var(--gold-light); }
+    .vision-tab[aria-pressed="true"] {
+      background: rgba(155, 128, 80, 0.2);
+      border-color: rgba(216, 199, 163, 0.55);
+      color: #F4EFE3;
+    }
+    .vision-tab[data-vision="night"][aria-pressed="true"] {
+      background: rgba(56, 181, 138, 0.2);
+      border-color: rgba(95, 255, 208, 0.6);
+      color: #C7FFEE;
+    }
+    .vision-tab[data-vision="thermal"][aria-pressed="true"] {
+      background: rgba(179, 38, 50, 0.26);
+      border-color: rgba(255, 168, 92, 0.68);
+      color: #FFE4C2;
+    }
+
     .dock-row {
       display: grid;
       grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -543,6 +724,86 @@
       font: 500 11px/1 var(--font-mono);
       cursor: pointer;
     }
+    .drawer-section {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding-top: 8px;
+      border-top: 1px solid rgba(155, 128, 80, 0.2);
+    }
+    .drawer-section[hidden] { display: none; }
+    .drawer-subhead {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font: 500 10px/1 var(--font-mono);
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--gold);
+    }
+    .palette-row {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 5px;
+    }
+    .palette-btn {
+      min-height: 36px;
+      padding: 4px 2px;
+      border-radius: 4px;
+      border: 1px solid var(--line);
+      background: var(--surface-2);
+      color: var(--muted);
+      font: 500 9px/1.1 var(--font-mono);
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+    }
+    .palette-btn[aria-pressed="true"] {
+      border-color: var(--gold-light);
+      color: #F4EFE3;
+      background: rgba(155, 128, 80, 0.2);
+    }
+    .palette-swatch {
+      width: 100%;
+      max-width: 44px;
+      height: 6px;
+      border-radius: 99px;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+    }
+    .mini-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .mini-pill {
+      min-height: 32px;
+      padding: 0 10px;
+      border-radius: 4px;
+      border: 1px solid var(--line);
+      background: var(--surface-2);
+      color: var(--gold-light);
+      font: 500 10px/1 var(--font-mono);
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+    .mini-pill[aria-pressed="true"] {
+      border-color: var(--gold-light);
+      background: rgba(155, 128, 80, 0.24);
+      color: #fff;
+    }
+    .sensor-note {
+      font: 400 10.5px/1.35 var(--font-sans);
+      color: var(--muted);
+      background: rgba(8, 9, 11, 0.6);
+      border-left: 2px solid var(--gold);
+      padding: 5px 8px;
+      border-radius: 2px;
+    }
     .event-log {
       max-height: 82px;
       overflow-y: auto;
@@ -550,6 +811,35 @@
       color: var(--muted);
       border-top: 1px solid rgba(255, 255, 255, 0.08);
       padding-top: 6px;
+    }
+    .mode-bars {
+      display: grid;
+      gap: 8px;
+    }
+    .mode-bar-row {
+      display: grid;
+      grid-template-columns: 96px 1fr 48px;
+      align-items: center;
+      gap: 10px;
+      font: 500 11px/1 var(--font-mono);
+      color: var(--muted);
+    }
+    .mode-bar-track {
+      height: 8px;
+      border-radius: 99px;
+      background: rgba(255, 255, 255, 0.08);
+      overflow: hidden;
+    }
+    .mode-bar-fill {
+      height: 100%;
+      border-radius: 99px;
+      background: var(--gold);
+    }
+    .mode-bar-fill.night { background: #5FFFD0; }
+    .mode-bar-fill.thermal { background: linear-gradient(90deg, #8B0000, #FF9D2E); }
+    .settings-drawer {
+      max-height: 44dvh;
+      overflow-y: auto;
     }
 
     /* ---------- RESULTS SCREEN ---------- */
@@ -732,11 +1022,11 @@
         </svg>
       </div>
 
-      <span class="eyebrow">Paranormal Watch · Device Scanner</span>
+      <span class="eyebrow">Paranormal Watch · Ghost Hunt 3.0</span>
       <h1 class="intro-title">GHOST HUNT</h1>
-      <p class="intro-tagline">Your surroundings. Your investigation.</p>
+      <p class="intro-tagline">Standard · Night Vision 2.0 · Thermal</p>
       <p class="intro-desc">
-        Activate your camera, scan your environment, and investigate unexplained movement.
+        Activate your camera, switch between three live imaging modes, and track moving regions with adaptive stabilization.
       </p>
 
       <div class="mode-switch" role="group" aria-label="Investigation mode">
@@ -770,6 +1060,7 @@
 
     <div class="scanner-stage" id="scanner-stage">
       <video id="video" muted playsinline autoplay></video>
+      <canvas id="vision-canvas" aria-hidden="true"></canvas>
       <canvas id="overlay"></canvas>
       <div class="vignette" aria-hidden="true"></div>
       <div class="film-grain" aria-hidden="true"></div>
@@ -780,9 +1071,33 @@
           <span id="hud-text">Initializing</span>
         </div>
         <div class="hud-metrics">
+          <span class="hud-pill" id="hud-vision">STD</span>
           <span class="hud-pill" id="hud-targets">0 Locks</span>
           <span class="hud-pill" id="hud-events">0 Events</span>
         </div>
+      </div>
+
+      <div class="thermal-scale" id="thermal-scale" aria-hidden="true">
+        <span>High</span>
+        <div class="thermal-scale-bar" id="thermal-scale-bar"></div>
+        <span>Low</span>
+      </div>
+
+      <button type="button" class="quick-mode-btn" id="btn-quick-thermal" aria-label="Quick switch between Standard and Thermal">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 2c1 3.5-2 5.5-2 8.5a4 4 0 0 0 8 0c0-2-1-3.5-1.5-5"/>
+          <path d="M6 13a6 6 0 0 0 12 0"/>
+        </svg>
+        <span id="quick-thermal-label">Thermal</span>
+      </button>
+
+      <div class="split-labels" id="split-labels" aria-hidden="true">
+        <span class="split-tag">Standard</span>
+        <span class="split-tag" id="split-right-label">Thermal</span>
+      </div>
+
+      <div class="split-handle" id="split-handle" role="slider" tabindex="0" aria-label="Split-screen comparison divider" aria-valuemin="15" aria-valuemax="85" aria-valuenow="50">
+        <div class="split-knob">⇆</div>
       </div>
 
       <div class="steady-banner" id="steady-banner" aria-live="polite">HOLD STEADY</div>
@@ -817,6 +1132,30 @@
         </div>
       </div>
 
+      <div class="vision-switcher" role="group" aria-label="Camera vision mode">
+        <button type="button" class="vision-tab" data-vision="standard" aria-pressed="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/>
+            <circle cx="12" cy="13" r="3.2"/>
+          </svg>
+          <span>Standard</span>
+        </button>
+        <button type="button" class="vision-tab" data-vision="night" aria-pressed="false">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 12.8A9 9 0 1 1 11.2 3 7 7 0 0 0 21 12.8z"/>
+          </svg>
+          <span>Night Vision</span>
+        </button>
+        <button type="button" class="vision-tab" data-vision="thermal" aria-pressed="false">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M8 20c0-2.5 2-3.5 2-6s-2-3.5-2-6"/>
+            <path d="M12 20c0-2.5 2-3.5 2-6s-2-3.5-2-6"/>
+            <path d="M16 20c0-2.5 2-3.5 2-6s-2-3.5-2-6"/>
+          </svg>
+          <span>Thermal</span>
+        </button>
+      </div>
+
       <div class="settings-drawer" id="settings-drawer">
         <div class="drawer-line">
           <label for="sensitivity">Motion Sensitivity</label>
@@ -832,12 +1171,87 @@
           </label>
           <span id="motion-readout" style="font:500 11px/1 var(--font-mono);color:var(--gold)">Motion 0%</span>
         </div>
+        <div class="drawer-subhead">
+          <span>Scene Lighting</span>
+          <span id="scene-readout">Calibrating…</span>
+        </div>
+
+        <!-- Night Vision 2.0 Controls -->
+        <div class="drawer-section" id="controls-night" hidden>
+          <div class="drawer-subhead">
+            <span>Night Vision 2.0</span>
+            <span id="nv-status">Adaptive Low-Light</span>
+          </div>
+          <div class="mini-pills">
+            <button type="button" class="mini-pill" id="btn-nv-green" aria-pressed="true">Green Phosphor</button>
+            <button type="button" class="mini-pill" id="btn-nv-mono" aria-pressed="false">Monochrome</button>
+            <button type="button" class="mini-pill" id="btn-nv-edge" aria-pressed="true">Edge Boost</button>
+            <button type="button" class="mini-pill" id="btn-split-nv" aria-pressed="false">Split View</button>
+          </div>
+          <div class="drawer-line">
+            <label for="nv-intensity">Intensity</label>
+            <input id="nv-intensity" type="range" min="20" max="100" value="72" />
+            <span id="nv-intensity-val" style="font-family:var(--font-mono);width:34px;text-align:right">72%</span>
+          </div>
+          <div class="drawer-line">
+            <label for="nv-denoise">Noise Reduction</label>
+            <input id="nv-denoise" type="range" min="0" max="90" value="45" />
+            <span id="nv-denoise-val" style="font-family:var(--font-mono);width:34px;text-align:right">45%</span>
+          </div>
+        </div>
+
+        <!-- Thermal Vision Controls -->
+        <div class="drawer-section" id="controls-thermal" hidden>
+          <div class="drawer-subhead">
+            <span>Thermal Palette</span>
+            <span id="thermal-source-badge">Simulated (RGB)</span>
+          </div>
+          <div class="palette-row" role="group" aria-label="Thermal color palettes">
+            <button type="button" class="palette-btn" data-palette="whitehot" aria-pressed="false">
+              <span class="palette-swatch" style="background:linear-gradient(90deg,#050505,#888,#fff)"></span>
+              <span>White</span>
+            </button>
+            <button type="button" class="palette-btn" data-palette="blackhot" aria-pressed="false">
+              <span class="palette-swatch" style="background:linear-gradient(90deg,#fff,#888,#050505)"></span>
+              <span>Black</span>
+            </button>
+            <button type="button" class="palette-btn" data-palette="ironbow" aria-pressed="true">
+              <span class="palette-swatch" style="background:linear-gradient(90deg,#080414,#6a1268,#d62828,#f77f00,#fcbf49,#fff)"></span>
+              <span>Ironbow</span>
+            </button>
+            <button type="button" class="palette-btn" data-palette="rainbow" aria-pressed="false">
+              <span class="palette-swatch" style="background:linear-gradient(90deg,#0b2587,#00b4d8,#52b788,#ffd166,#ef233c)"></span>
+              <span>Rainbow</span>
+            </button>
+            <button type="button" class="palette-btn" data-palette="ghost" aria-pressed="false">
+              <span class="palette-swatch" style="background:linear-gradient(90deg,#12091c,#192b52,#8b0000,#d89b4a,#f7f3eb)"></span>
+              <span>Ghost</span>
+            </button>
+          </div>
+          <div class="drawer-line">
+            <label for="thermal-intensity">Intensity</label>
+            <input id="thermal-intensity" type="range" min="25" max="100" value="88" />
+            <span id="thermal-intensity-val" style="font-family:var(--font-mono);width:34px;text-align:right">88%</span>
+          </div>
+          <div class="drawer-line">
+            <label for="thermal-contrast">Contrast</label>
+            <input id="thermal-contrast" type="range" min="60" max="180" value="122" />
+            <span id="thermal-contrast-val" style="font-family:var(--font-mono);width:38px;text-align:right">122%</span>
+          </div>
+          <div class="mini-pills">
+            <button type="button" class="mini-pill" id="btn-split-thermal" aria-pressed="false">Split Comparison</button>
+          </div>
+          <div class="sensor-note" id="thermal-sensor-note">
+            Thermal Simulation: Visualizes relative light &amp; contrast patterns from your standard camera. No hardware infrared sensor detected — temperature readings are never fabricated.
+          </div>
+        </div>
+
         <div class="event-log" id="event-log">Awaiting confirmed motion events…</div>
       </div>
 
       <div class="dock-row">
         <button type="button" class="dock-btn" id="btn-flip" disabled>Flip</button>
-        <button type="button" class="dock-btn" id="btn-nv">Night</button>
+        <button type="button" class="dock-btn" id="btn-split-dock" disabled>Split</button>
         <button type="button" class="dock-btn" id="btn-drawer">Tune</button>
         <button type="button" class="dock-btn stop" id="btn-stop">End</button>
       </div>
@@ -863,6 +1277,14 @@
         <div class="stat-card"><span>Candidate Motion Events</span><strong id="res-events">0</strong></div>
         <div class="stat-card"><span>Longest Tracked Event</span><strong id="res-longest">0.0s</strong></div>
         <div class="stat-card"><span>Active Scan Stability</span><strong id="res-stability">0%</strong></div>
+      </div>
+
+      <div class="panel-box" id="vision-summary-box">
+        <h3>Vision Modes Used</h3>
+        <div class="mode-bars" id="res-mode-bars"></div>
+        <p style="margin:2px 0 0;font-size:11.5px;color:var(--muted)" id="res-vision-note">
+          Primary Mode: Standard
+        </p>
       </div>
 
       <div class="panel-box" id="ach-box" style="display:none">
@@ -892,18 +1314,21 @@
   <!-- ================= HOW TO PLAY MODAL ================= -->
   <div class="modal-backdrop" id="modal-how" role="dialog" aria-modal="true" aria-labelledby="how-title">
     <div class="modal-card">
-      <h3 id="how-title">How to Play Ghost Hunt</h3>
+      <h3 id="how-title">How to Play Ghost Hunt 3.0</h3>
       <ul>
         <li>Tap <strong>Begin Investigation</strong> and allow camera access (rear camera is preferred on mobile).</li>
-        <li>Hold still or sweep smoothly across your surroundings. Both stationary and moderate panning are valid.</li>
-        <li>The scanner aligns consecutive frames to compensate for hand movement and locks brackets onto independently moving regions.</li>
-        <li>Tap <strong>End</strong> when finished to stop the camera immediately and review your session report.</li>
+        <li>Switch between <strong>Standard</strong>, <strong>Night Vision 2.0</strong>, and <strong>Thermal</strong> at any time without resetting your timer or session stats.</li>
+        <li>Hold still or sweep smoothly across your surroundings. Target confidence (LOW / MOD / HIGH) reflects motion-tracking reliability, not paranormal activity.</li>
+        <li>Use <strong>Tune</strong> for mode-specific intensity, palettes, noise reduction, and split-screen comparison. Tap <strong>End</strong> to release the camera immediately.</li>
       </ul>
       <div class="zone-key">
         <div>GREEN (0–70%) — ACTIVE SCANNING. Stationary or moderate sweeps allowed.</div>
         <div class="amber">YELLOW (71–85%) — HOLD STEADY. Target detection pauses to prevent false locks.</div>
         <div class="red">RED (86–100%) — HOLD STEADY. Fast movement pauses scanning until steady.</div>
       </div>
+      <p style="margin:0;font-size:12px;color:var(--muted)">
+        Thermal Note: Standard phones lack infrared thermal sensors. When hardware thermal input is unavailable, Thermal mode visualizes light/contrast patterns without inventing temperature readings.
+      </p>
       <p style="margin:0;font-size:12px;color:var(--muted)">
         Privacy: All analysis runs on your device. Video is never recorded, uploaded, or shared.
       </p>
@@ -945,9 +1370,40 @@
       const motionReadout = document.getElementById('motion-readout');
       const eventLog = document.getElementById('event-log');
       const btnFlip = document.getElementById('btn-flip');
-      const btnNv = document.getElementById('btn-nv');
       const btnToggleTrack = document.getElementById('btn-toggle-track');
       const btnToggleRange = document.getElementById('btn-toggle-range');
+      const btnSplitDock = document.getElementById('btn-split-dock');
+      const btnQuickThermal = document.getElementById('btn-quick-thermal');
+      const quickThermalLabel = document.getElementById('quick-thermal-label');
+      const hudVision = document.getElementById('hud-vision');
+      const sceneReadout = document.getElementById('scene-readout');
+      const controlsNight = document.getElementById('controls-night');
+      const controlsThermal = document.getElementById('controls-thermal');
+      const nvStatus = document.getElementById('nv-status');
+      const nvIntensity = document.getElementById('nv-intensity');
+      const nvIntensityVal = document.getElementById('nv-intensity-val');
+      const nvDenoise = document.getElementById('nv-denoise');
+      const nvDenoiseVal = document.getElementById('nv-denoise-val');
+      const btnNvGreen = document.getElementById('btn-nv-green');
+      const btnNvMono = document.getElementById('btn-nv-mono');
+      const btnNvEdge = document.getElementById('btn-nv-edge');
+      const btnSplitNv = document.getElementById('btn-split-nv');
+      const btnSplitThermal = document.getElementById('btn-split-thermal');
+      const thermalIntensity = document.getElementById('thermal-intensity');
+      const thermalIntensityVal = document.getElementById('thermal-intensity-val');
+      const thermalContrast = document.getElementById('thermal-contrast');
+      const thermalContrastVal = document.getElementById('thermal-contrast-val');
+      const thermalSourceBadge = document.getElementById('thermal-source-badge');
+      const thermalSensorNote = document.getElementById('thermal-sensor-note');
+      const thermalScale = document.getElementById('thermal-scale');
+      const thermalScaleBar = document.getElementById('thermal-scale-bar');
+      const splitHandle = document.getElementById('split-handle');
+      const splitLabels = document.getElementById('split-labels');
+      const splitRightLabel = document.getElementById('split-right-label');
+      const visionCanvas = document.getElementById('vision-canvas');
+      const visionCtx = visionCanvas.getContext('2d', { alpha: false });
+      const visionTabs = Array.from(document.querySelectorAll('.vision-tab'));
+      const paletteButtons = Array.from(document.querySelectorAll('.palette-btn'));
 
       // Higher-resolution analysis canvas for far-field & subtle distant target tracking
       // 48x27 = 1,296 fine cells (5.4x finer than 20x12) while staying smooth on mobile GPUs/CPUs
@@ -959,6 +1415,16 @@
       const out = canvas.getContext('2d');
       const reducedMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
 
+      // Adaptive processing buffer for Night Vision 2.0 & Thermal (steps down automatically on slow phones)
+      let vwProc = 320, vhProc = 180;
+      const procCanvas = document.createElement('canvas');
+      procCanvas.width = vwProc;
+      procCanvas.height = vhProc;
+      const procCtx = procCanvas.getContext('2d', { willReadFrequently: true });
+      let nvTemporalBuf = null; // Float32Array for motion-masked temporal noise reduction
+      let visionSlowFrames = 0;
+      let lastVisionTs = 0;
+
       // Range profiles control minimum cluster size & motion-confirmation thresholds (far = picks up small distant movers)
       const RANGE_MODES = [
         { key: 'far', label: 'Range: Far', minCells: 1, minEnergy: 0.16, cellRatio: 0.18, thresholdBias: -2, maxLagMix: 0.45, minConfirmAge: 3, minMovePx: 1.6 },
@@ -966,13 +1432,77 @@
         { key: 'near', label: 'Range: Near', minCells: 4, minEnergy: 0.26, cellRatio: 0.26, thresholdBias: 8, maxLagMix: 0.15, minConfirmAge: 4, minMovePx: 3.0 }
       ];
 
+      // Precomputed 256-entry RGB lookup tables for Thermal palettes (zero per-pixel branching)
+      const THERMAL_STOPS = {
+        whitehot: [[0, [6, 6, 8]], [1, [255, 255, 255]]],
+        blackhot: [[0, [255, 255, 255]], [1, [6, 6, 8]]],
+        ironbow: [
+          [0.0, [4, 2, 16]],
+          [0.2, [68, 12, 108]],
+          [0.42, [178, 28, 72]],
+          [0.64, [238, 104, 22]],
+          [0.84, [252, 206, 72]],
+          [1.0, [255, 255, 248]]
+        ],
+        rainbow: [
+          [0.0, [10, 26, 118]],
+          [0.24, [0, 152, 212]],
+          [0.5, [62, 190, 116]],
+          [0.75, [252, 208, 66]],
+          [1.0, [238, 42, 48]]
+        ],
+        ghost: [
+          [0.0, [14, 8, 26]],
+          [0.28, [26, 46, 92]],
+          [0.54, [139, 14, 28]],
+          [0.78, [216, 155, 74]],
+          [1.0, [248, 244, 236]]
+        ]
+      };
+      const THERMAL_CSS = {
+        whitehot: 'linear-gradient(180deg,#fff,#888,#08080a)',
+        blackhot: 'linear-gradient(180deg,#08080a,#888,#fff)',
+        ironbow: 'linear-gradient(180deg,#fff,#fcce48,#ee6816,#b21c48,#440c6c,#040210)',
+        rainbow: 'linear-gradient(180deg,#ee2a30,#fcd042,#3ebe74,#0098d4,#0a1a76)',
+        ghost: 'linear-gradient(180deg,#f8f4ec,#d89b4a,#8b0e1c,#1a2e5c,#0e081a)'
+      };
+      const THERMAL_LUTS = {};
+      Object.entries(THERMAL_STOPS).forEach(([key, stops]) => {
+        const lut = new Uint8ClampedArray(256 * 3);
+        for (let i = 0; i < 256; i++) {
+          const t = i / 255;
+          let a = stops[0], b = stops[stops.length - 1];
+          for (let s = 0; s < stops.length - 1; s++) {
+            if (t >= stops[s][0] && t <= stops[s + 1][0]) {
+              a = stops[s];
+              b = stops[s + 1];
+              break;
+            }
+          }
+          const span = Math.max(0.0001, b[0] - a[0]);
+          const f = (t - a[0]) / span;
+          lut[i * 3] = Math.round(a[1][0] + (b[1][0] - a[1][0]) * f);
+          lut[i * 3 + 1] = Math.round(a[1][1] + (b[1][1] - a[1][1]) * f);
+          lut[i * 3 + 2] = Math.round(a[1][2] + (b[1][2] - a[1][2]) * f);
+        }
+        THERMAL_LUTS[key] = lut;
+      });
+      const MODE_LABELS = { standard: 'Standard', night: 'Night Vision', thermal: 'Thermal' };
+      const MODE_BADGES = { standard: 'STD', night: 'NV 2.0', thermal: 'THM SIM' };
+
       // State
       let localMedia = null;
       let objectUrl = null;
       let facing = 'environment';
       let cameraRequest = 0;
       let tracking = true;
-      let nightVision = false;
+      let visionMode = 'standard'; // 'standard' | 'night' | 'thermal'
+      let nvTone = 'green'; // 'green' | 'mono'
+      let nvEdgeBoost = true;
+      let thermalPalette = 'ironbow';
+      let splitScreen = false;
+      let splitPct = 50;
+      let hasHardwareThermal = false;
       let rangeIndex = 0; // Default to Far (long-range tracking)
       let challengeMode = false;
       let raf = 0;
@@ -981,6 +1511,9 @@
       let timerInterval = null;
       let sessionActive = false;
       let sessionStartMs = 0;
+      let modeTickMs = 0;
+      let modeTimeMs = { standard: 0, night: 0, thermal: 0 };
+      let modesUsedSet = new Set(['standard']);
       let prev = null;
       let slowBg = null; // Lagged background reference to catch slow distant motion
       let bgFrameCount = 0;
@@ -990,12 +1523,16 @@
       let lastIsWarning = false;
       let lastIsDanger = false;
       let lastBgMotion = 0;
+      let sceneLuma = 110;
+      let sceneContrast = 90;
+      let sceneLabel = 'Indoor Light';
+      let prevSceneLuma = null;
       let nextId = 1;
       let stableFrames = 0;
       let smoothedSweep = 0;
       let totalSampleFrames = 0;
       let greenSampleFrames = 0;
-      let confirmedTrackStats = new Map(); // id -> { startMs, lastMs, range }
+      let confirmedTrackStats = new Map(); // id -> { startMs, lastMs, range, mode, confidence }
       let loggedEvents = [];
 
       function showScreen(name) {
@@ -1043,9 +1580,76 @@
         document.getElementById('pb-longest').textContent = `${bestLongest.toFixed(1)}s`;
       }
 
+      function flushModeTime(nowMs = Date.now()) {
+        if (!sessionActive || !modeTickMs) {
+          modeTickMs = nowMs;
+          return;
+        }
+        const delta = Math.max(0, Math.min(5000, nowMs - modeTickMs));
+        modeTimeMs[visionMode] = (modeTimeMs[visionMode] || 0) + delta;
+        modeTickMs = nowMs;
+      }
+
+      function updateSplitUi() {
+        const showSplit = splitScreen && visionMode !== 'standard';
+        splitHandle.classList.toggle('visible', showSplit);
+        splitLabels.classList.toggle('visible', showSplit);
+        splitHandle.style.left = `${splitPct}%`;
+        splitHandle.setAttribute('aria-valuenow', String(Math.round(splitPct)));
+        splitRightLabel.textContent = visionMode === 'night' ? 'Night Vision' : 'Thermal';
+        btnSplitDock.disabled = visionMode === 'standard';
+        btnSplitDock.classList.toggle('active', showSplit);
+        btnSplitNv.setAttribute('aria-pressed', String(showSplit && visionMode === 'night'));
+        btnSplitThermal.setAttribute('aria-pressed', String(showSplit && visionMode === 'thermal'));
+        quickThermalLabel.textContent = visionMode === 'thermal' ? 'Standard' : 'Thermal';
+        btnQuickThermal.classList.toggle('shifted', showSplit);
+        thermalScale.classList.toggle('visible', visionMode === 'thermal');
+        thermalScaleBar.style.background = THERMAL_CSS[thermalPalette] || THERMAL_CSS.ironbow;
+      }
+
+      function applyHardwareExposure(forLowLight) {
+        if (!localMedia) return;
+        const track = localMedia.getVideoTracks()[0];
+        if (!track || typeof track.getCapabilities !== 'function' || typeof track.applyConstraints !== 'function') return;
+        try {
+          const caps = track.getCapabilities();
+          if (caps && caps.exposureCompensation && typeof caps.exposureCompensation.max === 'number') {
+            const target = forLowLight ? Math.min(caps.exposureCompensation.max, Math.max(0, caps.exposureCompensation.max * 0.45)) : 0;
+            track.applyConstraints({ advanced: [{ exposureCompensation: target }] }).catch(() => {});
+          }
+        } catch {
+          // Hardware exposure compensation unsupported on this device
+        }
+      }
+
+      function setVisionMode(nextMode) {
+        if (nextMode !== 'standard' && nextMode !== 'night' && nextMode !== 'thermal') return;
+        if (sessionActive) flushModeTime(Date.now());
+        visionMode = nextMode;
+        modesUsedSet.add(nextMode);
+        nvTemporalBuf = null;
+        if (nextMode === 'standard') {
+          splitScreen = false;
+        }
+        stage.classList.toggle('mode-night', nextMode === 'night');
+        stage.classList.toggle('nv-mono', nextMode === 'night' && nvTone === 'mono');
+        stage.classList.toggle('mode-thermal', nextMode === 'thermal');
+        visionTabs.forEach((btn) => {
+          btn.setAttribute('aria-pressed', String(btn.dataset.vision === nextMode));
+        });
+        controlsNight.hidden = nextMode !== 'night';
+        controlsThermal.hidden = nextMode !== 'thermal';
+        hudVision.textContent = nextMode === 'thermal'
+          ? (hasHardwareThermal ? 'THM IR' : 'THM SIM')
+          : MODE_BADGES[nextMode];
+        applyHardwareExposure(nextMode === 'night');
+        updateSplitUi();
+      }
+
       function resetCv() {
         prev = null;
         slowBg = null;
+        nvTemporalBuf = null;
         bgFrameCount = 0;
         tracks = [];
         activeCellsSnapshot = [];
@@ -1053,6 +1657,7 @@
         lastIsWarning = false;
         lastIsDanger = false;
         lastBgMotion = 0;
+        prevSceneLuma = null;
         stableFrames = 0;
         smoothedSweep = 0;
         speedNeedle.style.left = '0%';
@@ -1100,8 +1705,9 @@
         stageMessage.classList.remove('visible');
       }
 
-      function appendEventLog(id, elapsedSec, durationSec, rangeLabel = 'MID') {
-        const line = `#${String(id).padStart(2, '0')} · ${formatClock(elapsedSec)} · ${rangeLabel} lock (${durationSec.toFixed(1)}s)`;
+      function appendEventLog(id, elapsedSec, durationSec, rangeLabel = 'MID', confLabel = 'MOD', modeKey = visionMode) {
+        const tag = MODE_BADGES[modeKey] || 'STD';
+        const line = `#${String(id).padStart(2, '0')} · ${formatClock(elapsedSec)} · ${tag} · ${rangeLabel} (${confLabel})`;
         loggedEvents.unshift(line);
         eventLog.replaceChildren();
         loggedEvents.slice(0, 8).forEach((entry) => {
@@ -1113,6 +1719,9 @@
 
       function resetSessionTelemetry() {
         sessionStartMs = Date.now();
+        modeTickMs = sessionStartMs;
+        modeTimeMs = { standard: 0, night: 0, thermal: 0 };
+        modesUsedSet = new Set([visionMode]);
         totalSampleFrames = 0;
         greenSampleFrames = 0;
         confirmedTrackStats = new Map();
@@ -1125,9 +1734,12 @@
 
       function startTimer() {
         if (timerInterval) clearInterval(timerInterval);
+        modeTickMs = Date.now();
         timerInterval = setInterval(() => {
           if (!sessionActive) return;
-          const elapsed = (Date.now() - sessionStartMs) / 1000;
+          const now = Date.now();
+          flushModeTime(now);
+          const elapsed = (now - sessionStartMs) / 1000;
           if (challengeMode) {
             const left = Math.max(0, CHALLENGE_SECONDS - elapsed);
             scanTimerDisplay.textContent = formatClock(left);
@@ -1138,6 +1750,29 @@
             scanTimerDisplay.textContent = formatClock(elapsed);
           }
         }, 250);
+      }
+
+      function probeThermalCapabilities(media) {
+        hasHardwareThermal = false;
+        try {
+          const track = media?.getVideoTracks?.()[0];
+          const label = (track?.label || '').toLowerCase();
+          if (/(thermal|flir|seek|ir\s*cam|infrared|lepton)/.test(label)) {
+            hasHardwareThermal = true;
+          }
+        } catch {
+          hasHardwareThermal = false;
+        }
+        if (hasHardwareThermal) {
+          thermalSourceBadge.textContent = 'IR Device Stream';
+          thermalSensorNote.textContent = 'External IR/thermal camera stream detected. Calibrated temperature telemetry is only shown when provided directly by device firmware.';
+        } else {
+          thermalSourceBadge.textContent = 'Simulated (RGB)';
+          thermalSensorNote.textContent = 'Thermal Simulation: Visualizes relative light & contrast patterns from your standard camera. No hardware infrared sensor detected — temperature readings are never fabricated.';
+        }
+        if (visionMode === 'thermal') {
+          hudVision.textContent = hasHardwareThermal ? 'THM IR' : 'THM SIM';
+        }
       }
 
       async function detectMultipleCameras() {
@@ -1187,6 +1822,8 @@
           await video.play();
           sessionActive = true;
           btnFlip.disabled = false;
+          probeThermalCapabilities(media);
+          applyHardwareExposure(visionMode === 'night');
           void detectMultipleCameras();
           hudPill.className = 'hud-pill';
           hudText.textContent = 'Calibrating Scene';
@@ -1218,6 +1855,7 @@
       }
 
       function computeResults() {
+        flushModeTime(Date.now());
         const durationSec = Math.max(0, (Date.now() - sessionStartMs) / 1000);
         const events = confirmedTrackStats.size;
         let longestSec = 0;
@@ -1227,16 +1865,32 @@
         });
         const stabilityPct = totalSampleFrames > 0 ? Math.round((greenSampleFrames / totalSampleFrames) * 100) : 0;
 
+        const modeEntries = [
+          { key: 'standard', label: 'Standard', ms: modeTimeMs.standard || 0 },
+          { key: 'night', label: 'Night Vision', ms: modeTimeMs.night || 0 },
+          { key: 'thermal', label: 'Thermal', ms: modeTimeMs.thermal || 0 }
+        ];
+        const totalModeMs = Math.max(1, modeEntries.reduce((s, m) => s + m.ms, 0));
+        const primaryModeObj = modeEntries.reduce((a, b) => (b.ms > a.ms ? b : a), modeEntries[0]);
+
         const badges = [];
         if (durationSec >= 10) badges.push('First Sweep');
         if (stabilityPct >= 80 && totalSampleFrames >= 12) badges.push('Steady Hand');
         if (events >= 3) badges.push('Multi-Event Log');
         if (longestSec >= 2.5) badges.push('Patient Observer');
+        if (modesUsedSet.size >= 3) badges.push('Multi-Spectrum');
         if (challengeMode && durationSec >= CHALLENGE_SECONDS - 1) badges.push('Challenge Finisher');
 
         return {
           date: new Date().toLocaleDateString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }),
           mode: challengeMode ? '60s Challenge' : 'Free Scan',
+          primaryVision: primaryModeObj.label,
+          modeBreakdown: modeEntries.map((m) => ({
+            key: m.key,
+            label: m.label,
+            sec: m.ms / 1000,
+            pct: Math.round((m.ms / totalModeMs) * 100)
+          })),
           durationSec,
           events,
           longestSec,
@@ -1270,6 +1924,30 @@
             ? 'No sustained independent motion events were locked during this scan. Environment appeared calm or camera sweep stayed in hold-steady.'
             : `Tracked ${report.events} distinct candidate motion event${report.events === 1 ? '' : 's'} with ${report.stabilityPct}% active scanning stability.`;
 
+        // Render per-mode vision breakdown bars
+        const modeBarsEl = document.getElementById('res-mode-bars');
+        modeBarsEl.replaceChildren();
+        report.modeBreakdown.forEach((m) => {
+          const row = document.createElement('div');
+          row.className = 'mode-bar-row';
+          const lbl = document.createElement('span');
+          lbl.textContent = m.label;
+          const track = document.createElement('div');
+          track.className = 'mode-bar-track';
+          const fill = document.createElement('div');
+          fill.className = `mode-bar-fill ${m.key === 'standard' ? '' : m.key}`;
+          fill.style.width = `${Math.max(m.sec > 0 ? 3 : 0, m.pct)}%`;
+          track.appendChild(fill);
+          const timeEl = document.createElement('span');
+          timeEl.style.textAlign = 'right';
+          timeEl.style.color = '#D8C7A3';
+          timeEl.textContent = formatClock(m.sec);
+          row.append(lbl, track, timeEl);
+          modeBarsEl.appendChild(row);
+        });
+        document.getElementById('res-vision-note').textContent =
+          `Primary Mode: ${report.primaryVision} · Modes Used: ${report.modeBreakdown.filter((m) => m.sec > 0.2).map((m) => m.label).join(', ') || report.primaryVision}`;
+
         const achBox = document.getElementById('ach-box');
         const badgeEl = document.getElementById('res-badges');
         if (report.badges.length) {
@@ -1291,7 +1969,7 @@
           const row = document.createElement('div');
           row.className = 'history-row';
           const left = document.createElement('span');
-          left.textContent = `${h.date} · ${h.mode}`;
+          left.textContent = `${h.date} · ${h.mode}${h.primaryVision ? ` (${h.primaryVision})` : ''}`;
           const right = document.createElement('span');
           right.style.color = '#D8C7A3';
           right.textContent = `${h.events} ev · ${formatClock(h.durationSec)}`;
@@ -1375,16 +2053,33 @@
         return refined;
       }
 
-      // Color palette per depth band (adapts cleanly to Night Vision mode)
+      // Color palette per depth band (adapts cleanly to Standard, Night Vision 2.0, and Thermal modes)
       function getPalette(range) {
-        if (nightVision) {
+        if (visionMode === 'night' && nvTone === 'green') {
           if (range === 'NEAR') return { main: '#FF6B78', soft: 'rgba(255,107,120,0.16)', glow: 'rgba(255,107,120,0.55)' };
           if (range === 'FAR') return { main: '#5FFFD0', soft: 'rgba(95,255,208,0.13)', glow: 'rgba(95,255,208,0.55)' };
           return { main: '#9FFFB6', soft: 'rgba(159,255,182,0.14)', glow: 'rgba(159,255,182,0.5)' };
         }
+        if (visionMode === 'night' && nvTone === 'mono') {
+          if (range === 'NEAR') return { main: '#FFFFFF', soft: 'rgba(255,255,255,0.14)', glow: 'rgba(255,255,255,0.5)' };
+          if (range === 'FAR') return { main: '#BFC8D6', soft: 'rgba(191,200,214,0.13)', glow: 'rgba(191,200,214,0.48)' };
+          return { main: '#E4E9F0', soft: 'rgba(228,233,240,0.14)', glow: 'rgba(228,233,240,0.5)' };
+        }
+        if (visionMode === 'thermal') {
+          if (range === 'NEAR') return { main: '#FFFFFF', soft: 'rgba(255,255,255,0.12)', glow: 'rgba(255,204,102,0.62)' };
+          if (range === 'FAR') return { main: '#7CF2FF', soft: 'rgba(124,242,255,0.12)', glow: 'rgba(124,242,255,0.55)' };
+          return { main: '#FFB85C', soft: 'rgba(255,184,92,0.14)', glow: 'rgba(255,140,66,0.58)' };
+        }
         if (range === 'NEAR') return { main: '#EF5364', soft: 'rgba(239,83,100,0.16)', glow: 'rgba(239,83,100,0.55)' };
         if (range === 'FAR') return { main: '#58E0CF', soft: 'rgba(88,224,207,0.14)', glow: 'rgba(88,224,207,0.55)' };
         return { main: '#E5CFA0', soft: 'rgba(216,199,163,0.14)', glow: 'rgba(216,199,163,0.5)' };
+      }
+
+      function getHudAccent() {
+        if (visionMode === 'night' && nvTone === 'green') return { hex: '#5FFFD0', rgb: '95,255,208', dot: '#5FFFD0' };
+        if (visionMode === 'night' && nvTone === 'mono') return { hex: '#E4E9F0', rgb: '228,233,240', dot: '#E4E9F0' };
+        if (visionMode === 'thermal') return { hex: '#FFB85C', rgb: '255,184,92', dot: '#FF6B4A' };
+        return { hex: '#D8C7A3', rgb: '216,199,163', dot: '#B32632' };
       }
 
       function classifyRange(areaRatio) {
@@ -1405,20 +2100,17 @@
       function drawHudFrame(t, cw, ch, isWarning, isDanger) {
         const rm = reducedMotionQuery.matches;
         const unit = Math.min(cw, ch);
+        const accent = getHudAccent();
         const baseColor = isDanger
           ? 'rgba(239, 83, 100, 0.72)'
           : isWarning
           ? 'rgba(227, 173, 66, 0.72)'
-          : nightVision
-          ? 'rgba(95, 255, 208, 0.48)'
-          : 'rgba(216, 199, 163, 0.42)';
+          : `rgba(${accent.rgb}, 0.48)`;
         const faintColor = isDanger
           ? 'rgba(239, 83, 100, 0.22)'
           : isWarning
           ? 'rgba(227, 173, 66, 0.22)'
-          : nightVision
-          ? 'rgba(95, 255, 208, 0.16)'
-          : 'rgba(216, 199, 163, 0.16)';
+          : `rgba(${accent.rgb}, 0.17)`;
 
         const lw = Math.max(1.2, unit * 0.0019);
 
@@ -1480,7 +2172,7 @@
         out.stroke();
 
         // Center dot
-        out.fillStyle = isDanger ? '#EF5364' : isWarning ? '#E3AD42' : nightVision ? '#5FFFD0' : '#B32632';
+        out.fillStyle = isDanger ? '#EF5364' : isWarning ? '#E3AD42' : accent.dot;
         out.beginPath();
         out.arc(0, 0, Math.max(2.2, unit * 0.0042), 0, Math.PI * 2);
         out.fill();
@@ -1535,9 +2227,7 @@
             ? [239, 83, 100]
             : isWarning
             ? [227, 173, 66]
-            : nightVision
-            ? [95, 255, 208]
-            : [216, 199, 163];
+            : accent.rgb.split(',').map(Number);
           const grad = out.createLinearGradient(0, y - trailH, 0, y + 2);
           grad.addColorStop(0, `rgba(${beamColor[0]},${beamColor[1]},${beamColor[2]},0)`);
           grad.addColorStop(0.85, `rgba(${beamColor[0]},${beamColor[1]},${beamColor[2]},0.11)`);
@@ -1562,8 +2252,9 @@
         const rx = cw - Math.max(18, cw * 0.036) - rad;
         const ry = ch - Math.max(20, ch * 0.045) - rad;
         const rm = reducedMotionQuery.matches;
-        const accent = nightVision ? '#5FFFD0' : '#D8C7A3';
-        const rgb = nightVision ? '95,255,208' : '216,199,163';
+        const accentObj = getHudAccent();
+        const accent = accentObj.hex;
+        const rgb = accentObj.rgb;
 
         out.save();
         out.translate(rx, ry);
@@ -1658,7 +2349,13 @@
         const cellW = (CELL / W) * tx.drawW;
         const cellH = (CELL / H) * tx.drawH;
         const dotSize = Math.max(2, Math.min(cellW, cellH) * 0.24);
-        const baseRgb = nightVision ? '95,255,208' : '88,224,207';
+        const baseRgb = visionMode === 'night' && nvTone === 'green'
+          ? '95,255,208'
+          : visionMode === 'thermal'
+          ? '255,184,92'
+          : visionMode === 'night'
+          ? '228,233,240'
+          : '88,224,207';
 
         for (const c of activeCellsSnapshot) {
           const alpha = Math.min(0.45, 0.1 + c.energy * 0.45);
@@ -1749,12 +2446,13 @@
         out.closePath();
         out.stroke();
 
-        // 5) Crisp leader-line telemetry tag (ID · RANGE · SIG% · LOCK TIME)
+        // 5) Crisp leader-line telemetry tag (ID · RANGE · CONF · LOCK TIME)
         const rec = confirmedTrackStats.get(track.id);
         const durSec = rec ? Math.max(0.2, (nowMs - rec.startMs) / 1000) : 0.2;
         const sigPct = Math.min(99, Math.max(18, Math.round((track.energy || 0.35) * 140)));
-        const tagLine = `TRK-${String(track.id).padStart(2, '0')} · ${track.range} · ${sigPct}%`;
-        const subLine = `LOCK ${durSec.toFixed(1)}s`;
+        const conf = track.confidence || 'MOD';
+        const tagLine = `TRK-${String(track.id).padStart(2, '0')} · ${track.range} · ${conf}`;
+        const subLine = `SIG ${sigPct}% · ${durSec.toFixed(1)}s`;
 
         const fontSize = Math.max(10, Math.round(cw * 0.0135));
         const subSize = Math.max(9, fontSize - 2);
@@ -1841,6 +2539,170 @@
         return best;
       }
 
+      // Compute motion-detection reliability score from real CV measurements (not paranormal likelihood)
+      function scoreTrackConfidence(tr) {
+        const energyScore = Math.min(1, (tr.energy || 0) / 0.48);
+        const ageScore = Math.min(1, (tr.age || 1) / 8);
+        const coherence = tr.pathLen > 0.5 ? Math.min(1, (tr.netDisp || 0) / tr.pathLen) : 0.4;
+        const score = energyScore * 0.45 + ageScore * 0.3 + coherence * 0.25;
+        if (score >= 0.68) return 'HIGH';
+        if (score >= 0.42) return 'MOD';
+        return 'LOW';
+      }
+
+      // Real-time Vision Processing Pipeline (Night Vision 2.0 & Thermal Simulation)
+      function renderVisionFrame(ts) {
+        if (visionMode === 'standard') return;
+        // Throttle processing slightly (~24–30 fps) for smooth mobile performance & battery life
+        if (ts - lastVisionTs < 34) return;
+        lastVisionTs = ts;
+
+        const t0 = performance.now();
+        if (visionCanvas.width !== vwProc || visionCanvas.height !== vhProc) {
+          visionCanvas.width = vwProc;
+          visionCanvas.height = vhProc;
+          procCanvas.width = vwProc;
+          procCanvas.height = vhProc;
+          nvTemporalBuf = null;
+        }
+
+        procCtx.drawImage(video, 0, 0, vwProc, vhProc);
+        const img = procCtx.getImageData(0, 0, vwProc, vhProc);
+        const d = img.data;
+        const len = vwProc * vhProc;
+
+        // Pass 1: Build luminance array + 256-bin histogram for dynamic contrast stretch
+        const luma = new Float32Array(len);
+        const hist = new Uint32Array(256);
+        for (let i = 0; i < len; i++) {
+          const p = i * 4;
+          const y = d[p] * 0.299 + d[p + 1] * 0.587 + d[p + 2] * 0.114;
+          luma[i] = y;
+          hist[y < 0 ? 0 : y > 255 ? 255 : (y | 0)]++;
+        }
+
+        // Compute 3rd and 97th percentile for adaptive auto-levels
+        const lowTarget = len * 0.03;
+        const highTarget = len * 0.97;
+        let acc = 0, pLow = 0, pHigh = 255;
+        for (let i = 0; i < 256; i++) {
+          acc += hist[i];
+          if (acc >= lowTarget) { pLow = i; break; }
+        }
+        acc = 0;
+        for (let i = 255; i >= 0; i--) {
+          acc += hist[i];
+          if (acc >= len - highTarget) { pHigh = i; break; }
+        }
+        const span = Math.max(24, pHigh - pLow);
+
+        if (visionMode === 'night') {
+          const intensity = Number(nvIntensity.value) / 100; // 0.2..1
+          const denoise = Number(nvDenoise.value) / 100; // 0..0.9
+          const useGreen = nvTone === 'green';
+          const lowLightLift = sceneLuma < 75 ? 1 + ((75 - sceneLuma) / 75) * 0.85 * intensity : 1 + 0.18 * intensity;
+
+          if (!nvTemporalBuf || nvTemporalBuf.length !== len) {
+            nvTemporalBuf = new Float32Array(luma);
+          }
+
+          for (let y = 0; y < vhProc; y++) {
+            for (let x = 0; x < vwProc; x++) {
+              const i = y * vwProc + x;
+              // Motion-masked temporal noise reduction (preserves sharp moving silhouettes)
+              const prevY = nvTemporalBuf[i];
+              const diff = Math.abs(luma[i] - prevY);
+              const alpha = diff > 18 ? 0.88 : (1 - denoise * 0.72);
+              const sm = prevY + (luma[i] - prevY) * alpha;
+              nvTemporalBuf[i] = sm;
+
+              // Adaptive contrast stretch + low-light gamma lift
+              let v = (sm - pLow) / span;
+              if (v < 0) v = 0; else if (v > 1) v = 1;
+              v = Math.pow(v, Math.max(0.45, 0.92 - intensity * 0.35)) * lowLightLift;
+
+              // Lightweight 4-neighbor edge boost for clearer silhouettes in dark spaces
+              if (nvEdgeBoost && x > 0 && x < vwProc - 1 && y > 0 && y < vhProc - 1) {
+                const avg = (luma[i - 1] + luma[i + 1] + luma[i - vwProc] + luma[i + vwProc]) * 0.25;
+                v += ((luma[i] - avg) / 180) * (0.55 + intensity * 0.45);
+              }
+              if (v < 0) v = 0; else if (v > 1) v = 1;
+
+              const outVal = (v * 255) | 0;
+              const p = i * 4;
+              if (useGreen) {
+                d[p] = (outVal * 0.24) | 0;
+                d[p + 1] = Math.min(255, (outVal * 1.04) | 0);
+                d[p + 2] = (outVal * 0.46) | 0;
+              } else {
+                d[p] = outVal;
+                d[p + 1] = outVal;
+                d[p + 2] = Math.min(255, (outVal * 1.03) | 0);
+              }
+              d[p + 3] = 255;
+            }
+          }
+          nvStatus.textContent = sceneLuma < 55 ? 'Low-Light Boost' : sceneLuma < 110 ? 'Dim Balanced' : 'Bright Guard';
+        } else if (visionMode === 'thermal') {
+          const lut = THERMAL_LUTS[thermalPalette] || THERMAL_LUTS.ironbow;
+          const intensity = Number(thermalIntensity.value) / 100;
+          const contrast = Number(thermalContrast.value) / 100;
+
+          for (let i = 0; i < len; i++) {
+            // Normalize using auto-levels then apply user contrast around midpoint
+            let norm = (luma[i] - pLow) / span;
+            norm = (norm - 0.5) * contrast + 0.5;
+            if (norm < 0) norm = 0; else if (norm > 1) norm = 1;
+            const idx = ((norm * 255) | 0) * 3;
+            const p = i * 4;
+            if (intensity >= 0.99) {
+              d[p] = lut[idx];
+              d[p + 1] = lut[idx + 1];
+              d[p + 2] = lut[idx + 2];
+            } else {
+              d[p] = (d[p] * (1 - intensity) + lut[idx] * intensity) | 0;
+              d[p + 1] = (d[p + 1] * (1 - intensity) + lut[idx + 1] * intensity) | 0;
+              d[p + 2] = (d[p + 2] * (1 - intensity) + lut[idx + 2] * intensity) | 0;
+            }
+            d[p + 3] = 255;
+          }
+        }
+
+        procCtx.putImageData(img, 0, 0);
+
+        // Apply optional split-screen mask (Standard on left, processed mode on right)
+        if (splitScreen) {
+          visionCtx.clearRect(0, 0, vwProc, vhProc);
+          const mirror = facing === 'user' && Boolean(localMedia);
+          const splitX = mirror ? Math.round(vwProc * (1 - splitPct / 100)) : Math.round(vwProc * (splitPct / 100));
+          visionCtx.save();
+          visionCtx.beginPath();
+          if (mirror) {
+            visionCtx.rect(0, 0, splitX, vhProc);
+          } else {
+            visionCtx.rect(splitX, 0, vwProc - splitX, vhProc);
+          }
+          visionCtx.clip();
+          visionCtx.drawImage(procCanvas, 0, 0);
+          visionCtx.restore();
+        } else {
+          visionCtx.drawImage(procCanvas, 0, 0);
+        }
+
+        // Adaptive resolution downshift if a mobile device takes >28ms repeatedly
+        const elapsed = performance.now() - t0;
+        if (elapsed > 28 && vwProc > 240) {
+          visionSlowFrames++;
+          if (visionSlowFrames >= 8) {
+            vwProc = 240;
+            vhProc = 135;
+            visionSlowFrames = 0;
+          }
+        } else {
+          visionSlowFrames = Math.max(0, visionSlowFrames - 1);
+        }
+      }
+
       // CV Analysis tick (~10.5 Hz) decoupled from 60fps overlay rendering
       function runCvStep(nowMs) {
         sampleCtx.drawImage(video, 0, 0, W, H);
@@ -1852,6 +2714,27 @@
           return;
         }
         if (!slowBg) slowBg = new Uint8ClampedArray(pixels);
+
+        // Lightweight scene brightness & contrast telemetry for lighting-aware sensitivity
+        let lSum = 0, lMin = 255, lMax = 0, lCount = 0;
+        for (let y = 10; y < H - 10; y += 12) {
+          for (let x = 10; x < W - 10; x += 12) {
+            const i = (y * W + x) * 4;
+            const lv = pixels[i] * 0.299 + pixels[i + 1] * 0.587 + pixels[i + 2] * 0.114;
+            lSum += lv;
+            if (lv < lMin) lMin = lv;
+            if (lv > lMax) lMax = lv;
+            lCount++;
+          }
+        }
+        if (lCount > 0) {
+          sceneLuma = lSum / lCount;
+          sceneContrast = lMax - lMin;
+          sceneLabel = sceneLuma >= 150 ? 'Bright Daylight' : sceneLuma >= 85 ? 'Indoor Light' : sceneLuma >= 42 ? 'Dim Scene' : 'Low Light';
+          sceneReadout.textContent = `${sceneLabel} (${Math.round((sceneLuma / 255) * 100)}%)`;
+        }
+        const rapidLightJump = prevSceneLuma !== null && Math.abs(sceneLuma - prevSceneLuma) > 18;
+        prevSceneLuma = sceneLuma;
 
         const shift = estimateShift(pixels, previous);
         lastShift = shift;
@@ -1939,7 +2822,9 @@
 
         const mode = RANGE_MODES[rangeIndex];
         const sens = Number(sensitivity.value);
-        const baseThreshold = Math.max(14, 58 - sens * 0.42 + mode.thresholdBias);
+        // Gentle lighting-aware adaptation (strictly bounded so user sensitivity=20 calibration stays crisp)
+        const lightingBias = rapidLightJump ? 3 : sceneLuma < 42 ? 2.5 : sceneLuma > 155 ? -1.5 : 0;
+        const baseThreshold = Math.max(14, 58 - sens * 0.42 + mode.thresholdBias + lightingBias);
 
         const active = new Map(); // idx -> energy (0..1)
         const cellCenters = [];
@@ -2133,6 +3018,9 @@
         tracks = updated;
 
         const activeConfirmed = tracks.filter((tr) => isMovingTrack(tr, mode));
+        for (const tr of activeConfirmed) {
+          tr.confidence = scoreTrackConfidence(tr);
+        }
         // Only shimmer active cells that sit inside confirmed moving locks (no sparkle on static furniture!)
         activeCellsSnapshot = activeConfirmed.length
           ? cellCenters.filter((c) => {
@@ -2147,11 +3035,12 @@
         for (const tr of activeConfirmed) {
           const rec = confirmedTrackStats.get(tr.id);
           if (!rec) {
-            confirmedTrackStats.set(tr.id, { startMs: nowMs, lastMs: nowMs, range: tr.range });
-            appendEventLog(tr.id, (nowMs - sessionStartMs) / 1000, 0.3, tr.range);
+            confirmedTrackStats.set(tr.id, { startMs: nowMs, lastMs: nowMs, range: tr.range, mode: visionMode, confidence: tr.confidence });
+            appendEventLog(tr.id, (nowMs - sessionStartMs) / 1000, 0.3, tr.range, tr.confidence, visionMode);
           } else {
             rec.lastMs = nowMs;
             rec.range = tr.range;
+            rec.confidence = tr.confidence;
           }
         }
 
@@ -2176,6 +3065,15 @@
         const ch = canvas.height;
         const dt = lastRenderTs ? Math.min(0.1, (t - lastRenderTs) / 1000) : 0.016;
         lastRenderTs = t;
+
+        if (visionMode !== 'standard') {
+          try {
+            renderVisionFrame(t);
+          } catch {
+            // Fall back safely to standard video if pixel read is restricted
+            setVisionMode('standard');
+          }
+        }
 
         if (tracking && t - lastCvTs >= 95) {
           lastCvTs = t;
@@ -2279,11 +3177,92 @@
       btnFlip.addEventListener('click', () => {
         void startCamera(facing === 'environment' ? 'user' : 'environment');
       });
-      btnNv.addEventListener('click', () => {
-        nightVision = !nightVision;
-        stage.classList.toggle('night-vision', nightVision);
-        btnNv.classList.toggle('active', nightVision);
+
+      // Vision Mode Segmented Switcher (never resets timer or session data)
+      visionTabs.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          setVisionMode(btn.dataset.vision || 'standard');
+        });
       });
+
+      btnQuickThermal.addEventListener('click', () => {
+        setVisionMode(visionMode === 'thermal' ? 'standard' : 'thermal');
+      });
+
+      // Night Vision 2.0 controls
+      btnNvGreen.addEventListener('click', () => {
+        nvTone = 'green';
+        btnNvGreen.setAttribute('aria-pressed', 'true');
+        btnNvMono.setAttribute('aria-pressed', 'false');
+        stage.classList.remove('nv-mono');
+      });
+      btnNvMono.addEventListener('click', () => {
+        nvTone = 'mono';
+        btnNvGreen.setAttribute('aria-pressed', 'false');
+        btnNvMono.setAttribute('aria-pressed', 'true');
+        stage.classList.toggle('nv-mono', visionMode === 'night');
+      });
+      btnNvEdge.addEventListener('click', () => {
+        nvEdgeBoost = !nvEdgeBoost;
+        btnNvEdge.setAttribute('aria-pressed', String(nvEdgeBoost));
+      });
+      nvIntensity.addEventListener('input', () => {
+        nvIntensityVal.textContent = `${nvIntensity.value}%`;
+      });
+      nvDenoise.addEventListener('input', () => {
+        nvDenoiseVal.textContent = `${nvDenoise.value}%`;
+      });
+
+      // Thermal controls
+      paletteButtons.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          thermalPalette = btn.dataset.palette || 'ironbow';
+          paletteButtons.forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
+          thermalScaleBar.style.background = THERMAL_CSS[thermalPalette] || THERMAL_CSS.ironbow;
+        });
+      });
+      thermalIntensity.addEventListener('input', () => {
+        thermalIntensityVal.textContent = `${thermalIntensity.value}%`;
+      });
+      thermalContrast.addEventListener('input', () => {
+        thermalContrastVal.textContent = `${thermalContrast.value}%`;
+      });
+
+      // Split-screen comparison toggle & drag handler
+      function toggleSplit() {
+        if (visionMode === 'standard') return;
+        splitScreen = !splitScreen;
+        updateSplitUi();
+      }
+      btnSplitDock.addEventListener('click', toggleSplit);
+      btnSplitNv.addEventListener('click', toggleSplit);
+      btnSplitThermal.addEventListener('click', toggleSplit);
+
+      let draggingSplit = false;
+      function updateSplitFromClientX(clientX) {
+        const rect = stage.getBoundingClientRect();
+        if (!rect.width) return;
+        const pct = ((clientX - rect.left) / rect.width) * 100;
+        splitPct = Math.max(15, Math.min(85, pct));
+        splitHandle.style.left = `${splitPct}%`;
+        splitHandle.setAttribute('aria-valuenow', String(Math.round(splitPct)));
+      }
+      splitHandle.addEventListener('pointerdown', (e) => {
+        draggingSplit = true;
+        splitHandle.setPointerCapture?.(e.pointerId);
+        updateSplitFromClientX(e.clientX);
+      });
+      splitHandle.addEventListener('pointermove', (e) => {
+        if (!draggingSplit) return;
+        updateSplitFromClientX(e.clientX);
+      });
+      splitHandle.addEventListener('pointerup', () => { draggingSplit = false; });
+      splitHandle.addEventListener('pointercancel', () => { draggingSplit = false; });
+      splitHandle.addEventListener('keydown', (e) => {
+        if (e.key === 'ArrowLeft') { splitPct = Math.max(15, splitPct - 5); updateSplitUi(); }
+        if (e.key === 'ArrowRight') { splitPct = Math.min(85, splitPct + 5); updateSplitUi(); }
+      });
+
       document.getElementById('btn-drawer').addEventListener('click', () => {
         settingsDrawer.classList.toggle('open');
       });
@@ -2302,6 +3281,7 @@
       });
       document.getElementById('file').addEventListener('change', (e) => handleLocalVideo(e.target.files?.[0]));
       document.getElementById('file-fallback').addEventListener('change', (e) => handleLocalVideo(e.target.files?.[0]));
+      setVisionMode('standard');
 
       // How to play modal
       const modalHow = document.getElementById('modal-how');
