@@ -113,12 +113,24 @@ jobs:
       - name: Validate deployment assets and scan for secrets
         run: node scripts/validate-deployment.mjs
 
+      - name: Validate generated SEO, PWA, security and podcast assets
+        run: python3 scripts/validate-production.py
+
+      - name: Upload production validation report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: production-validation
+          path: production-validation.json
+          if-no-files-found: ignore
+          retention-days: 30
+
       - name: Retain public archive snapshot
         uses: actions/upload-artifact@v4
         with:
           name: public-archive-backup
           path: archive-backup/
-          retention-days: 7
+          retention-days: 30
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v5
