@@ -715,13 +715,25 @@
     .camera-bar {
       display: none;
       align-items: center;
-      gap: 10px;
+      gap: 8px;
       padding: 6px 10px;
       border-radius: 5px;
       background: var(--surface);
       border: 1px solid var(--line);
     }
     .camera-bar.visible { display: flex; }
+    .camera-bar.intro-cam {
+      width: 100%;
+      max-width: 360px;
+      margin-top: 2px;
+      text-align: left;
+    }
+    .camera-bar.error-cam {
+      width: 100%;
+      max-width: 360px;
+      margin-top: 4px;
+      text-align: left;
+    }
     .camera-bar label {
       font: 500 10px/1 var(--font-mono);
       letter-spacing: 0.12em;
@@ -733,13 +745,13 @@
     .camera-select {
       flex: 1;
       min-width: 0;
-      min-height: 30px;
-      padding: 4px 26px 4px 8px;
+      min-height: 32px;
+      padding: 4px 24px 4px 8px;
       border-radius: 4px;
-      border: 1px solid rgba(155, 128, 80, 0.38);
+      border: 1px solid rgba(155, 128, 80, 0.42);
       background: var(--surface-2);
       color: var(--gold-light);
-      font: 500 11.5px/1.2 var(--font-sans);
+      font: 500 12px/1.2 var(--font-sans);
       cursor: pointer;
       text-overflow: ellipsis;
       overflow: hidden;
@@ -752,6 +764,25 @@
     .camera-select option {
       background: #111318;
       color: #F4EFE3;
+    }
+    .camera-refresh-btn {
+      min-height: 32px;
+      min-width: 32px;
+      padding: 0 9px;
+      border-radius: 4px;
+      border: 1px solid rgba(155, 128, 80, 0.38);
+      background: var(--surface-2);
+      color: var(--gold-light);
+      font: 500 10px/1 var(--font-mono);
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .camera-refresh-btn:hover {
+      border-color: var(--gold-light);
+      color: #fff;
     }
     .upload-label {
       display: inline-flex;
@@ -1075,6 +1106,12 @@
         <button type="button" id="mode-challenge" aria-pressed="false">60s Challenge</button>
       </div>
 
+      <div class="camera-bar intro-cam" id="intro-camera-bar">
+        <label for="intro-camera-select">Camera</label>
+        <select id="intro-camera-select" class="camera-select" aria-label="Choose webcam before starting"></select>
+        <button type="button" class="camera-refresh-btn" id="btn-unlock-cams" title="Detect connected webcams">Detect</button>
+      </div>
+
       <div class="intro-actions">
         <button type="button" id="btn-begin" class="btn-primary">Begin Investigation</button>
         <button type="button" id="btn-how" class="btn-secondary">How to Play</button>
@@ -1146,6 +1183,11 @@
       <div class="stage-message" id="stage-message" role="alert">
         <h3 id="msg-title">Camera Unavailable</h3>
         <p id="msg-body"></p>
+        <div class="camera-bar error-cam" id="error-camera-bar">
+          <label for="error-camera-select">Camera</label>
+          <select id="error-camera-select" class="camera-select" aria-label="Choose a different webcam"></select>
+          <button type="button" class="camera-refresh-btn" id="btn-refresh-cams-err" title="Refresh webcam list">↻</button>
+        </div>
         <div class="stage-msg-actions">
           <button type="button" class="btn-primary" style="min-height:42px;padding:0 18px" id="btn-retry-cam">Retry Camera</button>
           <label class="btn-secondary" style="min-height:42px;padding:0 16px;display:inline-flex;align-items:center">
@@ -1200,6 +1242,7 @@
       <div class="camera-bar" id="camera-bar">
         <label for="camera-select">Camera</label>
         <select id="camera-select" class="camera-select" aria-label="Select webcam or video input"></select>
+        <button type="button" class="camera-refresh-btn" id="btn-refresh-cams-scan" title="Refresh webcam list" aria-label="Refresh webcam list">↻</button>
       </div>
 
       <div class="settings-drawer" id="settings-drawer">
@@ -1418,6 +1461,13 @@
       const btnFlip = document.getElementById('btn-flip');
       const cameraBar = document.getElementById('camera-bar');
       const cameraSelect = document.getElementById('camera-select');
+      const introCameraBar = document.getElementById('intro-camera-bar');
+      const introCameraSelect = document.getElementById('intro-camera-select');
+      const errorCameraBar = document.getElementById('error-camera-bar');
+      const errorCameraSelect = document.getElementById('error-camera-select');
+      const btnUnlockCams = document.getElementById('btn-unlock-cams');
+      const btnRefreshCamsScan = document.getElementById('btn-refresh-cams-scan');
+      const btnRefreshCamsErr = document.getElementById('btn-refresh-cams-err');
       const btnToggleTrack = document.getElementById('btn-toggle-track');
       const btnToggleRange = document.getElementById('btn-toggle-range');
       const btnSplitDock = document.getElementById('btn-split-dock');
@@ -1548,7 +1598,8 @@
 
       // State
       const CAMERA_PREF_KEY = 'chestco_ghost_hunt_camera_id';
-      const IS_MOBILE = /android|iphone|ipad|ipod/i.test(navigator.userAgent);
+      const IS_PHONE = /iphone|ipad|ipod|android.*mobile/i.test(navigator.userAgent);
+      let isLocalVideo = false;
       let localMedia = null;
       let objectUrl = null;
       let facing = 'environment';
@@ -1750,6 +1801,7 @@
 
       function releaseMedia(opts = {}) {
         const keepTimer = Boolean(opts.keepTimer);
+        const keepControls = Boolean(opts.keepControls);
         cameraRequest++;
         if (!keepTimer && timerInterval) {
           clearInterval(timerInterval);
@@ -1769,9 +1821,9 @@
         video.srcObject = null;
         video.removeAttribute('src');
         video.load();
-        if (!keepTimer) {
+        if (!keepTimer && !keepControls) {
           btnFlip.disabled = true;
-          cameraBar.classList.remove('visible');
+          if (IS_PHONE) cameraBar.classList.remove('visible');
         }
         stage.classList.remove('mirror');
       }
@@ -1858,6 +1910,10 @@
         }
       }
 
+      function waitMs(ms) {
+        return new Promise((resolve) => setTimeout(resolve, ms));
+      }
+
       function savePreferredCamera(deviceId) {
         try {
           if (deviceId) localStorage.setItem(CAMERA_PREF_KEY, deviceId);
@@ -1867,26 +1923,54 @@
         }
       }
 
-      function renderCameraSelect(activeDeviceId = '') {
-        cameraSelect.replaceChildren();
+      function populateSelectOptions(selectEl, activeDeviceId, hasRealIds) {
+        selectEl.replaceChildren();
+        if (!cameraDevices.length || !hasRealIds) {
+          const defOpt = document.createElement('option');
+          defOpt.value = '';
+          defOpt.textContent = cameraDevices.length > 0
+            ? `Default Camera (${cameraDevices.length} detected)`
+            : 'Default System Camera';
+          selectEl.appendChild(defOpt);
+          return;
+        }
         cameraDevices.forEach((dev, idx) => {
           const opt = document.createElement('option');
           opt.value = dev.deviceId;
           opt.textContent = dev.label || `Camera ${idx + 1}`;
-          cameraSelect.appendChild(opt);
+          selectEl.appendChild(opt);
         });
         if (activeDeviceId && cameraDevices.some((d) => d.deviceId === activeDeviceId)) {
-          cameraSelect.value = activeDeviceId;
-        } else if (cameraDevices.length > 0) {
-          cameraSelect.value = cameraDevices[0].deviceId;
+          selectEl.value = activeDeviceId;
+        } else {
+          selectEl.value = cameraDevices[0].deviceId;
         }
-        const shouldShow = localMedia && (cameraDevices.length > 1 || (!IS_MOBILE && cameraDevices.length > 0));
-        cameraBar.classList.toggle('visible', Boolean(shouldShow));
+      }
+
+      function renderCameraSelect(activeDeviceId = '') {
+        const hasRealIds = cameraDevices.some((d) => Boolean(d.deviceId));
+        const hasLabels = cameraDevices.some((d) => Boolean(d.label));
+        populateSelectOptions(cameraSelect, activeDeviceId, hasRealIds);
+        populateSelectOptions(introCameraSelect, activeDeviceId, hasRealIds);
+        populateSelectOptions(errorCameraSelect, activeDeviceId, hasRealIds);
+
+        const showScanBar = !isLocalVideo && (!IS_PHONE || cameraDevices.length > 1);
+        cameraBar.classList.toggle('visible', showScanBar);
+        const showIntroBar = !IS_PHONE || cameraDevices.length > 1;
+        introCameraBar.classList.toggle('visible', showIntroBar);
+        const showErrBar = !IS_PHONE || cameraDevices.length > 1;
+        errorCameraBar.classList.toggle('visible', showErrBar);
+
+        btnUnlockCams.textContent = hasLabels ? '↻' : 'Detect';
+        btnUnlockCams.title = hasLabels ? 'Refresh webcam list' : 'Grant access briefly to list webcam names';
       }
 
       async function detectMultipleCameras() {
         try {
-          if (!navigator.mediaDevices?.enumerateDevices) return;
+          if (!navigator.mediaDevices?.enumerateDevices) {
+            renderCameraSelect(selectedDeviceId);
+            return;
+          }
           const devices = await navigator.mediaDevices.enumerateDevices();
           cameraDevices = devices.filter((d) => d.kind === 'videoinput');
           const activeTrack = localMedia?.getVideoTracks?.()[0];
@@ -1895,16 +1979,89 @@
             selectedDeviceId = activeId;
           }
           renderCameraSelect(selectedDeviceId);
-          btnFlip.disabled = cameraDevices.length < 2 && !IS_MOBILE;
+          btnFlip.disabled = cameraDevices.length < 2 && !IS_PHONE;
         } catch {
-          btnFlip.disabled = false;
+          renderCameraSelect(selectedDeviceId);
+          btnFlip.disabled = !IS_PHONE;
         }
+      }
+
+      async function unlockAndListCameras() {
+        if (!navigator.mediaDevices?.getUserMedia) return;
+        const hasLabels = cameraDevices.some((d) => Boolean(d.label));
+        if (hasLabels) {
+          await detectMultipleCameras();
+          return;
+        }
+        try {
+          const temp = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+          temp.getTracks().forEach((t) => {
+            try { t.stop(); } catch { /* noop */ }
+          });
+          await detectMultipleCameras();
+        } catch {
+          await detectMultipleCameras();
+        }
+      }
+
+      async function openStreamWithFallback(useDeviceId, nextFacing) {
+        const attempts = [];
+        if (useDeviceId) {
+          attempts.push({
+            video: { deviceId: { exact: useDeviceId }, width: { ideal: 1280 }, height: { ideal: 720 } },
+            audio: false
+          });
+          attempts.push({
+            video: { deviceId: { exact: useDeviceId } },
+            audio: false
+          });
+          attempts.push({
+            video: { deviceId: { ideal: useDeviceId } },
+            audio: false
+          });
+        } else if (IS_PHONE) {
+          attempts.push({
+            video: { facingMode: { ideal: nextFacing }, width: { ideal: 1280 }, height: { ideal: 720 } },
+            audio: false
+          });
+          attempts.push({ video: { facingMode: nextFacing }, audio: false });
+          attempts.push({ video: true, audio: false });
+        } else {
+          attempts.push({
+            video: { width: { ideal: 1280 }, height: { ideal: 720 } },
+            audio: false
+          });
+          attempts.push({ video: true, audio: false });
+        }
+
+        let lastErr = null;
+        for (let i = 0; i < attempts.length; i++) {
+          try {
+            return await navigator.mediaDevices.getUserMedia(attempts[i]);
+          } catch (err) {
+            lastErr = err;
+            const name = err?.name || '';
+            if (name === 'NotAllowedError' || name === 'PermissionDeniedError') throw err;
+            if (i < attempts.length - 1 && (name === 'OverconstrainedError' || name === 'NotReadableError' || name === 'AbortError' || name === 'TrackStartError')) {
+              await waitMs(140);
+              continue;
+            }
+            if (i < attempts.length - 1 && useDeviceId && name !== 'NotFoundError' && name !== 'DevicesNotFoundError') {
+              await waitMs(120);
+              continue;
+            }
+            throw err;
+          }
+        }
+        throw lastErr;
       }
 
       async function startCamera(nextFacing = 'environment', requestedDeviceId = '', opts = {}) {
         const keepSession = Boolean(opts.keepSession && sessionActive);
+        const wasStreaming = Boolean(localMedia);
+        isLocalVideo = false;
         hideStageError();
-        releaseMedia({ keepTimer: keepSession });
+        releaseMedia({ keepTimer: keepSession, keepControls: true });
         resetCv();
         hudPill.className = 'hud-pill';
         hudText.textContent = keepSession ? 'Switching Camera' : 'Requesting Camera';
@@ -1918,24 +2075,14 @@
         }
 
         const useDeviceId = requestedDeviceId || '';
-        const videoConstraints = useDeviceId
-          ? {
-              deviceId: { exact: useDeviceId },
-              width: { ideal: 1280 },
-              height: { ideal: 720 }
-            }
-          : {
-              facingMode: { ideal: nextFacing },
-              width: { ideal: 1280 },
-              height: { ideal: 720 }
-            };
-
         const req = ++cameraRequest;
         try {
-          const media = await navigator.mediaDevices.getUserMedia({
-            video: videoConstraints,
-            audio: false
-          });
+          // Give Windows/USB drivers a short moment to release the prior handle when switching cameras
+          if (wasStreaming && useDeviceId) {
+            await waitMs(90);
+            if (req !== cameraRequest) return;
+          }
+          const media = await openStreamWithFallback(useDeviceId, nextFacing);
           if (req !== cameraRequest) {
             media.getTracks().forEach((t) => t.stop());
             return;
@@ -1953,7 +2100,7 @@
           if (settings.facingMode === 'user' || settings.facingMode === 'environment') {
             facing = settings.facingMode;
           } else {
-            facing = useDeviceId ? 'environment' : nextFacing;
+            facing = useDeviceId || !IS_PHONE ? 'environment' : nextFacing;
           }
           stage.classList.toggle('mirror', facing === 'user');
           applyVisionClip();
@@ -1963,7 +2110,7 @@
           btnFlip.disabled = false;
           probeThermalCapabilities(media);
           applyHardwareExposure(visionMode === 'night');
-          void detectMultipleCameras();
+          await detectMultipleCameras();
           hudPill.className = 'hud-pill';
           hudText.textContent = 'Calibrating Scene';
           if (!keepSession) startTimer();
@@ -1976,25 +2123,25 @@
             void startCamera(nextFacing, '', { keepSession });
             return;
           }
-          releaseMedia();
+          releaseMedia({ keepControls: true });
+          void detectMultipleCameras();
           if (name === 'NotAllowedError' || name === 'PermissionDeniedError') {
             showStageError(
               'Camera Permission Denied',
               'Allow camera access in your browser settings, then tap Retry Camera to start the investigation.'
+            );
+          } else if (name === 'NotReadableError' || name === 'TrackStartError' || name === 'AbortError') {
+            showStageError(
+              'Camera Busy or Locked',
+              'That webcam could not be opened — it may be in use by another app or still releasing. Choose a different camera below or click Retry Camera.'
             );
           } else if (name === 'NotFoundError' || name === 'DevicesNotFoundError') {
             showStageError(
               'No Camera Detected',
               'No usable camera was found on this device. Connect a webcam or test with a local video file.'
             );
-          } else if (name === 'OverconstrainedError') {
-            if (nextFacing !== 'user') {
-              void startCamera('user', '', { keepSession });
-              return;
-            }
-            showStageError('Camera Unavailable', 'Could not configure your camera. Try another device or local video.');
           } else {
-            showStageError('Camera Unavailable', err?.message || 'Unable to start the device camera.');
+            showStageError('Camera Unavailable', err?.message || 'Unable to start the device camera. Try choosing another webcam below.');
           }
         }
       }
@@ -3432,6 +3579,8 @@
       // Local video test handler
       function handleLocalVideo(file) {
         if (!file) return;
+        isLocalVideo = true;
+        cameraBar.classList.remove('visible');
         hideStageError();
         releaseMedia();
         resetCv();
@@ -3460,15 +3609,15 @@
       document.getElementById('btn-begin').addEventListener('click', () => {
         showScreen('scan');
         resetSessionTelemetry();
-        void startCamera('environment', !IS_MOBILE ? selectedDeviceId : '');
+        void startCamera('environment', !IS_PHONE ? selectedDeviceId : '');
       });
       document.getElementById('btn-again').addEventListener('click', () => {
         showScreen('scan');
         resetSessionTelemetry();
-        void startCamera(facing, !IS_MOBILE ? selectedDeviceId : '');
+        void startCamera(facing, !IS_PHONE ? selectedDeviceId : '');
       });
       document.getElementById('btn-retry-cam').addEventListener('click', () => {
-        void startCamera(facing, !IS_MOBILE ? selectedDeviceId : '');
+        void startCamera(facing, !IS_PHONE ? selectedDeviceId : '');
       });
       document.getElementById('btn-msg-back').addEventListener('click', () => {
         releaseMedia();
@@ -3486,7 +3635,7 @@
         finishSession(challengeMode ? 'Challenge Ended' : 'Field Scan Summary');
       });
       btnFlip.addEventListener('click', () => {
-        if (cameraDevices.length > 1) {
+        if (cameraDevices.length > 1 && cameraDevices.some((d) => Boolean(d.deviceId))) {
           const curIdx = cameraDevices.findIndex((d) => d.deviceId === selectedDeviceId);
           const nextDev = cameraDevices[(curIdx + 1) % cameraDevices.length];
           if (nextDev?.deviceId) {
@@ -3498,16 +3647,25 @@
         }
         void startCamera(facing === 'environment' ? 'user' : 'environment', '', { keepSession: sessionActive });
       });
-      cameraSelect.addEventListener('change', () => {
-        const nextId = cameraSelect.value;
-        if (!nextId || nextId === selectedDeviceId) return;
-        selectedDeviceId = nextId;
+
+      function onCameraChoice(nextId, startImmediately) {
+        selectedDeviceId = nextId || '';
         savePreferredCamera(selectedDeviceId);
-        void startCamera(facing, nextId, { keepSession: sessionActive });
-      });
+        renderCameraSelect(selectedDeviceId);
+        if (startImmediately) {
+          void startCamera(facing, selectedDeviceId, { keepSession: sessionActive && Boolean(localMedia) });
+        }
+      }
+      introCameraSelect.addEventListener('change', () => onCameraChoice(introCameraSelect.value, false));
+      cameraSelect.addEventListener('change', () => onCameraChoice(cameraSelect.value, true));
+      errorCameraSelect.addEventListener('change', () => onCameraChoice(errorCameraSelect.value, true));
+      btnUnlockCams.addEventListener('click', () => void unlockAndListCameras());
+      btnRefreshCamsScan.addEventListener('click', () => void unlockAndListCameras());
+      btnRefreshCamsErr.addEventListener('click', () => void unlockAndListCameras());
+
       if (navigator.mediaDevices?.addEventListener) {
         navigator.mediaDevices.addEventListener('devicechange', () => {
-          if (localMedia) void detectMultipleCameras();
+          void detectMultipleCameras();
         });
       }
 
@@ -3644,6 +3802,7 @@
       });
 
       refreshIntroStats();
+      void detectMultipleCameras();
       raf = requestAnimationFrame(loop);
     })();
   </script>
