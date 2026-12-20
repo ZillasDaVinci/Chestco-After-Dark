@@ -4,7 +4,7 @@ import { apiUrl } from '../lib/assets';
 
 type Row = { name: string; count: number };
 type Summary = { lifetime:number; detected:number; active:number; returning:number; devices:Row[]; systems:Row[]; trend:Row[] };
-export function InstallIntelligence({user, range, refresh}: {user:User; range:string; refresh:number}) {
+export function InstallIntelligence({user, range, refresh, visits}: {user:User; range:string; refresh:number; visits?:number}) {
   const [data,setData] = useState<Summary|null>(null);
   const [loading,setLoading] = useState(true);
   const [error,setError] = useState('');
@@ -42,6 +42,7 @@ export function InstallIntelligence({user, range, refresh}: {user:User; range:st
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         {['phone','desktop','tablet','unknown'].map(d=>card(({phone:'Phones',desktop:'PC / Mac',tablet:'Tablets',unknown:'Other / unknown'})[d] || d,data.devices.find(r=>r.name===d)?.count || 0))}
       </div>
+      {typeof visits === "number" && visits > 0 && <p className="text-xs text-[#E5E5E5]/70">Detected installations per 100 website visits: {(data.detected / visits * 100).toFixed(1)} (indicative ratio, not a unique-visitor conversion rate).</p>}
       <h4 className="text-sm text-[#D8C7A3]">Operating systems · selected period</h4>
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">{data.systems.map(r=>card(r.name,r.count))}</div>
       <h4 className="text-sm text-[#D8C7A3]">Daily detected installations · last 30 days</h4>
