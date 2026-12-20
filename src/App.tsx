@@ -96,8 +96,41 @@ function ViewFallback() {
   );
 }
 
+// Keep the current view across a same-tab browser/PWA refresh without creating
+// permanent tracking identifiers or changing the site's public URL.
+const VIEW_SESSION_KEY = 'chestco-current-view-v1';
+type SavedView = { tab: NavTab; subView: SubView; caseId?: string };
+const RESTORABLE_TABS: NavTab[] = ['home', 'archive', 'map', 'submit', 'profile'];
+const RESTORABLE_VIEWS: SubView[] = [
+  null, 'case-detail', 'newspapers', 'gallery', 'archivist', 'admin', 'tiktok', 'municipalities',
+];
+
+function restoreCurrentView(): SavedView | null {
+  try {
+    const raw = window.sessionStorage.getItem(VIEW_SESSION_KEY);
+    if (!raw) return null;
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object') return null;
+    const view = parsed as Partial<SavedView>;
+    if (!RESTORABLE_TABS.includes(view.tab as NavTab)) return null;
+    if (!RESTORABLE_VIEWS.includes(view.subView ?? null)) return null;
+    if (view.subView === 'case-detail' &&
+        !INITIAL_CASE_FILES.some((c) => c.id === view.caseId)) return null;
+    return {
+      tab: view.tab as NavTab,
+      subView: view.subView ?? null,
+      caseId: view.subView === 'case-detail' ? view.caseId : undefined,
+    };
+  } catch {
+    return null; // Private browsing/storage restrictions must never break navigation.
+  }
+}
+
 function AppInner() {
-  const [showSplash, setShowSplash] = useState(() => window.location.hash !== '#archive-home');
+  const [restoredView] = useState(restoreCurrentView);
+  const [showSplash, setShowSplash] = useState(
+    () => !restoredView && window.location.hash !== '#archive-home'
+  );
   const [reducedMotion, setReducedMotion] = useState(false);
 
   const [quickMenuOpen, setQuickMenuOpen] = useState(false);
@@ -151,9 +184,28 @@ function AppInner() {
       document.removeEventListener('wheel', preventBgWheel);
     };
   }, [quickMenuOpen]);
-  const [activeTab, setActiveTab] = useState<NavTab>('home');
-  const [subView, setSubView] = useState<SubView>(null);
-  const [selectedCase, setSelectedCase] = useState<CaseFile | null>(null);
+  const [activeTab, setActiveTab] = useState<NavTab>(restoredView?.tab ?? 'home');
+  const [subView, setSubView] = useState<SubView>(restoredView?.subView ?? null);
+  const [selectedCase, setSelectedCase] = useState<CaseFile | null>(
+    () => restoredView?.subView === 'case-detail'
+      ? INITIAL_CASE_FILES.find((c) => c.id === restoredView.caseId) ?? null
+      : null
+  );
+
+  useEffect(() => {
+    // Only remember a location after the visitor has entered the archive.
+    // Refreshing a restored view must not replay the introduction.
+    if (showSplash) return;
+    try {
+      window.sessionStorage.setItem(VIEW_SESSION_KEY, JSON.stringify({
+        tab: activeTab,
+        subView,
+        caseId: subView === 'case-detail' ? selectedCase?.id : undefined,
+      } satisfies SavedView));
+    } catch {
+      // Navigation remains functional if session storage is unavailable.
+    }
+  }, [showSplash, activeTab, subView, selectedCase]);
 
   // Global search & archive filters
   const [searchQuery, setSearchQuery] = useState('');

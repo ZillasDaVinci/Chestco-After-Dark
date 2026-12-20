@@ -74,6 +74,20 @@ export const IntelligenceOverview:React.FC<Props>=({mode,user,cases,drafts,corre
     const prior=Array.from({length:7},(_,i)=>new Date(today-(i+7)*86400000).toISOString().slice(0,10)).reduce((n,d)=>n+(values.get(d)||0),0);
     return {current,prior,available:!!baseline};
   },[baseline]);
+  // The backend returns only days with recorded activity. Fill the complete
+  // 30-day UTC calendar so one active day cannot stretch into a full-width bar.
+  const dailySessions=useMemo(()=>{
+    if(!baseline)return [];
+    const now=new Date();
+    const today=Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),now.getUTCDate());
+    const counts=new Map(baseline.trend.map(p=>[p.day,Math.max(0,Number(p.count)||0)]));
+    return Array.from({length:30},(_,index)=>{
+      const day=new Date(today-(29-index)*86400000).toISOString().slice(0,10);
+      return {day,count:counts.get(day)||0};
+    });
+  },[baseline]);
+  const dailyMax=Math.max(1,...dailySessions.map(p=>p.count));
+  const dailyTotal=dailySessions.reduce((sum,p)=>sum+p.count,0);
   const os=(name:string)=>installs?.platforms.find(p=>p.name===name);
   const openCorrections=corrections.filter(c=>c.status==='Open').length;
   const pendingSubmissions=submissions.filter(s=>s.status==='Pending'||s.status==='Needs Info').length;
@@ -155,9 +169,19 @@ export const IntelligenceOverview:React.FC<Props>=({mode,user,cases,drafts,corre
       </div>
       <div className={panel+' space-y-3'}>
         <h4 className="font-editorial text-xl text-[#D8C7A3]">Daily session trend · last 30 days</h4>
-        {baseline?.trend?.length?<div className="flex items-end gap-1 h-28" role="img" aria-label="First-party daily session counts">
-          {baseline.trend.map(p=>{const max=Math.max(1,...baseline.trend.map(x=>Number(x.count)||0));return <div key={p.day} title={p.day+': '+p.count+' sessions'} className="flex-1 bg-[#9B8050] min-w-[2px]" style={{height:Math.max(2,100*(Number(p.count)||0)/max)+'%'}}/>;})}
-        </div>:<p className="text-xs text-[#E5E5E5]/55">Daily session history unavailable.</p>}
+        {dailySessions.length>0 ? <>
+          <div className="grid grid-cols-[repeat(30,minmax(0,1fr))] items-end gap-[2px] sm:gap-1 h-28 border-b border-[#9B8050]/25 pb-1"
+            role="img" aria-label={`First-party sessions over the last 30 UTC dates: ${dailyTotal} total; individual days shown as bars.`}>
+            {dailySessions.map(p=><div key={p.day}
+              title={`${p.day}: ${p.count} session${p.count===1?'':'s'}`}
+              className="w-full min-w-0 bg-[#9B8050] rounded-t-[1px]"
+              style={{height:p.count===0?'2px':Math.max(3,100*p.count/dailyMax)+'%'}} />)}
+          </div>
+          <div className="flex items-center justify-between text-[10px] font-mono text-[#E5E5E5]/55" aria-hidden="true">
+            {[0,9,19,29].map(i=><span key={i}>{new Date(dailySessions[i].day+'T00:00:00Z').toLocaleDateString('en-US',{month:'short',day:'numeric',timeZone:'UTC'})}</span>)}
+          </div>
+          <p className="text-xs text-[#E5E5E5]/70">{dailyTotal.toLocaleString()} detected sessions across 30 UTC dates{dailyTotal===0?' · no activity recorded in this period':''}.</p>
+        </>:<p className="text-xs text-[#E5E5E5]/55">Daily session history unavailable.</p>}
         <p className="text-xs text-[#E5E5E5]/55">First-party detected sessions, not unique visitors. UTC days; edge dates may be partial. The selected reporting period applies to the KPI cards above.</p>
       </div>
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">

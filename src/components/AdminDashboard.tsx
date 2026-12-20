@@ -49,13 +49,31 @@ interface AdminDashboardProps {
   onRefreshArchive: () => void;
 }
 
+type AdminSection = 'command' | 'growth' | 'activity' | 'pipeline' | 'submissions' |
+  'corrections' | 'tiktok' | 'analytics' | 'health' | 'operations' | 'backup';
+const ADMIN_SECTION_KEY = 'chestco-admin-section-v1';
+const ADMIN_SECTIONS: AdminSection[] = [
+  'command', 'growth', 'activity', 'pipeline', 'submissions', 'corrections',
+  'tiktok', 'analytics', 'health', 'operations', 'backup',
+];
+
 export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   user,
   cases,
   tiktokVideos,
   onRefreshArchive,
 }) => {
-  const [tab, setTab] = useState<'command' | 'growth' | 'activity' | 'pipeline' | 'submissions' | 'corrections' | 'tiktok' | 'analytics' | 'health' | 'operations' | 'backup'>('command');
+  const [tab, setTab] = useState<AdminSection>(() => {
+    try {
+      const saved = window.sessionStorage.getItem(ADMIN_SECTION_KEY) as AdminSection | null;
+      return saved && ADMIN_SECTIONS.includes(saved) ? saved : 'command';
+    } catch {
+      return 'command';
+    }
+  });
+  useEffect(() => {
+    try { window.sessionStorage.setItem(ADMIN_SECTION_KEY, tab); } catch { /* Storage unavailable */ }
+  }, [tab]);
   const [submissions, setSubmissions] = useState<CommunitySubmission[]>([]);
   const [corrections, setCorrections] = useState<CorrectionReport[]>([]);
   const [drafts, setDrafts] = useState<ResearchDraft[]>([]);
