@@ -15,6 +15,8 @@ import { apiUrl } from '../lib/assets';
 import { InstallIntelligence } from './InstallIntelligence';
 import type { PlatformReport } from '../lib/installIntelligence';
 import { AdvancedVisitorIntelligence } from './AdvancedVisitorIntelligence';
+import { PlatformHealth } from './PlatformHealth';
+import { ResearchOperations } from './ResearchOperations';
 import {
   AlertTriangle,
   BarChart3,
@@ -49,10 +51,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   tiktokVideos,
   onRefreshArchive,
 }) => {
-  const [tab, setTab] = useState<'pipeline' | 'submissions' | 'corrections' | 'tiktok' | 'analytics' | 'backup'>('pipeline');
+  const [tab, setTab] = useState<'pipeline' | 'submissions' | 'corrections' | 'tiktok' | 'analytics' | 'health' | 'operations' | 'backup'>('pipeline');
   const [submissions, setSubmissions] = useState<CommunitySubmission[]>([]);
   const [corrections, setCorrections] = useState<CorrectionReport[]>([]);
   const [drafts, setDrafts] = useState<ResearchDraft[]>([]);
+  const [queueError, setQueueError] = useState('');
+  const [queueBusy, setQueueBusy] = useState(false);
   const [statusMsg, setStatusMsg] = useState('');
   // Read-only Cloudflare reporting. The Firebase ID token is sent only to the Worker.
   const [installPlatformReport,setInstallPlatformReport] = useState<PlatformReport|null>(null);
@@ -166,6 +170,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [newTtUrl, setNewTtUrl] = useState('https://www.tiktok.com/@chestcoafterdark');
 
   const loadAdminQueues = async () => {
+    setQueueBusy(true);
+    setQueueError('');
     try {
       const [subSnap, corrSnap, draftSnap] = await Promise.all([
         getDocs(query(collection(db, 'submissions'), limit(50))),
@@ -176,7 +182,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       setCorrections(corrSnap.docs.map((d) => ({ id: d.id, ...(d.data() as CorrectionReport) })));
       setDrafts(draftSnap.docs.map((d) => ({ id: d.id, ...(d.data() as ResearchDraft) })));
     } catch (error) {
+      setQueueError(error instanceof Error ? error.message : 'Unable to read Firestore queues');
       handleFirestoreError(error, OperationType.LIST, 'admin-queues');
+    } finally {
+      setQueueBusy(false);
     }
   };
 
@@ -403,6 +412,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             ['corrections', `Corrections (${corrections.length})`],
             ['tiktok', 'TikTok & Scripts'],
             ['analytics', 'Visitor Intelligence'],
+            ['health', 'Platform Health'],
+            ['operations', 'Research Operations'],
             ['backup', 'Import / Export'],
           ] as const
         ).map(([k, label]) => (
@@ -860,6 +871,18 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           </div>
         );
       })()}
+
+      {tab === 'health' && <PlatformHealth />}
+
+      {tab === 'operations' && <ResearchOperations
+        cases={cases}
+        drafts={drafts}
+        corrections={corrections}
+        submissions={submissions}
+        queueError={queueError}
+        queueBusy={queueBusy}
+        onRefresh={() => { void loadAdminQueues(); }}
+      />}
 
       {tab === 'backup' && (
         <div className="p-6 bg-[#15171B] border border-[#9B8050]/25 rounded-sm space-y-4 max-w-2xl">
