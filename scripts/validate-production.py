@@ -103,7 +103,7 @@ for url in urls:
         if not relative:
             continue
         local = ROOT / relative
-        if link.endswith("/"):
+        if urlparse(link).path.endswith("/"):
             local = local / "index.html"
         check(local.is_file(), "Broken internal asset/link: " + link + " on " + str(url))
 
