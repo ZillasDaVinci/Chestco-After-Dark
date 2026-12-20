@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#0b0c0e">
+<title>Live Feeds · ChestCo. After Dark Lab</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0b0c0e;color:#eeeae4;font:16px/1.5 system-ui}main{max-width:1040px;margin:auto;padding:22px 4vw}header,nav,footer{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px}header{border-bottom:1px solid #373331;padding-bottom:14px;font:22px Georgia}small,b{color:#d7bc8d;font:12px monospace;letter-spacing:.09em}h1{font:clamp(30px,5vw,46px) Georgia;margin:20px 0 4px}p{color:#bab8b5;margin:6px 0 15px;font-size:14px}button,a{color:#dfc89e}button,header a{font:inherit;cursor:pointer;background:#16171b;border:1px solid #454038;padding:10px 15px;border-radius:6px}header a{font:15px system-ui;text-decoration:none}button:hover,button[aria-pressed=true]{background:#381718;border-color:#bf4943;color:white}button:disabled{opacity:.45;cursor:auto}#screen{width:100%;aspect-ratio:16/9.7;min-height:246px;display:grid;place-items:center;background:black;border:1px solid #403935}iframe{width:100%;height:100%;border:none}nav{margin:12px 0}#list{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0 18px}#list button{text-align:left;font-size:16px}span{display:block;color:#bebbb5;font-size:13px}footer{border-top:1px solid #373331;padding-top:12px;font-size:13px}#stop{color:#ffaba5}a:focus-visible,button:focus-visible{outline:3px solid white} @media(max-width:650px){#list{grid-template-columns:repeat(2,1fr)}main{padding:14px}#list button{padding:10px}header{font-size:18px}nav{font-size:14px}}
+</style></head><body><main>
+<header>ChestCo. After Dark <a href="paranormal-watch-lab.html">🎮 Ghost Hunt</a></header>
+<h1 id="title"></h1><small>FEED LAB &nbsp; / &nbsp; VIEW ONLY</small>
+<p id="detail" aria-live="polite"></p>
+<div id="screen"></div>
+<nav><button id="reload">Retry feed</button><button id="stop">Stop feed</button><a id="original" target="_blank" rel="noopener">Open source ↗</a></nav>
+<p>Blank picture? Tap play or open the source. These external players do not support our motion tracker.</p>
+<b>PENNSYLVANIA &nbsp; / &nbsp; SELECT CAMERA</b>
+<div id="list"></div>
+<footer><div id="credit"></div>Unlisted test · No device camera access</footer>
+<script>
+const cams=[
+['Phoenixville','NS Harrisburg Line','6100','phoenixville-pennsylvania-ns-harrisburg-line','https://www.youtube.com/watch?v=F1lNwIEAXJU'],
+['Benezette','PA Elk Country Visitor Center - 1','pa-elk-country-visitor-center-1'],
+['Gettysburg','Bird Feeder & Wildlife - Gettysburg, PA','bird-feeder-wildlife-gettysburg-pa'],
+['Lock Haven','West Branch Susquehanna River at Lock Haven','west-branch-susquehanna-river-at-lock-ha'],
+['Altoona','Horseshoe Curve, Altoona: trains','horseshoe-curve-altoona-trains'],
+['Philadelphia','Rittenhouse Square Fountain','79165','rittenhouse-square-fountain']
+];
+const el=id=>document.getElementById(id);
+let active=0;
+function link(label,url){const a=document.createElement('a');a.textContent=label;a.href=url;a.target='_blank';a.rel='noopener';return a}
+function stopFeed(){el('screen').replaceChildren('Feed stopped');el('stop').disabled=true;el('reload').textContent='Resume feed'}
+function show(i){
+ active=i;
+ const [place,name,key,slug,direct]=cams[i],w='https://www.watchthiscam.com/',c='https://couchtourist.com/';
+ const source=slug?c+'cams/united-states/pennsylvania/'+slug+'/':w+'cam/'+key;
+ el('title').textContent=place;
+ el('detail').textContent=name+(i===5?' · Provider reported offline during setup.':'');
+ el('original').href=direct||source;
+ if(slug)el('credit').replaceChildren('Live cam via ',link('CouchTourist',source));
+ else el('credit').replaceChildren(link(name,source),' on ',link('Watch This Cam',w));
+ const frame=document.createElement('iframe');
+ frame.title=name;frame.allow='autoplay; fullscreen; encrypted-media; picture-in-picture';frame.allowFullscreen=true;
+ frame.src=slug?c+'embed/cam/'+key+'/':w+'embed/'+key;
+ el('screen').replaceChildren(frame);
+ el('stop').disabled=false;el('reload').textContent='Retry feed';
+ Array.from(el('list').children).forEach((b,j)=>b.setAttribute('aria-pressed',String(i===j)));
+}
+cams.forEach(([place,name],i)=>{const b=document.createElement('button'),s=document.createElement('span');s.textContent=i===5?'Fountain · Last check offline':name;b.append(place,s);b.onclick=()=>show(i);el('list').append(b)});
+el('reload').onclick=()=>show(active);el('stop').onclick=stopFeed;
+window.addEventListener('pagehide',stopFeed);
+show(0);
+</script></main></body></html>
