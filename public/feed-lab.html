@@ -1,20 +1,34 @@
 <!doctype html>
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#0b0c0e">
-<title>Live Feeds · ChestCo. After Dark Lab</title>
+<meta name="theme-color" content="#08090B"><link rel="manifest" href="./manifest.webmanifest">
+<title>Live Feeds · ChestCo. After Dark</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#0b0c0e;color:#eeeae4;font:16px/1.5 system-ui}main{max-width:1040px;margin:auto;padding:22px 4vw}header,nav,footer{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px}header{border-bottom:1px solid #373331;padding-bottom:14px;font:22px Georgia}small,b{color:#d7bc8d;font:12px monospace;letter-spacing:.09em}h1{font:clamp(30px,5vw,46px) Georgia;margin:20px 0 4px}p{color:#bab8b5;margin:6px 0 15px;font-size:14px}button,a{color:#dfc89e}button,header a{font:inherit;cursor:pointer;background:#16171b;border:1px solid #454038;padding:10px 15px;border-radius:6px}header a{font:15px system-ui;text-decoration:none}button:hover,button[aria-pressed=true]{background:#381718;border-color:#bf4943;color:white}button:disabled{opacity:.45;cursor:auto}#screen{width:100%;aspect-ratio:16/9.7;min-height:246px;display:grid;place-items:center;background:black;border:1px solid #403935}iframe{width:100%;height:100%;border:none}nav{margin:12px 0}#list{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0 18px}#list button{text-align:left;font-size:16px}span{display:block;color:#bebbb5;font-size:13px}footer{border-top:1px solid #373331;padding-top:12px;font-size:13px}#stop{color:#ffaba5}a:focus-visible,button:focus-visible{outline:3px solid white} @media(max-width:650px){#list{grid-template-columns:repeat(2,1fr)}main{padding:14px}#list button{padding:10px}header{font-size:18px}nav{font-size:14px}}
+body{background:#08090b;color:#e5e5e5;padding-bottom:calc(22px + env(safe-area-inset-bottom))}
+.top{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;border-bottom:1px solid #9b80504d;padding-bottom:14px}
+.top a{display:inline-flex;align-items:center;gap:7px;min-height:44px;text-decoration:none;white-space:nowrap;color:#d8c7a3;font:500 14px system-ui;padding:8px 12px;border:1px solid #9b80505e;border-radius:5px;background:#15171b}
+.top .home{padding:0;border:none;background:none;font:clamp(16px,3vw,22px) Georgia,serif;color:#e5e5e5}
+.home span{font:26px Georgia;color:#d8c7a3}.home img{border-radius:50%;border:1px solid #9b8050}
+.top .hunt,#webcam{background:#8b0000;border-color:#ac252c;color:white}
+.top a:hover,button:hover:not(:disabled){border-color:#d8c7a3;color:white}
+h1{font:clamp(30px,5vw,44px) Georgia,serif;color:#e5e5e5}
+button{min-height:44px}button:focus-visible,a:focus-visible{outline:2px solid #d8c7a3;outline-offset:2px}
+@media(max-width:440px){.top a{font-size:13px;padding:6px 8px;gap:4px}.top .home{font-size:16px}.home img{width:24px;height:24px}}
+@media(max-width:350px){.home img{display:none}.top .home{font-size:15px}.top a{padding-inline:5px}}
+#screen{border-radius:6px;overflow:hidden}#list button[aria-pressed=true]{box-shadow:inset 3px 0 #b32632}
+#list button span{margin-top:4px}#list button{background:#15171b;color:#d8c7a3}#list button[aria-pressed=true]{background:#281214;color:white}
+@media(max-width:380px){nav button{padding-inline:9px}nav{gap:6px;font-size:13px}}
 </style></head><body><main>
-<header>ChestCo. After Dark <a href="paranormal-watch-lab.html">🎮 Ghost Hunt</a></header>
-<h1 id="title"></h1><small>FEED LAB &nbsp; / &nbsp; VIEW ONLY</small>
+<header class="top"><a class="home" href="./#archive-home" aria-label="Back to Home"><span aria-hidden="true">‹</span><img width="30" height="30" src="./assets/aistudio/927085F8-C40B-473C-93A2-3A8828E09501_b20f1b65.png" alt="">ChestCo. After Dark</a><a class="hunt" href="paranormal-watch-lab.html"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M7 5h10q4 0 5 11c.4 4-2.4 5-5 1l-1-1H8l-1 1c-2.6 4-5.4 3-5-1Q3 5 7 5Z"/><path d="M6 10.5h4M8 8.5v4M15 11.5h.2M18 9h.2"/></svg>Ghost Hunt</a></header>
+<div style="margin-top:18px"><small>LIVE FEEDS &nbsp; / &nbsp; PENNSYLVANIA</small></div><h1 id="title" style="margin-top:6px"></h1>
 <p id="detail" aria-live="polite"></p>
 <div id="screen"></div>
 <nav><button id="reload">Retry feed</button><button id="stop">Stop feed</button><a id="original" target="_blank" rel="noopener">Open source ↗</a></nav>
 <p>Blank picture? Tap play or open the source. These external players do not support our motion tracker.</p>
 <b>PENNSYLVANIA &nbsp; / &nbsp; SELECT CAMERA</b>
 <div id="list"></div>
-<footer><div id="credit"></div>Unlisted test · No device camera access</footer>
+<footer><div id="credit"></div><a href="./#archive-home">← Back to Home</a></footer>
 <script>
 const cams=[
 ['Phoenixville','NS Harrisburg Line','6100','phoenixville-pennsylvania-ns-harrisburg-line','https://www.youtube.com/watch?v=F1lNwIEAXJU'],

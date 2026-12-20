@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="robots" content="noindex,nofollow"><title>Ghost Hunt | ChestCo. After Dark</title>
+<meta name="theme-color" content="#08090B"><link rel="manifest" href="./manifest.webmanifest"><title>Ghost Hunt | ChestCo. After Dark</title>
 <style>
 :root{color-scheme:dark;font-family:system-ui,sans-serif;background:#080d10;color:#e4f7ee}*{box-sizing:border-box}
 body{margin:0;padding:18px;max-width:1100px;margin-inline:auto}header{border-bottom:1px solid #245342;padding-bottom:16px}
@@ -17,8 +17,27 @@ button:disabled{opacity:.5}input[type=range]{accent-color:#62e7a7}
 .stats strong{display:block;color:#5cf3a8;font-size:22px;margin-top:8px}
 small{color:#a2bdb0}a{color:#74e8b0}#error{color:#ff9898}
 @media(max-width:600px){.stats{grid-template-columns:1fr}.stage{aspect-ratio:4/3}}
+body{background:#08090b;color:#e5e5e5;padding-bottom:calc(22px + env(safe-area-inset-bottom))}
+.top{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;border-bottom:1px solid #9b80504d;padding-bottom:14px}
+.top a{display:inline-flex;align-items:center;gap:7px;min-height:44px;text-decoration:none;white-space:nowrap;color:#d8c7a3;font:500 14px system-ui;padding:8px 12px;border:1px solid #9b80505e;border-radius:5px;background:#15171b}
+.top .home{padding:0;border:none;background:none;font:clamp(16px,3vw,22px) Georgia,serif;color:#e5e5e5}
+.home span{font:26px Georgia;color:#d8c7a3}.home img{border-radius:50%;border:1px solid #9b8050}
+.top .hunt,#webcam{background:#8b0000;border-color:#ac252c;color:white}
+.top a:hover,button:hover:not(:disabled){border-color:#d8c7a3;color:white}
+h1{font:clamp(30px,5vw,44px) Georgia,serif;color:#e5e5e5}
+button{min-height:44px}button:focus-visible,a:focus-visible{outline:2px solid #d8c7a3;outline-offset:2px}
+@media(max-width:440px){.top a{font-size:13px;padding:6px 8px;gap:4px}.top .home{font-size:16px}.home img{width:24px;height:24px}}
+@media(max-width:350px){.home img{display:none}.top .home{font-size:15px}.top a{padding-inline:5px}}
+header{border:0;padding:0}header p{color:#bdbbb7;margin:4px 0 12px}
+.notice{background:#15171b;border-color:#9b805050;color:#d8c7a3;font-size:14px;margin:10px 0}
+.stage,.scan-speed,.stats div,button{border-color:#9b80505e;border-radius:6px}
+.scan-speed,.stats div,button{background:#15171b}
+button,small,a,.scan-legend,.scan-speed-head{color:#d8c7a3}
+#stop{color:#ffb4b4}h1{margin-top:18px}
+@media(max-width:450px){body{padding:12px}.controls{display:grid;grid-template-columns:1fr 1fr;gap:8px}.controls label{grid-column:1/-1;display:flex;align-items:center;gap:10px}.controls input{flex:1;min-width:0}.controls button{padding:8px 4px}.hud{max-width:93%}}
 </style></head><body>
-<header><small>CHESTCO. AFTER DARK / PARANORMAL WATCH</small><h1>GHOST HUNT</h1>
+<nav class="top"><a class="home" href="./#archive-home" aria-label="Back to Home"><span aria-hidden="true">‹</span><img width="30" height="30" src="./assets/aistudio/927085F8-C40B-473C-93A2-3A8828E09501_b20f1b65.png" alt="">ChestCo. After Dark</a><a href="feed-lab.html">← Live Feeds</a></nav>
+<header><h1>Ghost Hunt</h1>
 <p>Start your camera, then scan the room. Stay in the green to track moving objects.</p></header>
 <div class="notice">This game highlights motion. Shadows, reflections and changes in light can also trigger a detection.</div>
 <div class="stage"><video id="video" muted playsinline></video><canvas id="overlay"></canvas><div class="hud" id="hud">CAMERA OFF</div></div>
@@ -29,6 +48,7 @@ small{color:#a2bdb0}a{color:#74e8b0}#error{color:#ff9898}
 <div class="stats"><div><small>Motion coverage</small><strong id="motion">0%</strong></div><div><small>Tracked regions</small><strong id="regions">0</strong></div><div><small>Source</small><strong id="source" style="font-size:15px">Not connected</strong></div></div>
 <p id="error" role="alert"></p>
 <p><small>Stop Camera releases your camera. Frames are analyzed on this device and are never recorded or shared by the game.</small></p>
+<p><a href="./#archive-home">← Back to Home</a></p>
 <script>
 (()=>{'use strict';
 const video=document.getElementById('video'),canvas=document.getElementById('overlay'),hud=document.getElementById('hud');

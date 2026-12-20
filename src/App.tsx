@@ -89,7 +89,7 @@ function ViewFallback() {
 }
 
 function AppInner() {
-  const [showSplash, setShowSplash] = useState(true);
+  const [showSplash, setShowSplash] = useState(() => window.location.hash !== '#archive-home');
   const [reducedMotion, setReducedMotion] = useState(false);
 
   const [activeTab, setActiveTab] = useState<NavTab>('home');
@@ -468,7 +468,7 @@ function AppInner() {
         </button>
 
         {/* Zone 2: Desktop Single-Line Navigation */}
-        <nav className="hidden md:flex items-center gap-6 text-sm font-medium text-[#D8C7A3]/80 shrink-0">
+        <nav className="hidden md:flex items-center gap-3 lg:gap-6 text-sm font-medium text-[#D8C7A3]/80 shrink-0">
           {(
             [
               ['home', 'Home'],
@@ -502,15 +502,17 @@ function AppInner() {
           </button>
         </nav>
 
-        {/* Zone 3: Primary Action + Mobile quick search & TikTok */}
+        {/* Zone 3: Live feeds, mobile search and Archivist */}
         <div className="flex items-center gap-0.5 sm:gap-2 shrink-0">
-          <button
-            onClick={() => openSubView('tiktok')}
-            aria-label="Open TikTok page"
-            className="min-w-[36px] min-h-[36px] flex items-center justify-center text-[#D8C7A3] hover:text-[#E5E5E5] cursor-pointer md:hidden"
+          <a
+            href="./feed-lab.html"
+            aria-label="Live Feeds"
+            title="Live Feeds"
+            className="min-w-[36px] min-h-[40px] flex items-center justify-center gap-1.5 text-sm font-medium text-[#D8C7A3] hover:text-[#E5E5E5] lg:mr-2"
           >
-            <Video className="w-4 h-4" />
-          </button>
+            <Video className="w-[18px] h-[18px]" aria-hidden="true" />
+            <span className="hidden lg:inline">Live Feeds</span>
+          </a>
           <button
             onClick={() => setSearchOpen(true)}
             aria-label="Search archive"
