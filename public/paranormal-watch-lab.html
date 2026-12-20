@@ -712,6 +712,47 @@
       align-items: center;
       justify-content: space-between;
     }
+    .camera-bar {
+      display: none;
+      align-items: center;
+      gap: 10px;
+      padding: 6px 10px;
+      border-radius: 5px;
+      background: var(--surface);
+      border: 1px solid var(--line);
+    }
+    .camera-bar.visible { display: flex; }
+    .camera-bar label {
+      font: 500 10px/1 var(--font-mono);
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--gold);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .camera-select {
+      flex: 1;
+      min-width: 0;
+      min-height: 30px;
+      padding: 4px 26px 4px 8px;
+      border-radius: 4px;
+      border: 1px solid rgba(155, 128, 80, 0.38);
+      background: var(--surface-2);
+      color: var(--gold-light);
+      font: 500 11.5px/1.2 var(--font-sans);
+      cursor: pointer;
+      text-overflow: ellipsis;
+      overflow: hidden;
+      white-space: nowrap;
+    }
+    .camera-select:focus-visible {
+      outline: 2px solid var(--gold-light);
+      outline-offset: 1px;
+    }
+    .camera-select option {
+      background: #111318;
+      color: #F4EFE3;
+    }
     .upload-label {
       display: inline-flex;
       align-items: center;
@@ -1156,6 +1197,11 @@
         </button>
       </div>
 
+      <div class="camera-bar" id="camera-bar">
+        <label for="camera-select">Camera</label>
+        <select id="camera-select" class="camera-select" aria-label="Select webcam or video input"></select>
+      </div>
+
       <div class="settings-drawer" id="settings-drawer">
         <div class="drawer-line">
           <label for="sensitivity">Motion Sensitivity</label>
@@ -1215,11 +1261,11 @@
               <span class="palette-swatch" style="background:linear-gradient(90deg,#fff,#888,#050505)"></span>
               <span>Black</span>
             </button>
-            <button type="button" class="palette-btn" data-palette="ironbow" aria-pressed="true">
+            <button type="button" class="palette-btn" data-palette="ironbow" aria-pressed="false">
               <span class="palette-swatch" style="background:linear-gradient(90deg,#080414,#6a1268,#d62828,#f77f00,#fcbf49,#fff)"></span>
               <span>Ironbow</span>
             </button>
-            <button type="button" class="palette-btn" data-palette="rainbow" aria-pressed="false">
+            <button type="button" class="palette-btn" data-palette="rainbow" aria-pressed="true">
               <span class="palette-swatch" style="background:linear-gradient(90deg,#0b2587,#00b4d8,#52b788,#ffd166,#ef233c)"></span>
               <span>Rainbow</span>
             </button>
@@ -1370,6 +1416,8 @@
       const motionReadout = document.getElementById('motion-readout');
       const eventLog = document.getElementById('event-log');
       const btnFlip = document.getElementById('btn-flip');
+      const cameraBar = document.getElementById('camera-bar');
+      const cameraSelect = document.getElementById('camera-select');
       const btnToggleTrack = document.getElementById('btn-toggle-track');
       const btnToggleRange = document.getElementById('btn-toggle-range');
       const btnSplitDock = document.getElementById('btn-split-dock');
@@ -1401,7 +1449,6 @@
       const splitLabels = document.getElementById('split-labels');
       const splitRightLabel = document.getElementById('split-right-label');
       const visionCanvas = document.getElementById('vision-canvas');
-      const visionCtx = visionCanvas.getContext('2d', { alpha: false });
       const visionTabs = Array.from(document.querySelectorAll('.vision-tab'));
       const paletteButtons = Array.from(document.querySelectorAll('.palette-btn'));
 
@@ -1415,14 +1462,23 @@
       const out = canvas.getContext('2d');
       const reducedMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
 
-      // Adaptive processing buffer for Night Vision 2.0 & Thermal (steps down automatically on slow phones)
-      let vwProc = 320, vhProc = 180;
-      const procCanvas = document.createElement('canvas');
-      procCanvas.width = vwProc;
-      procCanvas.height = vhProc;
-      const procCtx = procCanvas.getContext('2d', { willReadFrequently: true });
-      let nvTemporalBuf = null; // Float32Array for motion-masked temporal noise reduction
-      let visionSlowFrames = 0;
+      // Lightweight histogram scratch canvas (64x36) for smooth adaptive auto-levels
+      const HIST_W = 64, HIST_H = 36;
+      const histCanvas = document.createElement('canvas');
+      histCanvas.width = HIST_W;
+      histCanvas.height = HIST_H;
+      const histCtx = histCanvas.getContext('2d', { willReadFrequently: true });
+      let smoothPLow = 0.04, smoothPHigh = 0.96;
+      let lastHistTs = 0;
+
+      // Full-resolution WebGL pipeline for razor-sharp Night Vision 2.0 & Thermal rendering
+      let gl = null;
+      let glState = null;
+      let visionCtx2d = null;
+      let procCanvas = null;
+      let procCtx = null;
+      let vwProc = 640, vhProc = 360;
+      let nvTemporalBuf = null;
       let lastVisionTs = 0;
 
       // Range profiles control minimum cluster size & motion-confirmation thresholds (far = picks up small distant movers)
@@ -1491,15 +1547,24 @@
       const MODE_BADGES = { standard: 'STD', night: 'NV 2.0', thermal: 'THM SIM' };
 
       // State
+      const CAMERA_PREF_KEY = 'chestco_ghost_hunt_camera_id';
+      const IS_MOBILE = /android|iphone|ipad|ipod/i.test(navigator.userAgent);
       let localMedia = null;
       let objectUrl = null;
       let facing = 'environment';
+      let cameraDevices = [];
+      let selectedDeviceId = '';
+      try {
+        selectedDeviceId = localStorage.getItem(CAMERA_PREF_KEY) || '';
+      } catch {
+        selectedDeviceId = '';
+      }
       let cameraRequest = 0;
       let tracking = true;
       let visionMode = 'standard'; // 'standard' | 'night' | 'thermal'
       let nvTone = 'green'; // 'green' | 'mono'
       let nvEdgeBoost = true;
-      let thermalPalette = 'ironbow';
+      let thermalPalette = 'rainbow';
       let splitScreen = false;
       let splitPct = 50;
       let hasHardwareThermal = false;
@@ -1590,6 +1655,19 @@
         modeTickMs = nowMs;
       }
 
+      function applyVisionClip() {
+        const showSplit = splitScreen && visionMode !== 'standard';
+        if (!showSplit) {
+          visionCanvas.style.clipPath = '';
+          return;
+        }
+        const isMirror = stage.classList.contains('mirror');
+        // clip-path operates in local coords before transform: scaleX(-1)
+        visionCanvas.style.clipPath = isMirror
+          ? `inset(0 ${splitPct}% 0 0)`
+          : `inset(0 0 0 ${splitPct}%)`;
+      }
+
       function updateSplitUi() {
         const showSplit = splitScreen && visionMode !== 'standard';
         splitHandle.classList.toggle('visible', showSplit);
@@ -1604,7 +1682,8 @@
         quickThermalLabel.textContent = visionMode === 'thermal' ? 'Standard' : 'Thermal';
         btnQuickThermal.classList.toggle('shifted', showSplit);
         thermalScale.classList.toggle('visible', visionMode === 'thermal');
-        thermalScaleBar.style.background = THERMAL_CSS[thermalPalette] || THERMAL_CSS.ironbow;
+        thermalScaleBar.style.background = THERMAL_CSS[thermalPalette] || THERMAL_CSS.rainbow;
+        applyVisionClip();
       }
 
       function applyHardwareExposure(forLowLight) {
@@ -1669,9 +1748,10 @@
         if (out) out.clearRect(0, 0, canvas.width, canvas.height);
       }
 
-      function releaseMedia() {
+      function releaseMedia(opts = {}) {
+        const keepTimer = Boolean(opts.keepTimer);
         cameraRequest++;
-        if (timerInterval) {
+        if (!keepTimer && timerInterval) {
           clearInterval(timerInterval);
           timerInterval = null;
         }
@@ -1689,7 +1769,10 @@
         video.srcObject = null;
         video.removeAttribute('src');
         video.load();
-        btnFlip.disabled = true;
+        if (!keepTimer) {
+          btnFlip.disabled = true;
+          cameraBar.classList.remove('visible');
+        }
         stage.classList.remove('mirror');
       }
 
@@ -1775,23 +1858,56 @@
         }
       }
 
+      function savePreferredCamera(deviceId) {
+        try {
+          if (deviceId) localStorage.setItem(CAMERA_PREF_KEY, deviceId);
+          else localStorage.removeItem(CAMERA_PREF_KEY);
+        } catch {
+          // ignore storage quota errors
+        }
+      }
+
+      function renderCameraSelect(activeDeviceId = '') {
+        cameraSelect.replaceChildren();
+        cameraDevices.forEach((dev, idx) => {
+          const opt = document.createElement('option');
+          opt.value = dev.deviceId;
+          opt.textContent = dev.label || `Camera ${idx + 1}`;
+          cameraSelect.appendChild(opt);
+        });
+        if (activeDeviceId && cameraDevices.some((d) => d.deviceId === activeDeviceId)) {
+          cameraSelect.value = activeDeviceId;
+        } else if (cameraDevices.length > 0) {
+          cameraSelect.value = cameraDevices[0].deviceId;
+        }
+        const shouldShow = localMedia && (cameraDevices.length > 1 || (!IS_MOBILE && cameraDevices.length > 0));
+        cameraBar.classList.toggle('visible', Boolean(shouldShow));
+      }
+
       async function detectMultipleCameras() {
         try {
           if (!navigator.mediaDevices?.enumerateDevices) return;
           const devices = await navigator.mediaDevices.enumerateDevices();
-          const videoInputs = devices.filter((d) => d.kind === 'videoinput');
-          btnFlip.disabled = videoInputs.length < 2 && !/android|iphone|ipad|ipod/i.test(navigator.userAgent);
+          cameraDevices = devices.filter((d) => d.kind === 'videoinput');
+          const activeTrack = localMedia?.getVideoTracks?.()[0];
+          const activeId = activeTrack?.getSettings?.().deviceId || selectedDeviceId || '';
+          if (activeId && cameraDevices.some((d) => d.deviceId === activeId)) {
+            selectedDeviceId = activeId;
+          }
+          renderCameraSelect(selectedDeviceId);
+          btnFlip.disabled = cameraDevices.length < 2 && !IS_MOBILE;
         } catch {
           btnFlip.disabled = false;
         }
       }
 
-      async function startCamera(nextFacing = 'environment') {
+      async function startCamera(nextFacing = 'environment', requestedDeviceId = '', opts = {}) {
+        const keepSession = Boolean(opts.keepSession && sessionActive);
         hideStageError();
-        releaseMedia();
+        releaseMedia({ keepTimer: keepSession });
         resetCv();
         hudPill.className = 'hud-pill';
-        hudText.textContent = 'Requesting Camera';
+        hudText.textContent = keepSession ? 'Switching Camera' : 'Requesting Camera';
 
         if (!navigator.mediaDevices?.getUserMedia) {
           showStageError(
@@ -1801,14 +1917,23 @@
           return;
         }
 
-        const req = ++cameraRequest;
-        try {
-          const media = await navigator.mediaDevices.getUserMedia({
-            video: {
+        const useDeviceId = requestedDeviceId || '';
+        const videoConstraints = useDeviceId
+          ? {
+              deviceId: { exact: useDeviceId },
+              width: { ideal: 1280 },
+              height: { ideal: 720 }
+            }
+          : {
               facingMode: { ideal: nextFacing },
               width: { ideal: 1280 },
               height: { ideal: 720 }
-            },
+            };
+
+        const req = ++cameraRequest;
+        try {
+          const media = await navigator.mediaDevices.getUserMedia({
+            video: videoConstraints,
             audio: false
           });
           if (req !== cameraRequest) {
@@ -1816,8 +1941,22 @@
             return;
           }
           localMedia = media;
-          facing = nextFacing;
+          const activeTrack = media.getVideoTracks()[0];
+          const settings = activeTrack?.getSettings?.() || {};
+          if (settings.deviceId) {
+            selectedDeviceId = settings.deviceId;
+            if (useDeviceId) savePreferredCamera(selectedDeviceId);
+          } else if (useDeviceId) {
+            selectedDeviceId = useDeviceId;
+            savePreferredCamera(selectedDeviceId);
+          }
+          if (settings.facingMode === 'user' || settings.facingMode === 'environment') {
+            facing = settings.facingMode;
+          } else {
+            facing = useDeviceId ? 'environment' : nextFacing;
+          }
           stage.classList.toggle('mirror', facing === 'user');
+          applyVisionClip();
           video.srcObject = media;
           await video.play();
           sessionActive = true;
@@ -1827,11 +1966,17 @@
           void detectMultipleCameras();
           hudPill.className = 'hud-pill';
           hudText.textContent = 'Calibrating Scene';
-          startTimer();
+          if (!keepSession) startTimer();
         } catch (err) {
           if (req !== cameraRequest) return;
-          releaseMedia();
           const name = err?.name || '';
+          if (useDeviceId && (name === 'OverconstrainedError' || name === 'NotFoundError' || name === 'DevicesNotFoundError')) {
+            selectedDeviceId = '';
+            savePreferredCamera('');
+            void startCamera(nextFacing, '', { keepSession });
+            return;
+          }
+          releaseMedia();
           if (name === 'NotAllowedError' || name === 'PermissionDeniedError') {
             showStageError(
               'Camera Permission Denied',
@@ -1844,7 +1989,7 @@
             );
           } else if (name === 'OverconstrainedError') {
             if (nextFacing !== 'user') {
-              void startCamera('user');
+              void startCamera('user', '', { keepSession });
               return;
             }
             showStageError('Camera Unavailable', 'Could not configure your camera. Try another device or local video.');
@@ -2550,14 +2695,273 @@
         return 'LOW';
       }
 
-      // Real-time Vision Processing Pipeline (Night Vision 2.0 & Thermal Simulation)
+      // Real-time full-resolution WebGL vision pipeline (smooth, zero pixelation)
+      let activeLutPalette = '';
+      function initVisionRenderer() {
+        if (glState || visionCtx2d) return;
+        try {
+          gl = visionCanvas.getContext('webgl', { alpha: false, antialias: false, preserveDrawingBuffer: false, powerPreference: 'high-performance' })
+            || visionCanvas.getContext('experimental-webgl', { alpha: false, antialias: false });
+        } catch {
+          gl = null;
+        }
+        if (gl) {
+          const vsSrc = `
+            attribute vec2 a_pos;
+            varying vec2 v_uv;
+            void main() {
+              v_uv = vec2(a_pos.x * 0.5 + 0.5, 0.5 - a_pos.y * 0.5);
+              gl_Position = vec4(a_pos, 0.0, 1.0);
+            }
+          `;
+          const fsSrc = `
+            precision mediump float;
+            varying vec2 v_uv;
+            uniform sampler2D u_video;
+            uniform sampler2D u_lut;
+            uniform vec2 u_texel;
+            uniform float u_mode; // 1.0 = Night Vision, 2.0 = Thermal
+            uniform float u_pLow;
+            uniform float u_pHigh;
+            uniform float u_intensity;
+            uniform float u_param; // denoise (NV) or contrast (Thermal)
+            uniform float u_edgeBoost;
+            uniform float u_nvGreen;
+            uniform float u_lowLightLift;
+
+            float lumaOf(vec3 c) {
+              return dot(c, vec3(0.299, 0.587, 0.114));
+            }
+
+            // Edge-preserving bilateral-style smoothing so dark scenes stay crisp, never blocky
+            float tap(vec2 uv, vec2 off, float centerY, float sigmaRange, inout float wSum) {
+              float s = lumaOf(texture2D(u_video, clamp(uv + off, 0.0, 1.0)).rgb);
+              float d = abs(s - centerY);
+              float w = exp(-(d * d) / sigmaRange);
+              wSum += w;
+              return s * w;
+            }
+
+            float smoothLuma(vec2 uv, float centerY, float radius, float sigmaRange) {
+              vec2 off1 = u_texel * radius;
+              vec2 off2 = u_texel * (radius * 0.72);
+              float wSum = 2.0;
+              float sum = centerY * 2.0;
+              sum += tap(uv, vec2( off1.x,  0.0),    centerY, sigmaRange, wSum);
+              sum += tap(uv, vec2(-off1.x,  0.0),    centerY, sigmaRange, wSum);
+              sum += tap(uv, vec2( 0.0,     off1.y), centerY, sigmaRange, wSum);
+              sum += tap(uv, vec2( 0.0,    -off1.y), centerY, sigmaRange, wSum);
+              sum += tap(uv, vec2( off2.x,  off2.y), centerY, sigmaRange, wSum);
+              sum += tap(uv, vec2(-off2.x,  off2.y), centerY, sigmaRange, wSum);
+              sum += tap(uv, vec2( off2.x, -off2.y), centerY, sigmaRange, wSum);
+              sum += tap(uv, vec2(-off2.x, -off2.y), centerY, sigmaRange, wSum);
+              return sum / wSum;
+            }
+
+            void main() {
+              vec3 rgb = texture2D(u_video, v_uv).rgb;
+              float yC = lumaOf(rgb);
+              float span = max(0.09, u_pHigh - u_pLow);
+
+              if (u_mode < 1.5) {
+                // Night Vision 2.0
+                float denoiseAmt = u_param; // 0..0.9
+                float rad = 1.0 + denoiseAmt * 1.8;
+                float sm = denoiseAmt > 0.02
+                  ? mix(yC, smoothLuma(v_uv, yC, rad, 0.012 + denoiseAmt * 0.03), 0.35 + denoiseAmt * 0.6)
+                  : yC;
+                float v = clamp((sm - u_pLow) / span, 0.0, 1.0);
+                float gamma = max(0.45, 0.92 - u_intensity * 0.35);
+                v = pow(v, gamma) * u_lowLightLift;
+
+                if (u_edgeBoost > 0.5) {
+                  float n = lumaOf(texture2D(u_video, clamp(v_uv + vec2(0.0, -u_texel.y), 0.0, 1.0)).rgb);
+                  float s = lumaOf(texture2D(u_video, clamp(v_uv + vec2(0.0, u_texel.y), 0.0, 1.0)).rgb);
+                  float e = lumaOf(texture2D(u_video, clamp(v_uv + vec2(u_texel.x, 0.0), 0.0, 1.0)).rgb);
+                  float w = lumaOf(texture2D(u_video, clamp(v_uv + vec2(-u_texel.x, 0.0), 0.0, 1.0)).rgb);
+                  float avg = (n + s + e + w) * 0.25;
+                  v += (yC - avg) * (0.95 + u_intensity * 0.65);
+                }
+                v = clamp(v, 0.0, 1.0);
+                vec3 outCol = u_nvGreen > 0.5
+                  ? vec3(v * 0.22, min(1.0, v * 1.05), v * 0.44)
+                  : vec3(v, v, min(1.0, v * 1.03));
+                gl_FragColor = vec4(outCol, 1.0);
+              } else {
+                // Smooth Full-HD Thermal Simulation
+                float sm = smoothLuma(v_uv, yC, 1.8, 0.028);
+                float norm = (sm - u_pLow) / span;
+                norm = clamp((norm - 0.5) * u_param + 0.5, 0.0, 1.0);
+                vec3 thm = texture2D(u_lut, vec2(norm, 0.5)).rgb;
+                vec3 outCol = mix(rgb, thm, u_intensity);
+                gl_FragColor = vec4(outCol, 1.0);
+              }
+            }
+          `;
+          const compile = (type, src) => {
+            const sh = gl.createShader(type);
+            gl.shaderSource(sh, src);
+            gl.compileShader(sh);
+            if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
+              gl.deleteShader(sh);
+              return null;
+            }
+            return sh;
+          };
+          const vs = compile(gl.VERTEX_SHADER, vsSrc);
+          const fs = compile(gl.FRAGMENT_SHADER, fsSrc);
+          if (vs && fs) {
+            const prog = gl.createProgram();
+            gl.attachShader(prog, vs);
+            gl.attachShader(prog, fs);
+            gl.linkProgram(prog);
+            if (gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+              gl.useProgram(prog);
+              const buf = gl.createBuffer();
+              gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+              gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+              const aPos = gl.getAttribLocation(prog, 'a_pos');
+              gl.enableVertexAttribArray(aPos);
+              gl.vertexAttribPointer(aPos, 2, gl.FLOAT, false, 0, 0);
+
+              const makeTex = () => {
+                const t = gl.createTexture();
+                gl.bindTexture(gl.TEXTURE_2D, t);
+                gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+                gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+                gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+                gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+                return t;
+              };
+              const videoTex = makeTex();
+              const lutTex = makeTex();
+              glState = {
+                prog,
+                videoTex,
+                lutTex,
+                u_video: gl.getUniformLocation(prog, 'u_video'),
+                u_lut: gl.getUniformLocation(prog, 'u_lut'),
+                u_texel: gl.getUniformLocation(prog, 'u_texel'),
+                u_mode: gl.getUniformLocation(prog, 'u_mode'),
+                u_pLow: gl.getUniformLocation(prog, 'u_pLow'),
+                u_pHigh: gl.getUniformLocation(prog, 'u_pHigh'),
+                u_intensity: gl.getUniformLocation(prog, 'u_intensity'),
+                u_param: gl.getUniformLocation(prog, 'u_param'),
+                u_edgeBoost: gl.getUniformLocation(prog, 'u_edgeBoost'),
+                u_nvGreen: gl.getUniformLocation(prog, 'u_nvGreen'),
+                u_lowLightLift: gl.getUniformLocation(prog, 'u_lowLightLift')
+              };
+              gl.uniform1i(glState.u_video, 0);
+              gl.uniform1i(glState.u_lut, 1);
+              return;
+            }
+          }
+          gl = null;
+        }
+        // Fallback: higher-resolution smoothed 2D canvas
+        visionCtx2d = visionCanvas.getContext('2d', { alpha: false });
+        if (visionCtx2d) {
+          visionCtx2d.imageSmoothingEnabled = true;
+          visionCtx2d.imageSmoothingQuality = 'high';
+        }
+        procCanvas = document.createElement('canvas');
+        procCanvas.width = vwProc;
+        procCanvas.height = vhProc;
+        procCtx = procCanvas.getContext('2d', { willReadFrequently: true });
+      }
+
+      function uploadThermalLut(paletteKey) {
+        if (!gl || !glState || activeLutPalette === paletteKey) return;
+        const lut = THERMAL_LUTS[paletteKey] || THERMAL_LUTS.rainbow;
+        const rgba = new Uint8Array(256 * 4);
+        for (let i = 0; i < 256; i++) {
+          rgba[i * 4] = lut[i * 3];
+          rgba[i * 4 + 1] = lut[i * 3 + 1];
+          rgba[i * 4 + 2] = lut[i * 3 + 2];
+          rgba[i * 4 + 3] = 255;
+        }
+        gl.activeTexture(gl.TEXTURE1);
+        gl.bindTexture(gl.TEXTURE_2D, glState.lutTex);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 256, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, rgba);
+        activeLutPalette = paletteKey;
+      }
+
+      function updateAutoLevels(ts) {
+        if (ts - lastHistTs < 120) return;
+        lastHistTs = ts;
+        histCtx.drawImage(video, 0, 0, HIST_W, HIST_H);
+        const data = histCtx.getImageData(0, 0, HIST_W, HIST_H).data;
+        const len = HIST_W * HIST_H;
+        const hist = new Uint16Array(256);
+        for (let i = 0; i < len; i++) {
+          const p = i * 4;
+          const y = data[p] * 0.299 + data[p + 1] * 0.587 + data[p + 2] * 0.114;
+          hist[y < 0 ? 0 : y > 255 ? 255 : (y | 0)]++;
+        }
+        const lowT = len * 0.03;
+        const highT = len * 0.03;
+        let acc = 0, pLow = 0, pHigh = 255;
+        for (let i = 0; i < 256; i++) { acc += hist[i]; if (acc >= lowT) { pLow = i; break; } }
+        acc = 0;
+        for (let i = 255; i >= 0; i--) { acc += hist[i]; if (acc >= highT) { pHigh = i; break; } }
+        smoothPLow += (pLow / 255 - smoothPLow) * 0.25;
+        smoothPHigh += (pHigh / 255 - smoothPHigh) * 0.25;
+      }
+
       function renderVisionFrame(ts) {
         if (visionMode === 'standard') return;
-        // Throttle processing slightly (~24–30 fps) for smooth mobile performance & battery life
+        if (!video.videoWidth || !video.videoHeight) return;
+        initVisionRenderer();
+        updateAutoLevels(ts);
+
+        if (gl && glState) {
+          // Match crisp full video resolution (capped at 1280px wide for thermal/battery balance)
+          const srcW = video.videoWidth;
+          const srcH = video.videoHeight;
+          const scale = srcW > 1280 ? 1280 / srcW : 1;
+          const targetW = Math.round(srcW * scale);
+          const targetH = Math.round(srcH * scale);
+          if (visionCanvas.width !== targetW || visionCanvas.height !== targetH) {
+            visionCanvas.width = targetW;
+            visionCanvas.height = targetH;
+          }
+          gl.viewport(0, 0, targetW, targetH);
+          gl.activeTexture(gl.TEXTURE0);
+          gl.bindTexture(gl.TEXTURE_2D, glState.videoTex);
+          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, video);
+
+          if (visionMode === 'night') {
+            const intensity = Number(nvIntensity.value) / 100;
+            const denoise = Number(nvDenoise.value) / 100;
+            const lowLightLift = sceneLuma < 75 ? 1 + ((75 - sceneLuma) / 75) * 0.85 * intensity : 1 + 0.18 * intensity;
+            gl.uniform1f(glState.u_mode, 1.0);
+            gl.uniform1f(glState.u_intensity, intensity);
+            gl.uniform1f(glState.u_param, denoise);
+            gl.uniform1f(glState.u_edgeBoost, nvEdgeBoost ? 1.0 : 0.0);
+            gl.uniform1f(glState.u_nvGreen, nvTone === 'green' ? 1.0 : 0.0);
+            gl.uniform1f(glState.u_lowLightLift, lowLightLift);
+            nvStatus.textContent = sceneLuma < 55 ? 'Low-Light Boost' : sceneLuma < 110 ? 'Dim Balanced' : 'Bright Guard';
+          } else {
+            uploadThermalLut(thermalPalette);
+            gl.uniform1f(glState.u_mode, 2.0);
+            gl.uniform1f(glState.u_intensity, Number(thermalIntensity.value) / 100);
+            gl.uniform1f(glState.u_param, Number(thermalContrast.value) / 100);
+            gl.uniform1f(glState.u_edgeBoost, 0.0);
+            gl.uniform1f(glState.u_nvGreen, 0.0);
+            gl.uniform1f(glState.u_lowLightLift, 1.0);
+          }
+
+          gl.uniform2f(glState.u_texel, 1 / targetW, 1 / targetH);
+          gl.uniform1f(glState.u_pLow, smoothPLow);
+          gl.uniform1f(glState.u_pHigh, smoothPHigh);
+          gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+          return;
+        }
+
+        // Fallback high-res 2D path (only used if WebGL is unavailable)
+        if (!visionCtx2d || !procCtx) return;
         if (ts - lastVisionTs < 34) return;
         lastVisionTs = ts;
-
-        const t0 = performance.now();
         if (visionCanvas.width !== vwProc || visionCanvas.height !== vhProc) {
           visionCanvas.width = vwProc;
           visionCanvas.height = vhProc;
@@ -2565,142 +2969,49 @@
           procCanvas.height = vhProc;
           nvTemporalBuf = null;
         }
-
         procCtx.drawImage(video, 0, 0, vwProc, vhProc);
         const img = procCtx.getImageData(0, 0, vwProc, vhProc);
         const d = img.data;
         const len = vwProc * vhProc;
-
-        // Pass 1: Build luminance array + 256-bin histogram for dynamic contrast stretch
-        const luma = new Float32Array(len);
-        const hist = new Uint32Array(256);
-        for (let i = 0; i < len; i++) {
-          const p = i * 4;
-          const y = d[p] * 0.299 + d[p + 1] * 0.587 + d[p + 2] * 0.114;
-          luma[i] = y;
-          hist[y < 0 ? 0 : y > 255 ? 255 : (y | 0)]++;
-        }
-
-        // Compute 3rd and 97th percentile for adaptive auto-levels
-        const lowTarget = len * 0.03;
-        const highTarget = len * 0.97;
-        let acc = 0, pLow = 0, pHigh = 255;
-        for (let i = 0; i < 256; i++) {
-          acc += hist[i];
-          if (acc >= lowTarget) { pLow = i; break; }
-        }
-        acc = 0;
-        for (let i = 255; i >= 0; i--) {
-          acc += hist[i];
-          if (acc >= len - highTarget) { pHigh = i; break; }
-        }
-        const span = Math.max(24, pHigh - pLow);
-
+        const pLow = smoothPLow * 255;
+        const span = Math.max(24, (smoothPHigh - smoothPLow) * 255);
         if (visionMode === 'night') {
-          const intensity = Number(nvIntensity.value) / 100; // 0.2..1
-          const denoise = Number(nvDenoise.value) / 100; // 0..0.9
+          const intensity = Number(nvIntensity.value) / 100;
           const useGreen = nvTone === 'green';
           const lowLightLift = sceneLuma < 75 ? 1 + ((75 - sceneLuma) / 75) * 0.85 * intensity : 1 + 0.18 * intensity;
-
-          if (!nvTemporalBuf || nvTemporalBuf.length !== len) {
-            nvTemporalBuf = new Float32Array(luma);
-          }
-
-          for (let y = 0; y < vhProc; y++) {
-            for (let x = 0; x < vwProc; x++) {
-              const i = y * vwProc + x;
-              // Motion-masked temporal noise reduction (preserves sharp moving silhouettes)
-              const prevY = nvTemporalBuf[i];
-              const diff = Math.abs(luma[i] - prevY);
-              const alpha = diff > 18 ? 0.88 : (1 - denoise * 0.72);
-              const sm = prevY + (luma[i] - prevY) * alpha;
-              nvTemporalBuf[i] = sm;
-
-              // Adaptive contrast stretch + low-light gamma lift
-              let v = (sm - pLow) / span;
-              if (v < 0) v = 0; else if (v > 1) v = 1;
-              v = Math.pow(v, Math.max(0.45, 0.92 - intensity * 0.35)) * lowLightLift;
-
-              // Lightweight 4-neighbor edge boost for clearer silhouettes in dark spaces
-              if (nvEdgeBoost && x > 0 && x < vwProc - 1 && y > 0 && y < vhProc - 1) {
-                const avg = (luma[i - 1] + luma[i + 1] + luma[i - vwProc] + luma[i + vwProc]) * 0.25;
-                v += ((luma[i] - avg) / 180) * (0.55 + intensity * 0.45);
-              }
-              if (v < 0) v = 0; else if (v > 1) v = 1;
-
-              const outVal = (v * 255) | 0;
-              const p = i * 4;
-              if (useGreen) {
-                d[p] = (outVal * 0.24) | 0;
-                d[p + 1] = Math.min(255, (outVal * 1.04) | 0);
-                d[p + 2] = (outVal * 0.46) | 0;
-              } else {
-                d[p] = outVal;
-                d[p + 1] = outVal;
-                d[p + 2] = Math.min(255, (outVal * 1.03) | 0);
-              }
-              d[p + 3] = 255;
-            }
+          const gamma = Math.max(0.45, 0.92 - intensity * 0.35);
+          for (let i = 0; i < len; i++) {
+            const p = i * 4;
+            const y = d[p] * 0.299 + d[p + 1] * 0.587 + d[p + 2] * 0.114;
+            let v = (y - pLow) / span;
+            v = v < 0 ? 0 : v > 1 ? 1 : v;
+            v = Math.pow(v, gamma) * lowLightLift;
+            if (v > 1) v = 1;
+            const outVal = (v * 255) | 0;
+            d[p] = useGreen ? (outVal * 0.24) | 0 : outVal;
+            d[p + 1] = useGreen ? Math.min(255, (outVal * 1.04) | 0) : outVal;
+            d[p + 2] = useGreen ? (outVal * 0.46) | 0 : Math.min(255, (outVal * 1.03) | 0);
+            d[p + 3] = 255;
           }
           nvStatus.textContent = sceneLuma < 55 ? 'Low-Light Boost' : sceneLuma < 110 ? 'Dim Balanced' : 'Bright Guard';
-        } else if (visionMode === 'thermal') {
-          const lut = THERMAL_LUTS[thermalPalette] || THERMAL_LUTS.ironbow;
+        } else {
+          const lut = THERMAL_LUTS[thermalPalette] || THERMAL_LUTS.rainbow;
           const intensity = Number(thermalIntensity.value) / 100;
           const contrast = Number(thermalContrast.value) / 100;
-
           for (let i = 0; i < len; i++) {
-            // Normalize using auto-levels then apply user contrast around midpoint
-            let norm = (luma[i] - pLow) / span;
-            norm = (norm - 0.5) * contrast + 0.5;
-            if (norm < 0) norm = 0; else if (norm > 1) norm = 1;
-            const idx = ((norm * 255) | 0) * 3;
             const p = i * 4;
-            if (intensity >= 0.99) {
-              d[p] = lut[idx];
-              d[p + 1] = lut[idx + 1];
-              d[p + 2] = lut[idx + 2];
-            } else {
-              d[p] = (d[p] * (1 - intensity) + lut[idx] * intensity) | 0;
-              d[p + 1] = (d[p + 1] * (1 - intensity) + lut[idx + 1] * intensity) | 0;
-              d[p + 2] = (d[p + 2] * (1 - intensity) + lut[idx + 2] * intensity) | 0;
-            }
+            const y = d[p] * 0.299 + d[p + 1] * 0.587 + d[p + 2] * 0.114;
+            let norm = ((y - pLow) / span - 0.5) * contrast + 0.5;
+            norm = norm < 0 ? 0 : norm > 1 ? 1 : norm;
+            const idx = ((norm * 255) | 0) * 3;
+            d[p] = (d[p] * (1 - intensity) + lut[idx] * intensity) | 0;
+            d[p + 1] = (d[p + 1] * (1 - intensity) + lut[idx + 1] * intensity) | 0;
+            d[p + 2] = (d[p + 2] * (1 - intensity) + lut[idx + 2] * intensity) | 0;
             d[p + 3] = 255;
           }
         }
-
         procCtx.putImageData(img, 0, 0);
-
-        // Apply optional split-screen mask (Standard on left, processed mode on right)
-        if (splitScreen) {
-          visionCtx.clearRect(0, 0, vwProc, vhProc);
-          const mirror = facing === 'user' && Boolean(localMedia);
-          const splitX = mirror ? Math.round(vwProc * (1 - splitPct / 100)) : Math.round(vwProc * (splitPct / 100));
-          visionCtx.save();
-          visionCtx.beginPath();
-          if (mirror) {
-            visionCtx.rect(0, 0, splitX, vhProc);
-          } else {
-            visionCtx.rect(splitX, 0, vwProc - splitX, vhProc);
-          }
-          visionCtx.clip();
-          visionCtx.drawImage(procCanvas, 0, 0);
-          visionCtx.restore();
-        } else {
-          visionCtx.drawImage(procCanvas, 0, 0);
-        }
-
-        // Adaptive resolution downshift if a mobile device takes >28ms repeatedly
-        const elapsed = performance.now() - t0;
-        if (elapsed > 28 && vwProc > 240) {
-          visionSlowFrames++;
-          if (visionSlowFrames >= 8) {
-            vwProc = 240;
-            vhProc = 135;
-            visionSlowFrames = 0;
-          }
-        } else {
-          visionSlowFrames = Math.max(0, visionSlowFrames - 1);
-        }
+        visionCtx2d.drawImage(procCanvas, 0, 0);
       }
 
       // CV Analysis tick (~10.5 Hz) decoupled from 60fps overlay rendering
@@ -3149,15 +3460,15 @@
       document.getElementById('btn-begin').addEventListener('click', () => {
         showScreen('scan');
         resetSessionTelemetry();
-        void startCamera('environment');
+        void startCamera('environment', !IS_MOBILE ? selectedDeviceId : '');
       });
       document.getElementById('btn-again').addEventListener('click', () => {
         showScreen('scan');
         resetSessionTelemetry();
-        void startCamera(facing);
+        void startCamera(facing, !IS_MOBILE ? selectedDeviceId : '');
       });
       document.getElementById('btn-retry-cam').addEventListener('click', () => {
-        void startCamera(facing);
+        void startCamera(facing, !IS_MOBILE ? selectedDeviceId : '');
       });
       document.getElementById('btn-msg-back').addEventListener('click', () => {
         releaseMedia();
@@ -3175,8 +3486,30 @@
         finishSession(challengeMode ? 'Challenge Ended' : 'Field Scan Summary');
       });
       btnFlip.addEventListener('click', () => {
-        void startCamera(facing === 'environment' ? 'user' : 'environment');
+        if (cameraDevices.length > 1) {
+          const curIdx = cameraDevices.findIndex((d) => d.deviceId === selectedDeviceId);
+          const nextDev = cameraDevices[(curIdx + 1) % cameraDevices.length];
+          if (nextDev?.deviceId) {
+            selectedDeviceId = nextDev.deviceId;
+            savePreferredCamera(selectedDeviceId);
+            void startCamera(facing, selectedDeviceId, { keepSession: sessionActive });
+            return;
+          }
+        }
+        void startCamera(facing === 'environment' ? 'user' : 'environment', '', { keepSession: sessionActive });
       });
+      cameraSelect.addEventListener('change', () => {
+        const nextId = cameraSelect.value;
+        if (!nextId || nextId === selectedDeviceId) return;
+        selectedDeviceId = nextId;
+        savePreferredCamera(selectedDeviceId);
+        void startCamera(facing, nextId, { keepSession: sessionActive });
+      });
+      if (navigator.mediaDevices?.addEventListener) {
+        navigator.mediaDevices.addEventListener('devicechange', () => {
+          if (localMedia) void detectMultipleCameras();
+        });
+      }
 
       // Vision Mode Segmented Switcher (never resets timer or session data)
       visionTabs.forEach((btn) => {
@@ -3216,9 +3549,9 @@
       // Thermal controls
       paletteButtons.forEach((btn) => {
         btn.addEventListener('click', () => {
-          thermalPalette = btn.dataset.palette || 'ironbow';
+          thermalPalette = btn.dataset.palette || 'rainbow';
           paletteButtons.forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
-          thermalScaleBar.style.background = THERMAL_CSS[thermalPalette] || THERMAL_CSS.ironbow;
+          thermalScaleBar.style.background = THERMAL_CSS[thermalPalette] || THERMAL_CSS.rainbow;
         });
       });
       thermalIntensity.addEventListener('input', () => {
@@ -3246,6 +3579,7 @@
         splitPct = Math.max(15, Math.min(85, pct));
         splitHandle.style.left = `${splitPct}%`;
         splitHandle.setAttribute('aria-valuenow', String(Math.round(splitPct)));
+        applyVisionClip();
       }
       splitHandle.addEventListener('pointerdown', (e) => {
         draggingSplit = true;
