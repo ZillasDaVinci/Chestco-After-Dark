@@ -142,12 +142,13 @@ const sceneChange=valid?changed/valid:1;
 smoothedSweep=smoothedSweep*.55+backgroundMotion*.45;
 const speedPct=Math.min(100,Math.round(smoothedSweep/11.7*100));
 speedNeedle.style.left=Math.min(98,speedPct)+'%';speedTrack.setAttribute('aria-valuenow',String(speedPct));
-// Give handheld scanning more tolerance while retaining scene-wide false-target suppression.
-const unstable=backgroundMotion>=13.65||(shift.score>59.8&&sceneChange>.624)||sceneChange>.754;
-speedStatus.textContent=unstable?'TOO FAST · STABILIZING':speedPct<=70?'HOLD STEADY · IDEAL SCAN':'SLOW DOWN';
-if(unstable){stableFrames=0;tracks=[];regions.textContent='0';motion.textContent='0%';hud.textContent='STABILIZING · HOLD STEADY';drawScanner(t);return;}
+// The displayed gauge is the single authority for detection state.
+// Green (0-70) scans; yellow/red (>70) suspends all target tracking.
+const unstable=speedPct>70;
+speedStatus.textContent=unstable?'HOLD STEADY':'ACTIVE SCANNING';
+if(unstable){stableFrames=0;tracks=[];regions.textContent='0';motion.textContent='0%';hud.textContent='HOLD STEADY · SCAN PAUSED';drawScanner(t);return;}
 stableFrames=Math.min(5,stableFrames+1);
-if(stableFrames<3){tracks=[];regions.textContent='0';motion.textContent='0%';hud.textContent='REACQUIRING SCENE';drawScanner(t);return;}
+if(stableFrames<3){tracks=[];regions.textContent='0';motion.textContent='0%';hud.textContent='REACQUIRING SCENE · HOLD STEADY';drawScanner(t);return;}
 const active=new Set();
 for(let cy=0;cy<ROWS;cy++)for(let cx=0;cx<COLS;cx++){let n=0,total=0;
 for(let y=cy*CELL;y<Math.min((cy+1)*CELL,H);y+=2)for(let x=cx*CELL;x<(cx+1)*CELL;x+=2){const px=x-shift.dx,py=y-shift.dy;if(px<0||px>=W||py<0||py>=H)continue;const i=(y*W+x)*4,j=(py*W+px)*4;const diff=(Math.abs(pixels[i]-previous[j])+Math.abs(pixels[i+1]-previous[j+1])+Math.abs(pixels[i+2]-previous[j+2]))/3;if(diff>threshold)n++;total++;}
