@@ -22,7 +22,7 @@ const cams=[
 ['Gettysburg','Bird Feeder & Wildlife - Gettysburg, PA','bird-feeder-wildlife-gettysburg-pa'],
 ['Lock Haven','West Branch Susquehanna River at Lock Haven','west-branch-susquehanna-river-at-lock-ha'],
 ['Altoona','Horseshoe Curve, Altoona: trains','horseshoe-curve-altoona-trains'],
-['Strasburg','Strasburg, Pennsylvania, USA','strasburg-pennsylvania-usa',null,'https://www.youtube.com/watch?v=RZpIX6cq7Os']
+['State College','College Avenue & Allen Street','89710','college-avenue-allen-street','https://www.statecollege.com/webcams/college-avenue-camera/']
 ];
 const el=id=>document.getElementById(id);
 let active=0;
@@ -44,8 +44,8 @@ function show(i){
  el('stop').disabled=false;el('reload').textContent='Retry feed';
  Array.from(el('list').children).forEach((b,j)=>b.setAttribute('aria-pressed',String(i===j)));
 }
-cams.forEach(([place,name],i)=>{const b=document.createElement('button'),s=document.createElement('span');s.textContent=place==='Strasburg'?'Virtual Railfan · Train camera':name;b.append(place,s);b.onclick=()=>show(i);el('list').append(b)});
+cams.forEach(([place,name],i)=>{const b=document.createElement('button'),s=document.createElement('span');s.textContent=name;b.append(place,s);b.onclick=()=>show(i);el('list').append(b)});
 el('reload').onclick=()=>show(active);el('stop').onclick=stopFeed;
 window.addEventListener('pagehide',stopFeed);
-show(location.hash==='#strasburg'?cams.findIndex(([place])=>place==='Strasburg'):0);
+show(['#state-college','#strasburg'].includes(location.hash)?cams.findIndex(([place])=>place==='State College'):0);
 </script></main></body></html>
