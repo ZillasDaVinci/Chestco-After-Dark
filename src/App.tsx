@@ -507,9 +507,9 @@ function AppInner() {
   }
 
   return (
-    <div className={`min-h-screen bg-[#08090B] text-[#E5E5E5] flex flex-col pt-[calc(56px+env(safe-area-inset-top,0px))] ${reducedMotion ? 'reduced-motion' : ''}`}>
-      {/* Persistent Top Header (fixed solid obsidian so iOS WebKit never fades or blurs the top banner) */}
-      <header className={`fixed top-0 left-0 right-0 pt-safe bg-[#08090B] border-b border-[#9B8050]/20 ${quickMenuOpen ? 'z-50' : 'z-30'}`}>
+    <div className={`min-h-screen bg-[#08090B] text-[#E5E5E5] flex flex-col pt-[calc(56px+var(--header-top-pad))] ${reducedMotion ? 'reduced-motion' : ''}`}>
+      {/* Persistent Top Header (extra top headroom in iOS installed PWA clears the status-bar fade) */}
+      <header className={`fixed top-0 left-0 right-0 pt-header-safe bg-[#08090B] border-b border-[#9B8050]/20 ${quickMenuOpen ? 'z-50' : 'z-30'}`}>
         <div className="h-[56px] bg-[#08090B] pl-[max(0.75rem,env(safe-area-inset-left,0px))] pr-[max(0.75rem,env(safe-area-inset-right,0px))] sm:pl-[max(1.5rem,env(safe-area-inset-left,0px))] sm:pr-[max(1.5rem,env(safe-area-inset-right,0px))] lg:px-8 flex items-center justify-between gap-2 sm:gap-6">
         {/* Zone 1: Quick navigation and brand */}
         <div className="flex items-center gap-1 sm:gap-2 min-w-0">
@@ -517,8 +517,8 @@ function AppInner() {
             {quickMenuOpen ? <X size={22} /> : <Menu size={22} />}
           </button>
           {quickMenuOpen && <>
-            <button type="button" aria-label="Dismiss archive menu" onClick={() => setQuickMenuOpen(false)} className="fixed inset-0 top-[calc(56px+env(safe-area-inset-top,0px))] bg-black/60 z-40 touch-none overscroll-none" />
-            <nav id="archive-quick-menu" aria-label="Explore archive" className="absolute top-full left-[max(0.5rem,env(safe-area-inset-left,0px))] sm:left-4 z-50 w-[min(320px,calc(100vw-16px))] max-h-[calc(100dvh-132px-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px))] md:max-h-[calc(100dvh-76px-env(safe-area-inset-top,0px))] overflow-y-auto overscroll-contain touch-pan-y ios-scroll bg-[#08090B] border border-[#9B8050]/50 rounded-b-lg shadow-xl p-3 pb-5">
+            <button type="button" aria-label="Dismiss archive menu" onClick={() => setQuickMenuOpen(false)} className="fixed inset-0 top-[calc(56px+var(--header-top-pad))] bg-black/60 z-40 touch-none overscroll-none" />
+            <nav id="archive-quick-menu" aria-label="Explore archive" className="absolute top-full left-[max(0.5rem,env(safe-area-inset-left,0px))] sm:left-4 z-50 w-[min(320px,calc(100vw-16px))] max-h-[calc(100dvh-132px-var(--header-top-pad)-env(safe-area-inset-bottom,0px))] md:max-h-[calc(100dvh-76px-var(--header-top-pad))] overflow-y-auto overscroll-contain touch-pan-y ios-scroll bg-[#08090B] border border-[#9B8050]/50 rounded-b-lg shadow-xl p-3 pb-5">
               <p className="px-3 py-2 text-xs uppercase tracking-widest text-[#D8C7A3]">Explore ChestCo. After Dark</p>
               <PWAInstallMenuItem onAction={() => setQuickMenuOpen(false)} />
               {([['home','Home'],['archive','Historical archive'],['map','Location map'],['submit','Submit an experience'],['profile','Profile']] as const).map(([id,label]) => <button key={id} type="button" onClick={() => {setQuickMenuOpen(false); navigateTab(id);}} className="block w-full text-left px-3 py-2.5 text-sm text-[#E5E5E5] hover:bg-[#9B8050]/15 rounded">{label}</button>)}
@@ -1210,7 +1210,7 @@ function AppInner() {
 
       {/* Mobile Search Modal */}
       {searchOpen && (
-        <div className="fixed inset-0 z-50 bg-black/80 p-4 flex items-start justify-center pt-[calc(4rem+env(safe-area-inset-top,0px))]">
+        <div className="fixed inset-0 z-50 bg-black/80 p-4 flex items-start justify-center pt-[calc(4rem+var(--header-top-pad))]">
           <div className="w-full max-w-md bg-[#15171B] border border-[#9B8050]/35 rounded-sm p-4 space-y-3">
             <div className="flex items-center justify-between">
               <span className="text-xs font-mono text-[#9B8050] uppercase">Search Archive</span>

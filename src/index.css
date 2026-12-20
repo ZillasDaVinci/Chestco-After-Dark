@@ -15,6 +15,18 @@
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
 }
 
+:root {
+  --header-top-pad: env(safe-area-inset-top, 0px);
+}
+
+@media (display-mode: standalone) {
+  @supports (-webkit-touch-callout: none) {
+    :root {
+      --header-top-pad: calc(env(safe-area-inset-top, 0px) + 32px);
+    }
+  }
+}
+
 @layer base {
   html {
     background-color: #08090B;
@@ -81,6 +93,9 @@
 /* Safe area padding for mobile PWAs */
 .pt-safe {
   padding-top: env(safe-area-inset-top, 0px);
+}
+.pt-header-safe {
+  padding-top: var(--header-top-pad);
 }
 .pb-safe {
   padding-bottom: env(safe-area-inset-bottom, 0px);

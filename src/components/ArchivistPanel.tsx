@@ -290,7 +290,7 @@ export const ArchivistPanel: React.FC<ArchivistPanelProps> = ({ cases, onOpenCas
   };
 
   return (
-    <div className="flex flex-col h-[calc(100dvh-118px-env(safe-area-inset-top,0px))] md:h-[calc(100vh-58px-env(safe-area-inset-top,0px))] w-full max-w-3xl mx-auto">
+    <div className="flex flex-col h-[calc(100dvh-118px-var(--header-top-pad))] md:h-[calc(100vh-58px-var(--header-top-pad))] w-full max-w-3xl mx-auto">
       {/* Clean Compact AI Chat Header */}
       <div className="shrink-0 flex items-center justify-between gap-3 px-2 sm:px-0 py-3 border-b border-white/10">
         <div className="flex items-center gap-3 min-w-0">
