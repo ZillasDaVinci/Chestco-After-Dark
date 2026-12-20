@@ -1,0 +1,290 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 0: Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Primitive helpers
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'thewhisperafterdark@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isOptionalString(data, field, maxLen) {
+      return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    // Startup connection check document (single read-only sentinel)
+    match /test/{docId} {
+      allow get: if docId == 'connection';
+    }
+
+    // Trusted Admin Registry (read own status; no client writes)
+    match /admins/{adminUid} {
+      allow get: if isValidId(adminUid) && (isOwner(adminUid) || isAdmin());
+      allow write: if false;
+    }
+
+    // Validation blueprint: CaseFile
+    function isValidCaseFile(data) {
+      return data.keys().hasAll(['id', 'caseNumber', 'title', 'municipality', 'category', 'workflowStage', 'accessStatus', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'caseNumber', 'title', 'municipality', 'category', 'workflowStage', 'accessStatus', 'summary', 'alternateNames', 'historicalPeriod', 'earliestAccount', 'coordinates', 'classifications', 'updatedBy', 'createdAt', 'updatedAt', 'featured'])
+        && data.id is string && isValidId(data.id)
+        && data.caseNumber is string && data.caseNumber.size() <= 24 && data.caseNumber.matches('^CADA-[0-9]{4}$')
+        && data.title is string && data.title.size() > 0 && data.title.size() <= 200
+        && data.municipality is string && data.municipality.size() > 0 && data.municipality.size() <= 120
+        && data.category is string && data.category.size() > 0 && data.category.size() <= 80
+        && data.workflowStage in ['Discovered', 'Researching', 'Source Review', 'Editorial Review', 'Published']
+        && data.accessStatus in ['Public', 'Private Property', 'Restricted', 'Demolished', 'Closed', 'By Appointment', 'Unknown']
+        && isOptionalString(data, 'summary', 8000)
+        && isOptionalString(data, 'alternateNames', 500)
+        && isOptionalString(data, 'historicalPeriod', 120)
+        && isOptionalString(data, 'earliestAccount', 200)
+        && isOptionalString(data, 'updatedBy', 128)
+        && (!('featured' in data) || data.featured is bool)
+        && (!('classifications' in data) || (data.classifications is list && data.classifications.size() <= 10 && (data.classifications.size() == 0 || data.classifications[0] is string)))
+        && (!('coordinates' in data) || (data.coordinates is map && data.coordinates.keys().hasOnly(['lat', 'lng'])))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Published Archive Case Files
+    match /caseFiles/{caseId} {
+      allow get: if isValidId(caseId) && (existing().workflowStage == 'Published' || isAdmin());
+      allow list: if existing().workflowStage == 'Published' || isAdmin();
+      allow create: if isAdmin() && isValidId(caseId) && isValidCaseFile(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(caseId) && isValidCaseFile(incoming())
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['caseNumber', 'title', 'municipality', 'category', 'workflowStage', 'accessStatus', 'summary', 'alternateNames', 'historicalPeriod', 'earliestAccount', 'coordinates', 'classifications', 'updatedBy', 'updatedAt', 'featured']);
+      allow delete: if isAdmin() && isValidId(caseId);
+    }
+
+    // Validation blueprint: CommunitySubmission
+    function isValidSubmission(data) {
+      return data.keys().hasAll(['locationName', 'municipality', 'description', 'anonymousPublic', 'permissionToPublish', 'status', 'submitterUid', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['locationName', 'municipality', 'encounterDate', 'encounterTime', 'description', 'witnessName', 'anonymousPublic', 'referenceNotes', 'mediaNotes', 'permissionToPublish', 'status', 'adminNotes', 'submitterUid', 'createdAt', 'updatedAt'])
+        && data.locationName is string && data.locationName.size() > 0 && data.locationName.size() <= 200
+        && data.municipality is string && data.municipality.size() > 0 && data.municipality.size() <= 120
+        && isOptionalString(data, 'encounterDate', 60)
+        && isOptionalString(data, 'encounterTime', 60)
+        && data.description is string && data.description.size() >= 10 && data.description.size() <= 5000
+        && isOptionalString(data, 'witnessName', 120)
+        && data.anonymousPublic is bool
+        && isOptionalString(data, 'referenceNotes', 1500)
+        && isOptionalString(data, 'mediaNotes', 1000)
+        && data.permissionToPublish is bool
+        && data.status in ['Pending', 'Needs Info', 'Approved', 'Rejected']
+        && isOptionalString(data, 'adminNotes', 2000)
+        && data.submitterUid is string && data.submitterUid.size() > 0 && data.submitterUid.size() <= 128
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Community Sighting Submissions (Private moderation queue)
+    match /submissions/{submissionId} {
+      allow get: if isValidId(submissionId) && (isAdmin() || (isVerifiedUser() && existing().submitterUid == request.auth.uid));
+      allow list: if isAdmin() || (isVerifiedUser() && existing().submitterUid == request.auth.uid);
+      allow create: if isVerifiedUser() && isValidId(submissionId) && isValidSubmission(incoming())
+        && incoming().submitterUid == request.auth.uid
+        && !('adminNotes' in incoming())
+        && incoming().status == 'Pending'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser() && isValidId(submissionId) && isValidSubmission(incoming())
+        && incoming().submitterUid == existing().submitterUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'adminNotes', 'description', 'locationName', 'municipality', 'witnessName', 'anonymousPublic', 'updatedAt'])) ||
+          (existing().submitterUid == request.auth.uid && existing().status == 'Needs Info' && incoming().status == 'Pending' && incoming().diff(existing()).affectedKeys().hasOnly(['description', 'referenceNotes', 'mediaNotes', 'status', 'updatedAt']))
+        );
+      allow delete: if isAdmin() && isValidId(submissionId);
+    }
+
+    // Validation blueprint: ResearchDraft (Admin only)
+    function isValidResearchDraft(data) {
+      return data.keys().hasAll(['candidateName', 'municipality', 'stage', 'summary', 'createdBy', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['candidateName', 'municipality', 'stage', 'summary', 'flags', 'flagsCount', 'citations', 'createdBy', 'createdAt', 'updatedAt'])
+        && data.candidateName is string && data.candidateName.size() > 0 && data.candidateName.size() <= 200
+        && data.municipality is string && data.municipality.size() > 0 && data.municipality.size() <= 120
+        && data.stage in ['Discovered', 'Researching', 'Source Review', 'Editorial Review']
+        && data.summary is string && data.summary.size() <= 12000
+        && (!('flagsCount' in data) || (data.flagsCount is int && data.flagsCount >= 0 && data.flagsCount <= 100))
+        && (!('flags' in data) || (data.flags is list && data.flags.size() <= 20 && (data.flags.size() == 0 || data.flags[0] is string)))
+        && (!('citations' in data) || (data.citations is list && data.citations.size() <= 30 && (data.citations.size() == 0 || data.citations[0] is map)))
+        && data.createdBy is string && data.createdBy.size() > 0 && data.createdBy.size() <= 128
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /researchDrafts/{draftId} {
+      allow get: if isValidId(draftId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isAdmin() && isValidId(draftId) && isValidResearchDraft(incoming())
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(draftId) && isValidResearchDraft(incoming())
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['candidateName', 'municipality', 'stage', 'summary', 'flags', 'flagsCount', 'citations', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(draftId);
+    }
+
+    // Validation blueprint: UserProfile (PII isolated to owner/admin)
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'username', 'avatarUrl', 'email', 'createdAt', 'updatedAt'])
+        && data.uid is string && data.uid.size() > 0 && data.uid.size() <= 128
+        && data.displayName is string && data.displayName.size() <= 120
+        && (!('username' in data) || (data.username is string && data.username.size() <= 32 && data.username.matches('^$|^[a-zA-Z0-9_.-]{2,32}$')))
+        && (!('avatarUrl' in data) || (data.avatarUrl is string && data.avatarUrl.size() <= 40000 && data.avatarUrl.matches('^$|^data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$|^https://.*')))
+        && data.email is string && data.email.size() <= 254
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Validation blueprint: SavedCase / History
+    function isValidSavedCase(data) {
+      return data.keys().hasAll(['caseId', 'caseNumber', 'title', 'collectionName', 'userId', 'createdAt'])
+        && data.keys().hasOnly(['caseId', 'caseNumber', 'title', 'municipality', 'collectionName', 'userId', 'createdAt'])
+        && data.caseId is string && isValidId(data.caseId)
+        && data.caseNumber is string && data.caseNumber.size() <= 24
+        && data.title is string && data.title.size() > 0 && data.title.size() <= 200
+        && isOptionalString(data, 'municipality', 120)
+        && data.collectionName is string && data.collectionName.size() > 0 && data.collectionName.size() <= 80
+        && data.userId is string && data.userId.size() > 0 && data.userId.size() <= 128
+        && data.createdAt is timestamp;
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(userId) && isOwner(userId) && isValidUserProfile(incoming())
+        && incoming().uid == userId
+        && incoming().email == request.auth.token.email
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId) && isOwner(userId) && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().email == existing().email
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'username', 'avatarUrl', 'updatedAt']);
+
+      match /savedCases/{caseId} {
+        allow get: if isValidId(userId) && isValidId(caseId) && (isOwner(userId) || isAdmin());
+        allow list: if isOwner(userId) || isAdmin();
+        allow create: if isValidId(userId) && isValidId(caseId) && isOwner(userId) && isValidSavedCase(incoming())
+          && incoming().userId == userId
+          && incoming().caseId == caseId
+          && incoming().createdAt == request.time;
+        allow update: if isValidId(userId) && isValidId(caseId) && isOwner(userId) && isValidSavedCase(incoming())
+          && incoming().userId == existing().userId
+          && incoming().caseId == existing().caseId
+          && incoming().createdAt == existing().createdAt
+          && incoming().diff(existing()).affectedKeys().hasOnly(['collectionName']);
+        allow delete: if isValidId(userId) && isValidId(caseId) && (isOwner(userId) || isAdmin());
+      }
+
+      match /history/{caseId} {
+        allow get: if isValidId(userId) && isValidId(caseId) && (isOwner(userId) || isAdmin());
+        allow list: if isOwner(userId) || isAdmin();
+        allow create: if isValidId(userId) && isValidId(caseId) && isOwner(userId) && isValidSavedCase(incoming())
+          && incoming().userId == userId
+          && incoming().caseId == caseId
+          && incoming().createdAt == request.time;
+        allow update: if isValidId(userId) && isValidId(caseId) && isOwner(userId) && isValidSavedCase(incoming())
+          && incoming().userId == existing().userId
+          && incoming().caseId == existing().caseId
+          && incoming().diff(existing()).affectedKeys().hasOnly(['createdAt', 'title', 'municipality']);
+        allow delete: if isValidId(userId) && isValidId(caseId) && (isOwner(userId) || isAdmin());
+      }
+    }
+
+    // Validation blueprint: CorrectionReport
+    function isValidCorrection(data) {
+      return data.keys().hasAll(['caseId', 'message', 'status', 'submitterUid', 'createdAt'])
+        && data.keys().hasOnly(['caseId', 'caseTitle', 'message', 'sourceReference', 'status', 'submitterUid', 'createdAt'])
+        && data.caseId is string && data.caseId.size() <= 64
+        && isOptionalString(data, 'caseTitle', 200)
+        && data.message is string && data.message.size() >= 10 && data.message.size() <= 2000
+        && isOptionalString(data, 'sourceReference', 500)
+        && data.status in ['Open', 'Resolved', 'Dismissed']
+        && data.submitterUid is string && data.submitterUid.size() > 0 && data.submitterUid.size() <= 128
+        && data.createdAt is timestamp;
+    }
+
+    match /corrections/{correctionId} {
+      allow get: if isValidId(correctionId) && (isAdmin() || (isVerifiedUser() && existing().submitterUid == request.auth.uid));
+      allow list: if isAdmin() || (isVerifiedUser() && existing().submitterUid == request.auth.uid);
+      allow create: if isVerifiedUser() && isValidId(correctionId) && isValidCorrection(incoming())
+        && incoming().submitterUid == request.auth.uid
+        && incoming().status == 'Open'
+        && incoming().createdAt == request.time;
+      allow update: if isAdmin() && isValidId(correctionId) && isValidCorrection(incoming())
+        && incoming().submitterUid == existing().submitterUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status']);
+      allow delete: if isAdmin() && isValidId(correctionId);
+    }
+
+    // Validation blueprint: TikTokVideo associations
+    function isValidTikTokVideo(data) {
+      return data.keys().hasAll(['title', 'videoUrl', 'caseId', 'createdAt'])
+        && data.keys().hasOnly(['title', 'videoUrl', 'caseId', 'caseNumber', 'caption', 'publishedDate', 'createdAt'])
+        && data.title is string && data.title.size() > 0 && data.title.size() <= 200
+        && data.videoUrl is string && data.videoUrl.size() > 0 && data.videoUrl.size() <= 500 && data.videoUrl.matches('^https://.*')
+        && data.caseId is string && isValidId(data.caseId)
+        && isOptionalString(data, 'caseNumber', 24)
+        && isOptionalString(data, 'caption', 1000)
+        && isOptionalString(data, 'publishedDate', 40)
+        && data.createdAt is timestamp;
+    }
+
+    match /tiktokVideos/{videoId} {
+      allow get: if isValidId(videoId);
+      allow list: if existing().videoUrl is string;
+      allow create: if isAdmin() && isValidId(videoId) && isValidTikTokVideo(incoming())
+        && incoming().createdAt == request.time;
+      allow update: if isAdmin() && isValidId(videoId) && isValidTikTokVideo(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'videoUrl', 'caseId', 'caseNumber', 'caption', 'publishedDate']);
+      allow delete: if isAdmin() && isValidId(videoId);
+    }
+  }
+}
