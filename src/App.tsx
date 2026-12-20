@@ -803,6 +803,41 @@ function AppInner() {
               </div>
             </section>
 
+            {/* Ghost Hunt — immediate access directly below the featured case */}
+            <section aria-label="Ghost Hunt paranormal scanner game">
+              <a
+                href="./paranormal-watch-lab.html"
+                aria-label="Launch Ghost Hunt device-camera paranormal scanner game"
+                className="group relative block overflow-hidden rounded-md border border-[#B32632]/45 bg-[#15171B] p-5 sm:p-7 hover:border-[#D8C7A3]/70 hover:shadow-[0_12px_36px_rgba(0,0,0,0.5)] transition-all focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D8C7A3]"
+                style={{ backgroundImage: 'linear-gradient(120deg, rgba(139,0,0,0.22) 0%, rgba(18,20,24,0.96) 55%, rgba(155,128,80,0.12) 100%)' }}
+              >
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-5">
+                  <div className="flex items-center gap-4 min-w-0">
+                    <div className="relative flex h-[68px] w-[68px] shrink-0 items-center justify-center rounded-full border border-[#D8C7A3]/45 bg-[#08090B] shadow-[0_0_24px_rgba(179,38,50,0.22)]" aria-hidden="true">
+                      <svg width="46" height="46" viewBox="0 0 64 64" fill="none">
+                        <circle cx="32" cy="32" r="28" stroke="#9B8050" strokeOpacity=".45" strokeWidth="1.2" strokeDasharray="4 4" />
+                        <circle cx="32" cy="32" r="20" stroke="#D8C7A3" strokeOpacity=".55" strokeWidth="1.1" />
+                        <circle cx="32" cy="32" r="12" stroke="#B32632" strokeOpacity=".7" strokeWidth="1.1" />
+                        <line x1="32" y1="32" x2="50" y2="16" stroke="#B32632" strokeWidth="1.6" strokeLinecap="round" />
+                        <path d="M23 35c0-6.2 4-11 9-11s9 4.8 9 11v7.5c0 1-1.1 1.5-1.9.9l-2.1-1.6-2.2 1.8a1.2 1.2 0 0 1-1.6 0L32 42l-1.2 1.6a1.2 1.2 0 0 1-1.6 0l-2.2-1.8-2.1 1.6c-.8.6-1.9.1-1.9-.9V35Z" fill="#E5E5E5" fillOpacity=".92" />
+                        <circle cx="29" cy="33" r="1.4" fill="#08090B" />
+                        <circle cx="35" cy="33" r="1.4" fill="#08090B" />
+                      </svg>
+                    </div>
+                    <div className="min-w-0">
+                      <p className="mb-1 text-[10px] sm:text-xs font-mono uppercase tracking-[0.16em] text-[#F2A6AC]">Interactive Device-Camera Game</p>
+                      <h2 className="text-3xl sm:text-4xl font-editorial font-semibold tracking-wide text-[#F5EFE3]">GHOST HUNT</h2>
+                      <p className="mt-1 text-sm text-[#D8C7A3]">Turn your camera into a paranormal scanner.</p>
+                    </div>
+                  </div>
+                  <span className="flex min-h-[48px] w-full sm:w-auto shrink-0 items-center justify-center gap-3 rounded-sm border border-[#B32632] bg-[#8B0000] px-6 py-3 text-sm font-semibold uppercase tracking-wider text-white transition-colors group-hover:bg-[#B32632]">
+                    Launch Scanner
+                    <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12h14" /><path d="m12 5 7 7-7 7" /></svg>
+                  </span>
+                </div>
+              </a>
+            </section>
+
             {/* Live Database Statistics (strictly calculated from actual content) */}
             <section className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-x-6 gap-y-5 py-6 border-y border-[#9B8050]/20">
               {[
