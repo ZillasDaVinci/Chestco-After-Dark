@@ -93,8 +93,18 @@ jobs:
             console.log(\`OK: \${actual} MP3 files packaged (\${ready} ready in manifest).\`);
           " "$MP3_COUNT"
 
+      - name: Generate searchable case pages
+        run: node scripts/generate-case-pages.mjs
+
       - name: Validate deployment assets and scan for secrets
         run: node scripts/validate-deployment.mjs
+
+      - name: Retain public archive snapshot
+        uses: actions/upload-artifact@v4
+        with:
+          name: public-archive-backup
+          path: archive-backup/
+          retention-days: 7
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v5
