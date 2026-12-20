@@ -593,14 +593,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h3 className="text-2xl font-editorial text-[#D8C7A3] flex items-center gap-2">
                   <BarChart3 className="w-5 h-5 text-[#9B8050]" />
-                  Visitor Intelligence (Preparation)
+                  Visitor Intelligence
                 </h3>
                 <span className="px-2.5 py-1 text-[10px] font-mono uppercase tracking-wider bg-[#08090B] border border-[#9B8050]/40 text-[#D8C7A3] rounded-sm">
-                  Tracking Inactive
+                  Collection Active · Reporting Pending
                 </span>
               </div>
               <p className="text-xs text-[#E5E5E5]/75 leading-relaxed">
-                No third-party analytics scripts are installed on this site. Metrics below remain strictly unavailable until the owner approves and connects free, privacy-conscious accounts. Age and gender demographics are never inferred from device or location data.
+                Cloudflare Web Analytics tracking is installed on the main site, Live Feeds and Ghost Hunt. Cloudflare has confirmed page-view collection. Live reporting in this admin panel requires a secure server-side reporting connection. Age and gender demographics are never inferred from device or location data.
               </p>
             </div>
 
@@ -624,16 +624,19 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               <div className="p-5 bg-[#15171B] border border-[#9B8050]/25 rounded-sm space-y-3">
                 <div className="flex items-center justify-between gap-2">
                   <h4 className="text-xl font-editorial text-[#E5E5E5]">Cloudflare Web Analytics</h4>
-                  <span className="text-[10px] font-mono uppercase text-[#B32632]">Not Connected</span>
+                  <span className="text-[10px] font-mono uppercase text-[#D8C7A3]">Tracking Active · API Pending</span>
                 </div>
                 <p className="text-xs text-[#E5E5E5]/65 leading-relaxed">
-                  Free, cookie-less aggregate traffic analytics. Awaiting owner approval and site token.
+                  Free, privacy-conscious aggregate analytics are collecting page views. To display live metrics here, connect a protected Cloudflare reporting API through a server-side endpoint. The public beacon token is not a reporting API credential.
                 </p>
+                <a href="https://dash.cloudflare.com/" target="_blank" rel="noopener noreferrer" className="inline-flex items-center min-h-[40px] px-3 border border-[#9B8050]/45 text-[#D8C7A3] text-xs hover:bg-[#9B8050]/10">
+                  Open Cloudflare Web Analytics ↗
+                </a>
                 <div className="divide-y divide-white/10 border-t border-white/10">
                   {cfMetrics.map((m) => (
                     <div key={m} className="py-2 flex items-center justify-between gap-2 text-xs">
                       <span className="text-[#E5E5E5]/85">{m}</span>
-                      <span className="font-mono text-[#9B8050]/80">Unavailable</span>
+                      <span className="font-mono text-[#9B8050]/80">API pending</span>
                     </div>
                   ))}
                 </div>
