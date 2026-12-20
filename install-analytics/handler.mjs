@@ -19,13 +19,14 @@ export async function handleInstallAnalytics(request, env, authorizeAdmin) {
   try {
     if (url.pathname.endsWith('/summary')) {
       if (request.method !== 'GET') return json({error:'Method not allowed'},405);
-      if (typeof authorizeAdmin !== 'function' || !(await authorizeAdmin(request,env))) return json({error:'Unauthorized'},403);
+      if (typeof authorizeAdmin !== 'function' || (await authorizeAdmin(request,env)) !== true) return json({error:'Unauthorized'},403);
       const now = Date.now(), day=86400000;
-      const days = ({'24h':1,'7d':7,'30d':30,'90d':90})[url.searchParams.get('range')] || 7;
+      const ranges = new Map([['24h',1],['7d',7],['30d',30],['90d',90]]);
+      const days = ranges.get(url.searchParams.get('range')) ?? 7;
       const since = now-days*day, start=Math.floor(now/day)*day-29*day;
       const db=env.INSTALL_DB;
       const result=await db.batch([
-        db.prepare('SELECT COUNT(*) AS lifetime, COALESCE(SUM(first_seen>=?),0) AS detected, COALESCE(SUM(last_launch>=?),0) AS active, COALESCE(SUM(last_launch>=? AND first_seen<?),0) AS returning FROM app_installations').bind(since,since,since,since),
+        db.prepare('SELECT COUNT(*) AS lifetime, COALESCE(SUM(first_seen>=?),0) AS detected, COALESCE(SUM(last_launch>=?),0) AS active, COALESCE(SUM(last_launch>=? AND first_seen<?),0) AS "returning" FROM app_installations').bind(since,since,since,since),
         db.prepare('SELECT device AS name, COUNT(*) AS count FROM app_installations WHERE first_seen>=? GROUP BY device').bind(since),
         db.prepare('SELECT os AS name, COUNT(*) AS count FROM app_installations WHERE first_seen>=? GROUP BY os').bind(since),
         db.prepare("SELECT strftime('%Y-%m-%d', first_seen/1000, 'unixepoch') AS name, COUNT(*) AS count FROM app_installations WHERE first_seen>=? GROUP BY name").bind(start)
