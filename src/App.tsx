@@ -508,9 +508,17 @@ function AppInner() {
 
   return (
     <div className={`min-h-screen bg-[#08090B] text-[#E5E5E5] flex flex-col pt-[calc(56px+var(--header-top-pad))] ${reducedMotion ? 'reduced-motion' : ''}`}>
-      {/* Persistent Top Header (extra top headroom in iOS installed PWA clears the status-bar fade) */}
-      <header className={`fixed top-0 left-0 right-0 pt-header-safe bg-[#08090B] border-b border-[#9B8050]/20 ${quickMenuOpen ? 'z-50' : 'z-30'}`}>
-        <div className="h-[56px] bg-[#08090B] pl-[max(0.75rem,env(safe-area-inset-left,0px))] pr-[max(0.75rem,env(safe-area-inset-right,0px))] sm:pl-[max(1.5rem,env(safe-area-inset-left,0px))] sm:pr-[max(1.5rem,env(safe-area-inset-right,0px))] lg:px-8 flex items-center justify-between gap-2 sm:gap-6">
+      {/* Persistent Top Header (matches Featured Case File mist backdrop; extra top headroom in iOS installed PWA) */}
+      <header className={`fixed top-0 left-0 right-0 pt-header-safe bg-[#15171B] border-b border-[#9B8050]/25 ${quickMenuOpen ? 'z-50' : 'z-30'}`}>
+        <div className="absolute inset-0 overflow-hidden pointer-events-none" aria-hidden="true">
+          <img
+            src={ARCHIVE_CONSTANTS.heroMistBg}
+            alt=""
+            className="w-full h-full object-cover object-center opacity-55"
+          />
+          <div className="absolute inset-0 bg-gradient-to-t from-[#08090B] via-[#08090B]/70 to-[#08090B]/35" />
+        </div>
+        <div className="relative z-10 h-[56px] pl-[max(0.75rem,env(safe-area-inset-left,0px))] pr-[max(0.75rem,env(safe-area-inset-right,0px))] sm:pl-[max(1.5rem,env(safe-area-inset-left,0px))] sm:pr-[max(1.5rem,env(safe-area-inset-right,0px))] lg:px-8 flex items-center justify-between gap-2 sm:gap-6">
         {/* Zone 1: Quick navigation and brand */}
         <div className="flex items-center gap-1 sm:gap-2 min-w-0">
           <button type="button" aria-label={quickMenuOpen ? 'Close archive menu' : 'Open archive menu'} aria-expanded={quickMenuOpen} aria-controls="archive-quick-menu" onClick={() => setQuickMenuOpen(v => !v)} className="shrink-0 w-8 sm:w-9 h-10 flex items-center justify-center text-[#D8C7A3] hover:text-white cursor-pointer">
