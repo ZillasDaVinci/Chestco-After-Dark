@@ -1436,6 +1436,12 @@
         : /iPhone|iPod|Android.*Mobile/i.test(navigator.userAgent) ? 'phone' : 'desktop';
       let gameScanRecorded = false;
       let gameFinished = false;
+      // Only a local boolean; no user ID, account or fingerprint is transmitted.
+      try {
+        if (localStorage.getItem('chestco-ghost-hunt-visited') === '1') window.addEventListener('DOMContentLoaded', () => gameMetric('game_return_visit'), { once: true });
+        localStorage.setItem('chestco-ghost-hunt-visited', '1');
+      } catch {}
+
 
 
       const HISTORY_KEY = 'chestco_ghost_hunt_history_v1';

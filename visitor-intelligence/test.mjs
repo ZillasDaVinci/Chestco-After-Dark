@@ -17,7 +17,9 @@ assert.equal((await post([{event:'search',dimension:'private text'}])).status,40
 assert.equal((await post([{event:'game_start',dimension:'secret'}])).status,400);
 assert.equal((await post([{event:'game_seconds',value:50000}])).status,400);
 assert.equal((await post([{event:'search_no_results',dimension:'private'}])).status,400);
-assert.equal((await post([{event:'game_start',dimension:'phone'},{event:'game_complete'},{event:'game_seconds',value:60},{event:'game_quick_scan'},{event:'search_has_results'},{event:'search_no_results'},{event:'search_result_open'},{event:'game_banner_click'}])).status,200);
+assert.equal((await post([{event:'search_result_open',dimension:'private'}])).status,400);
+
+assert.equal((await post([{event:'game_start',dimension:'phone'},{event:'game_complete'},{event:'game_seconds',value:60},{event:'game_quick_scan'},{event:'search_has_results'},{event:'search_no_results'},{event:'search_result_open',dimension:'CADA-0001'},{event:'game_return_visit'},{event:'game_banner_click'}])).status,200);
 
 assert.equal((await post([{event:'session_start',source:'arbitrary secret',campaign:'none'}])).status,400);
 assert.equal((await post([{event:'unknown'}])).status,400);

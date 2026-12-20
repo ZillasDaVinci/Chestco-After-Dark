@@ -90,9 +90,10 @@ export function AdvancedVisitorIntelligence({user,range,refresh,cases,platformRe
           <Stat title="Abandoned attempts" value={count('game_abandon')}/>
           <Stat title="Average completed scan" value={count('game_seconds') ? line(total('game_seconds')/count('game_seconds'))+' s' : '—'}/>
           <Stat title="Short scans (under 30s)" value={count('game_quick_scan')}/>
+          <Stat title="Repeat game visits (estimated)" value={count('game_return_visit')}/>
         </div>
         <div className="mt-3"><MetricList title="Game starts by device (approximate)" rows={rows('game_start')}/></div>
-        <p className="text-xs text-[#E5E5E5]/55 mt-2">Event totals are not unique players. Camera permission events reflect browser results, not recorded footage. Returning players cannot be uniquely counted from aggregate-only game events.</p>
+        <p className="text-xs text-[#E5E5E5]/55 mt-2">Event totals are not unique players. Repeat visits use a local yes/no flag and count visits, not people. Camera permission events reflect browser results, not recorded footage.</p>
       </div>
       <div><h4 className="text-sm font-medium text-[#D8C7A3] mb-2">Archive Search Outcomes</h4>
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
@@ -101,6 +102,7 @@ export function AdvancedVisitorIntelligence({user,range,refresh,cases,platformRe
           <Stat title="No-result searches" value={count('search_no_results')}/>
           <Stat title="Search-to-case opens" value={count('search_result_open')}/>
         </div>
+        <div className="mt-3"><MetricList title="Cases opened from archive search" rows={rows('search_result_open')} names={caseNames}/></div>
         <p className="text-xs text-[#E5E5E5]/55 mt-2">Debounced search actions and aggregate outcomes; no search terms or individual visitors are stored. Counts are not matched sessions.</p>
       </div>
       <div><h4 className="text-sm font-medium text-[#D8C7A3] mb-2">Performance</h4><div className="grid grid-cols-2 lg:grid-cols-4 gap-3">

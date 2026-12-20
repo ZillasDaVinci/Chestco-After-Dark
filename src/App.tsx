@@ -425,7 +425,7 @@ function AppInner() {
   };
 
   const openCaseFile = async (cf: CaseFile) => {
-    if (searchQuery.trim()) trackVisitor('search_result_open');
+    if (searchQuery.trim()) trackVisitor('search_result_open', cf.caseNumber);
     setSelectedCase(cf);
     setSubView('case-detail');
     window.scrollTo({ top: 0, behavior: 'smooth' });

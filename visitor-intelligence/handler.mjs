@@ -2,7 +2,7 @@ const origins = new Set(['https://chestcoafterdark.com','https://www.chestcoafte
 const names = new Set(['home','archive','map','submit','profile','case-detail','archivist','newspapers','gallery','municipalities','tiktok','cases','podcast','timeline','statistics','sources','discoveries','discover','support','roadmap','status','live-cameras','investigation-game','other']);
 const sources = new Set(['direct','tiktok','google','bing','facebook','instagram','youtube','reddit','other']);
 const campaigns = new Set(['archive','haunted-history','podcast','app','live-cameras','investigation','other','none']);
-const single = new Set(['install_click','install_prompt','install_accepted','install_dismissed','install_manual_guide','citation_click','map_interaction','share_click','search','podcast_start','podcast_complete','archivist_question','live_cameras','investigation_game','game_banner_click','game_camera_granted','game_camera_denied','game_complete','game_abandon','game_quick_scan','search_has_results','search_no_results','search_result_open']);
+const single = new Set(['install_click','install_prompt','install_accepted','install_dismissed','install_manual_guide','citation_click','map_interaction','share_click','search','podcast_start','podcast_complete','archivist_question','live_cameras','investigation_game','game_banner_click','game_camera_granted','game_camera_denied','game_complete','game_abandon','game_quick_scan','search_has_results','search_no_results','game_return_visit']);
 const states = new Set('AL AK AZ AR CA CO CT DE DC FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY PR GU VI AS MP'.split(' '));
 const HOUR=3600000, DAY=24*HOUR, MAX_DAILY=6000;
 const casePattern=/^CADA-\d{4}$/;
@@ -22,6 +22,8 @@ function aggregate(events,cf) {
       add('region',cf?.country==='US'&&states.has(cf?.regionCode)?cf.regionCode:'Unknown / outside US');
     } else if(event==='page_view'&&names.has(dimension)) add(event,dimension);
     else if(event==='dossier_view'&&typeof dimension==='string'&&casePattern.test(dimension)) add(event,dimension);
+    else if(event==='search_result_open'&&typeof dimension==='string'&&casePattern.test(dimension)&&value===undefined) add(event,dimension);
+
     else if(event==='game_start'&&['phone','tablet','desktop'].includes(dimension)&&value===undefined) add(event,dimension);
     else if(event==='game_seconds'&&dimension===undefined&&Number.isInteger(value)&&value>=1&&value<=3600) add(event,'all',value);
 
