@@ -96,6 +96,13 @@ jobs:
       - name: Generate searchable case pages
         run: node scripts/generate-case-pages.mjs
 
+      - name: Restore podcast build cache
+        uses: actions/cache@v4
+        with:
+          path: .podcast-cache
+          key: podcast-v1-${{ runner.os }}-${{ hashFiles('public/audio/manifest.json', 'scripts/generate-podcast.mjs') }}
+          restore-keys: podcast-v1-${{ runner.os }}-
+
       - name: Assemble complete podcast episodes
         run: |
           if ! command -v ffmpeg >/dev/null; then
