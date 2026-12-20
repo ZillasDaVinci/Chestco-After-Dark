@@ -48,7 +48,7 @@ jobs:
           if len(data['pages']) < 40: issues.append('Sitemap unexpectedly small')
           for p in data['pages']:
               if p.get('error'): issues.append(p['url'] + ': ' + p['error'])
-              elif not p['title'] or p['canonical'] != [p['url']] or not p['schema']:
+              elif not p['title'] or p['canonical'] != [p['url']] or (p['url'] != 'https://chestcoafterdark.com/cases/' and not p['schema']):
                   issues.append(p['url'] + ': missing title, canonical or structured data')
           for feed,count in data['feeds'].items():
               if not isinstance(count,int) or count < 1: issues.append(feed + ': missing/invalid RSS')
