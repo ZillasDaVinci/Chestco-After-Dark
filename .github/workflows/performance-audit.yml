@@ -1,0 +1,29 @@
+name: Public Performance and Accessibility Audit
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '45 13 * * 1'
+permissions:
+  contents: read
+jobs:
+  lighthouse:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - name: Run report-only Lighthouse audits
+        run: |
+          mkdir -p reports
+          for route in home cases municipalities podcast timeline statistics; do
+            url="https://chestcoafterdark.com/$route/"
+            if [ "$route" = home ]; then url="https://chestcoafterdark.com/"; fi
+            npx --yes lighthouse@12.8.2 "$url" --chrome-flags="--headless --no-sandbox" --only-categories=performance,accessibility,best-practices,seo --output=json --output-path="reports/$route.json" --quiet || echo "::warning::Audit failed for $route"
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: lighthouse-reports
+          path: reports/
+          retention-days: 7
