@@ -45,10 +45,10 @@ export async function handleVisitorIntelligence(request,env,authorizeAdmin) {
   if(!db||!limiter)return json({error:'Reporting not configured'},503);
   try {
     const now=Date.now(),hour=Math.floor(now/HOUR)*HOUR,day=Math.floor(now/DAY)*DAY;
-    if(url.pathname==='/api/visitor-intelligence/activity') {
+    if(url.searchParams.get('activity')==='1' && ['/api/visitor-intelligence','/api/visitor-intelligence/summary'].includes(url.pathname)) {
       // Verified Firebase administrator token required for both reads and writes.
       // Only the verified JWT subject is retained. No IP, email, note text or case content.
-      if(!['GET','POST'].includes(request.method))return json({error:'Method not allowed'},405);
+      if(!((request.method==='GET'&&url.pathname.endsWith('/summary'))||(request.method==='POST'&&url.pathname==='/api/visitor-intelligence')))return json({error:'Method not allowed'},405);
       if(await authorizeAdmin(request,env)!==true)return json({error:'Unauthorized'},403);
       const bearer=/^Bearer\s+([^\s]+)$/i.exec(request.headers.get('Authorization')||'');
       let actor='';

@@ -5,7 +5,8 @@ export type AdminAction = 'archive_seed' | 'research_draft_create' | 'submission
 export type AdminTarget = 'case' | 'draft' | 'submission' | 'correction' | 'tiktok';
 export type ActivityInput = {action:AdminAction;targetType:AdminTarget;targetId:string;previousStatus?:string;nextStatus?:string};
 export type ActivityRow = {id:string;at:number;actor:string;action:AdminAction;targetType:AdminTarget;targetId:string;previousStatus:string;nextStatus:string};
-export const ACTIVITY_URL='/api/visitor-intelligence/activity';
+export const ACTIVITY_URL='/api/visitor-intelligence?activity=1';
+export const ACTIVITY_READ_URL='/api/visitor-intelligence/summary?activity=1';
 export async function recordAdminActivity(user:User,entry:ActivityInput):Promise<void> {
   const token=await user.getIdToken();
   const response=await fetch(apiUrl(ACTIVITY_URL),{
@@ -17,7 +18,7 @@ export async function recordAdminActivity(user:User,entry:ActivityInput):Promise
 }
 export async function fetchAdminActivity(user:User,signal:AbortSignal):Promise<ActivityRow[]> {
   const token=await user.getIdToken();
-  const response=await fetch(apiUrl(ACTIVITY_URL+'?limit=100'),{
+  const response=await fetch(apiUrl(ACTIVITY_READ_URL+'&limit=100'),{
     headers:{Authorization:'Bearer '+token},signal,cache:'no-store'
   });
   if(!response.ok)throw new Error(response.status===403?'Journal administrator authorization failed':

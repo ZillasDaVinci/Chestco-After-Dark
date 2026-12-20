@@ -151,9 +151,9 @@ async function main(){
     assert(invalid.status===400,'Invalid install event not rejected');
     await actualReportTest(db);
     log('PASS: live deployment, summary authorization, CORS, invalid-event rejection and existing Worker routes verified');
-    const journal=await probe('/api/visitor-intelligence/activity');
+    const journal=await probe('/api/visitor-intelligence/summary?activity=1');
     assert(journal.status===403,'Admin activity journal did not enforce authorization or route was not registered');
-    const journalCors=await probe('/api/visitor-intelligence/activity',{method:'OPTIONS',headers:{'Access-Control-Request-Method':'POST','Access-Control-Request-Headers':'Authorization,Content-Type'}});
+    const journalCors=await probe('/api/visitor-intelligence?activity=1',{method:'OPTIONS',headers:{'Access-Control-Request-Method':'POST','Access-Control-Request-Headers':'Authorization,Content-Type'}});
     assert(journalCors.status===204&&journalCors.cors===ORIGIN,'Activity journal CORS failed');
     log('SUCCESS: Phase 3 admin activity journal active, authorized, and isolated; existing Worker routes preserved');
   }catch(e){
