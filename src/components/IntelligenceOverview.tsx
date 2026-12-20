@@ -11,7 +11,7 @@ type Visitor={rows:Metric[];trend:{day:string;count:number}[];detected:number;up
 type Platform={name:string;lifetime:number;detected:number;active:number;returning:number};
 type Installs={lifetime:number;detected:number;active:number;returning:number;platforms:Platform[];platformTrend:{name:string;counts:Record<string,number>}[];retention:{days:number;eligible:number;returned:number}[]};
 type Analytics={totals?:{visits?:number;visitsAvailable?:boolean;pageViews?:number;pageViewsAvailable?:boolean};timeSeries?:{items?:{date?:string;datetime?:string;pageViews?:number}[]};updatedAt?:string};
-type Props={mode:'command'|'growth';user:User;cases:CaseFile[];drafts:ResearchDraft[];corrections:CorrectionReport[];submissions:CommunitySubmission[];queueError:string;onNavigate:(tab:'analytics'|'health'|'operations'|'activity')=>void};
+type Props={mode:'command'|'growth';user:User;cases:CaseFile[];drafts:ResearchDraft[];corrections:CorrectionReport[];submissions:CommunitySubmission[];queueError:string;queueBusy:boolean;onRefreshQueues:()=>void;onNavigate:(tab:'analytics'|'health'|'operations'|'activity')=>void};
 const panel='p-4 bg-[#15171B] border border-[#9B8050]/25 rounded-sm';
 const num=(v:number|undefined)=>typeof v==='number'&&Number.isFinite(v)?v.toLocaleString():'—';
 const pct=(n:number,d:number)=>d>0?(100*n/d).toFixed(1)+'%':'—';
@@ -22,7 +22,8 @@ async function fetchJSON(url:string,token:string,signal:AbortSignal) {
   if(!response.ok)throw Error('HTTP '+response.status);
   return response.json();
 }
-export const IntelligenceOverview:React.FC<Props>=({mode,user,cases,drafts,corrections,submissions,queueError,onNavigate})=>{
+export const IntelligenceOverview:React.FC<Props>=({mode,user,cases,drafts,corrections,submissions,queueError,queueBusy,onRefreshQueues,onNavigate})=>{
+  const queuesAvailable=!queueBusy&&!queueError;
   const [range,setRange]=useState<'7d'|'30d'|'90d'>('30d');
   const [refresh,setRefresh]=useState(0);
   const [loading,setLoading]=useState(true);
@@ -141,13 +142,16 @@ export const IntelligenceOverview:React.FC<Props>=({mode,user,cases,drafts,corre
         <div className={panel+' space-y-3'}>
           <h4 className="font-editorial text-xl text-[#D8C7A3]">Research & editorial priorities</h4>
           <div className="grid grid-cols-2 gap-3">
-            {stat('Open corrections',queueError?'—':num(openCorrections))}
-            {stat('Pending submissions',queueError?'—':num(pendingSubmissions))}
-            {stat('Saved research drafts',queueError?'—':num(drafts.length))}
+            {stat('Open corrections',queuesAvailable?num(openCorrections):'—')}
+            {stat('Pending submissions',queuesAvailable?num(pendingSubmissions):'—')}
+            {stat('Saved research drafts',queuesAvailable?num(drafts.length):'—')}
             {stat('Curated research leads',num(INITIAL_RESEARCH_QUEUE.length))}
           </div>
-          {queueError&&<p className="text-xs text-amber-200">Firestore queues unavailable; do not interpret missing counts as zero.</p>}
-          {nav('operations','Open Research Operations')}
+          {queueBusy?<p role="status" className="text-xs text-[#D8C7A3]">Loading Firestore queues…</p>:queueError?<p role="alert" className="text-xs text-amber-200">{queueError} Counts are unavailable, not zero.</p>:null}
+          <div className="flex flex-wrap gap-2">
+            {nav('operations','Open Research Operations')}
+            <button type="button" disabled={queueBusy} onClick={onRefreshQueues} className="text-xs border border-[#9B8050]/35 px-3 py-2 text-[#D8C7A3] disabled:opacity-50">Refresh queues</button>
+          </div>
         </div>
       </div>
       <div className={panel+' space-y-3'}>

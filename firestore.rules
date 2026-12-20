@@ -34,6 +34,8 @@ service cloud.firestore {
 
     function isAdmin() {
       return isVerifiedUser() && (
+        // The verified owner recognized by src/lib/firebase.ts.
+        request.auth.token.email == 'zillaswheelsndeals@gmail.com' ||
         request.auth.token.email == 'thewhisperafterdark@gmail.com' ||
         exists(/databases/$(database)/documents/admins/$(request.auth.uid))
       );

@@ -38,6 +38,9 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Validate queue error handling and admin rule alignment
+        run: node scripts/test-queue-status.mjs
+
       - name: Validate TypeScript
         run: npm run lint
 

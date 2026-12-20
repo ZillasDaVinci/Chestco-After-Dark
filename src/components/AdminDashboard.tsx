@@ -3,7 +3,7 @@ import {
   addDoc,
   collection,
   doc,
-  getDocs,
+  getDocsFromServer,
   limit,
   query,
   serverTimestamp,
@@ -41,6 +41,7 @@ import {
 import { ALL_MUNICIPALITY_NAMES } from '../data/municipalities';
 import { INITIAL_CASE_FILES, INITIAL_RESEARCH_QUEUE } from '../data/caseFiles';
 import { db, handleFirestoreError, OperationType } from '../lib/firebase';
+import { describeQueueError } from '../lib/queueStatus';
 
 interface AdminDashboardProps {
   user: User;
@@ -78,7 +79,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [corrections, setCorrections] = useState<CorrectionReport[]>([]);
   const [drafts, setDrafts] = useState<ResearchDraft[]>([]);
   const [queueError, setQueueError] = useState('');
-  const [queueBusy, setQueueBusy] = useState(false);
+  const [queueBusy, setQueueBusy] = useState(true);
   const [statusMsg, setStatusMsg] = useState('');
   const [journalWarning,setJournalWarning] = useState('');
   const [journalRefresh,setJournalRefresh] = useState(0);
@@ -203,29 +204,33 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [newTtTitle, setNewTtTitle] = useState('');
   const [newTtUrl, setNewTtUrl] = useState('https://www.tiktok.com/@chestcoafterdark');
 
+  const queuesAvailable = !queueBusy && !queueError;
   const loadAdminQueues = async () => {
     setQueueBusy(true);
     setQueueError('');
     try {
       const [subSnap, corrSnap, draftSnap] = await Promise.all([
-        getDocs(query(collection(db, 'submissions'), limit(50))),
-        getDocs(query(collection(db, 'corrections'), limit(50))),
-        getDocs(query(collection(db, 'researchDrafts'), limit(50))),
+        getDocsFromServer(query(collection(db, 'submissions'), limit(50))),
+        getDocsFromServer(query(collection(db, 'corrections'), limit(50))),
+        getDocsFromServer(query(collection(db, 'researchDrafts'), limit(50))),
       ]);
       setSubmissions(subSnap.docs.map((d) => ({ id: d.id, ...(d.data() as CommunitySubmission) })));
       setCorrections(corrSnap.docs.map((d) => ({ id: d.id, ...(d.data() as CorrectionReport) })));
       setDrafts(draftSnap.docs.map((d) => ({ id: d.id, ...(d.data() as ResearchDraft) })));
     } catch (error) {
-      setQueueError(error instanceof Error ? error.message : 'Unable to read Firestore queues');
-      handleFirestoreError(error, OperationType.LIST, 'admin-queues');
+      // Keep private queue totals unknown instead of reporting an unverified zero.
+      setSubmissions([]);
+      setCorrections([]);
+      setDrafts([]);
+      setQueueError(describeQueueError(error));
     } finally {
       setQueueBusy(false);
     }
   };
 
   useEffect(() => {
-    loadAdminQueues();
-  }, []);
+    void loadAdminQueues();
+  }, [user.uid]);
 
   const handleSeedArchive = async () => {
     setStatusMsg('Syncing flagship verified case files to Cloud Firestore...');
@@ -453,9 +458,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             ['command', 'Command Center'],
             ['growth', 'Growth Reporting'],
             ['activity', 'Activity Journal'],
-            ['pipeline', `Research Pipeline (${drafts.length + INITIAL_RESEARCH_QUEUE.length})`],
-            ['submissions', `Moderation Queue (${submissions.length})`],
-            ['corrections', `Corrections (${corrections.length})`],
+            ['pipeline', `Research Pipeline (${queuesAvailable ? drafts.length + INITIAL_RESEARCH_QUEUE.length : '—'})`],
+            ['submissions', `Moderation Queue (${queuesAvailable ? submissions.length : '—'})`],
+            ['corrections', `Corrections (${queuesAvailable ? corrections.length : '—'})`],
             ['tiktok', 'TikTok & Scripts'],
             ['analytics', 'Visitor Intelligence'],
             ['health', 'Platform Health'],
@@ -483,10 +488,18 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         corrections={corrections}
         submissions={submissions}
         queueError={queueError}
+        queueBusy={queueBusy}
+        onRefreshQueues={() => { void loadAdminQueues(); }}
         onNavigate={setTab}
       />}
 
       {tab === 'activity' && <AdminActivity user={user} refresh={journalRefresh} />}
+
+      {(['pipeline', 'submissions', 'corrections'] as AdminSection[]).includes(tab) &&
+        <div className="flex flex-wrap items-center justify-between gap-2 border border-[#9B8050]/25 p-3 text-xs text-[#D8C7A3]">
+          <span role={queueError ? 'alert' : 'status'}>{queueBusy ? 'Loading Firestore queues…' : queueError || 'Firestore queues connected (up to 50 records per queue).'}</span>
+          <button type="button" disabled={queueBusy} onClick={() => { void loadAdminQueues(); }} className="border border-[#9B8050]/35 px-3 py-2 disabled:opacity-50">Refresh queues</button>
+        </div>}
 
       {tab === 'pipeline' && (
         <div className="space-y-6">
@@ -531,7 +544,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           </form>
 
           {/* Firestore Saved Drafts */}
-          {drafts.length > 0 && (
+          {queuesAvailable && drafts.length > 0 && (
             <div className="space-y-3">
               <h4 className="text-xl font-editorial text-[#D8C7A3]">Saved Drafts in Firestore</h4>
               {drafts.map((d) => (
@@ -595,7 +608,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
       {tab === 'submissions' && (
         <div className="space-y-3">
-          {submissions.length === 0 ? (
+          {!queuesAvailable ? null : submissions.length === 0 ? (
             <p className="text-sm text-[#E5E5E5]/60 py-8 text-center bg-[#15171B] border border-[#9B8050]/20 rounded-sm">
               No community submissions in the queue yet.
             </p>
@@ -630,7 +643,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
       {tab === 'corrections' && (
         <div className="space-y-3">
-          {corrections.length === 0 ? (
+          {!queuesAvailable ? null : corrections.length === 0 ? (
             <p className="text-sm text-[#E5E5E5]/60 py-8 text-center bg-[#15171B] border border-[#9B8050]/20 rounded-sm">
               No reader corrections currently open.
             </p>
