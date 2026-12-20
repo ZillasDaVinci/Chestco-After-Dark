@@ -21,8 +21,18 @@ fixture(9,'desktop','macOS',now-100*DAY,now-20*DAY);
 fixture(10,'desktop','Linux',since-1,now-2*DAY);
 fixture(11,'unknown','Unknown',now-365*DAY,null);
 fixture(12,'desktop','ChromeOS',now-1,now-1);
+
+const activity=sqlite.prepare('INSERT INTO app_install_activity(id,day,os) VALUES(?,?,?)');
+const cohortId='00000000-0000-4000-8000-000000000002';
+const cohortStart=Math.floor(now/DAY)*DAY-35*DAY;
+for(const d of [0,1,7,30]) activity.run(cohortId,cohortStart+d*DAY,'Android');
+const missingId='00000000-0000-4000-8000-000000000005';
+activity.run(missingId,cohortStart,'iOS');
 const report=await buildInstallSummary(db,now,'7d');
 const find=os=>report.platforms.find(p=>p.name===os);
+assert.equal(report.retention.length,3);
+for(const r of report.retention){assert.equal(r.eligible,2);assert.equal(r.returned,1);assert.equal(r.platforms.find(p=>p.os==='Android').returned,1);}
+
 assert.deepEqual(find('Android'),{name:'Android',lifetime:3,detected:1,active:2,returning:1});
 assert.deepEqual(find('iOS'),{name:'iOS',lifetime:3,detected:2,active:2,returning:1});
 assert.deepEqual(find('iPadOS'),{name:'iPadOS',lifetime:1,detected:1,active:1,returning:0});
@@ -60,6 +70,8 @@ const id='99999999-9999-4999-8999-999999999999';
 for(const launched of [false,false,true,true])assert.equal((await handle(req('','POST',{id,device:'phone',os:'Android',launched}),env,async()=>false)).status,200);
 assert.equal(sqlite.prepare('SELECT COUNT(*) AS count FROM app_installations WHERE id=?').get(id).count,1);
 assert.ok(sqlite.prepare('SELECT last_launch FROM app_installations WHERE id=?').get(id).last_launch>0);
+assert.equal(sqlite.prepare('SELECT COUNT(*) AS count FROM app_install_activity WHERE id=?').get(id).count,1,'Repeated same-day launches deduplicated');
+
 assert.equal((await handle(req('','POST',{id:'bad',device:'phone',os:'Android',launched:true}),env,async()=>false)).status,400);
 assert.equal((await handle(req('','POST',{id,device:'phone',os:'Android',launched:true}),{...env,INSTALL_RATE_LIMITER:{limit:async()=>({success:false})}},async()=>false)).status,429);
 sqlite.exec('DELETE FROM app_installations');

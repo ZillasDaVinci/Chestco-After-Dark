@@ -5,7 +5,8 @@ import { AppUserIntelligence } from './AppUserIntelligence';
 import type { Platform, PlatformDay, PlatformReport } from '../lib/installIntelligence';
 
 type Row = { name: string; count: number };
-type Summary = { lifetime:number; detected:number; active:number; returning:number; devices:Row[]; systems:Row[]; trend:Row[]; platforms?:Platform[]; platformTrend?:PlatformDay[] };
+type Retention = {days:number;eligible:number;returned:number;platforms:{os:string;eligible:number;returned:number}[]};
+type Summary = { lifetime:number; detected:number; active:number; returning:number; devices:Row[]; systems:Row[]; trend:Row[]; platforms?:Platform[]; platformTrend?:PlatformDay[]; retention?:Retention[] };
 export function InstallIntelligence({user, range, refresh, visits, onPlatformReport}: {user:User; range:string; refresh:number; visits?:number; onPlatformReport:(report:PlatformReport|null)=>void}) {
   const [data,setData] = useState<Summary|null>(null);
   const [loading,setLoading] = useState(true);
@@ -50,6 +51,22 @@ export function InstallIntelligence({user, range, refresh, visits, onPlatformRep
         {['phone','desktop','tablet','unknown'].map(d=>card(({phone:'Phones',desktop:'PC / Mac',tablet:'Tablets',unknown:'Other / unknown'})[d] || d,data.devices.find(r=>r.name===d)?.count || 0))}
       </div>
       {typeof visits === "number" && visits > 0 && <p className="text-xs text-[#E5E5E5]/70">Detected installations per 100 website visits: {(data.detected / visits * 100).toFixed(1)} (indicative ratio, not a unique-visitor conversion rate).</p>}
+
+      <div className="space-y-2">
+        <h4 className="text-sm text-[#D8C7A3]">Installed-app retention · exact return day</h4>
+        {Array.isArray(data.retention) ? <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">{data.retention.map(r=>(
+          <div key={r.days} className="border border-[#9B8050]/25 rounded-sm p-3">
+            <p className="text-xs text-[#9B8050]">Day {r.days} retention</p>
+            <p className="text-xl font-mono text-[#D8C7A3]">{r.eligible ? (100*r.returned/r.eligible).toFixed(1)+'%' : '—'}</p>
+            <p className="text-[11px] text-[#E5E5E5]/60">{r.returned} / {r.eligible} eligible installed devices</p>
+            <div className="mt-2 space-y-1">{['Android','iOS'].map(os=>{
+              const row=r.platforms.find(p=>p.os===os);
+              return <p key={os} className="text-[11px] text-[#E5E5E5]/70">{os}: {row?.eligible ? (100*row.returned/row.eligible).toFixed(1)+'%' : '—'} ({row?.returned||0}/{row?.eligible||0})</p>;
+            })}</div>
+          </div>
+        ))}</div> : <p className="text-xs text-[#E5E5E5]/60">Daily retention data is not yet available.</p>}
+        <p className="text-[11px] text-[#E5E5E5]/55">Cohorts start with the first detected standalone launch after this feature activates. Day 1/7/30 means a launch on that exact later day, not any time after. Historical daily activity cannot be reconstructed; results appear as cohorts mature. No individual identities are reported.</p>
+      </div>
       <h4 className="text-sm text-[#D8C7A3]">Operating systems · selected period</h4>
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">{data.systems.map(r=>card(r.name,r.count))}</div>
       <h4 className="text-sm text-[#D8C7A3]">Daily detected installations · last 30 days</h4>

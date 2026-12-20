@@ -166,11 +166,6 @@ function AppInner() {
     trackVisitor('page_view', subView || activeTab);
     if (subView === 'case-detail' && selectedCase) trackVisitor('dossier_view', selectedCase.caseNumber);
   }, [subView, activeTab, selectedCase]);
-  useEffect(() => {
-    if (!searchQuery.trim() || subView === 'admin') return;
-    const timeout = window.setTimeout(() => trackVisitor('search'), 800);
-    return () => window.clearTimeout(timeout);
-  }, [searchQuery, subView]);
 
   // Auth & Firestore state
   const [authReady, setAuthReady] = useState(false);
@@ -382,6 +377,20 @@ function AppInner() {
     };
   }, [allCases]);
 
+  useEffect(() => {
+    if (!searchQuery.trim() || subView === 'admin') return;
+    const timeout = window.setTimeout(() => {
+      trackVisitor('search');
+      const term = searchQuery.trim().toLowerCase();
+      const matches = allCases.some(c =>
+        [c.title, c.caseNumber, c.municipality, c.category, c.summary]
+          .some(field => field.toLowerCase().includes(term))
+      );
+      trackVisitor(matches ? 'search_has_results' : 'search_no_results');
+    }, 800);
+    return () => window.clearTimeout(timeout);
+  }, [searchQuery, subView, allCases]);
+
   const featuredCase = allCases.find((c) => c.featured) || allCases[0];
 
   const filteredCases = useMemo(() => {
@@ -416,6 +425,7 @@ function AppInner() {
   };
 
   const openCaseFile = async (cf: CaseFile) => {
+    if (searchQuery.trim()) trackVisitor('search_result_open');
     setSelectedCase(cf);
     setSubView('case-detail');
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -807,6 +817,7 @@ function AppInner() {
             <section aria-label="Ghost Hunt paranormal scanner game">
               <a
                 href="./paranormal-watch-lab.html"
+                data-visitor-event="game_banner_click"
                 aria-label="Launch Ghost Hunt device-camera paranormal scanner game"
                 className="group relative block overflow-hidden rounded-md border border-[#B32632]/45 bg-[#15171B] p-5 sm:p-7 hover:border-[#D8C7A3]/70 hover:shadow-[0_12px_36px_rgba(0,0,0,0.5)] transition-all focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D8C7A3]"
                 style={{ backgroundImage: 'linear-gradient(120deg, rgba(139,0,0,0.22) 0%, rgba(18,20,24,0.96) 55%, rgba(155,128,80,0.12) 100%)' }}

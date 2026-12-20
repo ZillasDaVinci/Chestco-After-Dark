@@ -79,6 +79,30 @@ export function AdvancedVisitorIntelligence({user,range,refresh,cases,platformRe
         <Stat title="Podcast play starts" value={count('podcast_start')}/><Stat title="Podcast completions" value={count('podcast_complete')}/><Stat title="Completion / start ratio" value={count('podcast_start')?line(100*count('podcast_complete')/count('podcast_start'))+'%':'—'}/>
         <Stat title="Live camera page opens" value={count('live_cameras')}/><Stat title="Investigation game opens" value={count('investigation_game')}/><Stat title="AI Archivist questions" value={count('archivist_question')}/>
       </div><p className="text-xs text-[#E5E5E5]/55 mt-2">Completion ratio is aggregate, not a matched listener cohort. Feature opens do not indicate camera permission or game completion.</p></div>
+
+      <div><h4 className="text-sm font-medium text-[#D8C7A3] mb-2">Ghost Hunt · Game Intelligence</h4>
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          <Stat title="Homepage banner clicks" value={count('game_banner_click')}/>
+          <Stat title="Game starts" value={count('game_start')}/>
+          <Stat title="Camera accesses granted" value={count('game_camera_granted')}/>
+          <Stat title="Camera permission denials" value={count('game_camera_denied')}/>
+          <Stat title="Completed scans" value={count('game_complete')}/>
+          <Stat title="Abandoned attempts" value={count('game_abandon')}/>
+          <Stat title="Average completed scan" value={count('game_seconds') ? line(total('game_seconds')/count('game_seconds'))+' s' : '—'}/>
+          <Stat title="Short scans (under 30s)" value={count('game_quick_scan')}/>
+        </div>
+        <div className="mt-3"><MetricList title="Game starts by device (approximate)" rows={rows('game_start')}/></div>
+        <p className="text-xs text-[#E5E5E5]/55 mt-2">Event totals are not unique players. Camera permission events reflect browser results, not recorded footage. Returning players cannot be uniquely counted from aggregate-only game events.</p>
+      </div>
+      <div><h4 className="text-sm font-medium text-[#D8C7A3] mb-2">Archive Search Outcomes</h4>
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          <Stat title="Search actions" value={count('search')}/>
+          <Stat title="Searches with matches" value={count('search_has_results')}/>
+          <Stat title="No-result searches" value={count('search_no_results')}/>
+          <Stat title="Search-to-case opens" value={count('search_result_open')}/>
+        </div>
+        <p className="text-xs text-[#E5E5E5]/55 mt-2">Debounced search actions and aggregate outcomes; no search terms or individual visitors are stored. Counts are not matched sessions.</p>
+      </div>
       <div><h4 className="text-sm font-medium text-[#D8C7A3] mb-2">Performance</h4><div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <Stat title="Average page load" value={avg('navigation_ms')}/><Stat title="Page load samples" value={count('navigation_ms')}/><Stat title="Average largest content paint" value={avg('lcp_ms')}/><Stat title="Paint samples" value={count('lcp_ms')}/>
       </div></div>

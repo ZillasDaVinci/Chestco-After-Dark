@@ -1,0 +1,37 @@
+name: Activate Phase 1 Engagement Intelligence
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/activate-phase1.yml'
+      - 'phase1/activate.mjs'
+      - 'install-analytics/handler.mjs'
+      - 'install-analytics/handler-baseline.mjs'
+      - 'install-analytics/schema.sql'
+      - 'visitor-intelligence/handler.mjs'
+      - 'visitor-intelligence/handler-baseline.mjs'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: chestco-worker-activation
+  cancel-in-progress: false
+jobs:
+  activate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - name: Validate platform and visitor reporting
+        run: |
+          node install-analytics/platform-test.mjs
+          node visitor-intelligence/test.mjs
+      - name: Stage and activate additive reporting changes
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: node phase1/activate.mjs

@@ -16,7 +16,37 @@ export async function buildInstallSummary(db,now,range) {
   const results=await db.batch([
     db.prepare('SELECT os, COUNT(*) AS lifetime, COALESCE(SUM(first_seen>=?),0) AS detected, COALESCE(SUM(last_launch>=?),0) AS active, COALESCE(SUM(last_launch>=? AND first_seen<?),0) AS "returning" FROM app_installations GROUP BY os').bind(since,since,since,since),
     db.prepare('SELECT device AS name, COUNT(*) AS count FROM app_installations WHERE first_seen>=? GROUP BY device').bind(since),
-    db.prepare("SELECT strftime('%Y-%m-%d', first_seen/1000, 'unixepoch') AS name, os, COUNT(*) AS count, SUM(first_seen>=?) AS selected FROM app_installations WHERE first_seen>=? GROUP BY name,os").bind(since,Math.min(start,since))
+    db.prepare("SELECT strftime('%Y-%m-%d', first_seen/1000, 'unixepoch') AS name, os, COUNT(*) AS count, SUM(first_seen>=?) AS selected FROM app_installations WHERE first_seen>=? GROUP BY name,os").bind(since,Math.min(start,since)),
+    db.prepare(`WITH cohort AS (
+      SELECT id, MIN(day) AS first_day, MAX(os) AS os FROM app_install_activity GROUP BY id
+    ), eligible AS (
+      SELECT c.id, c.os, c.first_day FROM cohort c WHERE c.first_day>=? AND c.first_day<=?
+    )
+    SELECT e.os, COUNT(*) AS eligible,
+      SUM(CASE WHEN a.id IS NOT NULL THEN 1 ELSE 0 END) AS returned
+    FROM eligible e LEFT JOIN app_install_activity a
+      ON a.id=e.id AND a.day=e.first_day+?*?
+    GROUP BY e.os`).bind(today-90*DAY,today-1*DAY,1,DAY),
+    db.prepare(`WITH cohort AS (
+      SELECT id, MIN(day) AS first_day, MAX(os) AS os FROM app_install_activity GROUP BY id
+    ), eligible AS (
+      SELECT c.id, c.os, c.first_day FROM cohort c WHERE c.first_day>=? AND c.first_day<=?
+    )
+    SELECT e.os, COUNT(*) AS eligible,
+      SUM(CASE WHEN a.id IS NOT NULL THEN 1 ELSE 0 END) AS returned
+    FROM eligible e LEFT JOIN app_install_activity a
+      ON a.id=e.id AND a.day=e.first_day+?*?
+    GROUP BY e.os`).bind(today-90*DAY,today-7*DAY,7,DAY),
+    db.prepare(`WITH cohort AS (
+      SELECT id, MIN(day) AS first_day, MAX(os) AS os FROM app_install_activity GROUP BY id
+    ), eligible AS (
+      SELECT c.id, c.os, c.first_day FROM cohort c WHERE c.first_day>=? AND c.first_day<=?
+    )
+    SELECT e.os, COUNT(*) AS eligible,
+      SUM(CASE WHEN a.id IS NOT NULL THEN 1 ELSE 0 END) AS returned
+    FROM eligible e LEFT JOIN app_install_activity a
+      ON a.id=e.id AND a.day=e.first_day+?*?
+    GROUP BY e.os`).bind(today-90*DAY,today-30*DAY,30,DAY)
   ]);
   const byOS=new Map(platformNames.map(name=>[name,{name,lifetime:0,detected:0,active:0,returning:0}]));
   const totals={lifetime:0,detected:0,active:0,returning:0};
@@ -38,7 +68,12 @@ export async function buildInstallSummary(db,now,range) {
     return {name,counts:selectedCounts.get(name)||Object.fromEntries(platformNames.map(name=>[name,0]))};
   });
   const chosenSystems=platforms.filter(r=>r.detected>0).map(r=>({name:r.name,count:r.detected})).sort((a,b)=>a.name.localeCompare(b.name));
-  return {...totals,devices:results[1].results,systems:chosenSystems,trend,platforms,platformTrend};
+
+  const retention = [1,7,30].map((days,i) => {
+    const byOS = results[i+3].results.map(r=>({os:normalizeOS(r.os),eligible:Number(r.eligible||0),returned:Number(r.returned||0)}));
+    return {days,eligible:byOS.reduce((n,r)=>n+r.eligible,0),returned:byOS.reduce((n,r)=>n+r.returned,0),platforms:byOS};
+  });
+  return {...totals,devices:results[1].results,systems:chosenSystems,trend,platforms,platformTrend,retention};
 }
 
 export async function handleInstallAnalytics(request, env, authorizeAdmin) {
@@ -73,6 +108,11 @@ export async function handleInstallAnalytics(request, env, authorizeAdmin) {
     if (typeof id !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id) || !devices.has(device) || !systems.has(os) || typeof launched!=='boolean') return json({error:'Invalid event'},400);
     const now=Date.now();
     await env.INSTALL_DB.prepare('INSERT INTO app_installations(id,device,os,first_seen,last_launch) VALUES(?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET last_launch=CASE WHEN excluded.last_launch IS NOT NULL AND (app_installations.last_launch IS NULL OR excluded.last_launch>app_installations.last_launch) THEN excluded.last_launch ELSE app_installations.last_launch END').bind(id,device,os,now,launched?now:null).run();
+    if (launched) {
+      const day = Math.floor(now/DAY)*DAY;
+      await env.INSTALL_DB.prepare('INSERT INTO app_install_activity(id,day,os) VALUES(?,?,?) ON CONFLICT(id,day) DO NOTHING').bind(id,day,os).run();
+    }
+
     return json({recorded:true});
   } catch { return json({error:'Installation reporting unavailable'},503); }
 }

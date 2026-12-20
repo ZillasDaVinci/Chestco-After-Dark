@@ -1428,6 +1428,15 @@
   <script>
     (() => {
       'use strict';
+      // Only aggregate gameplay metrics. No camera frames or personal data are transmitted.
+      const gameMetric = (event, dimension, value) => window.dispatchEvent(new CustomEvent('chestco:visitor-metric', {
+        detail: { event, ...(dimension === undefined ? {} : { dimension }), ...(value === undefined ? {} : { value }) }
+      }));
+      const gameDevice = /iPad|Tablet|Android(?!.*Mobile)/i.test(navigator.userAgent) ? 'tablet'
+        : /iPhone|iPod|Android.*Mobile/i.test(navigator.userAgent) ? 'phone' : 'desktop';
+      let gameScanRecorded = false;
+      let gameFinished = false;
+
 
       const HISTORY_KEY = 'chestco_ghost_hunt_history_v1';
       const CHALLENGE_SECONDS = 60;
@@ -1853,6 +1862,9 @@
       }
 
       function resetSessionTelemetry() {
+        gameScanRecorded = false;
+        gameFinished = false;
+
         sessionStartMs = Date.now();
         modeTickMs = sessionStartMs;
         modeTimeMs = { standard: 0, night: 0, thermal: 0 };
@@ -2107,6 +2119,11 @@
           video.srcObject = media;
           await video.play();
           sessionActive = true;
+          if (!gameScanRecorded) {
+            gameMetric('game_camera_granted');
+            gameScanRecorded = true;
+          }
+
           btnFlip.disabled = false;
           probeThermalCapabilities(media);
           applyHardwareExposure(visionMode === 'night');
@@ -2126,6 +2143,8 @@
           releaseMedia({ keepControls: true });
           void detectMultipleCameras();
           if (name === 'NotAllowedError' || name === 'PermissionDeniedError') {
+            gameMetric('game_camera_denied');
+
             showStageError(
               'Camera Permission Denied',
               'Allow camera access in your browser settings, then tap Retry Camera to start the investigation.'
@@ -2197,6 +2216,13 @@
           return;
         }
         const report = computeResults();
+        if (!gameFinished) {
+          gameFinished = true;
+          gameMetric('game_complete');
+          gameMetric('game_seconds', undefined, Math.max(1, Math.min(3600, Math.round(report.durationSec))));
+          if (report.durationSec < 30) gameMetric('game_quick_scan');
+        }
+
         sessionActive = false;
         releaseMedia();
         resetCv();
@@ -3607,11 +3633,15 @@
       });
 
       document.getElementById('btn-begin').addEventListener('click', () => {
+        gameMetric('game_start', gameDevice);
+
         showScreen('scan');
         resetSessionTelemetry();
         void startCamera('environment', !IS_PHONE ? selectedDeviceId : '');
       });
       document.getElementById('btn-again').addEventListener('click', () => {
+        gameMetric('game_start', gameDevice);
+
         showScreen('scan');
         resetSessionTelemetry();
         void startCamera(facing, !IS_PHONE ? selectedDeviceId : '');
@@ -3620,12 +3650,18 @@
         void startCamera(facing, !IS_PHONE ? selectedDeviceId : '');
       });
       document.getElementById('btn-msg-back').addEventListener('click', () => {
+        if (!gameFinished) gameMetric('game_abandon');
+        gameFinished = true;
+
         releaseMedia();
         resetCv();
         sessionActive = false;
         showScreen('intro');
       });
       document.getElementById('btn-exit-top').addEventListener('click', () => {
+        if (!gameFinished) gameMetric('game_abandon');
+        gameFinished = true;
+
         sessionActive = false;
         releaseMedia();
         resetCv();
