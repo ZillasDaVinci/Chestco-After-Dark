@@ -650,7 +650,7 @@ function AppInner() {
                     Where History Meets the Unknown
                   </h1>
                   <p className="text-sm sm:text-base text-[#E5E5E5]/85 leading-relaxed max-w-xl">
-                    A source-grounded digital archive of documented historical mysteries, haunted landmarks, and folklore exclusively across Chester County, Pennsylvania.
+                    Explore Chester County hauntings, haunted places, ghost stories and urban legends through a source-grounded archive of documented history and paranormal reports across Chester County, Pennsylvania.
                   </p>
                   <div className="flex flex-wrap items-center gap-3 pt-2">
                     <button
