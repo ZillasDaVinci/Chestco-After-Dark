@@ -9,7 +9,7 @@ h1{font-size:clamp(24px,4vw,36px);margin:8px 0}p{line-height:1.55;color:#aec4bc}
 .stage{position:relative;aspect-ratio:16/9;background:#000;border:1px solid #286e52;border-radius:12px;overflow:hidden}
 video,canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
 canvas{pointer-events:none}.hud{position:absolute;top:10px;left:10px;background:#06100bdc;padding:6px 10px;color:#68ffb5;font:12px monospace}
-.scan-speed{margin:12px 0 4px;padding:12px;border:1px solid #295c47;border-radius:10px;background:#0c1c16}.scan-speed-head{display:flex;justify-content:space-between;gap:8px;align-items:center;font:12px monospace;color:#bcebd4}.scan-track{position:relative;height:15px;margin:10px 0 6px;border-radius:99px;overflow:hidden;background:linear-gradient(90deg,#56636b 0%,#56636b 22%,#168f73 22%,#168f73 70%,#b78626 70%,#b78626 85%,#9d303e 85%,#9d303e 100%)}.scan-needle{position:absolute;top:-2px;bottom:-2px;left:0%;width:4px;border-radius:3px;background:#fff;box-shadow:0 0 7px #fff;transition:left .13s ease}.scan-legend{display:flex;justify-content:space-between;font:10px monospace;color:#a2bdb0}.controls{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:15px 0}
+.scan-speed{margin:12px 0 4px;padding:12px;border:1px solid #295c47;border-radius:10px;background:#0c1c16}.scan-speed-head{display:flex;justify-content:space-between;gap:8px;align-items:center;font:12px monospace;color:#bcebd4}.scan-track{position:relative;height:15px;margin:10px 0 6px;border-radius:99px;overflow:hidden;background:linear-gradient(90deg,#168f73 0%,#168f73 70%,#b78626 70%,#b78626 85%,#9d303e 85%,#9d303e 100%)}.scan-needle{position:absolute;top:-2px;bottom:-2px;left:0%;width:4px;border-radius:3px;background:#fff;box-shadow:0 0 7px #fff;transition:left .13s ease}.scan-legend{display:flex;justify-content:space-between;font:10px monospace;color:#a2bdb0}.controls{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:15px 0}
 button,.upload{background:#153f30;color:#e5fff3;border:1px solid #377d5e;padding:10px 14px;border-radius:8px;cursor:pointer}
 button:disabled{opacity:.5}input[type=range]{accent-color:#62e7a7}
 .stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:14px 0}
@@ -22,7 +22,7 @@ small{color:#a2bdb0}a{color:#74e8b0}#error{color:#ff9898}
 <p>Live video + browser-based motion analysis. This unlisted test page is not connected to the public app's navigation.</p></header>
 <div class="notice"><strong>NOT A COURTHOUSE CAMERA.</strong> Play a ghost-hunting motion game with your phone's rear camera or laptop webcam. Switch between front and rear cameras on supported phones. The FOX 29 West Chester courthouse feed remains disconnected pending permission. Motion tracking detects pixel changes, not paranormal entities.</div>
 <div class="stage"><video id="video" muted playsinline controls crossorigin="anonymous"></video><canvas id="overlay"></canvas><div class="hud" id="hud">STREAM INITIALIZING</div></div>
-<div class="scan-speed"><div class="scan-speed-head"><strong>SCAN SWEEP SPEED</strong><strong id="scan-status" aria-live="off">READY</strong></div><div class="scan-track" role="progressbar" aria-label="Relative camera sweep speed" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="scan-track"><div class="scan-needle" id="scan-needle"></div></div><div class="scan-legend"><span>TOO SLOW</span><span>HOLD STEADY · IDEAL SCAN</span><span>TOO FAST</span></div><small>Relative camera movement indicator, not a physical speed measurement. Aim for the middle green zone while sweeping; very fast movement pauses target detection.</small></div>
+<div class="scan-speed"><div class="scan-speed-head"><strong>SCAN SWEEP SPEED</strong><strong id="scan-status" aria-live="off">READY</strong></div><div class="scan-track" role="progressbar" aria-label="Relative camera sweep speed" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="scan-track"><div class="scan-needle" id="scan-needle"></div></div><div class="scan-legend"><span>STATIONARY / SCANNING</span><span>IDEAL SCAN</span><span>TOO FAST</span></div><small>Relative camera movement indicator, not a physical speed measurement. Stationary and moderate sweeps are both valid. Keep the marker in green; very fast movement pauses target detection.</small></div>
 <div class="controls"><button id="webcam">Start ghost hunt (camera)</button><button id="flip" disabled>Switch front / rear</button><button id="stop" disabled>Stop Camera</button><button id="real">Connect remote camera (unreliable)</button><button id="start">Test pattern fallback</button><button id="toggle">Tracking: ON</button>
 <label>Sensitivity <input id="sensitivity" type="range" min="0" max="100" value="40"></label>
 <label class="upload">Test local video <input id="file" type="file" accept="video/*" hidden></label>
@@ -140,11 +140,11 @@ const sceneChange=valid?changed/valid:1;
 // Gauge follows measured background translation rather than image-change noise.
 // Smooth the visual indicator to avoid jitter from individual frames.
 smoothedSweep=smoothedSweep*.55+backgroundMotion*.45;
-const speedPct=Math.min(100,Math.round(smoothedSweep/9*100));
+const speedPct=Math.min(100,Math.round(smoothedSweep/11.7*100));
 speedNeedle.style.left=Math.min(98,speedPct)+'%';speedTrack.setAttribute('aria-valuenow',String(speedPct));
 // Give handheld scanning more tolerance while retaining scene-wide false-target suppression.
-const unstable=backgroundMotion>=10.5||(shift.score>46&&sceneChange>.48)||sceneChange>.58;
-speedStatus.textContent=unstable?'TOO FAST · STABILIZING':speedPct<22?'MOVE SLOWLY':speedPct<=70?'HOLD STEADY · IDEAL SCAN':'SLOW DOWN';
+const unstable=backgroundMotion>=13.65||(shift.score>59.8&&sceneChange>.624)||sceneChange>.754;
+speedStatus.textContent=unstable?'TOO FAST · STABILIZING':speedPct<=70?'HOLD STEADY · IDEAL SCAN':'SLOW DOWN';
 if(unstable){stableFrames=0;tracks=[];regions.textContent='0';motion.textContent='0%';hud.textContent='STABILIZING · HOLD STEADY';drawScanner(t);return;}
 stableFrames=Math.min(5,stableFrames+1);
 if(stableFrames<3){tracks=[];regions.textContent='0';motion.textContent='0%';hud.textContent='REACQUIRING SCENE';drawScanner(t);return;}
