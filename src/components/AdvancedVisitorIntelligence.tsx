@@ -1,0 +1,86 @@
+import { useEffect, useState } from 'react';
+import type { User } from 'firebase/auth';
+import { apiUrl } from '../lib/assets';
+
+type Metric = { event:string; dimension:string; count:number; total:number };
+type Summary = { rows:Metric[]; trend:{day:string;count:number}[]; detected:number; since:number; updated:number };
+const label = (v:string) => v.replaceAll('_',' ').replaceAll('-',' ').replace(/^./, c=>c.toUpperCase());
+const format = (n:number) => n.toLocaleString();
+const line = (v:number) => v.toFixed(1);
+const panel = 'bg-[#15171B] border border-[#9B8050]/20 rounded-sm p-4';
+const card = 'border border-[#9B8050]/20 bg-[#111215] rounded-sm p-3';
+function Stat({title,value}:{title:string;value:string|number}) {
+  return <div className={card}><div className="text-xs text-[#9B8050]">{title}</div><div className="font-mono text-xl text-[#D8C7A3] mt-1 tabular-nums">{value}</div></div>;
+}
+function MetricList({title,rows,names}:{title:string;rows:Metric[];names?:Map<string,string>}) {
+  const max=Math.max(1,...rows.map(r=>r.count));
+  return <div className={card}><h4 className="text-sm text-[#D8C7A3] font-medium mb-3">{title}</h4>
+    {rows.length===0?<p className="text-xs text-[#E5E5E5]/60">No data recorded yet.</p>:<div className="space-y-2 max-h-64 overflow-y-auto">{rows.map(r=><div key={r.dimension}>
+      <div className="flex justify-between gap-3 text-xs"><span className="text-[#E5E5E5]/80 break-words">{names?.get(r.dimension)||label(r.dimension)}</span><span className="font-mono text-[#D8C7A3]">{format(r.count)}</span></div>
+      <div className="h-1 mt-1 bg-[#9B8050]/10"><div className="h-1 bg-[#9B8050]" style={{width:(100*r.count/max)+'%'}}/></div>
+    </div>)}</div>}</div>;
+}
+export function AdvancedVisitorIntelligence({user,range,refresh,cases}:{user:User;range:string;refresh:number;cases:{caseNumber:string;title:string}[]}) {
+  const [data,setData]=useState<Summary|null>(null);
+  const [loading,setLoading]=useState(true);
+  const [error,setError]=useState('');
+  useEffect(()=>{
+    const ctrl=new AbortController();setLoading(true);setError('');setData(null);
+    void (async()=>{
+      try {
+        const token=await user.getIdToken();
+        const resp=await fetch(apiUrl('/api/visitor-intelligence/summary?range='+encodeURIComponent(range)),{headers:{Authorization:'Bearer '+token},signal:ctrl.signal,cache:'no-store'});
+        if(!resp.ok)throw Error(resp.status===403?'Administrator access could not be verified.':resp.status===429?'Reporting refresh limit reached. Try again in a minute.':'Advanced visitor reporting is temporarily unavailable.');
+        const payload=await resp.json() as Summary;
+        if(!Array.isArray(payload.rows)||!Array.isArray(payload.trend)||typeof payload.detected!=='number')throw Error('Advanced visitor reporting is not active.');
+        if(!ctrl.signal.aborted)setData(payload);
+      }catch(e){if(!ctrl.signal.aborted)setError(e instanceof Error?e.message:'Reporting unavailable.');}
+      finally{if(!ctrl.signal.aborted)setLoading(false);}
+    })();
+    return ()=>ctrl.abort();
+  },[user,range,refresh]);
+  const rows=(event:string)=>data?.rows.filter(r=>r.event===event)||[];
+  const count=(event:string)=>rows(event).reduce((s,r)=>s+r.count,0);
+  const total=(event:string)=>rows(event).reduce((s,r)=>s+r.total,0);
+  const sessions=count('session_start');
+  const avg=(event:string)=>count(event)>0?line(total(event)/count(event)/1000)+' s':'—';
+  const caseNames=new Map(cases.map(c=>[c.caseNumber,c.title]));
+  const exportCsv=()=>{
+    if(!data)return;
+    const quote=(v:string|number)=>'"'+String(v).replaceAll('"','""')+'"';
+    const fields=[['range','event','dimension','count','total'],...data.rows.map(r=>[range,r.event,r.dimension,r.count,r.total]),[range,'detected_installations','all',data.detected,0],...data.trend.map(r=>[range,'daily_sessions',r.day,r.count,0])];
+    const blob=new Blob([fields.map(r=>r.map(quote).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'});
+    const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='chestco-visitor-intelligence-'+range+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+  };
+  return <section className={panel} aria-label="Advanced Visitor Intelligence">
+    <div className="flex flex-wrap justify-between items-center gap-3 mb-4"><h3 className="font-editorial text-xl text-[#D8C7A3]">Advanced Visitor Intelligence</h3>{data&&<button onClick={exportCsv} className="px-3 py-2 border border-[#9B8050]/40 text-xs text-[#D8C7A3] hover:bg-[#9B8050]/10">Export CSV</button>}</div>
+    <p className="text-xs text-[#E5E5E5]/65 mb-4">Privacy-respecting, first-party aggregate activity. Estimates reflect detected activity since activation; opt-outs, blocked requests and offline activity may be missed. No personal identifiers or search text.</p>
+    {loading?<p className="text-xs text-[#D8C7A3]">Loading advanced analytics…</p>:error?<p role="alert" className="text-xs text-[#E5E5E5]/70">{error}</p>:data&&<div className="space-y-5">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <Stat title="Detected sessions" value={format(sessions)}/><Stat title="Page / view opens" value={format(count('page_view'))}/><Stat title="Dossier views" value={format(count('dossier_view'))}/><Stat title="Engaged time / session" value={sessions?line(total('engaged_seconds')/sessions)+' s':'—'}/>
+      </div>
+      <div><h4 className="text-sm font-medium text-[#D8C7A3] mb-2">App installation funnel</h4><div className="grid grid-cols-2 lg:grid-cols-3 gap-3">
+        <Stat title="Install button clicks" value={count('install_click')}/><Stat title="Browser prompts shown" value={count('install_prompt')}/><Stat title="Prompts accepted" value={count('install_accepted')}/><Stat title="Prompts dismissed" value={count('install_dismissed')}/><Stat title="Manual guide opens" value={count('install_manual_guide')}/><Stat title="Detected installs" value={data.detected}/>
+      </div><p className="text-xs text-[#E5E5E5]/55 mt-2">Action counts, not unique people. Install detections also include existing apps opened for the first time; no one-to-one attribution.</p></div>
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+        <MetricList title="Most viewed case files" rows={rows('dossier_view')} names={caseNames}/>
+        <MetricList title="Popular archive sections" rows={rows('page_view')}/>
+        <MetricList title="Traffic sources" rows={rows('source')}/>
+        <MetricList title="Campaign categories" rows={rows('campaign')}/>
+        <MetricList title="U.S. states / territories (approximate)" rows={rows('region')}/>
+        <MetricList title="Sessions by day (UTC)" rows={data.trend.map(r=>({event:'daily_sessions',dimension:r.day,count:r.count,total:0}))}/>
+      </div>
+      <div><h4 className="text-sm font-medium text-[#D8C7A3] mb-2">Research engagement</h4><div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <Stat title="Citation clicks" value={count('citation_click')}/><Stat title="Map selection clicks" value={count('map_interaction')}/><Stat title="Share button clicks" value={count('share_click')}/><Stat title="Search actions" value={count('search')}/>
+      </div></div>
+      <div><h4 className="text-sm font-medium text-[#D8C7A3] mb-2">Podcast and feature usage</h4><div className="grid grid-cols-2 lg:grid-cols-3 gap-3">
+        <Stat title="Podcast play starts" value={count('podcast_start')}/><Stat title="Podcast completions" value={count('podcast_complete')}/><Stat title="Completion / start ratio" value={count('podcast_start')?line(100*count('podcast_complete')/count('podcast_start'))+'%':'—'}/>
+        <Stat title="Live camera page opens" value={count('live_cameras')}/><Stat title="Investigation game opens" value={count('investigation_game')}/><Stat title="AI Archivist questions" value={count('archivist_question')}/>
+      </div><p className="text-xs text-[#E5E5E5]/55 mt-2">Completion ratio is aggregate, not a matched listener cohort. Feature opens do not indicate camera permission or game completion.</p></div>
+      <div><h4 className="text-sm font-medium text-[#D8C7A3] mb-2">Performance</h4><div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <Stat title="Average page load" value={avg('navigation_ms')}/><Stat title="Page load samples" value={count('navigation_ms')}/><Stat title="Average largest content paint" value={avg('lcp_ms')}/><Stat title="Paint samples" value={count('lcp_ms')}/>
+      </div></div>
+      <p className="text-xs text-[#E5E5E5]/55">Session estimates use a 30-minute inactivity window in each browser tab. Engagement counts visible, recently active time. Geo uses Cloudflare state codes when available, not GPS. UTC hourly aggregation and supported campaign categories only. Daily collection limits protect free hosting.</p>
+    </div>}
+  </section>;
+}

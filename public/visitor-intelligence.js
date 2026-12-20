@@ -1,0 +1,101 @@
+(() => {
+  'use strict';
+  if (window.__chestcoVisitorLoaded || navigator.globalPrivacyControl === true || navigator.doNotTrack === '1' || window.doNotTrack === '1') return;
+  window.__chestcoVisitorLoaded = true;
+  const endpoint = 'https://chestco-ai-archivist.zillaswheelsndeals.workers.dev/api/visitor-intelligence';
+  const script = document.currentScript;
+  const staticPage = script?.dataset.page;
+  const queue = [];
+  let enabled = true, started = false, lastActivity = Date.now(), lastTick = lastActivity, timer, count = 0, windowStart = lastActivity;
+  let lastPage = '', lastCase = '';
+  let stored = 0;
+  try { stored = Number(sessionStorage.getItem('chestco-visitor-last') || 0); } catch {}
+  function attribution() {
+    const q = new URLSearchParams(location.search);
+    const known = ['tiktok','google','bing','facebook','instagram','youtube','reddit'];
+    let source = 'direct';
+    const tagged = (q.get('utm_source') || '').toLowerCase();
+    if (tagged) source = known.includes(tagged) ? tagged : 'other';
+    else if (document.referrer) {
+      try { const host = new URL(document.referrer).hostname.toLowerCase();
+        if (!['chestcoafterdark.com','www.chestcoafterdark.com','zillasdavinci.github.io'].includes(host)) {
+          source = known.find(x => host===x+'.com'||host.endsWith('.'+x+'.com')||(x==='google'&&/(^|\.)google\.[a-z.]+$/.test(host))) || (host==='youtu.be'?'youtube':host==='t.co'?'other':'other');
+        }
+      } catch { source = 'other'; }
+    }
+    const campaignRaw = (q.get('utm_campaign') || '').toLowerCase();
+    const campaign = !campaignRaw ? 'none' : ['archive','haunted-history','podcast','app','live-cameras','investigation'].includes(campaignRaw) ? campaignRaw : 'other';
+    return {source,campaign};
+  }
+  function flush() {
+    clearTimeout(timer); timer = undefined;
+    if (!queue.length) return;
+    const events = queue.splice(0,16);
+    // Best effort; no retries that would inflate totals, no persistent event IDs.
+    fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(events),keepalive:true,credentials:'omit',referrerPolicy:'no-referrer'}).catch(()=>{});
+    if(queue.length)timer=setTimeout(flush,1000);
+  }
+  function push(metric) {
+    const now=Date.now();
+    if(now-windowStart>=3600000){count=0;windowStart=now;}
+    if(count>=100)return;
+    count++;queue.push(metric);
+    if(queue.length>=12)flush();else if(!timer)timer=setTimeout(flush,12000);
+  }
+  function session() {
+    const now=Date.now();
+    if(!started || now-stored>=1800000) {
+      if(!stored||now-stored>=1800000)push({event:'session_start',...attribution()});
+      started=true;
+    }
+    stored=now;try{sessionStorage.setItem('chestco-visitor-last',String(now));}catch{}
+  }
+  function record(event, dimension, value) {
+    if(!enabled||document.visibilityState==='hidden')return;
+    session();
+    push({event,...(dimension===undefined?{}:{dimension}),...(value===undefined?{}:{value})});
+  }
+  window.addEventListener('chestco:visitor-metric', ({detail:d}) => {
+    if(!d)return;
+    if(d.event==='pause'){enabled=false;flush();lastPage='';lastCase='';return;}
+    if(d.event==='resume'){enabled=true;lastTick=Date.now();return;}
+    if(d.event==='page_view'){if(lastPage===d.dimension)return;lastPage=d.dimension;}
+    if(d.event==='dossier_view'){if(lastCase===d.dimension)return;lastCase=d.dimension;}
+    else if(d.event==='page_view'&&d.dimension!=='case-detail')lastCase='';
+    record(d.event,d.dimension,d.value);
+  });
+  document.addEventListener('click',e=>{
+    if(!enabled)return;
+    const el=e.target instanceof Element?e.target.closest('[data-visitor-event]'):null;
+    if(el)record(el.getAttribute('data-visitor-event'));
+    lastActivity=Date.now();
+  },true);
+  for(const e of ['keydown','pointerdown','scroll','touchstart'])document.addEventListener(e,()=>{lastActivity=Date.now();},{passive:true,capture:true});
+  const playing = new WeakSet();
+  document.addEventListener('play',e=>{if(staticPage==='podcast'&&e.target instanceof HTMLAudioElement&&!playing.has(e.target)){playing.add(e.target);record('podcast_start');}},true);
+  document.addEventListener('ended',e=>{if(staticPage==='podcast'&&e.target instanceof HTMLAudioElement&&playing.has(e.target)){playing.delete(e.target);record('podcast_complete');}},true);
+  function tick() {
+    const now=Date.now(), elapsed=Math.min(30,Math.max(0,Math.floor((now-lastTick)/1000)));lastTick=now;
+    if(enabled&&started&&document.visibilityState!=='hidden'&&now-lastActivity<120000&&elapsed>0)record('engaged_seconds',undefined,elapsed);
+  }
+  setInterval(tick,30000);
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')flush();else{lastTick=Date.now();lastActivity=lastTick;}});
+  window.addEventListener('pagehide',flush);
+  if(staticPage) {
+    record('page_view',staticPage);
+    if(script.dataset.case)record('dossier_view',script.dataset.case);
+    if(staticPage==='live-cameras')record('live_cameras');
+    if(staticPage==='investigation-game')record('investigation_game');
+  }
+  window.addEventListener('load',()=>setTimeout(()=>{
+    const n=performance.getEntriesByType('navigation')[0];const ms=Math.round(n?.loadEventEnd||0);
+    if(ms>0&&ms<=60000)record('navigation_ms',undefined,ms);
+  },0),{once:true});
+  try {
+    let lcp=0,reported=false;
+    const obs=new PerformanceObserver(list=>{const entry=list.getEntries().at(-1);if(entry)lcp=entry.startTime;});
+    obs.observe({type:'largest-contentful-paint',buffered:true});
+    const report=()=>{if(reported||!lcp)return;reported=true;record('lcp_ms',undefined,Math.max(1,Math.min(60000,Math.round(lcp))));obs.disconnect();};
+    window.addEventListener('pointerdown',report,{once:true});window.addEventListener('keydown',report,{once:true});
+  } catch {}
+})();

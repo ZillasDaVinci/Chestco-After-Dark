@@ -110,6 +110,11 @@ jobs:
           fi
           node scripts/generate-podcast.mjs
 
+      - name: Integrate and test visitor intelligence
+        run: |
+          node visitor-intelligence/test.mjs
+          node scripts/inject-visitor-intelligence.mjs
+
       - name: Validate deployment assets and scan for secrets
         run: node scripts/validate-deployment.mjs
 

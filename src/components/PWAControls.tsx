@@ -1,3 +1,4 @@
+import { trackVisitor } from '../lib/visitorIntelligence';
 import React, { useEffect, useState } from 'react';
 import { Download, Share, Smartphone, WifiOff, X } from 'lucide-react';
 
@@ -137,24 +138,29 @@ export function usePWAInstall() {
   }, []);
 
   const install = async (): Promise<boolean> => {
+    trackVisitor('install_click');
     if (state.isInstalled) return false;
 
     if (state.deferredPrompt) {
       const promptEvent = state.deferredPrompt;
       try {
         await promptEvent.prompt();
+        trackVisitor('install_prompt');
         const { outcome } = await promptEvent.userChoice;
+        trackVisitor(outcome === 'accepted' ? 'install_accepted' : 'install_dismissed');
         if (outcome === 'accepted') {
           setState({ isInstalled: true, deferredPrompt: null, guideOpen: false });
           return true;
         }
         return false;
       } catch {
+        trackVisitor('install_manual_guide');
         setState({ guideOpen: true });
         return false;
       }
     }
 
+    trackVisitor('install_manual_guide');
     // Fallback instructions for iOS Safari or browsers without an active install prompt
     setState({ guideOpen: true });
     return false;

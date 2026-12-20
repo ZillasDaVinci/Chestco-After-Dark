@@ -1,0 +1,30 @@
+name: Activate Advanced Visitor Intelligence
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/activate-advanced-intelligence.yml'
+      - 'visitor-intelligence/activate.mjs'
+      - 'visitor-intelligence/handler.mjs'
+      - 'visitor-intelligence/schema.sql'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: chestco-worker-activation
+  cancel-in-progress: false
+jobs:
+  activate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - name: Validate aggregate telemetry
+        run: node visitor-intelligence/test.mjs
+      - name: Stage, verify and activate Worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: node visitor-intelligence/activate.mjs

@@ -1,3 +1,4 @@
+import { trackVisitor } from '../lib/visitorIntelligence';
 import React, { useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle,
@@ -192,6 +193,7 @@ export const ArchivistPanel: React.FC<ArchivistPanelProps> = ({ cases, onOpenCas
   const askArchivist = async (rawQuery: string, isRetry = false) => {
     const q = rawQuery.trim();
     if (!q || loading) return;
+    if (!isRetry) trackVisitor('archivist_question');
 
     setError('');
     setLastFailedQuery('');

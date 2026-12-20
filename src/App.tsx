@@ -1,3 +1,4 @@
+import { trackVisitor } from './lib/visitorIntelligence';
 import React, { Suspense, useEffect, useMemo, useState } from 'react';
 import {
   Archive,
@@ -159,6 +160,17 @@ function AppInner() {
   const [archiveCategory, setArchiveCategory] = useState<'All' | ArchiveCategory>('All');
   const [archiveMunicipality, setArchiveMunicipality] = useState<string>('All');
   const [searchOpen, setSearchOpen] = useState(false);
+  useEffect(() => {
+    if (subView === 'admin') { trackVisitor('pause'); return; }
+    trackVisitor('resume');
+    trackVisitor('page_view', subView || activeTab);
+    if (subView === 'case-detail' && selectedCase) trackVisitor('dossier_view', selectedCase.caseNumber);
+  }, [subView, activeTab, selectedCase]);
+  useEffect(() => {
+    if (!searchQuery.trim() || subView === 'admin') return;
+    const timeout = window.setTimeout(() => trackVisitor('search'), 800);
+    return () => window.clearTimeout(timeout);
+  }, [searchQuery, subView]);
 
   // Auth & Firestore state
   const [authReady, setAuthReady] = useState(false);

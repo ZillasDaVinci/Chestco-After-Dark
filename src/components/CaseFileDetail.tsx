@@ -1,3 +1,4 @@
+import { trackVisitor } from '../lib/visitorIntelligence';
 import React, { useState } from 'react';
 import {
   ArrowLeft,
@@ -49,6 +50,7 @@ export const CaseFileDetail: React.FC<CaseFileDetailProps> = ({
     .filter(Boolean) as CaseFile[];
 
   const handleShare = async () => {
+    trackVisitor('share_click');
     const shareText = `${caseFile.caseNumber} — ${caseFile.title} (${caseFile.municipality}, Chester County, PA) | ChestCo. After Dark`;
     try {
       await navigator.clipboard.writeText(shareText);
@@ -424,6 +426,7 @@ export const CaseFileDetail: React.FC<CaseFileDetailProps> = ({
                     {m.sourceUrl && (
                       <a
                         href={m.sourceUrl}
+                        data-visitor-event="citation_click"
                         target="_blank"
                         rel="noopener noreferrer"
                         className="inline-flex items-center gap-1 text-xs text-[#D8C7A3] hover:text-[#E5E5E5] pt-1"
@@ -669,6 +672,7 @@ export const CaseFileDetail: React.FC<CaseFileDetailProps> = ({
                 {src.url && (
                   <a
                     href={src.url}
+                        data-visitor-event="citation_click"
                     target="_blank"
                     rel="noopener noreferrer"
                     className="inline-flex items-center gap-1.5 text-xs font-medium text-[#D8C7A3] hover:text-[#E5E5E5] pt-1"

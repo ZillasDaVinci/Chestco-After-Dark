@@ -1,3 +1,4 @@
+import { trackVisitor } from '../lib/visitorIntelligence';
 import React, { useMemo, useRef, useState } from 'react';
 import {
   Compass,
@@ -546,7 +547,7 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({ cases, onOpenCas
                     data-marker="true"
                     transform={`translate(${cx}, ${cy})`}
                     className="cursor-pointer"
-                    onClick={() => setActiveCase(c)}
+                    onClick={() => { trackVisitor('map_interaction'); setActiveCase(c); }}
                     onMouseEnter={() => setHoveredId(c.id)}
                     onMouseLeave={() => setHoveredId(null)}
                   >
@@ -697,7 +698,7 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({ cases, onOpenCas
               {filteredCases.map((c) => (
                 <button
                   key={c.id}
-                  onClick={() => setActiveCase(c)}
+                  onClick={() => { trackVisitor('map_interaction'); setActiveCase(c); }}
                   className={`w-full text-left py-2 text-xs transition-colors cursor-pointer flex items-center justify-between gap-2 ${
                     activeCase?.id === c.id ? 'text-[#D8C7A3]' : 'text-[#E5E5E5]/75 hover:text-[#E5E5E5]'
                   }`}
