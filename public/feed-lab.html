@@ -900,6 +900,50 @@
           "authLabel": "Third-party public embed",
           "provider": "CouchTourist",
           "trackingText": "Restricted — cross-origin iframe prevents browser-side pixel analysis."
+        },
+        {
+          "id": "CAM-10",
+          "slugHash": "blue-mountain",
+          "place": "Blue Mountain",
+          "name": "Mountain & Sky",
+          "region": "Pennsylvania",
+          "desc": "Mountain skyline and weather conditions.",
+          "ctSlug": "blue-mountain-pennsylvania",
+          "provider": "Watch This Cam / WetMet",
+          "status": "live",
+          "statusLabel": "Public Embed",
+          "authLabel": "Third-party public embed",
+          "trackingText": "Restricted — cross-origin iframe prevents browser-side pixel analysis."
+        },
+        {
+          "id": "CAM-11",
+          "slugHash": "forest-stream",
+          "place": "Murrysville",
+          "name": "Forest Stream Wildlife Cam",
+          "region": "Westmoreland County, PA",
+          "desc": "Woodland creek and wildlife. Embedded playback is not yet verified; use the original source if unavailable.",
+          "direct": "https://www.geowebcams.com/en/webcam/forest-stream-wildlife-cam",
+          "embedUrl": "https://www.geowebcams.com/en/webcam/forest-stream-wildlife-cam",
+          "provider": "GeoWebcams / PixCams",
+          "status": "live",
+          "statusLabel": "Playback unverified",
+          "authLabel": "Public source; iframe compatibility unverified",
+          "trackingText": "Restricted — cross-origin iframe prevents browser-side pixel analysis."
+        },
+        {
+          "id": "CAM-12",
+          "slugHash": "rockville-bridge",
+          "place": "Rockville Bridge",
+          "name": "Susquehanna RiverCam",
+          "region": "Dauphin County, PA",
+          "desc": "River, bridge and wooded skyline from the official river camera.",
+          "direct": "https://www.srbc.gov/susquehanna-rivercam-live.html",
+          "embedUrl": "https://www.youtube.com/embed/DvNICOlbQ0M",
+          "provider": "Susquehanna River Basin Commission / YouTube",
+          "status": "live",
+          "statusLabel": "Playback unverified",
+          "authLabel": "Official public YouTube player",
+          "trackingText": "Restricted — cross-origin iframe prevents browser-side pixel analysis."
         }
       ];
 
@@ -1040,19 +1084,19 @@
         const origBtn = el('original');
         if (cam.status === 'live') {
           const isCouch = Boolean(cam.key);
-          const sourceUrl = isCouch
+          const sourceUrl = cam.embedUrl ? cam.direct : isCouch
             ? `${couchBase}cams/united-states/pennsylvania/${cam.ctSlug}/`
             : `${watchBase}cam/${cam.ctSlug}`;
-          const embedUrl = isCouch
+          const embedUrl = cam.embedUrl || (isCouch
             ? `${couchBase}embed/cam/${cam.key}/`
-            : `${watchBase}embed/${cam.ctSlug}`;
+            : `${watchBase}embed/${cam.ctSlug}`);
 
           origBtn.href = cam.direct || sourceUrl;
           origBtn.style.display = 'inline-flex';
 
           el('credit').replaceChildren(
             'Stream via ',
-            externalLink(isCouch ? 'CouchTourist' : 'Watch This Cam', sourceUrl)
+            externalLink(cam.embedUrl ? cam.provider : isCouch ? 'CouchTourist' : 'Watch This Cam', sourceUrl)
           );
 
           const screen = el('screen');
