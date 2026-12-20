@@ -1,0 +1,7 @@
+# Installation reporting activation
+The website sends only installation or standalone-launch signals, not ordinary website visits. A random local ID deduplicates events. No user account, name, email, IP address or full user agent is stored in the installation database. IP is used transiently by the Worker rate limiter. Do not enable a paid plan.
+1. In the existing Cloudflare Worker, add a D1 database binding named INSTALL_DB (free tier only) and execute install-analytics/schema.sql.
+2. Configure a Worker rate-limiter binding named INSTALL_RATE_LIMITER with a conservative per-IP limit. Confirm free-plan availability and caps before activation.
+3. Import handleInstallAnalytics from install-analytics/handler.mjs. Before existing route dispatch, call it with request, env, and the EXISTING verified Firebase administrator authorization helper adapted to return a boolean. Return its response if non-null. Do not bypass the existing token verification. Do not replace existing routes.
+4. Test unauthorized summary (403), duplicate install ID (one database row), active standalone launch, allowed origins, and authenticated dashboard counts. Confirm data collection and limits. No historical install count can be recovered.
+Without these bindings the feature fails closed; the UI reports unavailable rather than fake zeros. No Firebase rules or existing Worker endpoints are changed. Browser storage resets, missed events, and device classification limitations mean this is a detected-install metric, not exact app-store downloads.
