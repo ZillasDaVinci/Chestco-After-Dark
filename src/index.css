@@ -22,7 +22,7 @@
 @media (display-mode: standalone) {
   @supports (-webkit-touch-callout: none) {
     :root {
-      --header-top-pad: calc(env(safe-area-inset-top, 0px) + 32px);
+      --header-top-pad: calc(env(safe-area-inset-top, 0px) + 6px);
     }
   }
 }
