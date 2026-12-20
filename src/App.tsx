@@ -102,9 +102,53 @@ function AppInner() {
   const [quickMenuOpen, setQuickMenuOpen] = useState(false);
   useEffect(() => {
     if (!quickMenuOpen) return;
-    const close = (event: KeyboardEvent) => { if (event.key === 'Escape') setQuickMenuOpen(false); };
+    const prevHtmlOverflow = document.documentElement.style.overflow;
+    const prevBodyOverflow = document.body.style.overflow;
+    document.documentElement.style.overflow = 'hidden';
+    document.body.style.overflow = 'hidden';
+
+    const close = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setQuickMenuOpen(false);
+    };
+
+    const preventBgTouchMove = (event: TouchEvent) => {
+      const target = event.target as HTMLElement | null;
+      const menu = target?.closest('#archive-quick-menu') as HTMLElement | null;
+      if (!menu) {
+        event.preventDefault();
+        return;
+      }
+      if (menu.scrollHeight <= menu.clientHeight) {
+        event.preventDefault();
+      }
+    };
+
+    const preventBgWheel = (event: WheelEvent) => {
+      const target = event.target as HTMLElement | null;
+      const menu = target?.closest('#archive-quick-menu') as HTMLElement | null;
+      if (!menu) {
+        event.preventDefault();
+        return;
+      }
+      const atTop = menu.scrollTop <= 0 && event.deltaY < 0;
+      const atBottom =
+        menu.scrollTop + menu.clientHeight >= menu.scrollHeight - 1 && event.deltaY > 0;
+      if (atTop || atBottom || menu.scrollHeight <= menu.clientHeight) {
+        event.preventDefault();
+      }
+    };
+
     window.addEventListener('keydown', close);
-    return () => window.removeEventListener('keydown', close);
+    document.addEventListener('touchmove', preventBgTouchMove, { passive: false });
+    document.addEventListener('wheel', preventBgWheel, { passive: false });
+
+    return () => {
+      document.documentElement.style.overflow = prevHtmlOverflow;
+      document.body.style.overflow = prevBodyOverflow;
+      window.removeEventListener('keydown', close);
+      document.removeEventListener('touchmove', preventBgTouchMove);
+      document.removeEventListener('wheel', preventBgWheel);
+    };
   }, [quickMenuOpen]);
   const [activeTab, setActiveTab] = useState<NavTab>('home');
   const [subView, setSubView] = useState<SubView>(null);
@@ -464,16 +508,17 @@ function AppInner() {
 
   return (
     <div className={`min-h-screen bg-[#08090B] text-[#E5E5E5] flex flex-col ${reducedMotion ? 'reduced-motion' : ''}`}>
-      {/* Persistent Top Header (compact mobile spacing so Ask button never clips) */}
-      <header className="sticky top-0 z-30 h-[56px] bg-[#08090B]/96 border-b border-[#9B8050]/20 px-3 sm:px-6 lg:px-8 flex items-center justify-between gap-2 sm:gap-6">
+      {/* Persistent Top Header (safe-area aware for iOS installed PWA; compact mobile spacing so Ask button never clips) */}
+      <header className={`sticky top-0 pt-safe bg-[#08090B]/96 border-b border-[#9B8050]/20 ${quickMenuOpen ? 'z-50' : 'z-30'}`}>
+        <div className="h-[56px] pl-[max(0.75rem,env(safe-area-inset-left,0px))] pr-[max(0.75rem,env(safe-area-inset-right,0px))] sm:pl-[max(1.5rem,env(safe-area-inset-left,0px))] sm:pr-[max(1.5rem,env(safe-area-inset-right,0px))] lg:px-8 flex items-center justify-between gap-2 sm:gap-6">
         {/* Zone 1: Quick navigation and brand */}
         <div className="flex items-center gap-1 sm:gap-2 min-w-0">
-          <button type="button" aria-label={quickMenuOpen ? 'Close archive menu' : 'Open archive menu'} aria-expanded={quickMenuOpen} aria-controls="archive-quick-menu" onClick={() => setQuickMenuOpen(v => !v)} className="shrink-0 w-9 h-10 flex items-center justify-center text-[#D8C7A3] hover:text-white cursor-pointer">
+          <button type="button" aria-label={quickMenuOpen ? 'Close archive menu' : 'Open archive menu'} aria-expanded={quickMenuOpen} aria-controls="archive-quick-menu" onClick={() => setQuickMenuOpen(v => !v)} className="shrink-0 w-8 sm:w-9 h-10 flex items-center justify-center text-[#D8C7A3] hover:text-white cursor-pointer">
             {quickMenuOpen ? <X size={22} /> : <Menu size={22} />}
           </button>
           {quickMenuOpen && <>
-            <button type="button" aria-label="Dismiss archive menu" onClick={() => setQuickMenuOpen(false)} className="fixed inset-0 top-[56px] bg-black/50 z-30" />
-            <nav id="archive-quick-menu" aria-label="Explore archive" className="absolute top-full left-2 sm:left-4 z-40 w-[min(320px,calc(100vw-16px))] max-h-[calc(100dvh-70px)] overflow-y-auto bg-[#08090B] border border-[#9B8050]/50 rounded-b-lg shadow-xl p-3">
+            <button type="button" aria-label="Dismiss archive menu" onClick={() => setQuickMenuOpen(false)} className="fixed inset-0 top-[calc(56px+env(safe-area-inset-top,0px))] bg-black/60 z-40 touch-none overscroll-none" />
+            <nav id="archive-quick-menu" aria-label="Explore archive" className="absolute top-full left-[max(0.5rem,env(safe-area-inset-left,0px))] sm:left-4 z-50 w-[min(320px,calc(100vw-16px))] max-h-[calc(100dvh-132px-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px))] md:max-h-[calc(100dvh-76px-env(safe-area-inset-top,0px))] overflow-y-auto overscroll-contain touch-pan-y ios-scroll bg-[#08090B] border border-[#9B8050]/50 rounded-b-lg shadow-xl p-3 pb-5">
               <p className="px-3 py-2 text-xs uppercase tracking-widest text-[#D8C7A3]">Explore ChestCo. After Dark</p>
               <PWAInstallMenuItem onAction={() => setQuickMenuOpen(false)} />
               {([['home','Home'],['archive','Historical archive'],['map','Location map'],['submit','Submit an experience'],['profile','Profile']] as const).map(([id,label]) => <button key={id} type="button" onClick={() => {setQuickMenuOpen(false); navigateTab(id);}} className="block w-full text-left px-3 py-2.5 text-sm text-[#E5E5E5] hover:bg-[#9B8050]/15 rounded">{label}</button>)}
@@ -519,34 +564,43 @@ function AppInner() {
               {label}
             </button>
           ))}
-          <button
-            onClick={() => openSubView('tiktok')}
-            className={`cursor-pointer whitespace-nowrap shrink-0 pb-0.5 transition-colors ${
-              subView === 'tiktok'
-                ? 'text-[#E5E5E5] border-b border-[#B32632]'
-                : 'hover:text-[#E5E5E5]'
-            }`}
-          >
-            TikTok
-          </button>
           <PWAInstallNavTab />
         </nav>
 
-        {/* Zone 3: Live feeds, mobile search and Archivist */}
+        {/* Zone 3: Live feeds, TikTok videos, mobile search and Archivist */}
         <div className="flex items-center gap-0.5 sm:gap-2 shrink-0">
           <a
             href="./feed-lab.html"
             aria-label="Live Feeds"
             title="Live Feeds"
-            className="min-w-[36px] min-h-[40px] flex items-center justify-center gap-1.5 text-sm font-medium text-[#D8C7A3] hover:text-[#E5E5E5] lg:mr-2"
+            className="min-w-[32px] sm:min-w-[36px] min-h-[40px] flex items-center justify-center gap-1.5 text-sm font-medium text-[#D8C7A3] hover:text-[#E5E5E5] lg:mr-1"
           >
             <Video className="w-[18px] h-[18px]" aria-hidden="true" />
             <span className="hidden lg:inline">Live Feeds</span>
           </a>
           <button
+            type="button"
+            onClick={() => {
+              setQuickMenuOpen(false);
+              openSubView('tiktok');
+            }}
+            aria-label="TikTok Videos"
+            title="TikTok Videos"
+            className={`min-w-[32px] sm:min-w-[36px] min-h-[40px] flex items-center justify-center gap-1.5 text-sm font-medium cursor-pointer transition-colors lg:mr-1 ${
+              subView === 'tiktok'
+                ? 'text-[#E5E5E5] border-b border-[#B32632]'
+                : 'text-[#D8C7A3] hover:text-[#E5E5E5]'
+            }`}
+          >
+            <svg viewBox="0 0 24 24" className="w-[17px] h-[17px] shrink-0" fill="currentColor" aria-hidden="true">
+              <path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-5.2 1.74 2.89 2.89 0 0 1 2.31-4.64 2.93 2.93 0 0 1 .88.13V9.4a6.84 6.84 0 0 0-1-.05A6.33 6.33 0 0 0 5 20.1a6.34 6.34 0 0 0 10.86-4.43v-7a8.16 8.16 0 0 0 4.77 1.52v-3.4a4.85 4.85 0 0 1-1-.1Z" />
+            </svg>
+            <span className="hidden lg:inline">TikTok</span>
+          </button>
+          <button
             onClick={() => setSearchOpen(true)}
             aria-label="Search archive"
-            className="min-w-[36px] min-h-[36px] flex items-center justify-center text-[#D8C7A3] hover:text-[#E5E5E5] cursor-pointer md:hidden"
+            className="min-w-[32px] sm:min-w-[36px] min-h-[36px] flex items-center justify-center text-[#D8C7A3] hover:text-[#E5E5E5] cursor-pointer md:hidden"
           >
             <Search className="w-4 h-4" />
           </button>
@@ -558,6 +612,7 @@ function AppInner() {
             <span className="hidden sm:inline">The Archivist</span>
             <span className="sm:hidden">Ask</span>
           </button>
+        </div>
         </div>
       </header>
 
@@ -1155,7 +1210,7 @@ function AppInner() {
 
       {/* Mobile Search Modal */}
       {searchOpen && (
-        <div className="fixed inset-0 z-50 bg-black/80 p-4 flex items-start justify-center pt-16">
+        <div className="fixed inset-0 z-50 bg-black/80 p-4 flex items-start justify-center pt-[calc(4rem+env(safe-area-inset-top,0px))]">
           <div className="w-full max-w-md bg-[#15171B] border border-[#9B8050]/35 rounded-sm p-4 space-y-3">
             <div className="flex items-center justify-between">
               <span className="text-xs font-mono text-[#9B8050] uppercase">Search Archive</span>

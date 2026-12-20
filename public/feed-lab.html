@@ -70,10 +70,11 @@
       position: sticky;
       top: 0;
       z-index: 30;
-      height: 58px;
-      padding: 0 max(12px, env(safe-area-inset-left)) 0 max(12px, env(safe-area-inset-right));
-      background: rgba(8, 9, 11, 0.94);
+      height: calc(58px + env(safe-area-inset-top, 0px));
+      padding: env(safe-area-inset-top, 0px) max(12px, env(safe-area-inset-right, 0px)) 0 max(12px, env(safe-area-inset-left, 0px));
+      background: rgba(8, 9, 11, 0.96);
       backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
       border-bottom: 1px solid var(--line);
       display: flex;
       align-items: center;

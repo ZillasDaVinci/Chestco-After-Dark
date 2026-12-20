@@ -1093,7 +1093,7 @@ export const AudioNarrationProvider: React.FC<{ children: React.ReactNode }> = (
   // In chat mode on mobile, dock right below the sticky header so the player never covers the composer.
   const positionClass =
     dockMode === 'chat'
-      ? 'top-[62px] md:top-auto md:bottom-5 left-3 right-3 md:left-auto md:right-5 md:w-[430px]'
+      ? 'top-[calc(62px+env(safe-area-inset-top,0px))] md:top-auto md:bottom-5 left-3 right-3 md:left-auto md:right-5 md:w-[430px]'
       : 'bottom-[68px] md:bottom-5 left-3 right-3 md:left-auto md:right-5 md:w-[430px]';
 
   const progressPct = duration > 0 ? Math.min(100, Math.max(0, (currentTime / duration) * 100)) : 0;
