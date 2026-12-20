@@ -1,0 +1,9 @@
+# ChestCo. After Dark — developer handover
+Production: https://chestcoafterdark.com/; GitHub Pages, main branch. React/Vite/Firebase; server-side AI endpoint configured by VITE_API_BASE_URL. Preserve branding and existing camera/game separation (public/feed-lab.html and public/paranormal-watch-lab.html).
+Build: npm ci, npm run lint, npm run build. Deployment then runs scripts/generate-case-pages.mjs, scripts/generate-podcast.mjs and scripts/validate-deployment.mjs. Do not remove these steps. Generated pages are in dist, not source. Preserve canonical URLs, sitemap, RSS, public-only exports and Michael full episodes. Podcast cache keys include source bytes and encoder version; 850 MB deployment guard remains.
+PWA: vite.config.ts excludes generated routes from SPA fallback. Generated pages are not guaranteed offline. Test physical device installation and permissions separately.
+Security: firestore.rules is production candidate source; security/firestore.proposed.rules is a review-only proposal, never deploy without owner approval and emulator tests. No private Firebase data in public exports. Do not expose secrets or add paid services.
+Recovery: identify last successful Pages run and commit in Actions; create a recovery branch from that SHA, review differences and test before proposing a revert or restoring main. Owner approval required for any production rollback. Existing archive backup artifacts retained seven days. Do not overwrite unrelated Studio changes.
+Monitoring: uptime, link audit, SEO health, performance and browser smoke workflows. Reports are not proof of physical camera playback or full functionality.
+Editorial: distinguish facts, folklore and reported experiences. Do not invent sources or artwork provenance. Privacy and editorial pages are preliminary; owner review required.
+Pending Phase 5 owner information remains on hold. No external registration, tracking activation or commercial links without approval.
