@@ -643,6 +643,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         const trend = analytics?.timeSeries;
         const points = trend?.available && Array.isArray(trend.items) ? trend.items : [];
         const maxViews = Math.max(1, ...points.map((p: any) => typeof p.pageViews === 'number' ? p.pageViews : 0));
+        const formatTrendDate = (value: string) => {
+          const date = new Date(value);
+          if (Number.isNaN(date.getTime())) return value;
+          return analyticsRange === '24h'
+            ? date.toLocaleTimeString(undefined, { hour: 'numeric' })
+            : date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+        };
         return (
           <div className="space-y-6">
             <div className="p-5 bg-[#15171B] border border-[#9B8050]/25 rounded-sm space-y-3">
@@ -699,12 +706,31 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 <div className="p-5 bg-[#15171B] border border-[#9B8050]/25 rounded-sm space-y-3">
                   <h4 className="text-lg font-editorial text-[#D8C7A3]">Page View Trend</h4>
                   {points.length ? (
-                    <div className="flex items-end gap-1 h-32" role="img" aria-label="Page views by reporting interval">
-                      {points.map((p: any, index: number) => (
-                        <div key={index} className="flex-1 min-w-0 bg-[#9B8050]/80"
-                          title={`${p.timestamp}: ${p.pageViews ?? 'Unavailable'} views`}
-                          style={{ height: `${Math.max(2, 100 * (typeof p.pageViews === 'number' ? p.pageViews : 0) / maxViews)}%` }} />
-                      ))}
+                    <div className="space-y-3">
+                      <div className="flex justify-between text-[10px] font-mono text-[#E5E5E5]/60">
+                        <span>Views per {trend?.granularity === 'hour' ? 'hour' : 'day'}</span>
+                        <span>Peak: {maxViews === 1 && points.every((p: any) => !p.pageViews) ? 0 : maxViews} views</span>
+                      </div>
+                      <div className="overflow-x-auto pb-2" aria-label="Page views over time">
+                        <div className="flex items-end gap-2 h-44 min-w-full" style={{ width: `max(100%, ${points.length * 48}px)` }}>
+                          {points.map((p: any, index: number) => {
+                            const count = typeof p.pageViews === 'number' ? p.pageViews : null;
+                            const height = count === null ? 0 : count === 0 ? 2 : Math.max(6, count / maxViews * 100);
+                            return (
+                              <div key={`${p.timestamp}-${index}`} className="flex-1 min-w-[34px] h-full flex flex-col items-center justify-end gap-1 group"
+                                title={`${p.timestamp}: ${count === null ? 'Unavailable' : count} page views`}>
+                                <span className="text-[10px] font-mono text-[#D8C7A3]">{count === null ? '—' : count}</span>
+                                <div className="w-full flex items-end justify-center h-28 border-b border-[#9B8050]/35">
+                                  <div className="w-3/5 max-w-[28px] bg-[#9B8050] rounded-t-sm group-hover:bg-[#D8C7A3] transition-colors"
+                                    style={{ height: `${height}%`, opacity: count === 0 ? 0.35 : 0.9 }} />
+                                </div>
+                                <span className="text-[9px] text-[#E5E5E5]/65 whitespace-nowrap">{formatTrendDate(p.timestamp)}</span>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+                      <p className="text-[10px] text-[#E5E5E5]/55">Each bar represents one reporting interval. Scroll horizontally to see additional dates.</p>
                     </div>
                   ) : <p className="text-xs text-[#E5E5E5]/65">{trend?.note || 'No time-series data available for this period.'}</p>}
                 </div>
