@@ -1,0 +1,30 @@
+name: Public Service Monitoring
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 */6 * * *'
+permissions:
+  contents: read
+jobs:
+  monitor:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check public services
+        env:
+          API_BASE: ${{ vars.VITE_API_BASE_URL || 'https://chestco-ai-archivist.zillaswheelsndeals.workers.dev' }}
+        run: |
+          failed=0
+          for url in https://chestcoafterdark.com/ https://chestcoafterdark.com/sitemap.xml https://chestcoafterdark.com/audio/manifest.json "$API_BASE/api/health"; do
+            if curl --fail --silent --show-error --location --max-time 20 --output /dev/null "$url"; then
+              echo "OK $url"
+            else
+              echo "::warning::Unavailable $url"
+              failed=1
+            fi
+          done
+          for url in 'https://www.youtube.com/watch?v=F1lNwIEAXJU' 'https://www.statecollege.com/webcams/college-avenue-camera/' 'https://www.watchthiscam.com/' 'https://couchtourist.com/'; do
+            curl --fail --silent --show-error --location --max-time 15 --output /dev/null "$url" || echo "::warning::Camera provider requires review: $url"
+          done
+          exit "$failed"
