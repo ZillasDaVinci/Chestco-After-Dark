@@ -45,6 +45,48 @@ export async function handleVisitorIntelligence(request,env,authorizeAdmin) {
   if(!db||!limiter)return json({error:'Reporting not configured'},503);
   try {
     const now=Date.now(),hour=Math.floor(now/HOUR)*HOUR,day=Math.floor(now/DAY)*DAY;
+    if(url.pathname==='/api/visitor-intelligence/activity') {
+      // Verified Firebase administrator token required for both reads and writes.
+      // Only the verified JWT subject is retained. No IP, email, note text or case content.
+      if(!['GET','POST'].includes(request.method))return json({error:'Method not allowed'},405);
+      if(await authorizeAdmin(request,env)!==true)return json({error:'Unauthorized'},403);
+      const bearer=/^Bearer\s+([^\s]+)$/i.exec(request.headers.get('Authorization')||'');
+      let actor='';
+      try {
+        const claims=JSON.parse(atob(bearer[1].split('.')[1].replace(/-/g,'+').replace(/_/g,'/')));
+        actor=claims.sub||claims.user_id||'';
+      } catch { return json({error:'Invalid authenticated identity'},403); }
+      if(typeof actor!=='string'||!/^[-_A-Za-z0-9]{1,128}$/.test(actor))return json({error:'Invalid authenticated identity'},403);
+      if(!(await limiter.limit({key:'admin-activity:'+actor})).success)return json({error:'Rate limit'},429);
+      if(request.method==='GET') {
+        const limit=Math.min(100,Math.max(1,Number.parseInt(url.searchParams.get('limit')||'50',10)||50));
+        const rows=await db.prepare('SELECT id,at,actor,action,target_type AS targetType,target_id AS targetId,previous_status AS previousStatus,next_status AS nextStatus FROM admin_activity ORDER BY at DESC,id DESC LIMIT ?').bind(limit).all();
+        return json({rows:rows.results||[],updated:now,scope:'Dashboard actions only; not an immutable Firestore audit log'});
+      }
+      if(!origins.has(origin))return json({error:'Origin required'},403);
+      if(Number(request.headers.get('Content-Length')||0)>1024)return json({error:'Invalid body'},400);
+      const stream=request.body?.getReader();if(!stream)return json({error:'Invalid body'},400);
+      const decoder=new TextDecoder();let size=0,raw='';
+      while(true){const {done,value}=await stream.read();if(done)break;size+=value.byteLength;
+        if(size>1024){await stream.cancel();return json({error:'Invalid body'},400);}
+        raw+=decoder.decode(value,{stream:true});}
+      raw+=decoder.decode();
+      let entry;try{entry=JSON.parse(raw);}catch{return json({error:'Invalid JSON'},400);}
+      const actions={
+        archive_seed:'case',research_draft_create:'draft',
+        submission_status:'submission',correction_status:'correction',tiktok_link:'tiktok'
+      };
+      const statuses=new Set(['','Pending','Needs Info','Approved','Rejected','Open','Resolved','Dismissed','Source Review','Published']);
+      if(!entry||typeof entry!=='object'||Array.isArray(entry)||
+        Object.keys(entry).some(k=>!['action','targetType','targetId','previousStatus','nextStatus'].includes(k))||
+        !Object.hasOwn(actions,entry.action)||entry.targetType!==actions[entry.action]||
+        typeof entry.targetId!=='string'||!/^[-_A-Za-z0-9]{1,128}$/.test(entry.targetId)||
+        !statuses.has(entry.previousStatus??'')||!statuses.has(entry.nextStatus??''))return json({error:'Invalid activity entry'},400);
+      const id=crypto.randomUUID();
+      await db.prepare('INSERT INTO admin_activity(id,at,actor,action,target_type,target_id,previous_status,next_status) VALUES(?,?,?,?,?,?,?,?)')
+        .bind(id,now,actor,entry.action,entry.targetType,entry.targetId,entry.previousStatus||'',entry.nextStatus||'').run();
+      return json({recorded:true,id},201);
+    }
     if(url.pathname.endsWith('/summary')) {
       if(request.method!=='GET')return json({error:'Method not allowed'},405);
       if(await authorizeAdmin(request,env)!==true)return json({error:'Unauthorized'},403);

@@ -1,0 +1,193 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import type { User } from 'firebase/auth';
+import { Activity, BarChart3, Download, RefreshCw } from 'lucide-react';
+import { apiUrl } from '../lib/assets';
+import { analyticsCsv } from '../lib/installIntelligence';
+import type { CaseFile, CommunitySubmission, CorrectionReport, ResearchDraft } from '../types';
+import { INITIAL_RESEARCH_QUEUE } from '../data/caseFiles';
+
+type Metric={event:string;dimension:string;count:number;total:number};
+type Visitor={rows:Metric[];trend:{day:string;count:number}[];detected:number;updated:number};
+type Platform={name:string;lifetime:number;detected:number;active:number;returning:number};
+type Installs={lifetime:number;detected:number;active:number;returning:number;platforms:Platform[];platformTrend:{name:string;counts:Record<string,number>}[];retention:{days:number;eligible:number;returned:number}[]};
+type Analytics={totals?:{visits?:number;visitsAvailable?:boolean;pageViews?:number;pageViewsAvailable?:boolean};timeSeries?:{items?:{date?:string;datetime?:string;pageViews?:number}[]};updatedAt?:string};
+type Props={mode:'command'|'growth';user:User;cases:CaseFile[];drafts:ResearchDraft[];corrections:CorrectionReport[];submissions:CommunitySubmission[];queueError:string;onNavigate:(tab:'analytics'|'health'|'operations'|'activity')=>void};
+const panel='p-4 bg-[#15171B] border border-[#9B8050]/25 rounded-sm';
+const num=(v:number|undefined)=>typeof v==='number'&&Number.isFinite(v)?v.toLocaleString():'—';
+const pct=(n:number,d:number)=>d>0?(100*n/d).toFixed(1)+'%':'—';
+const change=(n:number,old:number)=>old>0?((n-old)*100/old).toFixed(1)+'%':old===0&&n===0?'0%':'—';
+const stat=(label:string,value:string,detail?:string)=><div key={label} className={panel}><p className="text-xs text-[#9B8050]">{label}</p><p className="font-editorial text-2xl text-[#D8C7A3] mt-1 tabular-nums">{value}</p>{detail&&<p className="text-[11px] text-[#E5E5E5]/55 mt-1">{detail}</p>}</div>;
+async function fetchJSON(url:string,token:string,signal:AbortSignal) {
+  const response=await fetch(url,{headers:{Authorization:'Bearer '+token},signal,cache:'no-store'});
+  if(!response.ok)throw Error('HTTP '+response.status);
+  return response.json();
+}
+export const IntelligenceOverview:React.FC<Props>=({mode,user,cases,drafts,corrections,submissions,queueError,onNavigate})=>{
+  const [range,setRange]=useState<'7d'|'30d'|'90d'>('30d');
+  const [refresh,setRefresh]=useState(0);
+  const [loading,setLoading]=useState(true);
+  const [visitor,setVisitor]=useState<Visitor|null>(null);
+  const [installs,setInstalls]=useState<Installs|null>(null);
+  const [analytics,setAnalytics]=useState<Analytics|null>(null);
+  const [baseline,setBaseline]=useState<Visitor|null>(null);
+  const [errors,setErrors]=useState<string[]>([]);
+  const [health,setHealth]=useState<{worker:boolean|null;monitor:string}>({worker:null,monitor:'Unknown'});
+  const [updated,setUpdated]=useState('');
+  useEffect(()=>{
+    const ctrl=new AbortController();setLoading(true);setErrors([]);setVisitor(null);setInstalls(null);setAnalytics(null);setBaseline(null);setHealth({worker:null,monitor:'Unknown'});
+    void (async()=>{
+      try {
+        const token=await user.getIdToken();
+        const jobs:[string,Promise<unknown>][]=[
+          ['First-party visitor intelligence',fetchJSON(apiUrl('/api/visitor-intelligence/summary?range='+range),token,ctrl.signal)],
+          ['Installed-app intelligence',fetchJSON(apiUrl('/api/installations/summary?range='+range),token,ctrl.signal)],
+          ['Cloudflare visitor analytics',fetchJSON(apiUrl('/api/analytics?range='+range),token,ctrl.signal)],
+          ['30-day comparison',range==='30d'?Promise.resolve(null):fetchJSON(apiUrl('/api/visitor-intelligence/summary?range=30d'),token,ctrl.signal)],
+          ['Worker health',fetch(apiUrl('/api/health'),{signal:ctrl.signal}).then(async r=>{if(!r.ok)throw Error('HTTP '+r.status);return r.json();})],
+          ['Scheduled monitoring',fetch('https://api.github.com/repos/ZillasDaVinci/Chestco-After-Dark/actions/workflows/uptime.yml/runs?per_page=1',{signal:ctrl.signal,headers:{Accept:'application/vnd.github+json'}}).then(async r=>{if(!r.ok)throw Error('HTTP '+r.status);return r.json();})]
+        ];
+        const results=await Promise.allSettled(jobs.map(j=>j[1]));
+        if(ctrl.signal.aborted)return;
+        const warnings:string[]=[];
+        results.forEach((result,i)=>{
+          if(result.status==='rejected'){warnings.push(jobs[i][0]+' unavailable');return;}
+          const value=result.value as any;
+          if(i===0){if(Array.isArray(value?.rows)&&Array.isArray(value?.trend))setVisitor(value);else warnings.push('First-party visitor data invalid');}
+          if(i===1){if(Array.isArray(value?.platforms)&&Array.isArray(value?.platformTrend))setInstalls(value);else warnings.push('Installed-app data invalid');}
+          if(i===2){if(value?.totals)setAnalytics(value);else warnings.push('Cloudflare visitor data invalid');}
+          if(i===3){const comparison=range==='30d'&&results[0].status==='fulfilled'?results[0].value:value;if(Array.isArray((comparison as any)?.trend))setBaseline(comparison as Visitor);else warnings.push('30-day comparison unavailable');}
+          if(i===4)setHealth(h=>({...h,worker:value?.provider==='Cloudflare Workers AI'}));
+          if(i===5){const run=value?.workflow_runs?.[0];setHealth(h=>({...h,monitor:run?.conclusion||run?.status||'No runs'}));}
+        });
+        setErrors(warnings);setUpdated(new Date().toLocaleString());
+      }catch(e){if(!ctrl.signal.aborted)setErrors([e instanceof Error?e.message:'Authentication unavailable']);}
+      finally{if(!ctrl.signal.aborted)setLoading(false);}
+    })();
+    return ()=>ctrl.abort();
+  },[user,range,refresh]);
+  const sum=(event:string)=>visitor?.rows.filter(r=>r.event===event).reduce((n,r)=>n+Number(r.count||0),0)||0;
+  const by=(event:string)=>visitor?.rows.filter(r=>r.event===event).sort((a,b)=>b.count-a.count)||[];
+  const recent=useMemo(()=>{
+    const now=new Date();const today=Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),now.getUTCDate());
+    const values=new Map((baseline?.trend||[]).map(x=>[x.day,Number(x.count)||0]));
+    const current=Array.from({length:7},(_,i)=>new Date(today-i*86400000).toISOString().slice(0,10)).reduce((n,d)=>n+(values.get(d)||0),0);
+    const prior=Array.from({length:7},(_,i)=>new Date(today-(i+7)*86400000).toISOString().slice(0,10)).reduce((n,d)=>n+(values.get(d)||0),0);
+    return {current,prior,available:!!baseline};
+  },[baseline]);
+  const os=(name:string)=>installs?.platforms.find(p=>p.name===name);
+  const openCorrections=corrections.filter(c=>c.status==='Open').length;
+  const pendingSubmissions=submissions.filter(s=>s.status==='Pending'||s.status==='Needs Info').length;
+  const sources=cases.reduce((n,c)=>n+c.sources.length,0);
+  const names=new Map(cases.map(c=>[c.caseNumber,c.title]));
+  const csv=()=>{
+    const rows:(string|number)[][]=[['section','metric','dimension','value','period']];
+    if(visitor){for(const r of visitor.rows)rows.push(['engagement',r.event,r.dimension,r.count,range]);for(const r of visitor.trend)rows.push(['daily_sessions','session_start',r.day,r.count,range]);}
+    if(installs){for(const p of installs.platforms){rows.push(['platform','lifetime',p.name,p.lifetime,'lifetime'],['platform','new',p.name,p.detected,range],['platform','active',p.name,p.active,range],['platform','returning',p.name,p.returning,range]);}}
+    if(analytics?.totals?.visitsAvailable)rows.push(['cloudflare','visits','all',analytics.totals.visits||0,range]);
+    if(analytics?.totals?.pageViewsAvailable)rows.push(['cloudflare','page_views','all',analytics.totals.pageViews||0,range]);
+    const safe=rows.map(row=>row.map(v=>typeof v==='string'&&/^[\s]*[=+@\-]/.test(v)?"'"+v:v));
+    const url=URL.createObjectURL(new Blob([analyticsCsv(safe)],{type:'text/csv;charset=utf-8'}));
+    const a=document.createElement('a');a.href=url;a.download='chestco-growth-'+range+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+  };
+  const nav=(tab:'analytics'|'health'|'operations'|'activity',label:string)=><button key={tab} type="button" onClick={()=>onNavigate(tab)}
+    className="text-xs border border-[#9B8050]/35 px-3 py-2 text-[#D8C7A3] hover:bg-[#9B8050]/10">{label} →</button>;
+  return <section className="space-y-5" aria-label={mode==='command'?'Administrator Command Center':'Growth and Performance Reporting'}>
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <div><h3 className="text-2xl font-editorial text-[#D8C7A3] flex items-center gap-2">
+        {mode==='command'?<Activity className="w-5 h-5"/>:<BarChart3 className="w-5 h-5"/>}
+        {mode==='command'?'Administrator Command Center':'Growth & Performance Reporting'}
+      </h3><p className="text-xs text-[#E5E5E5]/60 mt-1">Consolidated, read-only intelligence from existing services. No new visitor tracking.</p></div>
+      <div className="flex flex-wrap items-center gap-2">
+        <select aria-label="Reporting period" value={range} onChange={e=>setRange(e.target.value as typeof range)}
+          className="min-h-[40px] bg-[#08090B] border border-[#9B8050]/35 text-[#E5E5E5] px-2 text-xs">
+          <option value="7d">Last 7 days</option><option value="30d">Last 30 days</option><option value="90d">Last 90 days</option>
+        </select>
+        <button type="button" disabled={loading} onClick={()=>setRefresh(n=>n+1)} className="min-h-[40px] border border-[#9B8050]/35 px-3 text-xs text-[#D8C7A3] disabled:opacity-50 flex gap-1 items-center"><RefreshCw className="w-3 h-3"/>Refresh</button>
+        {mode==='growth'&&<button type="button" onClick={csv} disabled={!visitor&&!installs&&!analytics} className="min-h-[40px] border border-[#9B8050]/35 px-3 text-xs text-[#D8C7A3] disabled:opacity-50 flex gap-1 items-center"><Download className="w-3 h-3"/>Export CSV</button>}
+      </div>
+    </div>
+    {loading&&<p role="status" className="text-xs text-[#D8C7A3]">Retrieving operational intelligence…</p>}
+    {!!errors.length&&<div role="alert" className="border border-amber-700/35 p-3 text-xs text-amber-200">Partial data: {errors.join(' · ')}. Unavailable metrics are shown as —, not estimated.</div>}
+    <p className="text-xs text-[#E5E5E5]/50">{updated?'Last refreshed: '+updated:'Not refreshed yet'} · UTC reporting windows may include partial days.</p>
+    <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      {stat('Website visits',analytics?.totals?.visitsAvailable?num(analytics.totals.visits):'—','Cloudflare, selected period')}
+      {stat('Page views',analytics?.totals?.pageViewsAvailable?num(analytics.totals.pageViews):'—','Cloudflare, selected period')}
+      {stat('Detected sessions',visitor?num(sum('session_start')):'—','First-party events, selected period')}
+      {stat('New installed devices',installs?num(installs.detected):'—','Detected PWA installations')}
+    </div>
+    {mode==='command'?<>
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div className={panel+' space-y-3'}>
+          <h4 className="font-editorial text-xl text-[#D8C7A3]">Platform operations</h4>
+          <p className="text-xs text-[#E5E5E5]/75">Worker API: <span className={health.worker===true?'text-emerald-300':'text-amber-300'}>{health.worker===null?'Unverified':health.worker?'Responding':'Unverified / unexpected response'}</span></p>
+          <p className="text-xs text-[#E5E5E5]/75">Latest scheduled uptime run: <span className="font-mono text-[#D8C7A3]">{health.monitor}</span></p>
+          <p className="text-xs text-[#E5E5E5]/60">A successful Worker probe does not verify all features. See Platform Health for detailed checks.</p>
+          {nav('health','Open Platform Health')}
+        </div>
+        <div className={panel+' space-y-3'}>
+          <h4 className="font-editorial text-xl text-[#D8C7A3]">Research & editorial priorities</h4>
+          <div className="grid grid-cols-2 gap-3">
+            {stat('Open corrections',queueError?'—':num(openCorrections))}
+            {stat('Pending submissions',queueError?'—':num(pendingSubmissions))}
+            {stat('Saved research drafts',queueError?'—':num(drafts.length))}
+            {stat('Curated research leads',num(INITIAL_RESEARCH_QUEUE.length))}
+          </div>
+          {queueError&&<p className="text-xs text-amber-200">Firestore queues unavailable; do not interpret missing counts as zero.</p>}
+          {nav('operations','Open Research Operations')}
+        </div>
+      </div>
+      <div className={panel+' space-y-3'}>
+        <h4 className="font-editorial text-xl text-[#D8C7A3]">Archive & audience pulse</h4>
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          {stat('Published dossiers',num(cases.length))}
+          {stat('Source references',num(sources))}
+          {stat('Active installed devices',installs?num(installs.active):'—')}
+          {stat('Returning active devices',installs?num(installs.returning):'—')}
+        </div>
+        <div className="flex flex-wrap gap-2">{nav('analytics','Detailed Visitor Intelligence')}{nav('activity','Administrator Activity Journal')}</div>
+      </div>
+    </>:<>
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        {stat('Android new installs',installs?num(os('Android')?.detected):'—','Detected devices')}
+        {stat('iOS new installs',installs?num(os('iOS')?.detected):'—','iPadOS reported separately')}
+        {stat('Returning installed devices',installs?num(installs.returning):'—','Active devices first seen before period')}
+        {stat('7-day session trend',recent.available?change(recent.current,recent.prior):'—','Recent 7 UTC dates vs preceding 7; partial days')}
+      </div>
+      <div className={panel+' space-y-3'}>
+        <h4 className="font-editorial text-xl text-[#D8C7A3]">Daily session trend · last 30 days</h4>
+        {baseline?.trend?.length?<div className="flex items-end gap-1 h-28" role="img" aria-label="First-party daily session counts">
+          {baseline.trend.map(p=>{const max=Math.max(1,...baseline.trend.map(x=>Number(x.count)||0));return <div key={p.day} title={p.day+': '+p.count+' sessions'} className="flex-1 bg-[#9B8050] min-w-[2px]" style={{height:Math.max(2,100*(Number(p.count)||0)/max)+'%'}}/>;})}
+        </div>:<p className="text-xs text-[#E5E5E5]/55">Daily session history unavailable.</p>}
+        <p className="text-xs text-[#E5E5E5]/55">First-party detected sessions, not unique visitors. UTC days; edge dates may be partial. The selected reporting period applies to the KPI cards above.</p>
+      </div>
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div className={panel+' space-y-3'}>
+          <h4 className="font-editorial text-xl text-[#D8C7A3]">Installed app adoption</h4>
+          {['Android','iOS','iPadOS','Windows','macOS','ChromeOS','Linux','Unknown'].map(name=>{
+            const p=os(name);if(!p)return null;
+            return <div key={name} className="text-xs flex justify-between border-b border-white/10 pb-2">
+              <span className="text-[#E5E5E5]/80">{name}</span>
+              <span className="font-mono text-[#D8C7A3]">{p.detected} new · {p.active} active · {pct(p.returning,p.active)} returning</span>
+            </div>;
+          })}
+          {installs?.retention?.map(r=><p key={r.days} className="text-xs text-[#E5E5E5]/75">Day {r.days} exact-day retention: <span className="font-mono text-[#D8C7A3]">{pct(r.returned,r.eligible)} ({r.returned}/{r.eligible})</span></p>)}
+        </div>
+        <div className={panel+' space-y-3'}>
+          <h4 className="font-editorial text-xl text-[#D8C7A3]">Content & engagement</h4>
+          {stat('Case file opens',visitor?num(sum('dossier_view')):'—')}
+          {stat('Ghost Hunt starts',visitor?num(sum('game_start')):'—')}
+          {stat('Searches with results',visitor?num(sum('search_has_results')):'—')}
+          {stat('Searches without results',visitor?num(sum('search_no_results')):'—')}
+        </div>
+      </div>
+      <div className={panel+' space-y-3'}>
+        <h4 className="font-editorial text-xl text-[#D8C7A3]">Top case files by detected opens</h4>
+        {by('dossier_view').slice(0,10).length?by('dossier_view').slice(0,10).map(row=><div key={row.dimension} className="flex justify-between text-xs border-b border-white/10 py-2 gap-3">
+          <span className="text-[#E5E5E5]/80">{names.get(row.dimension)||row.dimension}</span>
+          <span className="font-mono text-[#D8C7A3]">{num(row.count)}</span>
+        </div>):<p className="text-xs text-[#E5E5E5]/55">No detected case opens in the selected period.</p>}
+      </div>
+      <p className="text-xs text-[#E5E5E5]/55">Cloudflare visits, first-party sessions and installed devices measure different things and must not be combined into a unique-person conversion rate. Return percentages are device-based estimates. Growth reporting uses existing privacy-friendly metrics only.</p>
+    </>}
+  </section>;
+};

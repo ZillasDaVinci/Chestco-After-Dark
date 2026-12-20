@@ -1,15 +1,6 @@
 name: Activate Phase 1 Engagement Intelligence
+# Legacy deployment retained for manual recovery; Phase 3 owns future visitor-module updates.
 on:
-  push:
-    branches: [main]
-    paths:
-      - '.github/workflows/activate-phase1.yml'
-      - 'phase1/activate.mjs'
-      - 'install-analytics/handler.mjs'
-      - 'install-analytics/handler-baseline.mjs'
-      - 'install-analytics/schema.sql'
-      - 'visitor-intelligence/handler.mjs'
-      - 'visitor-intelligence/handler-baseline.mjs'
   workflow_dispatch:
 permissions:
   contents: read

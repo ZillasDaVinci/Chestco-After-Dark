@@ -17,6 +17,10 @@ import type { PlatformReport } from '../lib/installIntelligence';
 import { AdvancedVisitorIntelligence } from './AdvancedVisitorIntelligence';
 import { PlatformHealth } from './PlatformHealth';
 import { ResearchOperations } from './ResearchOperations';
+import { IntelligenceOverview } from './IntelligenceOverview';
+import { AdminActivity } from './AdminActivity';
+import { recordAdminActivity } from '../lib/adminActivity';
+import type { ActivityInput } from '../lib/adminActivity';
 import {
   AlertTriangle,
   BarChart3,
@@ -51,13 +55,25 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   tiktokVideos,
   onRefreshArchive,
 }) => {
-  const [tab, setTab] = useState<'pipeline' | 'submissions' | 'corrections' | 'tiktok' | 'analytics' | 'health' | 'operations' | 'backup'>('pipeline');
+  const [tab, setTab] = useState<'command' | 'growth' | 'activity' | 'pipeline' | 'submissions' | 'corrections' | 'tiktok' | 'analytics' | 'health' | 'operations' | 'backup'>('command');
   const [submissions, setSubmissions] = useState<CommunitySubmission[]>([]);
   const [corrections, setCorrections] = useState<CorrectionReport[]>([]);
   const [drafts, setDrafts] = useState<ResearchDraft[]>([]);
   const [queueError, setQueueError] = useState('');
   const [queueBusy, setQueueBusy] = useState(false);
   const [statusMsg, setStatusMsg] = useState('');
+  const [journalWarning,setJournalWarning] = useState('');
+  const [journalRefresh,setJournalRefresh] = useState(0);
+  const journal = async (entry:ActivityInput) => {
+    try {
+      await recordAdminActivity(user,entry);
+      setJournalWarning('');
+      setJournalRefresh(n=>n+1);
+    } catch (error) {
+      setJournalWarning('The action succeeded, but its activity journal entry could not be saved: '+
+        (error instanceof Error?error.message:'service unavailable')+'. The action may not appear in Activity Journal.');
+    }
+  };
   // Read-only Cloudflare reporting. The Firebase ID token is sent only to the Worker.
   const [installPlatformReport,setInstallPlatformReport] = useState<PlatformReport|null>(null);
   const [analyticsRange, setAnalyticsRange] = useState<'24h' | '7d' | '30d' | '90d'>('7d');
@@ -217,6 +233,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         });
       }
       setStatusMsg(`Synced ${slice.length} verified case file headers to Firestore.`);
+      await journal({action:'archive_seed',targetType:'case',targetId:'seed-batch'});
       onRefreshArchive();
     } catch (error) {
       setStatusMsg('Failed to seed archive records.');
@@ -243,7 +260,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       if (!res.ok) {
         setStatusMsg(data.error || 'Research backend not connected on this host (requires server.ts).');
       } else {
-        await addDoc(collection(db, 'researchDrafts'), {
+        const savedDraft = await addDoc(collection(db, 'researchDrafts'), {
           candidateName: candName.trim().slice(0, 200),
           municipality: candMuni.slice(0, 120),
           stage: 'Source Review',
@@ -258,6 +275,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         setCandName('');
         setCandNotes('');
         setStatusMsg('Research draft saved to Source Review queue (unpublished).');
+        await journal({action:'research_draft_create',targetType:'draft',targetId:savedDraft.id,nextStatus:'Source Review'});
         await loadAdminQueues();
       }
     } catch (error) {
@@ -269,12 +287,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   };
 
   const updateSubmissionStatus = async (subId: string, nextStatus: CommunitySubmission['status']) => {
+    const previousStatus=submissions.find(s=>s.id===subId)?.status||'';
     try {
       await updateDoc(doc(db, 'submissions', subId), {
         status: nextStatus,
         updatedAt: serverTimestamp(),
       });
       setStatusMsg(`Submission marked ${nextStatus}.`);
+      await journal({action:'submission_status',targetType:'submission',targetId:subId,previousStatus,nextStatus});
       await loadAdminQueues();
     } catch (error) {
       handleFirestoreError(error, OperationType.UPDATE, `submissions/${subId}`);
@@ -282,11 +302,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   };
 
   const updateCorrectionStatus = async (corrId: string, nextStatus: CorrectionReport['status']) => {
+    const previousStatus=corrections.find(c=>c.id===corrId)?.status||'';
     try {
       await updateDoc(doc(db, 'corrections', corrId), {
         status: nextStatus,
       });
       setStatusMsg(`Correction marked ${nextStatus}.`);
+      await journal({action:'correction_status',targetType:'correction',targetId:corrId,previousStatus,nextStatus});
       await loadAdminQueues();
     } catch (error) {
       handleFirestoreError(error, OperationType.UPDATE, `corrections/${corrId}`);
@@ -322,7 +344,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     const cf = cases.find((c) => c.id === scriptCaseId);
     if (!cf || !newTtTitle.trim() || !newTtUrl.startsWith('https://')) return;
     try {
-      await addDoc(collection(db, 'tiktokVideos'), {
+      const linkedVideo=await addDoc(collection(db, 'tiktokVideos'), {
         title: newTtTitle.trim().slice(0, 200),
         videoUrl: newTtUrl.trim().slice(0, 500),
         caseId: cf.id,
@@ -333,6 +355,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       });
       setNewTtTitle('');
       setStatusMsg('TikTok video linked to case file.');
+      await journal({action:'tiktok_link',targetType:'tiktok',targetId:linkedVideo.id});
       onRefreshArchive();
     } catch (error) {
       handleFirestoreError(error, OperationType.CREATE, 'tiktokVideos');
@@ -403,10 +426,15 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         </div>
       )}
 
+      {journalWarning && <div role="alert" className="border border-amber-700/40 bg-[#15171B] p-3 text-xs text-amber-200">{journalWarning}</div>}
+
       {/* Segmented Admin Tabs */}
       <div className="flex flex-wrap gap-1 p-1 bg-[#15171B] border border-[#9B8050]/20 rounded-sm w-fit">
         {(
           [
+            ['command', 'Command Center'],
+            ['growth', 'Growth Reporting'],
+            ['activity', 'Activity Journal'],
             ['pipeline', `Research Pipeline (${drafts.length + INITIAL_RESEARCH_QUEUE.length})`],
             ['submissions', `Moderation Queue (${submissions.length})`],
             ['corrections', `Corrections (${corrections.length})`],
@@ -428,6 +456,19 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           </button>
         ))}
       </div>
+
+      {(tab === 'command' || tab === 'growth') && <IntelligenceOverview
+        mode={tab}
+        user={user}
+        cases={cases}
+        drafts={drafts}
+        corrections={corrections}
+        submissions={submissions}
+        queueError={queueError}
+        onNavigate={setTab}
+      />}
+
+      {tab === 'activity' && <AdminActivity user={user} refresh={journalRefresh} />}
 
       {tab === 'pipeline' && (
         <div className="space-y-6">
