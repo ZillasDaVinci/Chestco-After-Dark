@@ -64,7 +64,7 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y ffmpeg
 
       - name: Cache Kokoro model and audio tools
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: |
             .audio-tools
@@ -118,7 +118,7 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y ffmpeg
 
       - name: Download rendered shards
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           pattern: audio-shard-*
           path: _shards
