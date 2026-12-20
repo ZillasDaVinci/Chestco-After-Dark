@@ -51,6 +51,53 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [corrections, setCorrections] = useState<CorrectionReport[]>([]);
   const [drafts, setDrafts] = useState<ResearchDraft[]>([]);
   const [statusMsg, setStatusMsg] = useState('');
+  // Read-only Cloudflare reporting. The Firebase ID token is sent only to the Worker.
+  const [analyticsRange, setAnalyticsRange] = useState<'24h' | '7d' | '30d' | '90d'>('7d');
+  const [analytics, setAnalytics] = useState<any>(null);
+  const [analyticsLoading, setAnalyticsLoading] = useState(false);
+  const [analyticsError, setAnalyticsError] = useState('');
+  const [analyticsRefresh, setAnalyticsRefresh] = useState(0);
+
+  useEffect(() => {
+    if (tab !== 'analytics') return;
+    const controller = new AbortController();
+    setAnalyticsLoading(true);
+    setAnalyticsError('');
+    const load = async () => {
+      try {
+        const token = await user.getIdToken();
+        if (controller.signal.aborted) return;
+        const response = await fetch(
+          `https://chestco-ai-archivist.zillaswheelsndeals.workers.dev/api/analytics?range=${analyticsRange}`,
+          { headers: { Authorization: `Bearer ${token}` }, signal: controller.signal, cache: 'no-store' }
+        );
+        const payload = await response.json();
+        if (!response.ok) {
+          const explanation = response.status === 403
+            ? 'This Firebase account is not authorized by the Worker ADMIN_EMAILS setting.'
+            : response.status === 401
+              ? 'Your session could not be verified. Sign out and sign in again.'
+              : response.status === 429
+                ? 'Too many refreshes. Wait one minute and try again.'
+                : payload?.code === 'SCHEMA_VERIFICATION_FAILED'
+                  ? 'Cloudflare rejected the live analytics schema. Worker query compatibility needs review.'
+                  : typeof payload?.error === 'string' ? payload.error : `Reporting failed (HTTP ${response.status}).`;
+          throw new Error(explanation);
+        }
+        if (!controller.signal.aborted) setAnalytics(payload);
+      } catch (error) {
+        if (!controller.signal.aborted) {
+          setAnalytics(null);
+          setAnalyticsError(error instanceof Error ? error.message : 'Analytics unavailable.');
+        }
+      } finally {
+        if (!controller.signal.aborted) setAnalyticsLoading(false);
+      }
+    };
+    void load();
+    return () => controller.abort();
+  }, [tab, analyticsRange, analyticsRefresh, user]);
+
 
   // Grounded research tool state
   const [candName, setCandName] = useState('');
@@ -571,94 +618,120 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       {tab === 'analytics' && (() => {
         const municipalities = new Set(cases.map((c) => c.municipality)).size;
         const totalSources = cases.reduce((acc, c) => acc + c.sources.length, 0);
-        const cfMetrics = [
-          'Total Visits & Unique Visitors',
-          'Countries & Approximate Regions',
-          'Mobile vs. Desktop Usage',
-          'Device & Browser Breakdown',
-          'Referral Sources (TikTok, Google, Direct)',
-          'Top Historical Case Files',
-          'Podcast Page Engagement',
-          'Returning Visitors (where supported)',
-        ];
-        const gscMetrics = [
-          'Google Search Queries',
-          'Search Impressions & Clicks',
-          'Average Search Position',
-          'Top Indexed Pages',
-        ];
+        const section = (title: string, value: any, label: (item: any) => string) => (
+          <div className="p-5 bg-[#15171B] border border-[#9B8050]/25 rounded-sm space-y-3">
+            <h4 className="text-lg font-editorial text-[#D8C7A3]">{title}</h4>
+            {value?.available === true && Array.isArray(value.items) ? (
+              value.items.length ? (
+                <div className="divide-y divide-white/10">
+                  {value.items.slice(0, 12).map((item: any, index: number) => (
+                    <div key={index} className="py-2 flex items-center justify-between gap-3 text-xs">
+                      <span className="text-[#E5E5E5]/85 break-all">{label(item)}</span>
+                      <span className="font-mono text-[#D8C7A3] text-right shrink-0">
+                        {typeof item.visits === 'number' ? `${item.visits.toLocaleString()} visits` : ''}
+                        {typeof item.pageViews === 'number' ? ` · ${item.pageViews.toLocaleString()} views` : ''}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              ) : <p className="text-xs text-[#E5E5E5]/65">No recorded activity in this period.</p>
+            ) : <p className="text-xs text-[#E5E5E5]/65">{value?.note || 'This metric is unavailable from Cloudflare.'}</p>}
+          </div>
+        );
+        const total = (available: boolean, value: number | null | undefined) =>
+          available && typeof value === 'number' ? value.toLocaleString() : 'Unavailable';
+        const trend = analytics?.timeSeries;
+        const points = trend?.available && Array.isArray(trend.items) ? trend.items : [];
+        const maxViews = Math.max(1, ...points.map((p: any) => typeof p.pageViews === 'number' ? p.pageViews : 0));
         return (
           <div className="space-y-6">
-            <div className="p-5 bg-[#15171B] border border-[#9B8050]/25 rounded-sm space-y-2">
-              <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="p-5 bg-[#15171B] border border-[#9B8050]/25 rounded-sm space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-3">
                 <h3 className="text-2xl font-editorial text-[#D8C7A3] flex items-center gap-2">
-                  <BarChart3 className="w-5 h-5 text-[#9B8050]" />
-                  Visitor Intelligence
+                  <BarChart3 className="w-5 h-5 text-[#9B8050]" /> Visitor Intelligence
                 </h3>
-                <span className="px-2.5 py-1 text-[10px] font-mono uppercase tracking-wider bg-[#08090B] border border-[#9B8050]/40 text-[#D8C7A3] rounded-sm">
-                  Collection Active · Reporting Pending
-                </span>
+                <div className="flex flex-wrap gap-2 items-center">
+                  <select aria-label="Analytics reporting range" value={analyticsRange}
+                    onChange={(event) => setAnalyticsRange(event.target.value as typeof analyticsRange)}
+                    className="bg-[#08090B] text-[#E5E5E5] border border-[#9B8050]/45 rounded-sm px-3 min-h-[40px] text-xs">
+                    <option value="24h">Last 24 hours</option>
+                    <option value="7d">Last 7 days</option>
+                    <option value="30d">Last 30 days</option>
+                    <option value="90d">Last 90 days</option>
+                  </select>
+                  <button type="button" onClick={() => setAnalyticsRefresh((n) => n + 1)}
+                    disabled={analyticsLoading}
+                    className="px-3 min-h-[40px] border border-[#9B8050]/45 text-[#D8C7A3] text-xs disabled:opacity-50">
+                    {analyticsLoading ? 'Loading…' : 'Refresh'}
+                  </button>
+                </div>
               </div>
-              <p className="text-xs text-[#E5E5E5]/75 leading-relaxed">
-                Cloudflare Web Analytics tracking is installed on the main site, Live Feeds and Ghost Hunt. Cloudflare has confirmed page-view collection. Live reporting in this admin panel requires a secure server-side reporting connection. Age and gender demographics are never inferred from device or location data.
+              <p className="text-xs text-[#E5E5E5]/70">
+                Read-only aggregate statistics from Cloudflare Web Analytics. Age, gender and visitor identities are not tracked.
+                {analytics?.updatedAt ? ` Updated: ${new Date(analytics.updatedAt).toLocaleString()}.` : ''}
+                {analytics?.cached ? ' Cached result.' : ''}
               </p>
+              {analyticsError && <div role="alert" className="p-3 border border-[#B32632]/50 text-[#E5E5E5] text-sm">
+                <AlertTriangle className="w-4 h-4 inline mr-2" />{analyticsError}
+              </div>}
+              {analyticsLoading && <p role="status" className="text-sm text-[#D8C7A3]">Retrieving authenticated Cloudflare analytics…</p>}
+              {analytics?.warnings?.length > 0 && (
+                <div className="text-xs text-[#D8C7A3] space-y-1">
+                  {analytics.warnings.map((warning: string, index: number) => <p key={index}>{warning}</p>)}
+                </div>
+              )}
             </div>
-
-            {/* Verified Local Archive Inventory (Real Data Only) */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
               {[
-                ['Published Dossiers', cases.length],
-                ['Municipalities Covered', municipalities],
-                ['Cited Sources', totalSources],
-                ['Linked TikTok Clips', tiktokVideos.length],
+                ['Visits', total(analytics?.totals?.visitsAvailable, analytics?.totals?.visits)],
+                ['Page Views', total(analytics?.totals?.pageViewsAvailable, analytics?.totals?.pageViews)],
+                ['Published Dossiers', cases.length.toLocaleString()],
+                ['Municipalities', municipalities.toLocaleString()],
               ].map(([label, val]) => (
                 <div key={String(label)} className="p-4 bg-[#15171B] border border-[#9B8050]/20 rounded-sm">
                   <p className="text-[10px] font-mono uppercase tracking-wider text-[#9B8050]">{label}</p>
-                  <p className="text-2xl font-editorial text-[#E5E5E5] mt-1 tabular-nums">{val}</p>
+                  <p className="text-xl sm:text-2xl font-editorial text-[#E5E5E5] mt-1 tabular-nums">{val}</p>
                 </div>
               ))}
             </div>
-
+            {analytics && (
+              <>
+                <div className="p-5 bg-[#15171B] border border-[#9B8050]/25 rounded-sm space-y-3">
+                  <h4 className="text-lg font-editorial text-[#D8C7A3]">Page View Trend</h4>
+                  {points.length ? (
+                    <div className="flex items-end gap-1 h-32" role="img" aria-label="Page views by reporting interval">
+                      {points.map((p: any, index: number) => (
+                        <div key={index} className="flex-1 min-w-0 bg-[#9B8050]/80"
+                          title={`${p.timestamp}: ${p.pageViews ?? 'Unavailable'} views`}
+                          style={{ height: `${Math.max(2, 100 * (typeof p.pageViews === 'number' ? p.pageViews : 0) / maxViews)}%` }} />
+                      ))}
+                    </div>
+                  ) : <p className="text-xs text-[#E5E5E5]/65">{trend?.note || 'No time-series data available for this period.'}</p>}
+                </div>
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+                  {section('Countries', analytics.geography?.countries, (x) => x.code || 'Unknown')}
+                  {section('Regions', analytics.geography?.regions, (x) => x.name || 'Unknown')}
+                  {section('Devices', analytics.devices, (x) => x.type || 'Unknown')}
+                  {section('Browsers', analytics.browsers, (x) => x.name || 'Unknown')}
+                  {section('Referrers', analytics.referrers, (x) => x.host || 'Direct / None')}
+                  {section('Popular Pages', analytics.popularPages, (x) => x.path || '/')}
+                </div>
+                <p className="text-xs text-[#E5E5E5]/65">
+                  Source: {analytics.source?.provider || 'Cloudflare Web Analytics'}.
+                  {analytics.source?.sampling?.available ? ' Sampling metadata provided.' : ' Sampling metadata unavailable.'}
+                  {analytics.totals?.emptyPeriod ? ' No traffic recorded for this period.' : ''}
+                </p>
+              </>
+            )}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-              {/* Cloudflare Web Analytics */}
-              <div className="p-5 bg-[#15171B] border border-[#9B8050]/25 rounded-sm space-y-3">
-                <div className="flex items-center justify-between gap-2">
-                  <h4 className="text-xl font-editorial text-[#E5E5E5]">Cloudflare Web Analytics</h4>
-                  <span className="text-[10px] font-mono uppercase text-[#D8C7A3]">Tracking Active · API Pending</span>
-                </div>
-                <p className="text-xs text-[#E5E5E5]/65 leading-relaxed">
-                  Free, privacy-conscious aggregate analytics are collecting page views. To display live metrics here, connect a protected Cloudflare reporting API through a server-side endpoint. The public beacon token is not a reporting API credential.
-                </p>
-                <a href="https://dash.cloudflare.com/" target="_blank" rel="noopener noreferrer" className="inline-flex items-center min-h-[40px] px-3 border border-[#9B8050]/45 text-[#D8C7A3] text-xs hover:bg-[#9B8050]/10">
-                  Open Cloudflare Web Analytics ↗
-                </a>
-                <div className="divide-y divide-white/10 border-t border-white/10">
-                  {cfMetrics.map((m) => (
-                    <div key={m} className="py-2 flex items-center justify-between gap-2 text-xs">
-                      <span className="text-[#E5E5E5]/85">{m}</span>
-                      <span className="font-mono text-[#9B8050]/80">API pending</span>
-                    </div>
-                  ))}
-                </div>
+              <div className="p-5 bg-[#15171B] border border-[#9B8050]/25 rounded-sm space-y-2">
+                <h4 className="text-lg font-editorial text-[#D8C7A3]">Archive Inventory</h4>
+                <p className="text-xs text-[#E5E5E5]/70">{totalSources} cited sources · {tiktokVideos.length} linked TikTok clips</p>
               </div>
-
-              {/* Google Search Console */}
-              <div className="p-5 bg-[#15171B] border border-[#9B8050]/25 rounded-sm space-y-3">
-                <div className="flex items-center justify-between gap-2">
-                  <h4 className="text-xl font-editorial text-[#E5E5E5]">Google Search Console</h4>
-                  <span className="text-[10px] font-mono uppercase text-[#B32632]">Not Connected</span>
-                </div>
-                <p className="text-xs text-[#E5E5E5]/65 leading-relaxed">
-                  Free organic search performance reporting. Requires owner domain/HTML verification and submitting <span className="font-mono">sitemap.xml</span>.
-                </p>
-                <div className="divide-y divide-white/10 border-t border-white/10">
-                  {gscMetrics.map((m) => (
-                    <div key={m} className="py-2 flex items-center justify-between gap-2 text-xs">
-                      <span className="text-[#E5E5E5]/85">{m}</span>
-                      <span className="font-mono text-[#9B8050]/80">Unavailable</span>
-                    </div>
-                  ))}
-                </div>
+              <div className="p-5 bg-[#15171B] border border-[#9B8050]/25 rounded-sm space-y-2">
+                <h4 className="text-lg font-editorial text-[#D8C7A3]">Google Search Console</h4>
+                <p className="text-xs text-[#E5E5E5]/70">Not connected. Search impressions, queries and rankings are unavailable until owner verification and a separate integration.</p>
+                <a href="https://search.google.com/search-console" target="_blank" rel="noopener noreferrer" className="inline-block text-xs text-[#D8C7A3] underline">Open Search Console</a>
               </div>
             </div>
           </div>
