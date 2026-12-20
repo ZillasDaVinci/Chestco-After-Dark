@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import {createHash} from 'node:crypto';
 import path from 'node:path';
 import {spawnSync} from 'node:child_process';
 const origin='https://chestcoafterdark.com';
@@ -6,6 +7,8 @@ const manifest=JSON.parse(fs.readFileSync('dist/audio/manifest.json','utf8'));
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[c]));
 const dir='dist/podcast';fs.mkdirSync(dir,{recursive:true});
 const items=[];
+const cacheDir='.podcast-cache';fs.mkdirSync(cacheDir,{recursive:true});
+const encoder=spawnSync('ffmpeg',['-version'],{encoding:'utf8'}).stdout||'';
 const episodeSizes=[];
 for(const c of Object.values(manifest.cases)){
  if(!/^CADA-\d+$/.test(c.caseNumber))throw Error('Invalid case number');
@@ -15,8 +18,11 @@ for(const c of Object.values(manifest.cases)){
  const file=c.caseNumber.toLowerCase()+'.mp3';
  const list=path.resolve(dir,'concat.txt');
  fs.writeFileSync(list,tracks.map(t=>"file '"+path.resolve('dist',t.path)+"'").join('\n'));
- const run=spawnSync('ffmpeg',['-nostdin','-hide_banner','-loglevel','error','-y','-f','concat','-safe','0','-i',list,'-map_metadata','-1','-c:a','libmp3lame','-b:a','64k',path.join(dir,file)],{stdio:'inherit'});
+ const hash=createHash('sha256').update(encoder).update('libmp3lame:64k:v1');for(const t of tracks)hash.update(createHash('sha256').update(fs.readFileSync(path.join('dist',t.path))).digest());
+ const cached=path.join(cacheDir,c.caseNumber+'-'+hash.digest('hex')+'.mp3');
+ let run;if(fs.existsSync(cached)){fs.copyFileSync(cached,path.join(dir,file));run={status:0};}else run=spawnSync('ffmpeg',['-nostdin','-hide_banner','-loglevel','error','-y','-f','concat','-safe','0','-i',list,'-map_metadata','-1','-c:a','libmp3lame','-b:a','64k',path.join(dir,file)],{stdio:'inherit'});
  fs.unlinkSync(list);if(run.status!==0)throw Error('Episode assembly failed '+c.caseNumber);
+ if(!fs.existsSync(cached))fs.copyFileSync(path.join(dir,file),cached);
  const bytes=fs.statSync(path.join(dir,file)).size;
  episodeSizes.push({caseNumber:c.caseNumber,bytes});
  const probe=spawnSync('ffprobe',['-v','error','-show_entries','format=duration','-of','default=noprint_wrappers=1:nokey=1',path.join(dir,file)],{encoding:'utf8'});
