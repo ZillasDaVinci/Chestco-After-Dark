@@ -26,5 +26,10 @@ for(const c of Object.values(manifest.cases)){
 const logo=origin+'/assets/aistudio/927085F8-C40B-473C-93A2-3A8828E09501_b20f1b65.png';
 fs.writeFileSync(dir+'/feed.xml','<?xml version="1.0" encoding="UTF-8"?><rss version="2.0" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd" xmlns:atom="http://www.w3.org/2005/Atom"><channel><title>ChestCo. After Dark</title><link>'+origin+'</link><description>Documented Chester County history, folklore and paranormal reports, narrated by Michael.</description><language>en-us</language><atom:link href="'+origin+'/podcast/feed.xml" rel="self" type="application/rss+xml"/><itunes:author>ChestCo. After Dark</itunes:author><itunes:image href="'+logo+'"/><itunes:category text="History"/><itunes:explicit>false</itunes:explicit>'+items.join('')+'</channel></rss>');
 function size(p){return fs.readdirSync(p,{withFileTypes:true}).reduce((n,e)=>n+(e.isDirectory()?size(path.join(p,e.name)):fs.statSync(path.join(p,e.name)).size),0)}
+for(const c of Object.values(manifest.cases)){
+ const id=c.caseNumber.toLowerCase();
+ if(!fs.existsSync('dist/cases/'+id+'/index.html'))throw Error('Podcast references unpublished or missing case '+id);
+ if(!fs.existsSync('dist/podcast/'+id+'.mp3'))throw Error('Missing podcast episode '+id);
+}
 const total=size('dist');if(total>850000000)throw Error('Site exceeds conservative 850 MB deployment budget; podcast not published');
 console.log('Podcast episodes: '+items.length+'; total site bytes: '+total);
