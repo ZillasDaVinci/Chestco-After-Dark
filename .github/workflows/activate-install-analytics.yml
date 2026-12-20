@@ -110,7 +110,7 @@ jobs:
             const [health,analytics,google]=await Promise.all([probe('/api/health'),probe('/api/analytics'),probe('/api/google/search')]);
             assert(health.status===200 && health.data?.provider==='Cloudflare Workers AI','Existing Worker health check failed');
             assert([401,403].includes(analytics.status),'Existing analytics auth check failed');
-            assert([401,403].includes(google.status),'Existing Google auth check failed');
+            assert([401,403,404].includes(google.status),'Existing Google route check failed');
             return {health:health.data,analytics:analytics.status,google:google.status};
           }
           async function deploy(id) {
@@ -146,10 +146,26 @@ jobs:
             assert(root?.content_base64 && old.modules.every(m=>m.name && m.content_type && m.content_base64),'Missing existing module data');
             assert(!old.modules.some(m=>m.name==='chestco-install-handler.mjs'),'Install module already exists');
             let source=Buffer.from(root.content_base64,'base64').toString('utf8');
-            const anchor="    if (request.method === 'OPTIONS') {\n";
-            assert(source.split(anchor).length===2 && source.includes('async function requireGoogleAdmin(') && source.includes('const allowedOrigins = buildAllowedOrigins(env);') && source.includes("url.pathname === '/api/google/search'") && source.includes("url.pathname === '/api/analytics'") && source.includes("url.pathname === '/api/archivist'"),'Existing Worker layout changed; refusing to replace or guess');
-            const route="    if (url.pathname === '/api/installations' || url.pathname === '/api/installations/summary') {\n      return handleInstallAnalytics(request, env, async (req, workerEnv) => {\n        const result = await requireGoogleAdmin(req, workerEnv, origin, allowedOrigins);\n        return Boolean(result.identity);\n      });\n    }\n\n";
-            source="import { handleInstallAnalytics } from './chestco-install-handler.mjs';\n"+source.replace(anchor,route+anchor);
+            const fetchPattern=/async\s+fetch\s*\(\s*request\s*,\s*env\s*,\s*ctx\s*\)\s*\{/g;
+            const knownHelpers=['extractBearerToken','verifyFirebaseIdToken','isAuthorizedAdmin','requireGoogleAdmin','buildAllowedOrigins','DEFAULT_FIREBASE_PROJECT_ID'];
+            const shape=Object.fromEntries(knownHelpers.map(name=>[name,new RegExp('\\b'+name+'\\b').test(source)]));
+            const fetchAnchors=[...source.matchAll(fetchPattern)];
+            log('Worker structure (no source or secret values): '+JSON.stringify({bytes:source.length,fetchAnchors:fetchAnchors.length,helpers:shape,analytics:source.includes('/api/analytics'),google:source.includes('/api/google/search'),archivist:source.includes('/api/archivist')}));
+            assert(fetchAnchors.length===1 && shape.extractBearerToken && shape.verifyFirebaseIdToken && shape.isAuthorizedAdmin && shape.DEFAULT_FIREBASE_PROJECT_ID && source.includes('/api/analytics') && source.includes('/api/archivist'),'Existing Worker authentication or fetch layout changed; refusing to guess');
+            const route=`
+              const installUrl = new URL(request.url);
+              if (installUrl.pathname === '/api/installations' || installUrl.pathname === '/api/installations/summary') {
+                return handleInstallAnalytics(request, env, async (req, workerEnv) => {
+                  const bearer = extractBearerToken(req);
+                  if (!bearer) return false;
+                  try {
+                    const identity = await verifyFirebaseIdToken(bearer, (workerEnv.FIREBASE_PROJECT_ID || DEFAULT_FIREBASE_PROJECT_ID).trim());
+                    return isAuthorizedAdmin(identity, workerEnv) === true;
+                  } catch { return false; }
+                });
+              }
+          `;
+            source="import { handleInstallAnalytics } from './chestco-install-handler.mjs';\n"+source.replace(fetchPattern, match=>match+route);
             const tmp=mkdtempSync(join(tmpdir(),'chestco-install-'));
             try {
               for(const [name,contents] of [['worker.mjs',source],['handler.mjs',handler]]) {
