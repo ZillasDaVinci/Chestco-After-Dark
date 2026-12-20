@@ -507,10 +507,10 @@ function AppInner() {
   }
 
   return (
-    <div className={`min-h-screen bg-[#08090B] text-[#E5E5E5] flex flex-col ${reducedMotion ? 'reduced-motion' : ''}`}>
-      {/* Persistent Top Header (safe-area aware for iOS installed PWA; compact mobile spacing so Ask button never clips) */}
-      <header className={`sticky top-0 pt-safe bg-[#08090B]/96 border-b border-[#9B8050]/20 ${quickMenuOpen ? 'z-50' : 'z-30'}`}>
-        <div className="h-[56px] pl-[max(0.75rem,env(safe-area-inset-left,0px))] pr-[max(0.75rem,env(safe-area-inset-right,0px))] sm:pl-[max(1.5rem,env(safe-area-inset-left,0px))] sm:pr-[max(1.5rem,env(safe-area-inset-right,0px))] lg:px-8 flex items-center justify-between gap-2 sm:gap-6">
+    <div className={`min-h-screen bg-[#08090B] text-[#E5E5E5] flex flex-col pt-[calc(56px+env(safe-area-inset-top,0px))] ${reducedMotion ? 'reduced-motion' : ''}`}>
+      {/* Persistent Top Header (fixed solid obsidian so iOS WebKit never fades or blurs the top banner) */}
+      <header className={`fixed top-0 left-0 right-0 pt-safe bg-[#08090B] border-b border-[#9B8050]/20 ${quickMenuOpen ? 'z-50' : 'z-30'}`}>
+        <div className="h-[56px] bg-[#08090B] pl-[max(0.75rem,env(safe-area-inset-left,0px))] pr-[max(0.75rem,env(safe-area-inset-right,0px))] sm:pl-[max(1.5rem,env(safe-area-inset-left,0px))] sm:pr-[max(1.5rem,env(safe-area-inset-right,0px))] lg:px-8 flex items-center justify-between gap-2 sm:gap-6">
         {/* Zone 1: Quick navigation and brand */}
         <div className="flex items-center gap-1 sm:gap-2 min-w-0">
           <button type="button" aria-label={quickMenuOpen ? 'Close archive menu' : 'Open archive menu'} aria-expanded={quickMenuOpen} aria-controls="archive-quick-menu" onClick={() => setQuickMenuOpen(v => !v)} className="shrink-0 w-8 sm:w-9 h-10 flex items-center justify-center text-[#D8C7A3] hover:text-white cursor-pointer">
@@ -1181,7 +1181,7 @@ function AppInner() {
       {/* Mobile 5-Button Bottom Navigation Bar (Home | Archive | Map | Submit | Profile) */}
       <nav
         aria-label="Primary navigation"
-        className="md:hidden fixed bottom-0 left-0 right-0 z-40 h-[60px] pb-safe bg-[#08090B]/98 border-t border-[#9B8050]/25 grid grid-cols-5 items-center"
+        className="md:hidden fixed bottom-0 left-0 right-0 z-40 h-[60px] pb-safe bg-[#08090B] border-t border-[#9B8050]/25 grid grid-cols-5 items-center"
       >
         {(
           [
