@@ -99,6 +99,54 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   }, [tab, analyticsRange, analyticsRefresh, user]);
 
 
+  // Google Search Console: admin-only, read-only reporting through the existing Worker.
+  const [googleData, setGoogleData] = useState<any>(null);
+  const [googleLoading, setGoogleLoading] = useState(false);
+  const [googleError, setGoogleError] = useState('');
+  const [googleRefresh, setGoogleRefresh] = useState(0);
+  const googleWorker = 'https://chestco-ai-archivist.zillaswheelsndeals.workers.dev';
+
+  useEffect(() => {
+    if (tab !== 'analytics') return;
+    const controller = new AbortController();
+    const loadGoogle = async () => {
+      setGoogleLoading(true);
+      setGoogleError('');
+      try {
+        const token = await user.getIdToken();
+        const response = await fetch(`${googleWorker}/api/google/search?days=28`, {
+          headers: { Authorization: `Bearer ${token}` },
+          signal: controller.signal,
+          cache: 'no-store'
+        });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result?.error || 'Search Console reporting is unavailable.');
+        if (!controller.signal.aborted) setGoogleData(result);
+      } catch (error) {
+        if (!controller.signal.aborted) setGoogleError(error instanceof Error ? error.message : 'Search Console unavailable.');
+      } finally {
+        if (!controller.signal.aborted) setGoogleLoading(false);
+      }
+    };
+    void loadGoogle();
+    return () => controller.abort();
+  }, [tab, googleRefresh, user]);
+
+  const connectGoogleSearch = async () => {
+    setGoogleError('');
+    try {
+      const token = await user.getIdToken();
+      const response = await fetch(`${googleWorker}/api/google/start`, {
+        method: 'POST', headers: { Authorization: `Bearer ${token}` }
+      });
+      const result = await response.json();
+      if (!response.ok || !result.authorizationUrl) throw new Error(result.error || 'Google authorization unavailable.');
+      window.location.assign(result.authorizationUrl);
+    } catch (error) {
+      setGoogleError(error instanceof Error ? error.message : 'Could not start Google authorization.');
+    }
+  };
+
   // Grounded research tool state
   const [candName, setCandName] = useState('');
   const [candMuni, setCandMuni] = useState('West Chester');
@@ -756,8 +804,51 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               </div>
               <div className="p-5 bg-[#15171B] border border-[#9B8050]/25 rounded-sm space-y-2">
                 <h4 className="text-lg font-editorial text-[#D8C7A3]">Google Search Console</h4>
-                <p className="text-xs text-[#E5E5E5]/70">Not connected. Search impressions, queries and rankings are unavailable until owner verification and a separate integration.</p>
-                <a href="https://search.google.com/search-console" target="_blank" rel="noopener noreferrer" className="inline-block text-xs text-[#D8C7A3] underline">Open Search Console</a>
+                {googleLoading && <p className="text-xs text-[#E5E5E5]/70">Loading Google Search Console reporting…</p>}
+                {googleError && <p role="alert" className="text-xs text-red-300">{googleError}</p>}
+                {googleData?.connected === false && (
+                  <p className="text-xs text-[#E5E5E5]/70">Google Search Console is ready for administrator authorization.</p>
+                )}
+                {googleData?.connected === true && (
+                  <div className="space-y-3">
+                    <p className="text-xs text-[#E5E5E5]/65">Google Search · Last {googleData.days} days (reporting delayed)</p>
+                    <div className="grid grid-cols-2 gap-3">
+                      {[
+                        ['Clicks', googleData.totals?.clicks?.toLocaleString() ?? '—'],
+                        ['Impressions', googleData.totals?.impressions?.toLocaleString() ?? '—'],
+                        ['CTR', typeof googleData.totals?.ctr === 'number' ? (googleData.totals.ctr * 100).toFixed(1) + '%' : '—'],
+                        ['Avg. Position', typeof googleData.totals?.position === 'number' ? googleData.totals.position.toFixed(1) : '—']
+                      ].map(([label, value]) => (
+                        <div key={label} className="border border-[#9B8050]/20 rounded-sm p-2">
+                          <p className="text-[10px] text-[#E5E5E5]/60">{label}</p>
+                          <p className="text-xl text-[#D8C7A3] font-mono">{value}</p>
+                        </div>
+                      ))}
+                    </div>
+                    {[
+                      ['Top Google Search Queries', googleData.queries],
+                      ['Top Pages in Google Search', googleData.pages]
+                    ].map(([title, rows]) => (
+                      <div key={title as string} className="space-y-1">
+                        <p className="text-xs font-semibold text-[#D8C7A3]">{title as string}</p>
+                        {(rows as any[] || []).length ? (rows as any[]).slice(0, 10).map((entry: any, index: number) => (
+                          <div key={index} className="flex justify-between gap-3 text-[11px] text-[#E5E5E5]/75 border-b border-[#9B8050]/10 py-1">
+                            <span className="truncate" title={entry.name}>{entry.name}</span>
+                            <span className="shrink-0 font-mono">{entry.clicks} clicks · {entry.impressions} impressions</span>
+                          </div>
+                        )) : <p className="text-xs text-[#E5E5E5]/50">No search data available yet.</p>}
+                      </div>
+                    ))}
+                    <p className="text-[10px] text-[#E5E5E5]/55">{googleData.note}</p>
+                  </div>
+                )}
+                <div className="flex flex-wrap gap-3">
+                  {googleData?.connected !== true && (
+                    <button type="button" onClick={() => void connectGoogleSearch()} className="text-xs text-[#D8C7A3] underline">Connect Google Search Console</button>
+                  )}
+                  <button type="button" onClick={() => setGoogleRefresh(v => v + 1)} className="text-xs text-[#D8C7A3] underline">Refresh Google Data</button>
+                  <a href="https://search.google.com/search-console" target="_blank" rel="noopener noreferrer" className="text-xs text-[#D8C7A3] underline">Open Search Console</a>
+                </div>
               </div>
             </div>
           </div>
