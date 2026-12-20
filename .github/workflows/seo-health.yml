@@ -41,9 +41,23 @@ jobs:
               except Exception as e: feeds[path]=str(e)
           with open('seo-report.json','w') as f: json.dump({'pages':pages,'feeds':feeds},f,indent=2)
           PY
+          python - <<'PY'
+          import json,sys
+          data=json.load(open('seo-report.json'))
+          issues=[]
+          if len(data['pages']) < 40: issues.append('Sitemap unexpectedly small')
+          for p in data['pages']:
+              if p.get('error'): issues.append(p['url'] + ': ' + p['error'])
+              elif not p['title'] or p['canonical'] != [p['url']] or not p['schema']:
+                  issues.append(p['url'] + ': missing title, canonical or structured data')
+          for feed,count in data['feeds'].items():
+              if not isinstance(count,int) or count < 1: issues.append(feed + ': missing/invalid RSS')
+          print('\n'.join(issues) if issues else 'Public SEO checks passed')
+          sys.exit(bool(issues))
+          PY
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: seo-health
           path: seo-report.json
-          retention-days: 7
+          retention-days: 30
