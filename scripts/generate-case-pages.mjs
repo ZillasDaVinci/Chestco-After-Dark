@@ -2,8 +2,8 @@ import {build} from 'esbuild';
 import fs from 'node:fs';
 import path from 'node:path';
 const origin='https://chestcoafterdark.com';
-const bundle=await build({stdin:{contents:"export {INITIAL_CASE_FILES} from './src/data/caseFiles';",resolveDir:process.cwd()},bundle:true,platform:'node',format:'esm',write:false,define:{'import.meta.env.BASE_URL':'"/"','import.meta.env.VITE_API_BASE_URL':'""','import.meta.env.VITE_AUDIO_BASE_URL':'""'}});
-const {INITIAL_CASE_FILES}=await import('data:text/javascript;base64,'+Buffer.from(bundle.outputFiles[0].text).toString('base64'));
+const bundle=await build({stdin:{contents:"export {INITIAL_CASE_FILES} from './src/data/caseFiles'; export {CHESTER_COUNTY_MUNICIPALITIES} from './src/data/municipalities';",resolveDir:process.cwd()},bundle:true,platform:'node',format:'esm',write:false,define:{'import.meta.env.BASE_URL':'"/"','import.meta.env.VITE_API_BASE_URL':'""','import.meta.env.VITE_AUDIO_BASE_URL':'""'}});
+const {INITIAL_CASE_FILES,CHESTER_COUNTY_MUNICIPALITIES}=await import('data:text/javascript;base64,'+Buffer.from(bundle.outputFiles[0].text).toString('base64'));
 const cases=INITIAL_CASE_FILES.filter(c=>c.workflowStage==='Published');
 const esc=v=>String(v??'').replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]));
 const safe=v=>{try{const u=new URL(v,origin);return u.protocol==='https:'?u.href:''}catch{return ''}};
@@ -23,3 +23,47 @@ fs.writeFileSync(root+'/index.html','<!doctype html><html lang="en"><meta charse
 fs.writeFileSync('dist/sitemap.xml','<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+[origin+'/',origin+'/cases/',...links.map(c=>c.url)].map(u=>'<url><loc>'+esc(u)+'</loc></url>').join('')+'</urlset>');
 fs.mkdirSync('archive-backup',{recursive:true});fs.writeFileSync('archive-backup/published-cases.json',JSON.stringify(cases,null,2));fs.copyFileSync('public/audio/manifest.json','archive-backup/audio-manifest.json');
 console.log('Generated '+cases.length+' published case pages');
+
+const slug=s=>s.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+const urls=[origin+'/',origin+'/cases/',...links.map(c=>c.url)];
+const byId=new Map(cases.map(c=>[c.id,c]));
+const warnings=[];
+if(byId.size!==cases.length||new Set(cases.map(c=>c.caseNumber)).size!==cases.length)throw Error('Duplicate case identifier');
+const manifest=JSON.parse(fs.readFileSync('dist/audio/manifest.json','utf8'));
+const audioCases=new Map(Object.values(manifest.cases).map(c=>[c.caseNumber,c]));
+const nav='<nav><a href="/#archive-home">Main archive</a> · <a href="/cases/">Cases</a> · <a href="/municipalities/">Municipalities</a> · <a href="/timeline/">Timeline</a> · <a href="/podcast/">Podcast</a> · <a href="/statistics/">Statistics</a></nav>';
+const jsonld=o=>'<script type="application/ld+json">'+JSON.stringify({'@context':'https://schema.org',...o}).replace(/</g,'\\u003c')+'</script>';
+const caseLink=c=>'<a href="/cases/'+c.id+'/">'+esc(c.title)+'</a>';
+const list=cs=>'<ul>'+cs.map(c=>'<li>'+caseLink(c)+' — '+esc(c.summary)+'</li>').join('')+'</ul>';
+function page(route,title,body,schema,index=true){
+ const url=origin+route;const dest='dist'+route;fs.mkdirSync(dest,{recursive:true});
+ fs.writeFileSync(dest+'index.html','<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+esc(title)+' | ChestCo. After Dark</title><link rel="canonical" href="'+url+'">'+(index?'':'<meta name="robots" content="noindex">')+jsonld(schema)+'<style>body{background:#08090b;color:#e5e5e5;font:18px/1.6 system-ui;max-width:900px;margin:auto;padding:24px}a{color:#d8c7a3}h1,h2{font-family:Georgia}audio{width:100%}li{margin-bottom:12px}nav{margin-bottom:24px}</style></head><body>'+nav+'<main><h1>'+esc(title)+'</h1>'+body+'</main></body></html>');if(index)urls.push(url);
+}
+for(const c of cases){
+ if(!c.sources?.length||!c.summary)warnings.push('Missing citation or summary: '+c.id);
+ if(!CHESTER_COUNTY_MUNICIPALITIES.some(m=>m.name===c.municipality))warnings.push('Municipality mismatch: '+c.id);
+ if(!audioCases.has(c.caseNumber))warnings.push('Missing audio: '+c.id);
+ const related=(c.relatedCaseIds||[]).map(id=>{if(!byId.has(id))warnings.push('Unknown related case: '+id);return byId.get(id)}).filter(Boolean);
+ const file=root+'/'+c.id+'/index.html';let html=fs.readFileSync(file,'utf8');
+ html=html.replace('<main>',nav+'<main>').replace('</main>', '<h2>Related investigations</h2>'+list(related)+'<p><a href="/municipalities/'+slug(c.municipality)+'/">Explore municipality</a> · <a href="/podcast/#'+c.id+'">Listen to complete episode</a></p></main>').replace('</html>',jsonld({'@type':'Article',headline:c.title,description:c.summary,mainEntityOfPage:origin+'/cases/'+c.id+'/',publisher:{'@type':'Organization',name:'ChestCo. After Dark'},citation:(c.sources||[]).map(s=>s.url||s.title)})+'</html>');
+ fs.writeFileSync(file,html);
+}
+const groups=new Map();for(const c of cases){if(!groups.has(c.municipality))groups.set(c.municipality,[]);groups.get(c.municipality).push(c)}
+const names=[...new Set([...CHESTER_COUNTY_MUNICIPALITIES.map(m=>m.name),...groups.keys()])].sort();
+page('/municipalities/','Chester County municipalities','<ul>'+names.map(n=>'<li>'+(groups.has(n)?'<a href="/municipalities/'+slug(n)+'/">'+esc(n)+'</a> ('+groups.get(n).length+')':esc(n)+' — no published cases yet')+'</li>').join('')+'</ul>',{'@type':'CollectionPage',name:'Municipality directory'});
+for(const [n,cs] of groups)page('/municipalities/'+slug(n)+'/','History and folklore of '+n,list(cs),{'@type':'CollectionPage',name:n});
+const events=cases.flatMap(c=>(c.timeline||[]).map(e=>({c,e})));
+const periods=new Map();for(const item of events){const match=String(item.e.year).match(/\b(\d{4})\b/);const key=match?Math.floor(Number(match[1])/100)*100:'undated';if(!periods.has(key))periods.set(key,[]);periods.get(key).push(item)}
+const periodName=k=>k==='undated'?'Other dated or undated entries':k+'–'+(k+99);
+page('/timeline/','Historical timelines','<ul>'+[...periods.keys()].sort().map(k=>'<li><a href="/timeline/'+k+'/">'+periodName(k)+'</a></li>').join('')+'</ul>',{'@type':'CollectionPage',name:'Historical timelines'});
+for(const [k,items] of periods)page('/timeline/'+k+'/',periodName(k),'<ul>'+items.sort((a,b)=>String(a.e.year).localeCompare(String(b.e.year))).map(({c,e})=>'<li><strong>'+esc(e.year)+' — '+esc(e.title)+'</strong> ('+esc(e.type)+'): '+esc(e.description)+' — '+caseLink(c)+'</li>').join('')+'</ul>',{'@type':'CollectionPage',name:periodName(k)});
+const episodes=cases.filter(c=>audioCases.has(c.caseNumber));
+page('/podcast/','ChestCo. After Dark podcast','<p>Complete case narration by Michael. <a href="/podcast/feed.xml">RSS feed</a></p>'+episodes.map(c=>'<section id="'+c.id+'"><h2>'+esc(c.title)+'</h2><p>'+esc(c.summary)+'</p><audio controls preload="none" aria-label="'+esc(c.title)+'" src="/podcast/'+c.id+'.mp3"></audio><p>'+caseLink(c)+'</p></section>').join(''),{'@type':'PodcastSeries',name:'ChestCo. After Dark',webFeed:origin+'/podcast/feed.xml'});
+const stats={publishedCases:cases.length,municipalitiesRepresented:groups.size,municipalitiesInDirectory:CHESTER_COUNTY_MUNICIPALITIES.length,narratedSections:manifest.stats.totalSections,recordings:manifest.stats.readyRecordings,podcastEpisodes:episodes.length};
+page('/statistics/','Public archive statistics','<dl>'+Object.entries(stats).map(([k,v])=>'<dt>'+esc(k.replace(/([A-Z])/g,' $1'))+'</dt><dd>'+v+'</dd>').join('')+'</dl>',{'@type':'WebPage',name:'Public archive statistics'});
+fs.writeFileSync('dist/archive-index.json',JSON.stringify({stats,cases:cases.map(c=>({id:c.id,title:c.title,summary:c.summary,municipality:c.municipality,url:origin+'/cases/'+c.id+'/',sources:c.sources}))},null,2));
+fs.writeFileSync('dist/llms.txt','# ChestCo. After Dark\nPublic Chester County historical archive. Historical facts and folklore are distinguished.\n- [Case index]('+origin+'/cases/)\n- [Machine-readable index]('+origin+'/archive-index.json)\n');
+fs.writeFileSync('dist/sitemap.xml','<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+[...new Set(urls)].map(u=>'<url><loc>'+esc(u)+'</loc></url>').join('')+'</urlset>');
+fs.writeFileSync('archive-backup/integrity-report.json',JSON.stringify({stats,warnings},null,2));for(const w of warnings)console.warn(w);
+for(const u of urls){const p=new URL(u).pathname;if(!fs.existsSync('dist'+p+'index.html'))throw Error('Missing generated page '+p)}
+console.log('Phase 4 archive statistics',JSON.stringify(stats));
