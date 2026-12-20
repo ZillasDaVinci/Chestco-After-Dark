@@ -38,8 +38,8 @@ const start=document.getElementById('start'),real=document.getElementById('real'
 const W=160,H=90,CELL=8,COLS=W/CELL,ROWS=Math.ceil(H/CELL),sample=document.createElement('canvas');
 sample.width=W;sample.height=H;canvas.width=W;canvas.height=H;
 const ctx=sample.getContext('2d',{willReadFrequently:true}),out=canvas.getContext('2d');
-let hls=null,objectUrl=null,localMedia=null,prev=null,tracking=true,last=0,raf=0,tracks=[],nextId=1,retryTimer=null,retryCount=0,activeStream=null,facing='environment',cameraRequest=0,backgroundMotion=0;
-function clear(){prev=null;tracks=[];backgroundMotion=0;out.clearRect(0,0,W,H);motion.textContent='0%';regions.textContent='0';}
+let hls=null,objectUrl=null,localMedia=null,prev=null,tracking=true,last=0,raf=0,tracks=[],nextId=1,retryTimer=null,retryCount=0,activeStream=null,facing='environment',cameraRequest=0,backgroundMotion=0,stableFrames=0;
+function clear(){prev=null;tracks=[];backgroundMotion=0;stableFrames=0;out.clearRect(0,0,W,H);motion.textContent='0%';regions.textContent='0';}
 function cleanup(){cameraRequest++;stop.disabled=true;flip.disabled=true;if(localMedia){localMedia.getTracks().forEach(t=>t.stop());localMedia=null;}if(retryTimer){clearTimeout(retryTimer);retryTimer=null;}if(hls){hls.destroy();hls=null;}if(objectUrl){URL.revokeObjectURL(objectUrl);objectUrl=null;}video.pause();video.srcObject=null;video.removeAttribute('src');video.load();clear();}
 function fail(msg){error.textContent=msg;hud.textContent='STREAM ERROR';}
 function scheduleRetry(message){if(activeStream!=='cam1'||retryTimer)return;retryCount++;const wait=Math.min(30000,2000*Math.pow(1.6,Math.min(retryCount,6)));error.textContent=message+' — retrying in '+Math.round(wait/1000)+' seconds (attempt '+retryCount+').';hud.textContent='CAMERA RECONNECTING';retryTimer=setTimeout(()=>{retryTimer=null;connect('cam1',true);},wait);}
@@ -122,7 +122,24 @@ out.beginPath();const y=(t/28)%H;out.moveTo(0,y);out.lineTo(W,y);out.stroke();
 }
 function loop(t){raf=requestAnimationFrame(loop);if(!tracking||video.paused||video.readyState<2||t-last<160)return;last=t;
 try{ctx.drawImage(video,0,0,W,H);const pixels=ctx.getImageData(0,0,W,H).data;const previous=prev;prev=new Uint8ClampedArray(pixels);out.clearRect(0,0,W,H);if(!previous)return;
-const shift=estimateShift(pixels,previous);backgroundMotion=Math.hypot(shift.dx,shift.dy);const threshold=75-Number(sensitivity.value)*.55,active=new Set();
+const shift=estimateShift(pixels,previous);backgroundMotion=Math.hypot(shift.dx,shift.dy);
+const threshold=75-Number(sensitivity.value)*.55;
+// Camera shake/rapid pan protection: compare scene-wide residual after alignment.
+// A moving person usually affects a minority of the image; a fast pan, exposure
+// change or motion blur changes most of it. Avoid claiming detections in that case.
+let changed=0,valid=0;
+for(let y=10;y<H-10;y+=3)for(let x=10;x<W-10;x+=3){
+const px=x-shift.dx,py=y-shift.dy;if(px<0||px>=W||py<0||py>=H)continue;
+const i=(y*W+x)*4,j=(py*W+px)*4;
+const d=(Math.abs(pixels[i]-previous[j])+Math.abs(pixels[i+1]-previous[j+1])+Math.abs(pixels[i+2]-previous[j+2]))/3;
+if(d>threshold)changed++;valid++;
+}
+const sceneChange=valid?changed/valid:1;
+const unstable=backgroundMotion>6||shift.score>29||sceneChange>.30;
+if(unstable){stableFrames=0;tracks=[];regions.textContent='0';motion.textContent='0%';hud.textContent='STABILIZING · HOLD STEADY';drawScanner(t);return;}
+stableFrames=Math.min(5,stableFrames+1);
+if(stableFrames<3){tracks=[];regions.textContent='0';motion.textContent='0%';hud.textContent='REACQUIRING SCENE';drawScanner(t);return;}
+const active=new Set();
 for(let cy=0;cy<ROWS;cy++)for(let cx=0;cx<COLS;cx++){let n=0,total=0;
 for(let y=cy*CELL;y<Math.min((cy+1)*CELL,H);y+=2)for(let x=cx*CELL;x<(cx+1)*CELL;x+=2){const px=x-shift.dx,py=y-shift.dy;if(px<0||px>=W||py<0||py>=H)continue;const i=(y*W+x)*4,j=(py*W+px)*4;const diff=(Math.abs(pixels[i]-previous[j])+Math.abs(pixels[i+1]-previous[j+1])+Math.abs(pixels[i+2]-previous[j+2]))/3;if(diff>threshold)n++;total++;}
 if(total>0&&n/total>.28)active.add(cy*COLS+cx);}
@@ -130,7 +147,7 @@ let count=0,occupied=0;const boxes=[];out.strokeStyle='#55ffad';out.fillStyle='#
 while(active.size){const first=active.values().next().value;active.delete(first);const queue=[first];let minX=first%COLS,maxX=minX,minY=Math.floor(first/COLS),maxY=minY,cells=0;
 while(queue.length){const idx=queue.pop(),x=idx%COLS,y=Math.floor(idx/COLS);cells++;minX=Math.min(minX,x);maxX=Math.max(maxX,x);minY=Math.min(minY,y);maxY=Math.max(maxY,y);
 for(const neighbor of [idx-1,idx+1,idx-COLS,idx+COLS]){const nx=neighbor%COLS,ny=Math.floor(neighbor/COLS);if(nx<0||nx>=COLS||ny<0||ny>=ROWS||Math.abs(nx-x)+Math.abs(ny-y)!==1)continue;if(active.delete(neighbor))queue.push(neighbor);}}
-if(cells<2)continue;count++;occupied+=cells;boxes.push({x:minX*CELL,y:minY*CELL,w:(maxX-minX+1)*CELL,h:(maxY-minY+1)*CELL,cells});}
+if(cells<3)continue;count++;occupied+=cells;boxes.push({x:minX*CELL,y:minY*CELL,w:(maxX-minX+1)*CELL,h:(maxY-minY+1)*CELL,cells});}
 // Associate regions with prior-frame tracks using centroid distance and size.
 const used=new Set(),updated=[];
 for(const box of boxes){const cx=box.x+box.w/2,cy=box.y+box.h/2;let best=null,bestScore=Infinity;
@@ -140,8 +157,8 @@ const id=best?best.id:nextId++;if(best)used.add(best.id);
 updated.push({id,cx,cy,w:box.w,h:box.h,x:box.x,y:box.y,age:best?best.age+1:1,missed:0});}
 for(const old of tracks){if(!used.has(old.id)&&old.missed<3)updated.push({...old,missed:old.missed+1});}
 tracks=updated;
-drawScanner(t);for(const track of tracks){if(track.missed>0)continue;drawBrackets(track);}
-regions.textContent=String(boxes.length);hud.textContent=(localMedia?'GHOST HUNT':'VIDEO SCAN')+' · '+(backgroundMotion>=1?'STABILIZING':'SCANNING')+' · '+boxes.length+' TARGETS';motion.textContent=Math.min(100,Math.round(occupied/(COLS*ROWS)*100))+'%';
+drawScanner(t);for(const track of tracks){if(track.missed>0||track.age<3)continue;drawBrackets(track);}
+regions.textContent=String(tracks.filter(track=>track.missed===0&&track.age>=3).length);hud.textContent=(localMedia?'GHOST HUNT':'VIDEO SCAN')+' · '+(backgroundMotion>=1?'STABILIZING':'SCANNING')+' · '+tracks.filter(track=>track.missed===0&&track.age>=3).length+' TARGETS';motion.textContent=Math.min(100,Math.round(occupied/(COLS*ROWS)*100))+'%';
 }catch(e){tracking=false;toggle.textContent='Tracking: OFF';fail('Video plays, but browser cannot read its frames. Cross-origin video analysis may be restricted. '+(e?.message||''));}}
 raf=requestAnimationFrame(loop);
 window.addEventListener('pagehide',()=>{cancelAnimationFrame(raf);cleanup();});
