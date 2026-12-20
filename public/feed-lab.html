@@ -743,12 +743,12 @@
     <!-- Camera Selection Grid -->
     <div class="directory-head">
       <h3>Camera Directory</h3>
-      <span class="eyebrow" style="letter-spacing:0.12em">6 Public Embeds · 3 Pending / Offline</span>
+      <span class="eyebrow" style="letter-spacing:0.12em">6 Active Public Embeds</span>
     </div>
     <div class="camera-grid" id="list" role="group" aria-label="Select a camera feed"></div>
 
     <div class="policy-note">
-      <strong>Authorization &amp; Accuracy Notice:</strong> ChestCo. After Dark never invents live streams or displays prerecorded footage as live. PennDOT traffic camera access has been requested and awaits approval. FOX 29 West Chester courthouse coverage has not been contacted for permission. The Strasburg camera remains listed as offline/unverified due to reported repairs. If an embed appears blank, tap play inside the player or open the official source directly.
+      <strong>Authorization &amp; Accuracy Notice:</strong> ChestCo. After Dark only displays currently active, publicly embeddable third-party feeds and never invents live streams or displays prerecorded footage as live. If an embed appears blank, tap play inside the player or open the official source directly.
     </div>
 
     <footer>
@@ -853,45 +853,6 @@
           authLabel: 'Third-party public embed',
           provider: 'CouchTourist / StateCollege.com',
           trackingText: 'Restricted — cross-origin iframe prevents browser-side pixel analysis.'
-        },
-        {
-          id: 'CAM-07',
-          slugHash: 'strasburg',
-          place: 'Strasburg',
-          name: 'Strasburg Rail Road — Unverified',
-          region: 'Lancaster County, PA',
-          desc: 'Previously monitored Strasburg camera reported offline for repairs. Kept disconnected here until availability is independently verified.',
-          status: 'offline',
-          statusLabel: 'Offline / Repairs',
-          authLabel: 'Unverified — disconnected',
-          provider: 'Unavailable',
-          trackingText: 'Inactive — stream is currently unavailable. No prerecorded footage is substituted.'
-        },
-        {
-          id: 'CAM-08',
-          slugHash: 'penndot',
-          place: 'Chester County Roads',
-          name: 'PennDOT Traffic Cameras',
-          region: 'Chester County, PA',
-          desc: 'Access to official PennDOT roadway feeds has been formally requested and is currently pending agency approval. Not embedded until authorized.',
-          status: 'pending',
-          statusLabel: 'Pending Approval',
-          authLabel: 'Requested — not yet approved',
-          provider: 'PennDOT (pending)',
-          trackingText: 'Not authorized — integration remains disabled pending written PennDOT permission.'
-        },
-        {
-          id: 'CAM-09',
-          slugHash: 'west-chester-courthouse',
-          place: 'West Chester',
-          name: 'Historic Courthouse (FOX 29)',
-          region: 'Chester County, PA',
-          desc: 'FOX 29 West Chester courthouse live feed has not been contacted for embedding permission. Displayed as a status placeholder only.',
-          status: 'restricted',
-          statusLabel: 'Permission Required',
-          authLabel: 'Not yet contacted',
-          provider: 'FOX 29 (unauthorized)',
-          trackingText: 'Not authorized — stream is neither embedded nor analyzed without permission.'
         }
       ];
 
