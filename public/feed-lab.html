@@ -1,65 +1,1063 @@
 <!doctype html>
-<html lang="en"><head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#08090B"><link rel="manifest" href="./manifest.webmanifest">
-<title>Live Feeds · ChestCo. After Dark</title>
-<style>
-*{box-sizing:border-box}body{margin:0;background:#0b0c0e;color:#eeeae4;font:16px/1.5 system-ui}main{max-width:1040px;margin:auto;padding:22px 4vw}header,nav,footer{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px}header{border-bottom:1px solid #373331;padding-bottom:14px;font:22px Georgia}small,b{color:#d7bc8d;font:12px monospace;letter-spacing:.09em}h1{font:clamp(30px,5vw,46px) Georgia;margin:20px 0 4px}p{color:#bab8b5;margin:6px 0 15px;font-size:14px}button,a{color:#dfc89e}button,header a{font:inherit;cursor:pointer;background:#16171b;border:1px solid #454038;padding:10px 15px;border-radius:6px}header a{font:15px system-ui;text-decoration:none}button:hover,button[aria-pressed=true]{background:#381718;border-color:#bf4943;color:white}button:disabled{opacity:.45;cursor:auto}#screen{width:100%;aspect-ratio:16/9.7;min-height:246px;display:grid;place-items:center;background:black;border:1px solid #403935}iframe{width:100%;height:100%;border:none}nav{margin:12px 0}#list{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0 18px}#list button{text-align:left;font-size:16px}span{display:block;color:#bebbb5;font-size:13px}footer{border-top:1px solid #373331;padding-top:12px;font-size:13px}#stop{color:#ffaba5}a:focus-visible,button:focus-visible{outline:3px solid white} @media(max-width:650px){#list{grid-template-columns:repeat(2,1fr)}main{padding:14px}#list button{padding:10px}header{font-size:18px}nav{font-size:14px}}
-body{background:#08090b;color:#e5e5e5;padding-bottom:calc(22px + env(safe-area-inset-bottom))}
-.top{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;border-bottom:1px solid #9b80504d;padding-bottom:14px}
-.top a{display:inline-flex;align-items:center;gap:7px;min-height:44px;text-decoration:none;white-space:nowrap;color:#d8c7a3;font:500 14px system-ui;padding:8px 12px;border:1px solid #9b80505e;border-radius:5px;background:#15171b}
-.top .home{padding:0;border:none;background:none;font:clamp(16px,3vw,22px) Georgia,serif;color:#e5e5e5}
-.home span{font:26px Georgia;color:#d8c7a3}.home img{border-radius:50%;border:1px solid #9b8050}
-.top .hunt,#webcam{background:#8b0000;border-color:#ac252c;color:white}
-.top a:hover,button:hover:not(:disabled){border-color:#d8c7a3;color:white}
-h1{font:clamp(30px,5vw,44px) Georgia,serif;color:#e5e5e5}
-button{min-height:44px}button:focus-visible,a:focus-visible{outline:2px solid #d8c7a3;outline-offset:2px}
-@media(max-width:440px){.top a{font-size:13px;padding:6px 8px;gap:4px}.top .home{font-size:16px}.home img{width:24px;height:24px}}
-@media(max-width:350px){.home img{display:none}.top .home{font-size:15px}.top a{padding-inline:5px}}
-#screen{border-radius:6px;overflow:hidden}#list button[aria-pressed=true]{box-shadow:inset 3px 0 #b32632}
-#list button span{margin-top:4px}#list button{background:#15171b;color:#d8c7a3}#list button[aria-pressed=true]{background:#281214;color:white}
-@media(max-width:380px){nav button{padding-inline:9px}nav{gap:6px;font-size:13px}}
-</style></head><body><main>
-<header class="top"><a class="home" href="./#archive-home" aria-label="Back to Home"><span aria-hidden="true">‹</span><img width="30" height="30" src="./assets/aistudio/927085F8-C40B-473C-93A2-3A8828E09501_b20f1b65.png" alt="">ChestCo. After Dark</a><a class="hunt" href="paranormal-watch-lab.html"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M7 5h10q4 0 5 11c.4 4-2.4 5-5 1l-1-1H8l-1 1c-2.6 4-5.4 3-5-1Q3 5 7 5Z"/><path d="M6 10.5h4M8 8.5v4M15 11.5h.2M18 9h.2"/></svg>Ghost Hunt</a></header>
-<div style="margin-top:18px"><small>LIVE FEEDS &nbsp; / &nbsp; PENNSYLVANIA</small></div><h1 id="title" style="margin-top:6px"></h1>
-<p id="detail" aria-live="polite"></p>
-<div id="screen"></div>
-<nav><button id="reload">Retry feed</button><button id="stop">Stop feed</button><a id="original" target="_blank" rel="noopener">Open source ↗</a></nav>
-<p>Blank picture? Tap play or open the source. These external players do not support our motion tracker.</p>
-<b>PENNSYLVANIA &nbsp; / &nbsp; SELECT CAMERA</b>
-<div id="list"></div>
-<footer><div id="credit"></div><a href="./#archive-home">← Back to Home</a></footer>
-<script>
-const cams=[
-['Phoenixville','NS Harrisburg Line','6100','phoenixville-pennsylvania-ns-harrisburg-line','https://www.youtube.com/watch?v=F1lNwIEAXJU'],
-['Benezette','PA Elk Country Visitor Center - 1','pa-elk-country-visitor-center-1'],
-['Gettysburg','Bird Feeder & Wildlife - Gettysburg, PA','bird-feeder-wildlife-gettysburg-pa'],
-['Lock Haven','West Branch Susquehanna River at Lock Haven','west-branch-susquehanna-river-at-lock-ha'],
-['Altoona','Horseshoe Curve, Altoona: trains','horseshoe-curve-altoona-trains'],
-['State College','College Avenue & Allen Street','89710','college-avenue-allen-street','https://www.statecollege.com/webcams/college-avenue-camera/']
-];
-const el=id=>document.getElementById(id);
-let active=0;
-function link(label,url){const a=document.createElement('a');a.textContent=label;a.href=url;a.target='_blank';a.rel='noopener';return a}
-function stopFeed(){el('screen').replaceChildren('Feed stopped');el('stop').disabled=true;el('reload').textContent='Resume feed'}
-function show(i){
- active=i;
- const [place,name,key,slug,direct]=cams[i],w='https://www.watchthiscam.com/',c='https://couchtourist.com/';
- const source=slug?c+'cams/united-states/pennsylvania/'+slug+'/':w+'cam/'+key;
- el('title').textContent=place;
- el('detail').textContent=name;
- el('original').href=direct||source;
- if(slug)el('credit').replaceChildren('Live cam via ',link('CouchTourist',source));
- else el('credit').replaceChildren(link(name,source),' on ',link('Watch This Cam',w));
- const frame=document.createElement('iframe');
- frame.title=name;frame.allow='autoplay; fullscreen; encrypted-media; picture-in-picture';frame.allowFullscreen=true;
- frame.src=slug?c+'embed/cam/'+key+'/':w+'embed/'+key;
- el('screen').replaceChildren(frame);
- el('stop').disabled=false;el('reload').textContent='Retry feed';
- Array.from(el('list').children).forEach((b,j)=>b.setAttribute('aria-pressed',String(i===j)));
-}
-cams.forEach(([place,name],i)=>{const b=document.createElement('button'),s=document.createElement('span');s.textContent=name;b.append(place,s);b.onclick=()=>show(i);el('list').append(b)});
-el('reload').onclick=()=>show(active);el('stop').onclick=stopFeed;
-window.addEventListener('pagehide',stopFeed);
-show(['#state-college','#strasburg'].includes(location.hash)?cams.findIndex(([place])=>place==='State College'):0);
-</script></main></body></html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#08090B" />
+  <meta name="description" content="Paranormal Watch Live Feeds — Authorized public Pennsylvania camera monitoring station for ChestCo. After Dark." />
+  <link rel="canonical" href="https://chestcoafterdark.com/feed-lab.html" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" type="image/png" href="./assets/aistudio/927085F8-C40B-473C-93A2-3A8828E09501_b20f1b65.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,400&family=DM+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <title>Paranormal Watch — Live Feeds | ChestCo. After Dark</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #08090B;
+      --surface: #121418;
+      --surface-elevated: #171A20;
+      --gold: #9B8050;
+      --gold-light: #D8C7A3;
+      --crimson: #B32632;
+      --crimson-dark: #8B0000;
+      --text: #E5E5E5;
+      --muted: #A9A6A0;
+      --line: rgba(155, 128, 80, 0.24);
+      --line-strong: rgba(155, 128, 80, 0.5);
+      --font-editorial: 'Cormorant Garamond', Georgia, 'Times New Roman', serif;
+      --font-sans: 'DM Sans', system-ui, -apple-system, sans-serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+    }
+
+    * { box-sizing: border-box; }
+    html { background: var(--bg); }
+    body {
+      margin: 0;
+      min-height: 100dvh;
+      background:
+        radial-gradient(ellipse 80% 45% at 50% 0%, rgba(139, 0, 0, 0.14), transparent 65%),
+        radial-gradient(ellipse 70% 40% at 85% 20%, rgba(155, 128, 80, 0.08), transparent 65%),
+        var(--bg);
+      color: var(--text);
+      font: 15px/1.55 var(--font-sans);
+      padding-bottom: calc(32px + env(safe-area-inset-bottom));
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Subtle film grain */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+      opacity: 0.035;
+      background-image: radial-gradient(rgba(216, 199, 163, 0.8) 0.5px, transparent 0.5px);
+      background-size: 3px 3px;
+    }
+
+    a { color: var(--gold-light); text-decoration: none; }
+    button { font: inherit; color: inherit; cursor: pointer; }
+    button:focus-visible, a:focus-visible {
+      outline: 2px solid var(--gold-light);
+      outline-offset: 2px;
+    }
+
+    /* Sticky Header */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      height: 58px;
+      padding: 0 max(12px, env(safe-area-inset-left)) 0 max(12px, env(safe-area-inset-right));
+      background: rgba(8, 9, 11, 0.94);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--line);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+      color: var(--text);
+      font: 600 clamp(17px, 3vw, 22px)/1 var(--font-editorial);
+      letter-spacing: -0.01em;
+    }
+    .brand img {
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      border: 1px solid rgba(155, 128, 80, 0.55);
+      object-fit: cover;
+      flex-shrink: 0;
+    }
+    .brand .back-chevron {
+      color: var(--gold-light);
+      font-size: 20px;
+      line-height: 1;
+    }
+    .brand span.label {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+    .nav-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      min-height: 38px;
+      padding: 0 12px;
+      border-radius: 4px;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      color: var(--gold-light);
+      font-size: 12px;
+      font-weight: 500;
+      white-space: nowrap;
+      transition: border-color .16s ease, background .16s ease, color .16s ease;
+    }
+    .nav-btn:hover {
+      border-color: var(--gold-light);
+      color: #fff;
+    }
+    .nav-btn.primary {
+      background: var(--crimson-dark);
+      border-color: var(--crimson);
+      color: #fff;
+    }
+    .nav-btn.primary:hover {
+      background: var(--crimson);
+    }
+
+    main {
+      position: relative;
+      z-index: 1;
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 22px clamp(14px, 3vw, 28px) 16px;
+    }
+
+    /* Section header */
+    .eyebrow {
+      font: 500 11px/1 var(--font-mono);
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      color: var(--gold);
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .eyebrow-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--crimson);
+      box-shadow: 0 0 8px rgba(179, 38, 50, 0.85);
+    }
+    .page-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 20px;
+    }
+    h1 {
+      margin: 8px 0 4px;
+      font: 600 clamp(32px, 5vw, 48px)/1.02 var(--font-editorial);
+      letter-spacing: -0.015em;
+      color: #F2ECE0;
+    }
+    .subtitle {
+      margin: 0;
+      color: var(--muted);
+      font-size: 14px;
+      max-width: 640px;
+    }
+
+    /* Ghost Hunt Dedicated Entry Banner */
+    .hunt-entry {
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 18px;
+      margin-bottom: 24px;
+      padding: 18px 20px;
+      background:
+        linear-gradient(120deg, rgba(139, 0, 0, 0.22) 0%, rgba(18, 20, 24, 0.96) 55%, rgba(155, 128, 80, 0.12) 100%);
+      border: 1px solid rgba(179, 38, 50, 0.45);
+      border-radius: 6px;
+      color: var(--text);
+      transition: border-color .2s ease, transform .2s ease, box-shadow .2s ease;
+    }
+    .hunt-entry:hover {
+      border-color: var(--gold-light);
+      box-shadow: 0 10px 34px rgba(0, 0, 0, 0.5), 0 0 24px rgba(179, 38, 50, 0.16);
+      transform: translateY(-1px);
+    }
+    .hunt-entry-left {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      min-width: 0;
+    }
+    .radar-icon-wrap {
+      position: relative;
+      width: 68px;
+      height: 68px;
+      flex-shrink: 0;
+      display: grid;
+      place-items: center;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(179, 38, 50, 0.18), rgba(8, 9, 11, 0.95) 72%);
+      border: 1px solid rgba(216, 199, 163, 0.45);
+      box-shadow: 0 0 24px rgba(179, 38, 50, 0.22);
+    }
+    .radar-icon-wrap::after {
+      content: '';
+      position: absolute;
+      inset: -5px;
+      border-radius: 50%;
+      border: 1px solid rgba(216, 199, 163, 0.28);
+      animation: radarPulse 3s ease-out infinite;
+    }
+    @keyframes radarPulse {
+      0% { transform: scale(0.96); opacity: 0.65; }
+      75% { transform: scale(1.18); opacity: 0; }
+      100% { transform: scale(1.18); opacity: 0; }
+    }
+    .hunt-copy { min-width: 0; }
+    .hunt-kicker {
+      font: 500 10px/1 var(--font-mono);
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: #F2A6AC;
+      margin-bottom: 4px;
+    }
+    .hunt-title {
+      font: 700 clamp(22px, 3.2vw, 28px)/1.05 var(--font-editorial);
+      letter-spacing: 0.04em;
+      color: #F5EFE3;
+      margin: 0;
+    }
+    .hunt-subtitle {
+      font-size: 13px;
+      color: var(--gold-light);
+      margin: 3px 0 0;
+    }
+    .hunt-cta {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      min-height: 44px;
+      padding: 0 18px;
+      border-radius: 4px;
+      background: var(--crimson-dark);
+      border: 1px solid var(--crimson);
+      color: #fff;
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    /* Main Surveillance Grid */
+    .station-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 320px;
+      gap: 18px;
+      align-items: start;
+    }
+
+    /* Monitor Card */
+    .monitor-shell {
+      background: var(--surface);
+      border: 1px solid var(--line-strong);
+      border-radius: 6px;
+      overflow: hidden;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
+    }
+    .monitor-header {
+      padding: 10px 14px;
+      background: rgba(8, 9, 11, 0.85);
+      border-bottom: 1px solid var(--line);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font: 500 11px/1.2 var(--font-mono);
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+    .monitor-id {
+      color: var(--gold-light);
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 8px;
+      border-radius: 3px;
+      font: 500 10px/1 var(--font-mono);
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      border: 1px solid var(--line);
+      color: var(--gold-light);
+      background: rgba(155, 128, 80, 0.12);
+    }
+    .status-pill.live {
+      color: #A7F3C8;
+      border-color: rgba(74, 222, 128, 0.35);
+      background: rgba(20, 83, 45, 0.28);
+    }
+    .status-pill.offline, .status-pill.pending {
+      color: #F2D3A0;
+      border-color: rgba(155, 128, 80, 0.45);
+      background: rgba(155, 128, 80, 0.12);
+    }
+    .status-pill.restricted {
+      color: #F4B3B8;
+      border-color: rgba(179, 38, 50, 0.45);
+      background: rgba(139, 0, 0, 0.22);
+    }
+    .status-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: currentColor;
+    }
+
+    .screen-frame {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      min-height: 230px;
+      background: #000;
+      overflow: hidden;
+    }
+    .screen-frame iframe {
+      position: relative;
+      z-index: 1;
+      width: 100%;
+      height: 100%;
+      border: 0;
+      display: block;
+    }
+    /* Restrained surveillance corner ticks */
+    .corner {
+      position: absolute;
+      width: 16px;
+      height: 16px;
+      border-color: rgba(216, 199, 163, 0.45);
+      border-style: solid;
+      z-index: 3;
+      pointer-events: none;
+    }
+    .corner.tl { top: 8px; left: 8px; border-width: 1.5px 0 0 1.5px; }
+    .corner.tr { top: 8px; right: 8px; border-width: 1.5px 1.5px 0 0; }
+    .corner.bl { bottom: 8px; left: 8px; border-width: 0 0 1.5px 1.5px; }
+    .corner.br { bottom: 8px; right: 8px; border-width: 0 1.5px 1.5px 0; }
+
+    .screen-placeholder {
+      position: absolute;
+      inset: 0;
+      z-index: 2;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 24px;
+      background:
+        radial-gradient(circle at 50% 45%, rgba(155, 128, 80, 0.08), transparent 60%),
+        #07080A;
+      color: var(--muted);
+      gap: 8px;
+    }
+    .screen-placeholder strong {
+      font: 600 22px/1.15 var(--font-editorial);
+      color: var(--gold-light);
+    }
+    .screen-placeholder p {
+      margin: 0;
+      max-width: 420px;
+      font-size: 13px;
+      line-height: 1.5;
+    }
+
+    .monitor-controls {
+      padding: 12px 14px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: rgba(8, 9, 11, 0.72);
+      border-top: 1px solid var(--line);
+    }
+    .control-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .ctrl-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      min-height: 40px;
+      padding: 0 14px;
+      border-radius: 4px;
+      background: var(--surface-elevated);
+      border: 1px solid var(--line);
+      color: var(--gold-light);
+      font-size: 12px;
+      font-weight: 500;
+      transition: background .15s ease, border-color .15s ease, color .15s ease;
+    }
+    .ctrl-btn:hover:not(:disabled) {
+      background: #231416;
+      border-color: var(--crimson);
+      color: #fff;
+    }
+    .ctrl-btn:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+    .ctrl-btn.danger {
+      color: #F4B3B8;
+    }
+
+    /* Info Inspector Panel */
+    .inspector {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .inspector h2 {
+      margin: 0;
+      font: 600 28px/1.05 var(--font-editorial);
+      color: #F2ECE0;
+    }
+    .inspector .loc {
+      margin: -6px 0 0;
+      font: 500 11px/1.3 var(--font-mono);
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--gold);
+    }
+    .inspector p {
+      margin: 0;
+      font-size: 13.5px;
+      color: #C7C3BC;
+      line-height: 1.55;
+    }
+    .meta-list {
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+      padding-top: 12px;
+      display: grid;
+      gap: 10px;
+    }
+    .meta-row {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .meta-row span {
+      font: 500 10px/1 var(--font-mono);
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--gold);
+    }
+    .meta-row strong {
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text);
+    }
+    .tracking-note {
+      padding: 11px 12px;
+      border-radius: 4px;
+      background: #0A0B0E;
+      border: 1px solid rgba(155, 128, 80, 0.22);
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.5;
+    }
+    .tracking-note strong {
+      display: block;
+      font: 500 10px/1.2 var(--font-mono);
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--gold-light);
+      margin-bottom: 4px;
+    }
+
+    /* Camera Selector Cards */
+    .directory-head {
+      margin: 28px 0 12px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .directory-head h3 {
+      margin: 0;
+      font: 600 24px/1.1 var(--font-editorial);
+      color: var(--gold-light);
+    }
+    .camera-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+    }
+    .cam-card {
+      text-align: left;
+      padding: 14px;
+      border-radius: 5px;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      transition: background .15s ease, border-color .15s ease;
+    }
+    .cam-card:hover {
+      background: var(--surface-elevated);
+      border-color: var(--line-strong);
+    }
+    .cam-card[aria-pressed="true"] {
+      background: linear-gradient(180deg, rgba(139, 0, 0, 0.22), rgba(18, 20, 24, 0.98));
+      border-color: var(--crimson);
+      box-shadow: inset 3px 0 0 var(--crimson);
+    }
+    .cam-card-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .cam-card .place {
+      font: 600 20px/1.1 var(--font-editorial);
+      color: #F2ECE0;
+    }
+    .cam-card .name {
+      font-size: 12.5px;
+      color: var(--muted);
+      line-height: 1.4;
+    }
+    .cam-card .source-tag {
+      margin-top: auto;
+      padding-top: 6px;
+      font: 500 10px/1 var(--font-mono);
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--gold);
+    }
+
+    /* Notice + Footer */
+    .policy-note {
+      margin-top: 22px;
+      padding: 13px 16px;
+      border-radius: 5px;
+      background: rgba(18, 20, 24, 0.9);
+      border: 1px solid var(--line);
+      font-size: 12.5px;
+      color: var(--muted);
+      line-height: 1.55;
+    }
+    .policy-note strong { color: var(--gold-light); }
+
+    footer {
+      margin-top: 26px;
+      padding-top: 16px;
+      border-top: 1px solid var(--line);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: 12.5px;
+      color: var(--muted);
+    }
+    footer a:hover { color: #fff; text-decoration: underline; }
+    .footer-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+    }
+
+    @media (max-width: 960px) {
+      .station-grid { grid-template-columns: 1fr; }
+      .camera-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 640px) {
+      .hunt-entry {
+        flex-direction: column;
+        align-items: stretch;
+        padding: 16px;
+      }
+      .hunt-cta { justify-content: center; width: 100%; }
+      .camera-grid { grid-template-columns: 1fr; }
+      .nav-btn.hide-xs { display: none; }
+      .radar-icon-wrap { width: 58px; height: 58px; }
+    }
+    @media (max-width: 360px) {
+      .brand img { display: none; }
+      .nav-btn { padding: 0 9px; font-size: 11px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .radar-icon-wrap::after { animation: none; }
+      * { transition: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="./#archive-home" aria-label="Back to ChestCo. After Dark Home">
+      <span class="back-chevron" aria-hidden="true">‹</span>
+      <img src="./assets/aistudio/927085F8-C40B-473C-93A2-3A8828E09501_b20f1b65.png" alt="ChestCo. After Dark emblem" width="30" height="30" />
+      <span class="label">ChestCo. After Dark</span>
+    </a>
+    <div class="top-actions">
+      <a class="nav-btn hide-xs" href="./cases/">Archive</a>
+      <a class="nav-btn primary" href="paranormal-watch-lab.html">Ghost Hunt</a>
+    </div>
+  </header>
+
+  <main>
+    <div class="page-head">
+      <div>
+        <span class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span> Paranormal Watch · Live Feeds</span>
+        <h1>Field Surveillance Station</h1>
+        <p class="subtitle">
+          Public Pennsylvania camera network connected to the ChestCo. After Dark archive. Personal device cameras are never activated on this page.
+        </p>
+      </div>
+    </div>
+
+    <!-- Dedicated Ghost Hunt Game Entry -->
+    <a class="hunt-entry" href="paranormal-watch-lab.html" aria-label="Open Ghost Hunt device-camera scanner game">
+      <div class="hunt-entry-left">
+        <div class="radar-icon-wrap" aria-hidden="true">
+          <svg width="46" height="46" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <circle cx="32" cy="32" r="28" stroke="#9B8050" stroke-opacity="0.45" stroke-width="1.2" stroke-dasharray="4 4"/>
+            <circle cx="32" cy="32" r="20" stroke="#D8C7A3" stroke-opacity="0.55" stroke-width="1.1"/>
+            <circle cx="32" cy="32" r="12" stroke="#B32632" stroke-opacity="0.7" stroke-width="1.1"/>
+            <line x1="32" y1="32" x2="50" y2="16" stroke="#B32632" stroke-width="1.6" stroke-linecap="round"/>
+            <path d="M23 35c0-6.2 4-11 9-11s9 4.8 9 11v7.5c0 1-1.1 1.5-1.9.9l-2.1-1.6-2.2 1.8a1.2 1.2 0 0 1-1.6 0L32 42l-1.2 1.6a1.2 1.2 0 0 1-1.6 0l-2.2-1.8-2.1 1.6c-.8.6-1.9.1-1.9-.9V35Z" fill="#E5E5E5" fill-opacity="0.92"/>
+            <circle cx="29" cy="33" r="1.4" fill="#08090B"/>
+            <circle cx="35" cy="33" r="1.4" fill="#08090B"/>
+          </svg>
+        </div>
+        <div class="hunt-copy">
+          <div class="hunt-kicker">Interactive Device-Camera Game</div>
+          <h2 class="hunt-title">GHOST HUNT</h2>
+          <p class="hunt-subtitle">Turn your camera into a paranormal scanner.</p>
+        </div>
+      </div>
+      <span class="hunt-cta">
+        Launch Scanner
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+      </span>
+    </a>
+
+    <!-- Main Monitor + Camera Inspector -->
+    <section class="station-grid" aria-label="Live camera monitor">
+      <div class="monitor-shell">
+        <div class="monitor-header">
+          <span class="monitor-id" id="monitor-id">CAM-01 // INITIALIZING</span>
+          <span class="status-pill" id="monitor-status"><span class="status-dot"></span><span id="monitor-status-text">Loading</span></span>
+        </div>
+
+        <div class="screen-frame" id="screen">
+          <span class="corner tl" aria-hidden="true"></span>
+          <span class="corner tr" aria-hidden="true"></span>
+          <span class="corner bl" aria-hidden="true"></span>
+          <span class="corner br" aria-hidden="true"></span>
+        </div>
+
+        <div class="monitor-controls">
+          <div class="control-group">
+            <button type="button" class="ctrl-btn" id="reload">Retry Feed</button>
+            <button type="button" class="ctrl-btn danger" id="stop">Stop Feed</button>
+          </div>
+          <a class="ctrl-btn" id="original" target="_blank" rel="noopener noreferrer">Open Official Source ↗</a>
+        </div>
+      </div>
+
+      <aside class="inspector" aria-live="polite">
+        <div>
+          <p class="loc" id="cam-region">Pennsylvania</p>
+          <h2 id="title">Select a Camera</h2>
+        </div>
+        <p id="detail"></p>
+
+        <div class="meta-list">
+          <div class="meta-row">
+            <span>Feed Status</span>
+            <strong id="meta-status">—</strong>
+          </div>
+          <div class="meta-row">
+            <span>Provider</span>
+            <strong id="meta-provider">—</strong>
+          </div>
+          <div class="meta-row">
+            <span>Authorization</span>
+            <strong id="meta-auth">—</strong>
+          </div>
+        </div>
+
+        <div class="tracking-note">
+          <strong>Motion Analysis</strong>
+          <span id="meta-tracking">Cross-origin public embeds do not expose raw video pixels to browser computer vision. Ordinary viewing remains available when supported by the provider.</span>
+        </div>
+      </aside>
+    </section>
+
+    <!-- Camera Selection Grid -->
+    <div class="directory-head">
+      <h3>Camera Directory</h3>
+      <span class="eyebrow" style="letter-spacing:0.12em">6 Public Embeds · 3 Pending / Offline</span>
+    </div>
+    <div class="camera-grid" id="list" role="group" aria-label="Select a camera feed"></div>
+
+    <div class="policy-note">
+      <strong>Authorization &amp; Accuracy Notice:</strong> ChestCo. After Dark never invents live streams or displays prerecorded footage as live. PennDOT traffic camera access has been requested and awaits approval. FOX 29 West Chester courthouse coverage has not been contacted for permission. The Strasburg camera remains listed as offline/unverified due to reported repairs. If an embed appears blank, tap play inside the player or open the official source directly.
+    </div>
+
+    <footer>
+      <div id="credit"></div>
+      <div class="footer-links">
+        <a href="paranormal-watch-lab.html">Ghost Hunt Game</a>
+        <a href="./cases/">Historical Cases</a>
+        <a href="./#archive-home">← Back to Home</a>
+      </div>
+    </footer>
+  </main>
+
+  <script>
+    (() => {
+      'use strict';
+
+      const cams = [
+        {
+          id: 'CAM-01',
+          slugHash: 'phoenixville',
+          place: 'Phoenixville',
+          name: 'NS Harrisburg Line',
+          region: 'Chester County, PA',
+          desc: 'Public railfan stream monitoring the Norfolk Southern Harrisburg Line corridor through Phoenixville. External embed player — frame-level motion analysis is restricted by cross-origin policy.',
+          key: '6100',
+          ctSlug: 'phoenixville-pennsylvania-ns-harrisburg-line',
+          direct: 'https://www.youtube.com/watch?v=F1lNwIEAXJU',
+          status: 'live',
+          statusLabel: 'Public Embed',
+          authLabel: 'Third-party public embed',
+          provider: 'CouchTourist / YouTube',
+          trackingText: 'Restricted — cross-origin iframe prevents browser-side pixel analysis. Open the official source if playback stalls.'
+        },
+        {
+          id: 'CAM-02',
+          slugHash: 'benezette',
+          place: 'Benezette',
+          name: 'PA Elk Country Visitor Center - 1',
+          region: 'Elk County, PA',
+          desc: 'Public wildlife overlook feed at the Keystone Elk Country Alliance Visitor Center in northern Pennsylvania.',
+          ctSlug: 'pa-elk-country-visitor-center-1',
+          status: 'live',
+          statusLabel: 'Public Embed',
+          authLabel: 'Third-party public embed',
+          provider: 'Watch This Cam',
+          trackingText: 'Restricted — external stream player does not permit browser canvas frame extraction.'
+        },
+        {
+          id: 'CAM-03',
+          slugHash: 'gettysburg',
+          place: 'Gettysburg',
+          name: 'Bird Feeder & Wildlife - Gettysburg, PA',
+          region: 'Adams County, PA',
+          desc: 'Public daylight wildlife camera located near Gettysburg, Pennsylvania.',
+          ctSlug: 'bird-feeder-wildlife-gettysburg-pa',
+          status: 'live',
+          statusLabel: 'Public Embed',
+          authLabel: 'Third-party public embed',
+          provider: 'Watch This Cam',
+          trackingText: 'Restricted — external stream player does not permit browser canvas frame extraction.'
+        },
+        {
+          id: 'CAM-04',
+          slugHash: 'lock-haven',
+          place: 'Lock Haven',
+          name: 'West Branch Susquehanna River at Lock Haven',
+          region: 'Clinton County, PA',
+          desc: 'Riverfront view of the West Branch Susquehanna River at Lock Haven.',
+          ctSlug: 'west-branch-susquehanna-river-at-lock-ha',
+          status: 'live',
+          statusLabel: 'Public Embed',
+          authLabel: 'Third-party public embed',
+          provider: 'Watch This Cam',
+          trackingText: 'Restricted — external stream player does not permit browser canvas frame extraction.'
+        },
+        {
+          id: 'CAM-05',
+          slugHash: 'altoona',
+          place: 'Altoona',
+          name: 'Horseshoe Curve, Altoona: trains',
+          region: 'Blair County, PA',
+          desc: 'Historic rail overlook covering the Horseshoe Curve engineering landmark near Altoona.',
+          ctSlug: 'horseshoe-curve-altoona-trains',
+          status: 'live',
+          statusLabel: 'Public Embed',
+          authLabel: 'Third-party public embed',
+          provider: 'Watch This Cam',
+          trackingText: 'Restricted — external stream player does not permit browser canvas frame extraction.'
+        },
+        {
+          id: 'CAM-06',
+          slugHash: 'state-college',
+          place: 'State College',
+          name: 'College Avenue & Allen Street',
+          region: 'Centre County, PA',
+          desc: 'Street-level downtown camera overlooking College Avenue & Allen Street in State College.',
+          key: '89710',
+          ctSlug: 'college-avenue-allen-street',
+          direct: 'https://www.statecollege.com/webcams/college-avenue-camera/',
+          status: 'live',
+          statusLabel: 'Public Embed',
+          authLabel: 'Third-party public embed',
+          provider: 'CouchTourist / StateCollege.com',
+          trackingText: 'Restricted — cross-origin iframe prevents browser-side pixel analysis.'
+        },
+        {
+          id: 'CAM-07',
+          slugHash: 'strasburg',
+          place: 'Strasburg',
+          name: 'Strasburg Rail Road — Unverified',
+          region: 'Lancaster County, PA',
+          desc: 'Previously monitored Strasburg camera reported offline for repairs. Kept disconnected here until availability is independently verified.',
+          status: 'offline',
+          statusLabel: 'Offline / Repairs',
+          authLabel: 'Unverified — disconnected',
+          provider: 'Unavailable',
+          trackingText: 'Inactive — stream is currently unavailable. No prerecorded footage is substituted.'
+        },
+        {
+          id: 'CAM-08',
+          slugHash: 'penndot',
+          place: 'Chester County Roads',
+          name: 'PennDOT Traffic Cameras',
+          region: 'Chester County, PA',
+          desc: 'Access to official PennDOT roadway feeds has been formally requested and is currently pending agency approval. Not embedded until authorized.',
+          status: 'pending',
+          statusLabel: 'Pending Approval',
+          authLabel: 'Requested — not yet approved',
+          provider: 'PennDOT (pending)',
+          trackingText: 'Not authorized — integration remains disabled pending written PennDOT permission.'
+        },
+        {
+          id: 'CAM-09',
+          slugHash: 'west-chester-courthouse',
+          place: 'West Chester',
+          name: 'Historic Courthouse (FOX 29)',
+          region: 'Chester County, PA',
+          desc: 'FOX 29 West Chester courthouse live feed has not been contacted for embedding permission. Displayed as a status placeholder only.',
+          status: 'restricted',
+          statusLabel: 'Permission Required',
+          authLabel: 'Not yet contacted',
+          provider: 'FOX 29 (unauthorized)',
+          trackingText: 'Not authorized — stream is neither embedded nor analyzed without permission.'
+        }
+      ];
+
+      const el = (id) => document.getElementById(id);
+      let activeIndex = 0;
+
+      function externalLink(label, url) {
+        const a = document.createElement('a');
+        a.textContent = label;
+        a.href = url;
+        a.target = '_blank';
+        a.rel = 'noopener noreferrer';
+        return a;
+      }
+
+      function clearCorners(parent) {
+        ['tl', 'tr', 'bl', 'br'].forEach((pos) => {
+          const span = document.createElement('span');
+          span.className = `corner ${pos}`;
+          span.setAttribute('aria-hidden', 'true');
+          parent.appendChild(span);
+        });
+      }
+
+      function renderPlaceholder(title, message) {
+        const screen = el('screen');
+        screen.replaceChildren();
+        clearCorners(screen);
+        const box = document.createElement('div');
+        box.className = 'screen-placeholder';
+        const strong = document.createElement('strong');
+        strong.textContent = title;
+        const p = document.createElement('p');
+        p.textContent = message;
+        box.append(strong, p);
+        screen.appendChild(box);
+      }
+
+      function stopFeed() {
+        const cam = cams[activeIndex];
+        renderPlaceholder('Feed Stopped', 'Stream connection closed. Select Resume Feed or choose another camera from the directory below.');
+        el('monitor-status').className = 'status-pill offline';
+        el('monitor-status-text').textContent = 'Stopped';
+        el('stop').disabled = true;
+        el('reload').disabled = cam.status !== 'live';
+        el('reload').textContent = cam.status === 'live' ? 'Resume Feed' : 'Unavailable';
+      }
+
+      function show(index) {
+        activeIndex = index;
+        const cam = cams[index];
+        const watchBase = 'https://www.watchthiscam.com/';
+        const couchBase = 'https://couchtourist.com/';
+
+        el('monitor-id').textContent = `${cam.id} // ${cam.place.toUpperCase()}`;
+        el('cam-region').textContent = cam.region;
+        el('title').textContent = cam.place;
+        el('detail').textContent = `${cam.name} — ${cam.desc}`;
+        el('meta-status').textContent = cam.statusLabel;
+        el('meta-provider').textContent = cam.provider;
+        el('meta-auth').textContent = cam.authLabel;
+        el('meta-tracking').textContent = cam.trackingText;
+
+        const statusPill = el('monitor-status');
+        statusPill.className = `status-pill ${cam.status}`;
+        el('monitor-status-text').textContent = cam.statusLabel;
+
+        Array.from(el('list').children).forEach((btn, j) => {
+          btn.setAttribute('aria-pressed', String(j === index));
+        });
+
+        const origBtn = el('original');
+        if (cam.status === 'live') {
+          const isCouch = Boolean(cam.key);
+          const sourceUrl = isCouch
+            ? `${couchBase}cams/united-states/pennsylvania/${cam.ctSlug}/`
+            : `${watchBase}cam/${cam.ctSlug}`;
+          const embedUrl = isCouch
+            ? `${couchBase}embed/cam/${cam.key}/`
+            : `${watchBase}embed/${cam.ctSlug}`;
+
+          origBtn.href = cam.direct || sourceUrl;
+          origBtn.style.display = 'inline-flex';
+
+          el('credit').replaceChildren(
+            'Stream via ',
+            externalLink(isCouch ? 'CouchTourist' : 'Watch This Cam', sourceUrl)
+          );
+
+          const screen = el('screen');
+          screen.replaceChildren();
+          clearCorners(screen);
+          const iframe = document.createElement('iframe');
+          iframe.title = `${cam.place} — ${cam.name}`;
+          iframe.loading = 'lazy';
+          iframe.allow = 'autoplay; fullscreen; encrypted-media; picture-in-picture';
+          iframe.allowFullscreen = true;
+          iframe.referrerPolicy = 'strict-origin-when-cross-origin';
+          iframe.src = embedUrl;
+          screen.appendChild(iframe);
+
+          el('stop').disabled = false;
+          el('reload').disabled = false;
+          el('reload').textContent = 'Retry Feed';
+        } else {
+          origBtn.removeAttribute('href');
+          origBtn.style.display = 'none';
+          el('credit').textContent = 'No unauthorized third-party stream is loaded for this listing.';
+          el('stop').disabled = true;
+          el('reload').disabled = true;
+          el('reload').textContent = 'Unavailable';
+
+          const heading =
+            cam.status === 'offline'
+              ? 'Camera Currently Offline'
+              : cam.status === 'pending'
+              ? 'Authorization Pending'
+              : 'Permission Required';
+          renderPlaceholder(heading, cam.desc);
+        }
+      }
+
+      // Render camera directory cards
+      const list = el('list');
+      cams.forEach((cam, idx) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'cam-card';
+        btn.setAttribute('aria-pressed', 'false');
+
+        const top = document.createElement('div');
+        top.className = 'cam-card-top';
+        const place = document.createElement('span');
+        place.className = 'place';
+        place.textContent = cam.place;
+        const badge = document.createElement('span');
+        badge.className = `status-pill ${cam.status}`;
+        badge.textContent = cam.status === 'live' ? 'Public' : cam.status === 'offline' ? 'Offline' : cam.status === 'pending' ? 'Pending' : 'Locked';
+        top.append(place, badge);
+
+        const name = document.createElement('span');
+        name.className = 'name';
+        name.textContent = cam.name;
+
+        const tag = document.createElement('span');
+        tag.className = 'source-tag';
+        tag.textContent = `${cam.id} · ${cam.region}`;
+
+        btn.append(top, name, tag);
+        btn.addEventListener('click', () => show(idx));
+        list.appendChild(btn);
+      });
+
+      el('reload').addEventListener('click', () => show(activeIndex));
+      el('stop').addEventListener('click', stopFeed);
+      window.addEventListener('pagehide', () => {
+        if (cams[activeIndex]?.status === 'live') {
+          el('screen').replaceChildren();
+        }
+      });
+
+      // Hash routing support
+      const hash = location.hash.replace('#', '').toLowerCase();
+      const matched = cams.findIndex((c) => c.slugHash === hash);
+      show(matched >= 0 ? matched : 0);
+    })();
+  </script>
+</body>
+</html>

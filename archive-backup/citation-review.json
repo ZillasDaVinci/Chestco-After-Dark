@@ -1,0 +1,736 @@
+[
+  {
+    "id": "cada-0001",
+    "citations": [
+      {
+        "title": "The Battle of Paoli",
+        "hasPublisher": true,
+        "hasLink": false,
+        "requiresReview": true
+      },
+      {
+        "title": "Paoli Battlefield — American Battlefield Trust",
+        "hasPublisher": true,
+        "hasLink": true,
+        "requiresReview": false
+      },
+      {
+        "title": "Paoli Battlefield Historical Park",
+        "hasPublisher": true,
+        "hasLink": true,
+        "requiresReview": false
+      }
+    ]
+  },
+  {
+    "id": "cada-0002",
+    "citations": [
+      {
+        "title": "History of Chester County, Pennsylvania",
+        "hasPublisher": true,
+        "hasLink": false,
+        "requiresReview": true
+      },
+      {
+        "title": "Battle of the Clouds Technical Report",
+        "hasPublisher": true,
+        "hasLink": true,
+        "requiresReview": false
+      }
+    ]
+  },
+  {
+    "id": "cada-0003",
+    "citations": [
+      {
+        "title": "Pennhurst State School and Hospital",
+        "hasPublisher": true,
+        "hasLink": true,
+        "requiresReview": false
+      },
+      {
+        "title": "Pennhurst Memorial and Preservation Alliance Archive",
+        "hasPublisher": true,
+        "hasLink": true,
+        "requiresReview": false
+      },
+      {
+        "title": "Pennhurst PHMC Historical Marker",
+        "hasPublisher": true,
+        "hasLink": true,
+        "requiresReview": false
+      }
+    ]
+  },
+  {
+    "id": "cada-0004",
+    "citations": [
+      {
+        "title": "The Ghosts of Duffy’s Cut",
+        "hasPublisher": true,
+        "hasLink": false,
+        "requiresReview": true
+      },
+      {
+        "title": "Duffy’s Cut — Encyclopedia of Greater Philadelphia",
+        "hasPublisher": true,
+        "hasLink": true,
+        "requiresReview": false
+      },
+      {
+        "title": "Duffy’s Cut Mass Grave Marker",
+        "hasPublisher": true,
+        "hasLink": true,
+        "requiresReview": false
+      }
+    ]
+  },
+  {
+    "id": "cada-0005",
+    "citations": [
+      {
+        "title": "Wayside Inns on the Lancaster Roadside",
+        "hasPublisher": true,
+        "hasLink": false,
+        "requiresReview": true
+      },
+      {
+        "title": "Tredyffrin Easttown Historical Society Quarterly Archives",
+        "hasPublisher": true,
+        "hasLink": true,
+        "requiresReview": false
+      }
+    ]
+  },
+  {
+    "id": "cada-0006",
+    "citations": [
+      {
+        "title": "Chester County Death Records Index (1893–1907)",
+        "hasPublisher": true,
+        "hasLink": false,
+        "requiresReview": true
+      },
+      {
+        "title": "Sadsbury History Documentation",
+        "hasPublisher": true,
+        "hasLink": true,
+        "requiresReview": false
+      }
+    ]
+  },
+  {
+    "id": "cada-0007",
+    "citations": [
+      {
+        "title": "Red Rose Inn Historical Summary",
+        "hasPublisher": true,
+        "hasLink": true,
+        "requiresReview": false
+      },
+      {
+        "title": "Chester County Historic Crossroads Survey",
+        "hasPublisher": true,
+        "hasLink": true,
+        "requiresReview": false
+      }
+    ]
+  },
+  {
+    "id": "cada-0008",
+    "citations": [
+      {
+        "title": "Octoraro Hotel & Tavern Historical Notes",
+        "hasPublisher": true,
+        "hasLink": true,
+        "requiresReview": false
+      },
+      {
+        "title": "Brandywine Valley Historic Hotels",
+        "hasPublisher": true,
+        "hasLink": true,
+        "requiresReview": false
+      }
+    ]
+  },
+  {
+    "id": "cada-0009",
+    "citations": [
+      {
+        "title": "Tales of the Chesapeake",
+        "hasPublisher": true,
+        "hasLink": false,
+        "requiresReview": true
+      },
+      {
+        "title": "A Tour of the London Tract Meeting House",
+        "hasPublisher": true,
+        "hasLink": true,
+        "requiresReview": false
+      },
+      {
+        "title": "Friends of White Clay Creek Preserve",
+        "hasPublisher": true,
+        "hasLink": true,
+        "requiresReview": false
+      }
+    ]
+  },
+  {
+    "id": "cada-0010",
+    "citations": [
+      {
+        "title": "The Blue Ball Tavern at Daylesford",
+        "hasPublisher": true,
+        "hasLink": true,
+        "requiresReview": false
+      },
+      {
+        "title": "Blue Ball Inn Record Books & Clippings",
+        "hasPublisher": true,
+        "hasLink": true,
+        "requiresReview": false
+      }
+    ]
+  },
+  {
+    "id": "cada-0011",
+    "citations": [
+      {
+        "title": "Weird Pennsylvania",
+        "hasPublisher": true,
+        "hasLink": false,
+        "requiresReview": true
+      },
+      {
+        "title": "Brandywine Valley Regional Archive Context",
+        "hasPublisher": true,
+        "hasLink": false,
+        "requiresReview": true
+      }
+    ]
+  },
+  {
+    "id": "cada-0012",
+    "citations": [
+      {
+        "title": "Downingtown Area Historical Society Archives",
+        "hasPublisher": true,
+        "hasLink": true,
+        "requiresReview": false
+      },
+      {
+        "title": "Valley Creek Railroad Arch Catalog",
+        "hasPublisher": true,
+        "hasLink": true,
+        "requiresReview": false
+      }
+    ]
+  },
+  {
+    "id": "cada-0013",
+    "citations": [
+      {
+        "title": "Hauntings of West Chester Series",
+        "hasPublisher": true,
+        "hasLink": true,
+        "requiresReview": false
+      },
+      {
+        "title": "WCU Quad Coverage of West Chester Ghost Tours",
+        "hasPublisher": true,
+        "hasLink": true,
+        "requiresReview": false
+      }
+    ]
+  },
+  {
+    "id": "cada-0014",
+    "citations": [
+      {
+        "title": "National Register of Historic Places — Ref #81000539",
+        "hasPublisher": true,
+        "hasLink": false,
+        "requiresReview": true
+      },
+      {
+        "title": "Campus Lore Features",
+        "hasPublisher": true,
+        "hasLink": true,
+        "requiresReview": false
+      }
+    ]
+  },
+  {
+    "id": "cada-0015",
+    "citations": [
+      {
+        "title": "Our History — The Colonial Theatre",
+        "hasPublisher": true,
+        "hasLink": true,
+        "requiresReview": false
+      },
+      {
+        "title": "Colonial Theatre Architectural Profile",
+        "hasPublisher": true,
+        "hasLink": true,
+        "requiresReview": false
+      }
+    ]
+  },
+  {
+    "id": "cada-0016",
+    "citations": [
+      {
+        "title": "Historic Yellow Springs — Revolutionary War Hospital",
+        "hasPublisher": true,
+        "hasLink": true,
+        "requiresReview": false
+      },
+      {
+        "title": "WHYY Historical Feature on Yellow Springs Hospital",
+        "hasPublisher": true,
+        "hasLink": true,
+        "requiresReview": false
+      }
+    ]
+  },
+  {
+    "id": "cada-0017",
+    "citations": [
+      {
+        "title": "Brandywine Battlefield — American Battlefield Trust",
+        "hasPublisher": true,
+        "hasLink": true,
+        "requiresReview": false
+      },
+      {
+        "title": "Brandywine: A Battlefield Survey",
+        "hasPublisher": true,
+        "hasLink": false,
+        "requiresReview": true
+      }
+    ]
+  },
+  {
+    "id": "cada-0018",
+    "citations": [
+      {
+        "title": "History of Chester County, Pennsylvania",
+        "hasPublisher": true,
+        "hasLink": false,
+        "requiresReview": true
+      },
+      {
+        "title": "Dilworthtown Historic District Documentation",
+        "hasPublisher": true,
+        "hasLink": false,
+        "requiresReview": true
+      }
+    ]
+  },
+  {
+    "id": "cada-0019",
+    "citations": [
+      {
+        "title": "Chester County History Center — Borough Collections",
+        "hasPublisher": true,
+        "hasLink": true,
+        "requiresReview": false
+      },
+      {
+        "title": "West Chester Ghost Tours Regional Coverage",
+        "hasPublisher": true,
+        "hasLink": true,
+        "requiresReview": false
+      }
+    ]
+  },
+  {
+    "id": "cada-0020",
+    "citations": [
+      {
+        "title": "Chester County History Center Archives",
+        "hasPublisher": true,
+        "hasLink": true,
+        "requiresReview": false
+      }
+    ]
+  },
+  {
+    "id": "cada-0021",
+    "citations": [
+      {
+        "title": "Chester County Almshouse Records Guide",
+        "hasPublisher": true,
+        "hasLink": true,
+        "requiresReview": false
+      },
+      {
+        "title": "History of Chester County, Pennsylvania",
+        "hasPublisher": true,
+        "hasLink": false,
+        "requiresReview": true
+      }
+    ]
+  },
+  {
+    "id": "cada-0022",
+    "citations": [
+      {
+        "title": "National Iron & Steel Heritage Museum — Historic District",
+        "hasPublisher": true,
+        "hasLink": true,
+        "requiresReview": false
+      }
+    ]
+  },
+  {
+    "id": "cada-0023",
+    "citations": [
+      {
+        "title": "Warwick Furnace — PHMC Historical Marker",
+        "hasPublisher": true,
+        "hasLink": true,
+        "requiresReview": false
+      },
+      {
+        "title": "History of Chester County, Pennsylvania",
+        "hasPublisher": true,
+        "hasLink": false,
+        "requiresReview": true
+      }
+    ]
+  },
+  {
+    "id": "cada-0024",
+    "citations": [
+      {
+        "title": "West Bradford Township Historic Resources",
+        "hasPublisher": true,
+        "hasLink": true,
+        "requiresReview": false
+      }
+    ]
+  },
+  {
+    "id": "cada-0025",
+    "citations": [
+      {
+        "title": "Bayard Taylor House (Cedarcroft) — NHL Listing",
+        "hasPublisher": true,
+        "hasLink": true,
+        "requiresReview": false
+      }
+    ]
+  },
+  {
+    "id": "cada-0026",
+    "citations": [
+      {
+        "title": "Rapps Dam Covered Bridge — NRHP Inventory",
+        "hasPublisher": true,
+        "hasLink": false,
+        "requiresReview": true
+      }
+    ]
+  },
+  {
+    "id": "cada-0027",
+    "citations": [
+      {
+        "title": "Valley Forge National Historical Park — Historic Structures",
+        "hasPublisher": true,
+        "hasLink": true,
+        "requiresReview": false
+      }
+    ]
+  },
+  {
+    "id": "cada-0028",
+    "citations": [
+      {
+        "title": "Haint Atlas — Chester County Folklore Lead Index",
+        "hasPublisher": true,
+        "hasLink": false,
+        "requiresReview": true
+      }
+    ]
+  },
+  {
+    "id": "cada-0029",
+    "citations": [
+      {
+        "title": "Historic Waynesborough",
+        "hasPublisher": true,
+        "hasLink": true,
+        "requiresReview": false
+      },
+      {
+        "title": "Haunted Tales at Historic Waynesborough",
+        "hasPublisher": true,
+        "hasLink": true,
+        "requiresReview": false
+      }
+    ]
+  },
+  {
+    "id": "cada-0030",
+    "citations": [
+      {
+        "title": "The Inn at Saint Peter’s Village Folklore Profile",
+        "hasPublisher": true,
+        "hasLink": true,
+        "requiresReview": false
+      },
+      {
+        "title": "Saint Peter’s Village — Chester County Heritage",
+        "hasPublisher": true,
+        "hasLink": true,
+        "requiresReview": false
+      }
+    ]
+  },
+  {
+    "id": "cada-0031",
+    "citations": [
+      {
+        "title": "The Ship Inn — Historical & Folklore Entry",
+        "hasPublisher": true,
+        "hasLink": true,
+        "requiresReview": false
+      },
+      {
+        "title": "Historic Ship Inn in Exton",
+        "hasPublisher": true,
+        "hasLink": true,
+        "requiresReview": false
+      }
+    ]
+  },
+  {
+    "id": "cada-0032",
+    "citations": [
+      {
+        "title": "Wild Men of Parkesburg (Sept. 23, 1874 Intelligencer Journal summary)",
+        "hasPublisher": true,
+        "hasLink": true,
+        "requiresReview": false
+      }
+    ]
+  },
+  {
+    "id": "cada-0033",
+    "citations": [
+      {
+        "title": "History of Everhart Park",
+        "hasPublisher": true,
+        "hasLink": true,
+        "requiresReview": false
+      },
+      {
+        "title": "Ghosts of West Chester, Pennsylvania",
+        "hasPublisher": true,
+        "hasLink": true,
+        "requiresReview": false
+      }
+    ]
+  },
+  {
+    "id": "cada-0034",
+    "citations": [
+      {
+        "title": "Five Tales for All Hallow’s Even",
+        "hasPublisher": true,
+        "hasLink": true,
+        "requiresReview": false
+      }
+    ]
+  },
+  {
+    "id": "cada-0035",
+    "citations": [
+      {
+        "title": "Seven Stars Inn & Brownback Tavern Historical Note",
+        "hasPublisher": true,
+        "hasLink": true,
+        "requiresReview": false
+      },
+      {
+        "title": "The Seven Stars Inn Folklore & Mistaken Identity",
+        "hasPublisher": true,
+        "hasLink": true,
+        "requiresReview": false
+      }
+    ]
+  },
+  {
+    "id": "cada-0036",
+    "citations": [
+      {
+        "title": "Library History & Heritage",
+        "hasPublisher": true,
+        "hasLink": true,
+        "requiresReview": false
+      },
+      {
+        "title": "Paranormal Investigation Coverage at Phoenixville Library",
+        "hasPublisher": true,
+        "hasLink": true,
+        "requiresReview": false
+      }
+    ]
+  },
+  {
+    "id": "cada-0037",
+    "citations": [
+      {
+        "title": "History & Battle of Brandywine",
+        "hasPublisher": true,
+        "hasLink": true,
+        "requiresReview": false
+      },
+      {
+        "title": "Birmingham Friends Meetinghouse Marker",
+        "hasPublisher": true,
+        "hasLink": true,
+        "requiresReview": false
+      }
+    ]
+  },
+  {
+    "id": "cada-0038",
+    "citations": [
+      {
+        "title": "Five Tales for All Hallow’s Even (Vol. XVII, No. 4)",
+        "hasPublisher": true,
+        "hasLink": true,
+        "requiresReview": false
+      }
+    ]
+  },
+  {
+    "id": "cada-0039",
+    "citations": [
+      {
+        "title": "Haunted Chester County Taverns Feature",
+        "hasPublisher": true,
+        "hasLink": true,
+        "requiresReview": false
+      },
+      {
+        "title": "Historic Eagle Tavern Building Profile",
+        "hasPublisher": true,
+        "hasLink": true,
+        "requiresReview": false
+      }
+    ]
+  },
+  {
+    "id": "cada-0040",
+    "citations": [
+      {
+        "title": "Marshall Square Park Historic Survey",
+        "hasPublisher": true,
+        "hasLink": true,
+        "requiresReview": false
+      },
+      {
+        "title": "Ghosts of West Chester, Pennsylvania",
+        "hasPublisher": true,
+        "hasLink": true,
+        "requiresReview": false
+      }
+    ]
+  },
+  {
+    "id": "cada-0041",
+    "citations": [
+      {
+        "title": "BFRO Report #30531 — Chester County, PA (Class B)",
+        "hasPublisher": true,
+        "hasLink": true,
+        "requiresReview": false
+      }
+    ]
+  },
+  {
+    "id": "cada-0042",
+    "citations": [
+      {
+        "title": "Ramsey Hall & Dorothy Ramsey Campus Records",
+        "hasPublisher": true,
+        "hasLink": true,
+        "requiresReview": false
+      },
+      {
+        "title": "WCU Campus Ghost Legends Feature",
+        "hasPublisher": true,
+        "hasLink": true,
+        "requiresReview": false
+      }
+    ]
+  },
+  {
+    "id": "cada-0043",
+    "citations": [
+      {
+        "title": "Haunted Locations at West Chester University",
+        "hasPublisher": true,
+        "hasLink": true,
+        "requiresReview": false
+      },
+      {
+        "title": "WCU Ghost Stories Feature",
+        "hasPublisher": true,
+        "hasLink": true,
+        "requiresReview": false
+      }
+    ]
+  },
+  {
+    "id": "cada-0044",
+    "citations": [
+      {
+        "title": "History of The Waynebrook Inn",
+        "hasPublisher": true,
+        "hasLink": true,
+        "requiresReview": false
+      }
+    ]
+  },
+  {
+    "id": "cada-0045",
+    "citations": [
+      {
+        "title": "Oaklands Cemetery History & Plane Crash Memorial",
+        "hasPublisher": true,
+        "hasLink": true,
+        "requiresReview": false
+      },
+      {
+        "title": "1944 West Chester B-25G Crash Documentation",
+        "hasPublisher": true,
+        "hasLink": true,
+        "requiresReview": false
+      }
+    ]
+  },
+  {
+    "id": "cada-0046",
+    "citations": [
+      {
+        "title": "St. Peter’s Church in the Great Valley History",
+        "hasPublisher": true,
+        "hasLink": true,
+        "requiresReview": false
+      },
+      {
+        "title": "St. Peter’s Church in the Great Valley (NRHP 1977)",
+        "hasPublisher": true,
+        "hasLink": true,
+        "requiresReview": false
+      }
+    ]
+  }
+]

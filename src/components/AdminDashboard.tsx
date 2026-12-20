@@ -14,6 +14,7 @@ import { User } from 'firebase/auth';
 import { apiUrl } from '../lib/assets';
 import {
   AlertTriangle,
+  BarChart3,
   Database,
   Download,
   ExternalLink,
@@ -45,7 +46,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   tiktokVideos,
   onRefreshArchive,
 }) => {
-  const [tab, setTab] = useState<'pipeline' | 'submissions' | 'corrections' | 'tiktok' | 'backup'>('pipeline');
+  const [tab, setTab] = useState<'pipeline' | 'submissions' | 'corrections' | 'tiktok' | 'analytics' | 'backup'>('pipeline');
   const [submissions, setSubmissions] = useState<CommunitySubmission[]>([]);
   const [corrections, setCorrections] = useState<CorrectionReport[]>([]);
   const [drafts, setDrafts] = useState<ResearchDraft[]>([]);
@@ -302,6 +303,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             ['submissions', `Moderation Queue (${submissions.length})`],
             ['corrections', `Corrections (${corrections.length})`],
             ['tiktok', 'TikTok & Scripts'],
+            ['analytics', 'Visitor Intelligence'],
             ['backup', 'Import / Export'],
           ] as const
         ).map(([k, label]) => (
@@ -565,6 +567,100 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           </form>
         </div>
       )}
+
+      {tab === 'analytics' && (() => {
+        const municipalities = new Set(cases.map((c) => c.municipality)).size;
+        const totalSources = cases.reduce((acc, c) => acc + c.sources.length, 0);
+        const cfMetrics = [
+          'Total Visits & Unique Visitors',
+          'Countries & Approximate Regions',
+          'Mobile vs. Desktop Usage',
+          'Device & Browser Breakdown',
+          'Referral Sources (TikTok, Google, Direct)',
+          'Top Historical Case Files',
+          'Podcast Page Engagement',
+          'Returning Visitors (where supported)',
+        ];
+        const gscMetrics = [
+          'Google Search Queries',
+          'Search Impressions & Clicks',
+          'Average Search Position',
+          'Top Indexed Pages',
+        ];
+        return (
+          <div className="space-y-6">
+            <div className="p-5 bg-[#15171B] border border-[#9B8050]/25 rounded-sm space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="text-2xl font-editorial text-[#D8C7A3] flex items-center gap-2">
+                  <BarChart3 className="w-5 h-5 text-[#9B8050]" />
+                  Visitor Intelligence (Preparation)
+                </h3>
+                <span className="px-2.5 py-1 text-[10px] font-mono uppercase tracking-wider bg-[#08090B] border border-[#9B8050]/40 text-[#D8C7A3] rounded-sm">
+                  Tracking Inactive
+                </span>
+              </div>
+              <p className="text-xs text-[#E5E5E5]/75 leading-relaxed">
+                No third-party analytics scripts are installed on this site. Metrics below remain strictly unavailable until the owner approves and connects free, privacy-conscious accounts. Age and gender demographics are never inferred from device or location data.
+              </p>
+            </div>
+
+            {/* Verified Local Archive Inventory (Real Data Only) */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              {[
+                ['Published Dossiers', cases.length],
+                ['Municipalities Covered', municipalities],
+                ['Cited Sources', totalSources],
+                ['Linked TikTok Clips', tiktokVideos.length],
+              ].map(([label, val]) => (
+                <div key={String(label)} className="p-4 bg-[#15171B] border border-[#9B8050]/20 rounded-sm">
+                  <p className="text-[10px] font-mono uppercase tracking-wider text-[#9B8050]">{label}</p>
+                  <p className="text-2xl font-editorial text-[#E5E5E5] mt-1 tabular-nums">{val}</p>
+                </div>
+              ))}
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+              {/* Cloudflare Web Analytics */}
+              <div className="p-5 bg-[#15171B] border border-[#9B8050]/25 rounded-sm space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <h4 className="text-xl font-editorial text-[#E5E5E5]">Cloudflare Web Analytics</h4>
+                  <span className="text-[10px] font-mono uppercase text-[#B32632]">Not Connected</span>
+                </div>
+                <p className="text-xs text-[#E5E5E5]/65 leading-relaxed">
+                  Free, cookie-less aggregate traffic analytics. Awaiting owner approval and site token.
+                </p>
+                <div className="divide-y divide-white/10 border-t border-white/10">
+                  {cfMetrics.map((m) => (
+                    <div key={m} className="py-2 flex items-center justify-between gap-2 text-xs">
+                      <span className="text-[#E5E5E5]/85">{m}</span>
+                      <span className="font-mono text-[#9B8050]/80">Unavailable</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Google Search Console */}
+              <div className="p-5 bg-[#15171B] border border-[#9B8050]/25 rounded-sm space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <h4 className="text-xl font-editorial text-[#E5E5E5]">Google Search Console</h4>
+                  <span className="text-[10px] font-mono uppercase text-[#B32632]">Not Connected</span>
+                </div>
+                <p className="text-xs text-[#E5E5E5]/65 leading-relaxed">
+                  Free organic search performance reporting. Requires owner domain/HTML verification and submitting <span className="font-mono">sitemap.xml</span>.
+                </p>
+                <div className="divide-y divide-white/10 border-t border-white/10">
+                  {gscMetrics.map((m) => (
+                    <div key={m} className="py-2 flex items-center justify-between gap-2 text-xs">
+                      <span className="text-[#E5E5E5]/85">{m}</span>
+                      <span className="font-mono text-[#9B8050]/80">Unavailable</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
 
       {tab === 'backup' && (
         <div className="p-6 bg-[#15171B] border border-[#9B8050]/25 rounded-sm space-y-4 max-w-2xl">

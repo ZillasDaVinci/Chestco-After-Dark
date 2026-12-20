@@ -7,3 +7,5 @@ Recovery: identify last successful Pages run and commit in Actions; create a rec
 Monitoring: uptime, link audit, SEO health, performance and browser smoke workflows. Reports are not proof of physical camera playback or full functionality.
 Editorial: distinguish facts, folklore and reported experiences. Do not invent sources or artwork provenance. Privacy and editorial pages are preliminary; owner review required.
 Pending Phase 5 owner information remains on hold. No external registration, tracking activation or commercial links without approval.
+Paranormal Watch 2.0: public/feed-lab.html (Live Feeds surveillance station) and public/paranormal-watch-lab.html (separate Ghost Hunt device-camera scanner game) use ChestCo. After Dark branding, preserve motion compensation + green/yellow/red speed-zone authority, keep PennDOT (pending) and FOX 29 (not contacted) disabled, keep Strasburg marked offline/unverified, and release camera tracks on exit/background. AdminDashboard now includes a privacy-conscious Visitor Intelligence prep tab with zero active tracking scripts or fabricated metrics.
+
