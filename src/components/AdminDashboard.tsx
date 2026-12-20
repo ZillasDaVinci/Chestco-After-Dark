@@ -12,6 +12,7 @@ import {
 } from 'firebase/firestore';
 import { User } from 'firebase/auth';
 import { apiUrl } from '../lib/assets';
+import { InstallIntelligence } from './InstallIntelligence';
 import {
   AlertTriangle,
   BarChart3,
@@ -749,6 +750,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 </div>
               ))}
             </div>
+            <InstallIntelligence user={user} range={analyticsRange} refresh={analyticsRefresh} visits={analytics?.totals?.visitsAvailable ? analytics.totals.visits : undefined} />
             {analytics && (
               <>
                 <div className="p-5 bg-[#15171B] border border-[#9B8050]/25 rounded-sm space-y-3">
