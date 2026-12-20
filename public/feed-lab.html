@@ -22,7 +22,7 @@ const cams=[
 ['Gettysburg','Bird Feeder & Wildlife - Gettysburg, PA','bird-feeder-wildlife-gettysburg-pa'],
 ['Lock Haven','West Branch Susquehanna River at Lock Haven','west-branch-susquehanna-river-at-lock-ha'],
 ['Altoona','Horseshoe Curve, Altoona: trains','horseshoe-curve-altoona-trains'],
-['Philadelphia','Rittenhouse Square Fountain','79165','rittenhouse-square-fountain']
+['Strasburg','Strasburg, Pennsylvania, USA','strasburg-pennsylvania-usa',null,'https://www.youtube.com/watch?v=RZpIX6cq7Os']
 ];
 const el=id=>document.getElementById(id);
 let active=0;
@@ -33,7 +33,7 @@ function show(i){
  const [place,name,key,slug,direct]=cams[i],w='https://www.watchthiscam.com/',c='https://couchtourist.com/';
  const source=slug?c+'cams/united-states/pennsylvania/'+slug+'/':w+'cam/'+key;
  el('title').textContent=place;
- el('detail').textContent=name+(i===5?' · Provider reported offline during setup.':'');
+ el('detail').textContent=name;
  el('original').href=direct||source;
  if(slug)el('credit').replaceChildren('Live cam via ',link('CouchTourist',source));
  else el('credit').replaceChildren(link(name,source),' on ',link('Watch This Cam',w));
@@ -44,8 +44,8 @@ function show(i){
  el('stop').disabled=false;el('reload').textContent='Retry feed';
  Array.from(el('list').children).forEach((b,j)=>b.setAttribute('aria-pressed',String(i===j)));
 }
-cams.forEach(([place,name],i)=>{const b=document.createElement('button'),s=document.createElement('span');s.textContent=i===5?'Fountain · Last check offline':name;b.append(place,s);b.onclick=()=>show(i);el('list').append(b)});
+cams.forEach(([place,name],i)=>{const b=document.createElement('button'),s=document.createElement('span');s.textContent=place==='Strasburg'?'Virtual Railfan · Train camera':name;b.append(place,s);b.onclick=()=>show(i);el('list').append(b)});
 el('reload').onclick=()=>show(active);el('stop').onclick=stopFeed;
 window.addEventListener('pagehide',stopFeed);
-show(0);
+show(location.hash==='#strasburg'?cams.findIndex(([place])=>place==='Strasburg'):0);
 </script></main></body></html>
