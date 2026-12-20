@@ -95,3 +95,19 @@ const citationReport=cases.map(c=>({id:c.id,citations:(c.sources||[]).map(s=>({t
 fs.writeFileSync('archive-backup/citation-review.json',JSON.stringify(citationReport,null,2));
 for(const c of cases){const file=root+'/'+c.id+'/index.html';let html=fs.readFileSync(file,'utf8');html=html.replace('</figcaption>','<br><small>Artwork provenance: consult the archive caption and source records; do not assume this is an authentic historical photograph.</small></figcaption>');fs.writeFileSync(file,html)}
 fs.writeFileSync('dist/sitemap.xml','<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+[...new Set(urls)].map(u=>'<url><loc>'+esc(u)+'</loc></url>').join('')+'</urlset>');
+
+const brand='<div class="archive-brand"><a href="/#archive-home"><img src="/assets/aistudio/927085F8-C40B-473C-93A2-3A8828E09501_b20f1b65.png" alt="" width="36" height="36"> ChestCo. After Dark</a><small>Where History Meets the Unknown</small></div>';
+const sharedStyle='<style>*,*::before,*::after{box-sizing:border-box}body{overflow-wrap:anywhere} .archive-brand{border-bottom:1px solid #9b8050;padding:12px 0;margin-bottom:18px}.archive-brand a{display:flex;align-items:center;gap:10px;font:600 22px Georgia;text-decoration:none;color:#e5e5e5}.archive-brand img{border-radius:50%;object-fit:cover}.archive-brand small{display:block;margin-top:6px;color:#d8c7a3}nav a{display:inline-block;padding:5px 2px}audio{max-width:100%}button{background:#171719;color:#d8c7a3;border:1px solid #9b8050;padding:10px;border-radius:4px}@media(max-width:600px){body{padding:16px;font-size:16px}h1{font-size:26px}}@media print{.archive-brand{color:black}button,nav{display:none}}</style>';
+for(const route of [...new Set([...urls.map(u=>new URL(u).pathname),'/support/','/status/'])]){
+ if(route==='/')continue;
+ const file='dist'+route+'index.html';if(!fs.existsSync(file))throw Error('Missing public route '+route);
+ let html=fs.readFileSync(file,'utf8');
+ html=html.replace(/(<body[^>]*>|<main>|<h1>)/,m=>m==='<h1>'?brand+m:m+brand).replace('</html>',sharedStyle+'<footer><p><a href="/#archive-home">Return to main app</a> · <a href="/editorial/">Editorial standards</a> · <a href="/privacy/">Privacy information</a></p></footer></html>');
+ fs.writeFileSync(file,html);
+}
+const publicIndex=JSON.parse(fs.readFileSync('dist/archive-index.json','utf8'));
+publicIndex.cases=publicIndex.cases.map(c=>({id:c.id,title:c.title,summary:c.summary,municipality:c.municipality,url:c.url,sources:(c.sources||[]).map(s=>({title:s.title,publisher:s.publisher,url:s.url?safe(s.url):undefined}))}));
+fs.writeFileSync('dist/archive-index.json',JSON.stringify(publicIndex,null,2));
+for(const route of ['/cases/','/podcast/','/municipalities/','/discoveries/','/timeline/','/sources/','/feed-lab.html','/paranormal-watch-lab.html','/support/','/roadmap/','/statistics/']){
+ const file='dist'+route+(route.endsWith('/')?'index.html':'');if(!fs.existsSync(file))throw Error('Missing hamburger destination '+route);
+}
