@@ -279,7 +279,14 @@
       transition: filter .25s ease;
     }
     .scanner-stage.night-vision video#video {
-      filter: grayscale(1) sepia(1) hue-rotate(80deg) saturate(1.75) brightness(1.06) contrast(1.18);
+      filter: grayscale(1) sepia(1) hue-rotate(85deg) saturate(1.9) brightness(1.08) contrast(1.22);
+    }
+    .scanner-stage.night-vision .vignette {
+      background: radial-gradient(circle at 50% 50%, rgba(16, 48, 36, 0.06) 40%, rgba(2, 12, 8, 0.72) 100%);
+    }
+    .scanner-stage.night-vision .hud-pill {
+      border-color: rgba(95, 255, 208, 0.35);
+      color: #B4FFE6;
     }
     .scanner-stage.mirror video#video { transform: scaleX(-1); }
     canvas#overlay {
@@ -813,10 +820,11 @@
       <div class="settings-drawer" id="settings-drawer">
         <div class="drawer-line">
           <label for="sensitivity">Motion Sensitivity</label>
-          <input id="sensitivity" type="range" min="0" max="100" value="40" />
-          <span id="sensitivity-val" style="font-family:var(--font-mono);width:28px;text-align:right">40</span>
+          <input id="sensitivity" type="range" min="0" max="100" value="62" />
+          <span id="sensitivity-val" style="font-family:var(--font-mono);width:28px;text-align:right">62</span>
         </div>
         <div class="drawer-actions">
+          <button type="button" class="back-link" id="btn-toggle-range">Range: Far</button>
           <button type="button" class="back-link" id="btn-toggle-track">Tracking: On</button>
           <label class="upload-label">
             Local Video
@@ -939,14 +947,24 @@
       const btnFlip = document.getElementById('btn-flip');
       const btnNv = document.getElementById('btn-nv');
       const btnToggleTrack = document.getElementById('btn-toggle-track');
+      const btnToggleRange = document.getElementById('btn-toggle-range');
 
-      // Analysis canvas (matches prototype dimensions for identical CV tuning & fast mobile perf)
-      const W = 160, H = 90, CELL = 8, COLS = W / CELL, ROWS = Math.ceil(H / CELL);
+      // Higher-resolution analysis canvas for far-field & subtle distant target tracking
+      // 48x27 = 1,296 fine cells (5.4x finer than 20x12) while staying smooth on mobile GPUs/CPUs
+      const W = 240, H = 135, CELL = 5, COLS = W / CELL, ROWS = Math.ceil(H / CELL);
       const sample = document.createElement('canvas');
       sample.width = W;
       sample.height = H;
       const sampleCtx = sample.getContext('2d', { willReadFrequently: true });
       const out = canvas.getContext('2d');
+      const reducedMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+      // Range profiles control minimum cluster size & sensitivity boost for distant objects
+      const RANGE_MODES = [
+        { key: 'far', label: 'Range: Far', minCells: 1, minEnergy: 0.14, cellRatio: 0.14, thresholdBias: -5, maxLagMix: 0.65 },
+        { key: 'balanced', label: 'Range: Mid', minCells: 2, minEnergy: 0.19, cellRatio: 0.19, thresholdBias: 0, maxLagMix: 0.45 },
+        { key: 'near', label: 'Range: Near', minCells: 5, minEnergy: 0.25, cellRatio: 0.25, thresholdBias: 6, maxLagMix: 0.2 }
+      ];
 
       // State
       let localMedia = null;
@@ -955,20 +973,29 @@
       let cameraRequest = 0;
       let tracking = true;
       let nightVision = false;
+      let rangeIndex = 0; // Default to Far (long-range tracking)
       let challengeMode = false;
       let raf = 0;
-      let lastFrameTs = 0;
+      let lastCvTs = 0;
+      let lastRenderTs = 0;
       let timerInterval = null;
       let sessionActive = false;
       let sessionStartMs = 0;
       let prev = null;
+      let slowBg = null; // Lagged background reference to catch slow distant motion
+      let bgFrameCount = 0;
       let tracks = [];
+      let activeCellsSnapshot = []; // For subtle phosphor/thermal overlay dots
+      let lastShift = { dx: 0, dy: 0 };
+      let lastIsWarning = false;
+      let lastIsDanger = false;
+      let lastBgMotion = 0;
       let nextId = 1;
       let stableFrames = 0;
       let smoothedSweep = 0;
       let totalSampleFrames = 0;
       let greenSampleFrames = 0;
-      let confirmedTrackStats = new Map(); // id -> { startMs, lastMs, confirmed }
+      let confirmedTrackStats = new Map(); // id -> { startMs, lastMs, range }
       let loggedEvents = [];
 
       function showScreen(name) {
@@ -1018,7 +1045,14 @@
 
       function resetCv() {
         prev = null;
+        slowBg = null;
+        bgFrameCount = 0;
         tracks = [];
+        activeCellsSnapshot = [];
+        lastShift = { dx: 0, dy: 0 };
+        lastIsWarning = false;
+        lastIsDanger = false;
+        lastBgMotion = 0;
         stableFrames = 0;
         smoothedSweep = 0;
         speedNeedle.style.left = '0%';
@@ -1066,8 +1100,8 @@
         stageMessage.classList.remove('visible');
       }
 
-      function appendEventLog(id, elapsedSec, durationSec) {
-        const line = `#${String(id).padStart(2, '0')} · ${formatClock(elapsedSec)} · Lock active (${durationSec.toFixed(1)}s)`;
+      function appendEventLog(id, elapsedSec, durationSec, rangeLabel = 'MID') {
+        const line = `#${String(id).padStart(2, '0')} · ${formatClock(elapsedSec)} · ${rangeLabel} lock (${durationSec.toFixed(1)}s)`;
         loggedEvents.unshift(line);
         eventLog.replaceChildren();
         loggedEvents.slice(0, 8).forEach((entry) => {
@@ -1297,18 +1331,18 @@
         }
       }
 
-      // Preserved robust whole-frame translation estimator (coarse + 1px fine refinement)
+      // Whole-frame translation estimator scaled to 240x135 (coarse + 1px fine refinement)
       function estimateShift(now, old) {
         const gray = (a, x, y) => {
           const i = (y * W + x) * 4;
           return (a[i] * 3 + a[i + 1] * 6 + a[i + 2]) / 10;
         };
         let best = { dx: 0, dy: 0, score: Infinity };
-        for (let dy = -8; dy <= 8; dy += 2) {
-          for (let dx = -8; dx <= 8; dx += 2) {
+        for (let dy = -12; dy <= 12; dy += 3) {
+          for (let dx = -12; dx <= 12; dx += 3) {
             let score = 0, n = 0;
-            for (let y = 12; y < H - 12; y += 5) {
-              for (let x = 12; x < W - 12; x += 5) {
+            for (let y = 18; y < H - 18; y += 8) {
+              for (let x = 18; x < W - 18; x += 8) {
                 const d = Math.abs(gray(now, x, y) - gray(old, x - dx, y - dy));
                 score += Math.min(d, 55);
                 n++;
@@ -1319,275 +1353,791 @@
           }
         }
         let refined = best;
-        for (let dy = best.dy - 1; dy <= best.dy + 1; dy++) {
-          for (let dx = best.dx - 1; dx <= best.dx + 1; dx++) {
+        for (let dy = best.dy - 2; dy <= best.dy + 2; dy++) {
+          for (let dx = best.dx - 2; dx <= best.dx + 2; dx++) {
             let score = 0, n = 0;
-            for (let y = 12; y < H - 12; y += 5) {
-              for (let x = 12; x < W - 12; x += 5) {
-                const d = Math.abs(gray(now, x, y) - gray(old, x - dx, y - dy));
+            for (let y = 18; y < H - 18; y += 7) {
+              for (let x = 18; x < W - 18; x += 7) {
+                const ox = x - dx;
+                const oy = y - dy;
+                if (ox < 0 || ox >= W || oy < 0 || oy >= H) continue;
+                const d = Math.abs(gray(now, x, y) - gray(old, ox, oy));
                 score += Math.min(d, 55);
                 n++;
               }
             }
-            score /= n;
-            if (score < refined.score) refined = { dx, dy, score };
+            if (n > 0) {
+              score /= n;
+              if (score < refined.score) refined = { dx, dy, score };
+            }
           }
         }
         return refined;
       }
 
-      function drawReticleAndSweep(t, cw, ch, isWarning) {
-        const cx = cw / 2;
-        const cy = ch / 2;
-        const r = Math.min(cw, ch) * 0.085;
-        const color = isWarning ? 'rgba(211, 155, 56, 0.55)' : 'rgba(216, 199, 163, 0.36)';
+      // Color palette per depth band (adapts cleanly to Night Vision mode)
+      function getPalette(range) {
+        if (nightVision) {
+          if (range === 'NEAR') return { main: '#FF6B78', soft: 'rgba(255,107,120,0.16)', glow: 'rgba(255,107,120,0.55)' };
+          if (range === 'FAR') return { main: '#5FFFD0', soft: 'rgba(95,255,208,0.13)', glow: 'rgba(95,255,208,0.55)' };
+          return { main: '#9FFFB6', soft: 'rgba(159,255,182,0.14)', glow: 'rgba(159,255,182,0.5)' };
+        }
+        if (range === 'NEAR') return { main: '#EF5364', soft: 'rgba(239,83,100,0.16)', glow: 'rgba(239,83,100,0.55)' };
+        if (range === 'FAR') return { main: '#58E0CF', soft: 'rgba(88,224,207,0.14)', glow: 'rgba(88,224,207,0.55)' };
+        return { main: '#E5CFA0', soft: 'rgba(216,199,163,0.14)', glow: 'rgba(216,199,163,0.5)' };
+      }
 
-        out.strokeStyle = color;
-        out.lineWidth = Math.max(1.2, cw * 0.0016);
+      function classifyRange(areaRatio) {
+        if (areaRatio >= 0.042) return 'NEAR';
+        if (areaRatio >= 0.0085) return 'MID';
+        return 'FAR';
+      }
+
+      function mapPoint(px, py, tx, cw) {
+        const mirror = facing === 'user' && Boolean(localMedia);
+        const rawX = (px / W) * tx.drawW + tx.offX;
+        return {
+          x: mirror ? cw - rawX : rawX,
+          y: (py / H) * tx.drawH + tx.offY
+        };
+      }
+
+      function drawHudFrame(t, cw, ch, isWarning, isDanger) {
+        const rm = reducedMotionQuery.matches;
+        const unit = Math.min(cw, ch);
+        const baseColor = isDanger
+          ? 'rgba(239, 83, 100, 0.72)'
+          : isWarning
+          ? 'rgba(227, 173, 66, 0.72)'
+          : nightVision
+          ? 'rgba(95, 255, 208, 0.48)'
+          : 'rgba(216, 199, 163, 0.42)';
+        const faintColor = isDanger
+          ? 'rgba(239, 83, 100, 0.22)'
+          : isWarning
+          ? 'rgba(227, 173, 66, 0.22)'
+          : nightVision
+          ? 'rgba(95, 255, 208, 0.16)'
+          : 'rgba(216, 199, 163, 0.16)';
+
+        const lw = Math.max(1.2, unit * 0.0019);
+
+        // 1) Precision optical corner viewfinder brackets
+        const padX = Math.max(14, cw * 0.032);
+        const padTop = Math.max(58, ch * 0.1);
+        const padBot = Math.max(18, ch * 0.04);
+        const bLen = Math.max(18, unit * 0.055);
+        out.strokeStyle = baseColor;
+        out.lineWidth = lw * 1.25;
         out.beginPath();
-        out.arc(cx, cy, r, 0, Math.PI * 2);
-        out.moveTo(cx - r * 1.65, cy);
-        out.lineTo(cx - r * 0.55, cy);
-        out.moveTo(cx + r * 0.55, cy);
-        out.lineTo(cx + r * 1.65, cy);
-        out.moveTo(cx, cy - r * 1.65);
-        out.lineTo(cx, cy - r * 0.55);
-        out.moveTo(cx, cy + r * 0.55);
-        out.lineTo(cx, cy + r * 1.65);
+        // TL
+        out.moveTo(padX, padTop + bLen); out.lineTo(padX, padTop); out.lineTo(padX + bLen, padTop);
+        // TR
+        out.moveTo(cw - padX - bLen, padTop); out.lineTo(cw - padX, padTop); out.lineTo(cw - padX, padTop + bLen);
+        // BL
+        out.moveTo(padX, ch - padBot - bLen); out.lineTo(padX, ch - padBot); out.lineTo(padX + bLen, ch - padBot);
+        // BR
+        out.moveTo(cw - padX - bLen, ch - padBot); out.lineTo(cw - padX, ch - padBot); out.lineTo(cw - padX, ch - padBot - bLen);
         out.stroke();
 
-        // Subtle scan sweep line
-        if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-          const y = ((t / 2800) % 1) * ch;
-          const grad = out.createLinearGradient(0, y - 28, 0, y + 2);
-          grad.addColorStop(0, 'rgba(155, 128, 80, 0)');
-          grad.addColorStop(1, isWarning ? 'rgba(211, 155, 56, 0.18)' : 'rgba(216, 199, 163, 0.18)');
+        // 2) Subtle side elevation tick scales (left & right edges)
+        const scaleTop = ch * 0.28;
+        const scaleBot = ch * 0.72;
+        const ticks = 10;
+        out.strokeStyle = faintColor;
+        out.lineWidth = Math.max(1, unit * 0.0012);
+        out.beginPath();
+        for (let i = 0; i <= ticks; i++) {
+          const y = scaleTop + ((scaleBot - scaleTop) * i) / ticks;
+          const major = i % 5 === 0 ? 12 : i % 2 === 0 ? 7 : 4;
+          const s = major * (unit / 420);
+          out.moveTo(padX + 4, y);
+          out.lineTo(padX + 4 + s, y);
+          out.moveTo(cw - padX - 4, y);
+          out.lineTo(cw - padX - 4 - s, y);
+        }
+        out.stroke();
+
+        // 3) Subtle horizon line ticks flanking center reticle
+        const cx = cw / 2;
+        const cy = ch / 2;
+        const r = unit * 0.115;
+
+        // 4) Central rotating polar reticle
+        out.save();
+        out.translate(cx, cy);
+
+        // Inner micro crosshair
+        out.strokeStyle = baseColor;
+        out.lineWidth = lw;
+        const gap = r * 0.22;
+        const arm = r * 0.42;
+        out.beginPath();
+        out.moveTo(-arm, 0); out.lineTo(-gap, 0);
+        out.moveTo(gap, 0); out.lineTo(arm, 0);
+        out.moveTo(0, -arm); out.lineTo(0, -gap);
+        out.moveTo(0, gap); out.lineTo(0, arm);
+        out.stroke();
+
+        // Center dot
+        out.fillStyle = isDanger ? '#EF5364' : isWarning ? '#E3AD42' : nightVision ? '#5FFFD0' : '#B32632';
+        out.beginPath();
+        out.arc(0, 0, Math.max(2.2, unit * 0.0042), 0, Math.PI * 2);
+        out.fill();
+
+        // Rotating segmented outer ring
+        const rot = rm ? 0 : (t / 9500) * Math.PI * 2;
+        out.save();
+        out.rotate(rot);
+        out.strokeStyle = baseColor;
+        out.lineWidth = lw * 1.1;
+        for (let i = 0; i < 4; i++) {
+          const a0 = (i * Math.PI) / 2 + 0.26;
+          const a1 = a0 + 0.92;
+          out.beginPath();
+          out.arc(0, 0, r, a0, a1);
+          out.stroke();
+        }
+        // Outer degree ticks
+        out.strokeStyle = faintColor;
+        out.lineWidth = Math.max(1, unit * 0.0012);
+        out.beginPath();
+        for (let i = 0; i < 24; i++) {
+          const a = (i / 24) * Math.PI * 2;
+          const inR = r * 1.07;
+          const outR = i % 3 === 0 ? r * 1.2 : r * 1.13;
+          out.moveTo(Math.cos(a) * inR, Math.sin(a) * inR);
+          out.lineTo(Math.cos(a) * outR, Math.sin(a) * outR);
+        }
+        out.stroke();
+        out.restore();
+
+        // Counter-rotating dashed inner arc
+        out.save();
+        out.rotate(-rot * 1.6);
+        out.strokeStyle = faintColor;
+        out.lineWidth = lw;
+        out.setLineDash([r * 0.16, r * 0.14]);
+        out.beginPath();
+        out.arc(0, 0, r * 0.68, 0, Math.PI * 2);
+        out.stroke();
+        out.setLineDash([]);
+        out.restore();
+
+        out.restore();
+
+        // 5) Crisp dual-wave scanning sweep beam across the viewport
+        if (!rm) {
+          const cycle = (t / 3200) % 1;
+          const y = padTop + cycle * (ch - padTop - padBot);
+          const trailH = Math.max(36, ch * 0.085);
+          const beamColor = isDanger
+            ? [239, 83, 100]
+            : isWarning
+            ? [227, 173, 66]
+            : nightVision
+            ? [95, 255, 208]
+            : [216, 199, 163];
+          const grad = out.createLinearGradient(0, y - trailH, 0, y + 2);
+          grad.addColorStop(0, `rgba(${beamColor[0]},${beamColor[1]},${beamColor[2]},0)`);
+          grad.addColorStop(0.85, `rgba(${beamColor[0]},${beamColor[1]},${beamColor[2]},0.11)`);
+          grad.addColorStop(1, `rgba(${beamColor[0]},${beamColor[1]},${beamColor[2]},0.42)`);
           out.fillStyle = grad;
-          out.fillRect(0, y - 28, cw, 30);
+          out.fillRect(padX, Math.max(padTop, y - trailH), cw - padX * 2, Math.min(trailH + 2, y - padTop + 2));
+
+          // Bright leading hairline
+          out.strokeStyle = `rgba(${beamColor[0]},${beamColor[1]},${beamColor[2]},0.55)`;
+          out.lineWidth = Math.max(1.2, unit * 0.0018);
+          out.beginPath();
+          out.moveTo(padX, y);
+          out.lineTo(cw - padX, y);
+          out.stroke();
         }
       }
 
-      function drawBracket(track, tx) {
-        const mirror = facing === 'user' && Boolean(localMedia);
-        const rawX = (track.x / W) * tx.drawW + tx.offX;
-        const w = (track.w / W) * tx.drawW;
-        const x = mirror ? canvas.width - rawX - w : rawX;
-        const y = (track.y / H) * tx.drawH + tx.offY;
-        const h = (track.h / H) * tx.drawH;
+      // Subtle mini radar plot in bottom-right corner showing live blips by screen angle & range band
+      function drawMiniRadar(t, cw, ch, confirmedTracks) {
+        const unit = Math.min(cw, ch);
+        const rad = Math.max(36, Math.min(62, unit * 0.115));
+        const rx = cw - Math.max(18, cw * 0.036) - rad;
+        const ry = ch - Math.max(20, ch * 0.045) - rad;
+        const rm = reducedMotionQuery.matches;
+        const accent = nightVision ? '#5FFFD0' : '#D8C7A3';
+        const rgb = nightVision ? '95,255,208' : '216,199,163';
 
-        const stroke = nightVision ? '#6EF5C0' : '#D8C7A3';
-        const accent = nightVision ? '#6EF5C0' : '#B32632';
-        const len = Math.max(10, Math.min(28, w / 3, h / 3));
+        out.save();
+        out.translate(rx, ry);
 
-        out.strokeStyle = stroke;
-        out.lineWidth = Math.max(2, canvas.width * 0.0028);
+        // Glass radar dish background
+        out.fillStyle = 'rgba(8, 10, 14, 0.72)';
         out.beginPath();
-        out.moveTo(x + len, y); out.lineTo(x, y); out.lineTo(x, y + len);
-        out.moveTo(x + w - len, y); out.lineTo(x + w, y); out.lineTo(x + w, y + len);
-        out.moveTo(x, y + h - len); out.lineTo(x, y + h); out.lineTo(x + len, y + h);
-        out.moveTo(x + w - len, y + h); out.lineTo(x + w, y + h); out.lineTo(x + w, y + h - len);
-        out.stroke();
-
-        // Center crosshair dot
-        out.fillStyle = accent;
-        out.beginPath();
-        out.arc(x + w / 2, y + h / 2, Math.max(3, canvas.width * 0.004), 0, Math.PI * 2);
+        out.arc(0, 0, rad, 0, Math.PI * 2);
         out.fill();
 
-        // Label tag
-        const label = `ANOMALY ${String(track.id).padStart(2, '0')}`;
-        const fontSize = Math.max(11, Math.round(canvas.width * 0.015));
-        out.font = `600 ${fontSize}px "JetBrains Mono", monospace`;
-        const padX = 6;
-        const textW = out.measureText(label).width;
-        const tagY = Math.max(fontSize + 8, y - 6);
-        out.fillStyle = 'rgba(8, 9, 11, 0.82)';
-        out.fillRect(x, tagY - fontSize - 4, textW + padX * 2, fontSize + 7);
-        out.fillStyle = stroke;
-        out.fillText(label, x + padX, tagY);
+        // Range rings (FAR outer, MID middle, NEAR inner)
+        out.strokeStyle = `rgba(${rgb}, 0.24)`;
+        out.lineWidth = Math.max(1, rad * 0.02);
+        [1, 0.66, 0.34].forEach((f) => {
+          out.beginPath();
+          out.arc(0, 0, rad * f, 0, Math.PI * 2);
+          out.stroke();
+        });
+
+        // Crosshairs
+        out.beginPath();
+        out.moveTo(-rad, 0); out.lineTo(rad, 0);
+        out.moveTo(0, -rad); out.lineTo(0, rad);
+        out.stroke();
+
+        // Rotating radar sweep wedge
+        if (!rm) {
+          const angle = ((t / 2400) % 1) * Math.PI * 2 - Math.PI / 2;
+          const wedge = out.createRadialGradient(0, 0, 2, 0, 0, rad);
+          wedge.addColorStop(0, `rgba(${rgb}, 0.05)`);
+          wedge.addColorStop(1, `rgba(${rgb}, 0.32)`);
+          out.fillStyle = wedge;
+          out.beginPath();
+          out.moveTo(0, 0);
+          out.arc(0, 0, rad - 1, angle - 0.58, angle);
+          out.closePath();
+          out.fill();
+
+          out.strokeStyle = `rgba(${rgb}, 0.85)`;
+          out.lineWidth = Math.max(1.2, rad * 0.028);
+          out.beginPath();
+          out.moveTo(0, 0);
+          out.lineTo(Math.cos(angle) * rad, Math.sin(angle) * rad);
+          out.stroke();
+        }
+
+        // Plot live tracked targets as glowing radar blips
+        const mirror = facing === 'user' && Boolean(localMedia);
+        for (const tr of confirmedTracks) {
+          const nx = ((tr.rx ?? tr.cx) / W - 0.5) * 2; // -1..1
+          const xNorm = mirror ? -nx : nx;
+          const rangeDist = tr.range === 'NEAR' ? 0.25 : tr.range === 'MID' ? 0.54 : 0.82;
+          const angle = (xNorm * 0.85) - Math.PI / 2; // forward fan arc
+          const bx = Math.cos(angle) * (rad * rangeDist);
+          const by = Math.sin(angle) * (rad * rangeDist);
+          const pal = getPalette(tr.range);
+
+          // Pulse halo
+          const pulse = rm ? 1 : 0.7 + 0.55 * Math.sin(t / 160 + tr.id);
+          out.fillStyle = pal.glow;
+          out.beginPath();
+          out.arc(bx, by, Math.max(3, rad * 0.09) * pulse, 0, Math.PI * 2);
+          out.fill();
+
+          out.fillStyle = pal.main;
+          out.beginPath();
+          out.arc(bx, by, Math.max(2.3, rad * 0.055), 0, Math.PI * 2);
+          out.fill();
+        }
+
+        // Outer ring & label
+        out.strokeStyle = `rgba(${rgb}, 0.55)`;
+        out.lineWidth = Math.max(1.2, rad * 0.026);
+        out.beginPath();
+        out.arc(0, 0, rad, 0, Math.PI * 2);
+        out.stroke();
+
+        const fs = Math.max(8, Math.round(rad * 0.17));
+        out.font = `600 ${fs}px "JetBrains Mono", monospace`;
+        out.fillStyle = accent;
+        out.textAlign = 'center';
+        out.fillText(RANGE_MODES[rangeIndex].key.toUpperCase(), 0, rad - fs * 0.55);
+        out.textAlign = 'start';
+
+        out.restore();
       }
 
+      // Faintly shimmer active micro-cells so real CV sensitivity & far-field pickups are visible
+      function drawMotionGridShimmer(tx, cw) {
+        if (!activeCellsSnapshot.length) return;
+        const mirror = facing === 'user' && Boolean(localMedia);
+        const cellW = (CELL / W) * tx.drawW;
+        const cellH = (CELL / H) * tx.drawH;
+        const dotSize = Math.max(2, Math.min(cellW, cellH) * 0.24);
+        const baseRgb = nightVision ? '95,255,208' : '88,224,207';
+
+        for (const c of activeCellsSnapshot) {
+          const alpha = Math.min(0.45, 0.1 + c.energy * 0.45);
+          const rawX = ((c.cx + 0.5) * CELL / W) * tx.drawW + tx.offX;
+          const x = mirror ? cw - rawX : rawX;
+          const y = ((c.cy + 0.5) * CELL / H) * tx.drawH + tx.offY;
+          out.fillStyle = `rgba(${baseRgb}, ${alpha.toFixed(2)})`;
+          out.fillRect(x - dotSize / 2, y - dotSize / 2, dotSize, dotSize);
+        }
+      }
+
+      function drawTrackLock(track, tx, cw, ch, t, nowMs) {
+        const pal = getPalette(track.range);
+        const mirror = facing === 'user' && Boolean(localMedia);
+        const sx = track.rx !== undefined ? track.rx - track.rw / 2 : track.x;
+        const sy = track.ry !== undefined ? track.ry - track.rh / 2 : track.y;
+        const sw = track.rw ?? track.w;
+        const sh = track.rh ?? track.h;
+
+        const pad = Math.max(6, Math.min(18, cw * 0.01));
+        const rawX = (sx / W) * tx.drawW + tx.offX;
+        const w = Math.max(28, (sw / W) * tx.drawW + pad * 2);
+        const h = Math.max(28, (sh / H) * tx.drawH + pad * 2);
+        const x = (mirror ? cw - rawX - (sw / W) * tx.drawW : rawX) - pad;
+        const y = (sy / H) * tx.drawH + tx.offY - pad;
+        const cx = x + w / 2;
+        const cy = y + h / 2;
+
+        // 1) Tapering luminous motion trajectory trail
+        if (track.trail && track.trail.length > 1) {
+          for (let i = 1; i < track.trail.length; i++) {
+            const p0 = mapPoint(track.trail[i - 1].x, track.trail[i - 1].y, tx, cw);
+            const p1 = mapPoint(track.trail[i].x, track.trail[i].y, tx, cw);
+            const frac = i / track.trail.length;
+            out.strokeStyle = pal.glow;
+            out.globalAlpha = frac * 0.72;
+            out.lineWidth = Math.max(1.2, frac * cw * 0.0032);
+            out.beginPath();
+            out.moveTo(p0.x, p0.y);
+            out.lineTo(p1.x, p1.y);
+            out.stroke();
+          }
+          out.globalAlpha = 1;
+        }
+
+        // 2) Subtle translucent lock wash inside bounding box
+        out.fillStyle = pal.soft;
+        out.fillRect(x, y, w, h);
+
+        // Faint dashed perimeter box
+        out.strokeStyle = pal.glow;
+        out.globalAlpha = 0.42;
+        out.lineWidth = Math.max(1, cw * 0.0014);
+        out.setLineDash([4, 4]);
+        out.strokeRect(x, y, w, h);
+        out.setLineDash([]);
+        out.globalAlpha = 1;
+
+        // 3) Glowing tactical corner brackets (with gentle snap pulse on acquire)
+        const acquire = Math.min(1, track.age / 4);
+        const expand = (1 - acquire) * 14;
+        const bx = x - expand, by = y - expand, bw = w + expand * 2, bh = h + expand * 2;
+        const len = Math.max(11, Math.min(26, bw * 0.34, bh * 0.34));
+
+        out.save();
+        out.shadowColor = pal.main;
+        out.shadowBlur = 10;
+        out.strokeStyle = pal.main;
+        out.lineWidth = Math.max(2.2, cw * 0.003);
+        out.beginPath();
+        out.moveTo(bx + len, by); out.lineTo(bx, by); out.lineTo(bx, by + len);
+        out.moveTo(bx + bw - len, by); out.lineTo(bx + bw, by); out.lineTo(bx + bw, by + len);
+        out.moveTo(bx, by + bh - len); out.lineTo(bx, by + bh); out.lineTo(bx + len, by + bh);
+        out.moveTo(bx + bw - len, by + bh); out.lineTo(bx + bw, by + bh); out.lineTo(bx + bw, by + bh - len);
+        out.stroke();
+        out.restore();
+
+        // 4) Internal precision diamond target reticle
+        const pulse = reducedMotionQuery.matches ? 1 : 0.85 + 0.25 * Math.sin(t / 190 + track.id);
+        const dr = Math.max(4.5, Math.min(11, Math.min(w, h) * 0.16)) * pulse;
+        out.strokeStyle = pal.main;
+        out.lineWidth = Math.max(1.3, cw * 0.0018);
+        out.beginPath();
+        out.moveTo(cx, cy - dr);
+        out.lineTo(cx + dr, cy);
+        out.lineTo(cx, cy + dr);
+        out.lineTo(cx - dr, cy);
+        out.closePath();
+        out.stroke();
+
+        // 5) Crisp leader-line telemetry tag (ID · RANGE · SIG% · LOCK TIME)
+        const rec = confirmedTrackStats.get(track.id);
+        const durSec = rec ? Math.max(0.2, (nowMs - rec.startMs) / 1000) : 0.2;
+        const sigPct = Math.min(99, Math.max(18, Math.round((track.energy || 0.35) * 140)));
+        const tagLine = `TRK-${String(track.id).padStart(2, '0')} · ${track.range} · ${sigPct}%`;
+        const subLine = `LOCK ${durSec.toFixed(1)}s`;
+
+        const fontSize = Math.max(10, Math.round(cw * 0.0135));
+        const subSize = Math.max(9, fontSize - 2);
+        out.font = `600 ${fontSize}px "JetBrains Mono", monospace`;
+        const w1 = out.measureText(tagLine).width;
+        out.font = `500 ${subSize}px "JetBrains Mono", monospace`;
+        const w2 = out.measureText(subLine).width;
+        const boxW = Math.max(w1, w2) + 14;
+        const boxH = fontSize + subSize + 11;
+
+        const placeAbove = y > boxH + 62;
+        const tagX = Math.max(10, Math.min(cw - boxW - 10, x));
+        const tagY = placeAbove ? y - boxH - 8 : Math.min(ch - boxH - 12, y + h + 8);
+
+        // Angled leader line connecting bracket corner to tag
+        out.strokeStyle = pal.main;
+        out.lineWidth = Math.max(1, cw * 0.0014);
+        out.beginPath();
+        if (placeAbove) {
+          out.moveTo(x + Math.min(18, w * 0.3), y);
+          out.lineTo(tagX + 10, tagY + boxH);
+        } else {
+          out.moveTo(x + Math.min(18, w * 0.3), y + h);
+          out.lineTo(tagX + 10, tagY);
+        }
+        out.stroke();
+
+        // Dark tactical glass tag panel with left accent bar
+        out.fillStyle = 'rgba(6, 8, 12, 0.84)';
+        out.fillRect(tagX, tagY, boxW, boxH);
+        out.strokeStyle = pal.glow;
+        out.lineWidth = 1;
+        out.strokeRect(tagX, tagY, boxW, boxH);
+        out.fillStyle = pal.main;
+        out.fillRect(tagX, tagY, 3, boxH);
+
+        out.font = `600 ${fontSize}px "JetBrains Mono", monospace`;
+        out.fillStyle = pal.main;
+        out.fillText(tagLine, tagX + 8, tagY + fontSize + 2);
+
+        out.font = `500 ${subSize}px "JetBrains Mono", monospace`;
+        out.fillStyle = 'rgba(229, 229, 229, 0.78)';
+        out.fillText(subLine, tagX + 8, tagY + fontSize + subSize + 6);
+      }
+
+      // CV Analysis tick (~10.5 Hz) decoupled from 60fps overlay rendering
+      function runCvStep(nowMs) {
+        sampleCtx.drawImage(video, 0, 0, W, H);
+        const pixels = sampleCtx.getImageData(0, 0, W, H).data;
+        const previous = prev;
+        prev = new Uint8ClampedArray(pixels);
+        if (!previous) {
+          slowBg = new Uint8ClampedArray(pixels);
+          return;
+        }
+        if (!slowBg) slowBg = new Uint8ClampedArray(pixels);
+
+        const shift = estimateShift(pixels, previous);
+        lastShift = shift;
+        const backgroundMotion = Math.hypot(shift.dx, shift.dy);
+        lastBgMotion = backgroundMotion;
+
+        // Scale backgroundMotion to match original 160x90 calibration (240/160 = 1.5x)
+        const normBgMotion = backgroundMotion / 1.5;
+
+        // Preserved scanning-speed authority & smoothing (0-70 GREEN, 71-85 YELLOW, 86-100 RED)
+        smoothedSweep = smoothedSweep * 0.55 + normBgMotion * 0.45;
+        const speedPct = Math.min(100, Math.round((smoothedSweep / 11.7) * 100));
+        speedNeedle.style.left = `${Math.min(98, speedPct)}%`;
+        speedTrack.setAttribute('aria-valuenow', String(speedPct));
+
+        totalSampleFrames++;
+        const isYellow = speedPct > 70 && speedPct <= 85;
+        const isRed = speedPct > 85;
+        const unstable = isYellow || isRed;
+        lastIsWarning = isYellow;
+        lastIsDanger = isRed;
+
+        if (unstable) {
+          stableFrames = 0;
+          tracks = [];
+          activeCellsSnapshot = [];
+          slowBg = new Uint8ClampedArray(pixels);
+          bgFrameCount = 0;
+          hudTargets.textContent = '0 Locks';
+          motionReadout.textContent = 'Motion 0%';
+          speedStatus.textContent = 'HOLD STEADY';
+          hudPill.className = isRed ? 'hud-pill danger' : 'hud-pill warn';
+          hudText.textContent = 'Hold Steady';
+          steadyBanner.classList.add('visible');
+          return;
+        }
+
+        greenSampleFrames++;
+        steadyBanner.classList.remove('visible');
+        speedStatus.textContent = 'Active Scanning';
+        stableFrames = Math.min(5, stableFrames + 1);
+
+        // Update lagged background reference when camera is mostly stationary
+        // This lets the scanner catch slow, faraway movement that barely shifts between 2 adjacent frames!
+        bgFrameCount++;
+        const useSlowBg = normBgMotion < 0.75;
+        if (!useSlowBg) {
+          slowBg = new Uint8ClampedArray(pixels);
+          bgFrameCount = 0;
+        } else if (bgFrameCount % 2 === 0) {
+          // Exponential running background update (slow decay keeps distant movers visible!)
+          const alpha = 0.08;
+          for (let i = 0; i < slowBg.length; i += 4) {
+            slowBg[i] = slowBg[i] + (pixels[i] - slowBg[i]) * alpha;
+            slowBg[i + 1] = slowBg[i + 1] + (pixels[i + 1] - slowBg[i + 1]) * alpha;
+            slowBg[i + 2] = slowBg[i + 2] + (pixels[i + 2] - slowBg[i + 2]) * alpha;
+          }
+        }
+
+        if (stableFrames < 2) {
+          tracks = [];
+          activeCellsSnapshot = [];
+          hudTargets.textContent = '0 Locks';
+          hudPill.className = 'hud-pill';
+          hudText.textContent = 'Calibrating Scene';
+          return;
+        }
+
+        const mode = RANGE_MODES[rangeIndex];
+        // Responsive threshold curve tuned so dim/distant movement registers cleanly
+        const sens = Number(sensitivity.value);
+        const baseThreshold = Math.max(10, 56 - sens * 0.44 + mode.thresholdBias);
+
+        const active = new Map(); // idx -> energy (0..1)
+        const shimmer = [];
+
+        for (let cy = 0; cy < ROWS; cy++) {
+          for (let cx = 0; cx < COLS; cx++) {
+            let hits = 0, total = 0, peak = 0, sumDiff = 0;
+            const yEnd = Math.min((cy + 1) * CELL, H);
+            const xEnd = Math.min((cx + 1) * CELL, W);
+            // Sample every pixel in the 5x5 cell so small distant objects aren't skipped!
+            for (let y = cy * CELL; y < yEnd; y++) {
+              for (let x = cx * CELL; x < xEnd; x++) {
+                const px = x - shift.dx;
+                const py = y - shift.dy;
+                if (px < 0 || px >= W || py < 0 || py >= H) continue;
+                const i = (y * W + x) * 4;
+                const j = (py * W + px) * 4;
+
+                // Fast frame-to-frame difference (catches fast near/far movement)
+                const dFast =
+                  (Math.abs(pixels[i] - previous[j]) +
+                    Math.abs(pixels[i + 1] - previous[j + 1]) +
+                    Math.abs(pixels[i + 2] - previous[j + 2])) / 3;
+
+                // Lagged background difference (catches slow faraway walkers & shadows when steady)
+                let dEff = dFast;
+                if (useSlowBg) {
+                  const dSlow =
+                    (Math.abs(pixels[i] - slowBg[i]) +
+                      Math.abs(pixels[i + 1] - slowBg[i + 1]) +
+                      Math.abs(pixels[i + 2] - slowBg[i + 2])) / 3;
+                  dEff = Math.max(dFast, dSlow * mode.maxLagMix + dFast * (1 - mode.maxLagMix * 0.5));
+                }
+
+                sumDiff += dEff;
+                if (dEff > peak) peak = dEff;
+                if (dEff > baseThreshold) hits++;
+                total++;
+              }
+            }
+            if (!total) continue;
+            const hitRatio = hits / total;
+            const meanDiff = sumDiff / total;
+            const energy = Math.min(1, meanDiff / (baseThreshold * 2.2));
+            // Accept cell if enough pixels crossed threshold OR strong distant silhouette core
+            if (hitRatio > mode.cellRatio || (peak > baseThreshold * 1.9 && hitRatio > 0.08 && energy > mode.minEnergy)) {
+              active.set(cy * COLS + cx, energy);
+              if (shimmer.length < 220) shimmer.push({ cx, cy, energy });
+            }
+          }
+        }
+
+        activeCellsSnapshot = shimmer;
+
+        // 8-neighbor connected-component clustering keeps thin/distant silhouettes unified
+        let occupied = 0;
+        const boxes = [];
+        const visited = new Set();
+        const neighborOffsets = [
+          [-1, -1], [0, -1], [1, -1],
+          [-1,  0],          [1,  0],
+          [-1,  1], [0,  1], [1,  1]
+        ];
+
+        for (const [startIdx, startEnergy] of active.entries()) {
+          if (visited.has(startIdx)) continue;
+          visited.add(startIdx);
+          const queue = [startIdx];
+          let minX = startIdx % COLS, maxX = minX;
+          let minY = Math.floor(startIdx / COLS), maxY = minY;
+          let cells = 0;
+          let energySum = startEnergy;
+
+          while (queue.length) {
+            const idx = queue.pop();
+            const x = idx % COLS;
+            const y = Math.floor(idx / COLS);
+            cells++;
+            minX = Math.min(minX, x);
+            maxX = Math.max(maxX, x);
+            minY = Math.min(minY, y);
+            maxY = Math.max(maxY, y);
+
+            for (const [ox, oy] of neighborOffsets) {
+              const nx = x + ox;
+              const ny = y + oy;
+              if (nx < 0 || nx >= COLS || ny < 0 || ny >= ROWS) continue;
+              const nIdx = ny * COLS + nx;
+              if (!visited.has(nIdx) && active.has(nIdx)) {
+                visited.add(nIdx);
+                energySum += active.get(nIdx);
+                queue.push(nIdx);
+              }
+            }
+          }
+
+          const avgEnergy = energySum / cells;
+          if (cells < mode.minCells) continue;
+          // In single-cell Far mode, demand slightly cleaner energy to avoid random sensor grain
+          if (cells === 1 && avgEnergy < 0.24) continue;
+
+          occupied += cells;
+          const bx = minX * CELL;
+          const by = minY * CELL;
+          const bw = (maxX - minX + 1) * CELL;
+          const bh = (maxY - minY + 1) * CELL;
+          boxes.push({
+            x: bx,
+            y: by,
+            w: bw,
+            h: bh,
+            cells,
+            energy: avgEnergy,
+            range: classifyRange((bw * bh) / (W * H))
+          });
+        }
+
+        // Keep top strongest targets so distant scenes stay readable (max 10 simultaneous locks)
+        boxes.sort((a, b) => b.cells * b.energy - a.cells * a.energy);
+        const filteredBoxes = boxes.slice(0, 10);
+
+        // Centroid persistent tracking with trail history & smooth render coordinates
+        const used = new Set();
+        const updated = [];
+        for (const box of filteredBoxes) {
+          const cx = box.x + box.w / 2;
+          const cy = box.y + box.h / 2;
+          let best = null, bestScore = Infinity;
+          for (const track of tracks) {
+            if (used.has(track.id)) continue;
+            const dist = Math.hypot(cx - (track.cx + shift.dx), cy - (track.cy + shift.dy));
+            const maxDist = Math.max(16, Math.min(62, (box.w + box.h + track.w + track.h) / 2.6));
+            if (dist < maxDist && dist < bestScore) {
+              best = track;
+              bestScore = dist;
+            }
+          }
+          const id = best ? best.id : nextId++;
+          if (best) used.add(best.id);
+
+          const shiftedTrail = best && best.trail
+            ? best.trail.map((p) => ({ x: p.x + shift.dx, y: p.y + shift.dy }))
+            : [];
+          shiftedTrail.push({ x: cx, y: cy });
+          if (shiftedTrail.length > 10) shiftedTrail.shift();
+
+          updated.push({
+            id,
+            cx,
+            cy,
+            x: box.x,
+            y: box.y,
+            w: box.w,
+            h: box.h,
+            rx: best ? best.rx : cx,
+            ry: best ? best.ry : cy,
+            rw: best ? best.rw : box.w,
+            rh: best ? best.rh : box.h,
+            energy: box.energy,
+            range: box.range,
+            trail: shiftedTrail,
+            age: best ? best.age + 1 : 1,
+            missed: 0
+          });
+        }
+        for (const old of tracks) {
+          if (!used.has(old.id) && old.missed < 4) {
+            updated.push({
+              ...old,
+              cx: old.cx + shift.dx,
+              cy: old.cy + shift.dy,
+              x: old.x + shift.dx,
+              y: old.y + shift.dy,
+              missed: old.missed + 1
+            });
+          }
+        }
+        tracks = updated;
+
+        const minConfirmAge = mode.key === 'far' ? 2 : 3;
+        const activeConfirmed = tracks.filter((tr) => tr.missed === 0 && tr.age >= minConfirmAge);
+        for (const tr of activeConfirmed) {
+          const rec = confirmedTrackStats.get(tr.id);
+          if (!rec) {
+            confirmedTrackStats.set(tr.id, { startMs: nowMs, lastMs: nowMs, range: tr.range });
+            appendEventLog(tr.id, (nowMs - sessionStartMs) / 1000, 0.3, tr.range);
+          } else {
+            rec.lastMs = nowMs;
+            rec.range = tr.range;
+          }
+        }
+
+        const farCount = activeConfirmed.filter((tr) => tr.range === 'FAR').length;
+        const lockLabel = activeConfirmed.length === 1 ? 'Lock' : 'Locks';
+        hudTargets.textContent = farCount > 0
+          ? `${activeConfirmed.length} ${lockLabel} (${farCount} Far)`
+          : `${activeConfirmed.length} ${lockLabel}`;
+        hudEvents.textContent = `${confirmedTrackStats.size} ${confirmedTrackStats.size === 1 ? 'Event' : 'Events'}`;
+        motionReadout.textContent = `Motion ${Math.min(100, Math.round((occupied / (COLS * ROWS)) * 100))}%`;
+        hudPill.className = 'hud-pill';
+        hudText.textContent = normBgMotion >= 1 ? 'Stabilizing' : 'Active Scanning';
+      }
+
+      // Smooth 60fps overlay render loop with decoupled ~10.5 Hz CV engine
       function loop(t) {
         raf = requestAnimationFrame(loop);
-        if (!sessionActive || video.paused || video.readyState < 2 || t - lastFrameTs < 160) return;
-        lastFrameTs = t;
+        if (!sessionActive || video.paused || video.readyState < 2) return;
 
         syncCanvasSize();
         const cw = canvas.width;
         const ch = canvas.height;
-        out.clearRect(0, 0, cw, ch);
+        const dt = lastRenderTs ? Math.min(0.1, (t - lastRenderTs) / 1000) : 0.016;
+        lastRenderTs = t;
 
-        if (!tracking) {
-          drawReticleAndSweep(t, cw, ch, false);
-          return;
+        if (tracking && t - lastCvTs >= 95) {
+          lastCvTs = t;
+          try {
+            runCvStep(Date.now());
+          } catch (err) {
+            tracking = false;
+            btnToggleTrack.textContent = 'Tracking: Off';
+            showStageError('Frame Analysis Blocked', err?.message || 'Unable to inspect video frames in this browser.');
+          }
         }
 
-        try {
-          sampleCtx.drawImage(video, 0, 0, W, H);
-          const pixels = sampleCtx.getImageData(0, 0, W, H).data;
-          const previous = prev;
-          prev = new Uint8ClampedArray(pixels);
-          if (!previous) {
-            drawReticleAndSweep(t, cw, ch, false);
-            return;
-          }
+        // Smooth interpolation of bracket positions for fluid 60fps visuals
+        const lerpAlpha = Math.min(1, dt * 12);
+        for (const tr of tracks) {
+          tr.rx = tr.rx === undefined ? tr.cx : tr.rx + (tr.cx - tr.rx) * lerpAlpha;
+          tr.ry = tr.ry === undefined ? tr.cy : tr.ry + (tr.cy - tr.ry) * lerpAlpha;
+          tr.rw = tr.rw === undefined ? tr.w : tr.rw + (tr.w - tr.rw) * lerpAlpha;
+          tr.rh = tr.rh === undefined ? tr.h : tr.rh + (tr.h - tr.rh) * lerpAlpha;
+        }
 
-          const shift = estimateShift(pixels, previous);
-          const backgroundMotion = Math.hypot(shift.dx, shift.dy);
+        out.clearRect(0, 0, cw, ch);
+        const tx = getOverlayTransform(cw, ch);
+        const nowMs = Date.now();
+        const mode = RANGE_MODES[rangeIndex];
+        const minConfirmAge = mode.key === 'far' ? 2 : 3;
+        const activeConfirmed = tracking && !lastIsWarning && !lastIsDanger
+          ? tracks.filter((tr) => tr.missed === 0 && tr.age >= minConfirmAge)
+          : [];
 
-          // Preserved expanded scanning-speed tolerance & smoothing (0-70 GREEN, 71-85 YELLOW, 86-100 RED)
-          smoothedSweep = smoothedSweep * 0.55 + backgroundMotion * 0.45;
-          const speedPct = Math.min(100, Math.round((smoothedSweep / 11.7) * 100));
-          speedNeedle.style.left = `${Math.min(98, speedPct)}%`;
-          speedTrack.setAttribute('aria-valuenow', String(speedPct));
+        if (tracking && !lastIsWarning && !lastIsDanger) {
+          drawMotionGridShimmer(tx, cw);
+        }
 
-          totalSampleFrames++;
-          const isYellow = speedPct > 70 && speedPct <= 85;
-          const isRed = speedPct > 85;
-          const unstable = isYellow || isRed;
+        drawHudFrame(t, cw, ch, lastIsWarning, lastIsDanger);
 
-          if (unstable) {
-            stableFrames = 0;
-            tracks = [];
-            hudTargets.textContent = '0 Locks';
-            motionReadout.textContent = 'Motion 0%';
-            speedStatus.textContent = 'HOLD STEADY';
-            hudPill.className = isRed ? 'hud-pill danger' : 'hud-pill warn';
-            hudText.textContent = 'Hold Steady';
-            steadyBanner.classList.add('visible');
-            drawReticleAndSweep(t, cw, ch, true);
-            return;
-          }
+        for (const tr of activeConfirmed) {
+          drawTrackLock(tr, tx, cw, ch, t, nowMs);
+        }
 
-          greenSampleFrames++;
-          steadyBanner.classList.remove('visible');
-          speedStatus.textContent = 'Active Scanning';
-          stableFrames = Math.min(5, stableFrames + 1);
-
-          if (stableFrames < 3) {
-            tracks = [];
-            hudTargets.textContent = '0 Locks';
-            hudPill.className = 'hud-pill';
-            hudText.textContent = 'Calibrating Scene';
-            drawReticleAndSweep(t, cw, ch, false);
-            return;
-          }
-
-          // Motion detection threshold (aligned compensation)
-          const threshold = 75 - Number(sensitivity.value) * 0.55;
-          const active = new Set();
-          for (let cy = 0; cy < ROWS; cy++) {
-            for (let cx = 0; cx < COLS; cx++) {
-              let n = 0, total = 0;
-              for (let y = cy * CELL; y < Math.min((cy + 1) * CELL, H); y += 2) {
-                for (let x = cx * CELL; x < (cx + 1) * CELL; x += 2) {
-                  const px = x - shift.dx;
-                  const py = y - shift.dy;
-                  if (px < 0 || px >= W || py < 0 || py >= H) continue;
-                  const i = (y * W + x) * 4;
-                  const j = (py * W + px) * 4;
-                  const diff = (Math.abs(pixels[i] - previous[j]) + Math.abs(pixels[i + 1] - previous[j + 1]) + Math.abs(pixels[i + 2] - previous[j + 2])) / 3;
-                  if (diff > threshold) n++;
-                  total++;
-                }
-              }
-              if (total > 0 && n / total > 0.28) active.add(cy * COLS + cx);
-            }
-          }
-
-          let occupied = 0;
-          const boxes = [];
-          while (active.size) {
-            const first = active.values().next().value;
-            active.delete(first);
-            const queue = [first];
-            let minX = first % COLS, maxX = minX, minY = Math.floor(first / COLS), maxY = minY, cells = 0;
-            while (queue.length) {
-              const idx = queue.pop();
-              const x = idx % COLS;
-              const y = Math.floor(idx / COLS);
-              cells++;
-              minX = Math.min(minX, x);
-              maxX = Math.max(maxX, x);
-              minY = Math.min(minY, y);
-              maxY = Math.max(maxY, y);
-              for (const neighbor of [idx - 1, idx + 1, idx - COLS, idx + COLS]) {
-                const nx = neighbor % COLS;
-                const ny = Math.floor(neighbor / COLS);
-                if (nx < 0 || nx >= COLS || ny < 0 || ny >= ROWS || Math.abs(nx - x) + Math.abs(ny - y) !== 1) continue;
-                if (active.delete(neighbor)) queue.push(neighbor);
-              }
-            }
-            if (cells < 3) continue;
-            occupied += cells;
-            boxes.push({
-              x: minX * CELL,
-              y: minY * CELL,
-              w: (maxX - minX + 1) * CELL,
-              h: (maxY - minY + 1) * CELL
-            });
-          }
-
-          // Centroid persistent tracking
-          const nowMs = Date.now();
-          const used = new Set();
-          const updated = [];
-          for (const box of boxes) {
-            const cx = box.x + box.w / 2;
-            const cy = box.y + box.h / 2;
-            let best = null, bestScore = Infinity;
-            for (const track of tracks) {
-              if (used.has(track.id)) continue;
-              const dist = Math.hypot(cx - (track.cx + shift.dx), cy - (track.cy + shift.dy));
-              const maxDist = Math.max(12, Math.min(45, (box.w + box.h + track.w + track.h) / 3));
-              if (dist < maxDist && dist < bestScore) {
-                best = track;
-                bestScore = dist;
-              }
-            }
-            const id = best ? best.id : nextId++;
-            if (best) used.add(best.id);
-            updated.push({
-              id,
-              cx,
-              cy,
-              w: box.w,
-              h: box.h,
-              x: box.x,
-              y: box.y,
-              age: best ? best.age + 1 : 1,
-              missed: 0
-            });
-          }
-          for (const old of tracks) {
-            if (!used.has(old.id) && old.missed < 3) updated.push({ ...old, missed: old.missed + 1 });
-          }
-          tracks = updated;
-
-          const tx = getOverlayTransform(cw, ch);
-          drawReticleAndSweep(t, cw, ch, false);
-
-          const activeConfirmed = tracks.filter((tr) => tr.missed === 0 && tr.age >= 3);
-          for (const tr of activeConfirmed) {
-            drawBracket(tr, tx);
-            const rec = confirmedTrackStats.get(tr.id);
-            if (!rec) {
-              confirmedTrackStats.set(tr.id, { startMs: nowMs, lastMs: nowMs });
-              appendEventLog(tr.id, (nowMs - sessionStartMs) / 1000, 0.5);
-            } else {
-              rec.lastMs = nowMs;
-            }
-          }
-
-          hudTargets.textContent = `${activeConfirmed.length} ${activeConfirmed.length === 1 ? 'Lock' : 'Locks'}`;
-          hudEvents.textContent = `${confirmedTrackStats.size} ${confirmedTrackStats.size === 1 ? 'Event' : 'Events'}`;
-          motionReadout.textContent = `Motion ${Math.min(100, Math.round((occupied / (COLS * ROWS)) * 100))}%`;
-          hudPill.className = 'hud-pill';
-          hudText.textContent = backgroundMotion >= 1 ? 'Stabilizing' : 'Active Scanning';
-        } catch (err) {
-          tracking = false;
-          btnToggleTrack.textContent = 'Tracking: Off';
-          showStageError('Frame Analysis Blocked', err?.message || 'Unable to inspect video frames in this browser.');
+        if (tracking) {
+          drawMiniRadar(t, cw, ch, activeConfirmed);
         }
       }
 
@@ -1657,6 +2207,11 @@
       });
       document.getElementById('btn-drawer').addEventListener('click', () => {
         settingsDrawer.classList.toggle('open');
+      });
+      btnToggleRange.addEventListener('click', () => {
+        rangeIndex = (rangeIndex + 1) % RANGE_MODES.length;
+        btnToggleRange.textContent = RANGE_MODES[rangeIndex].label;
+        tracks = [];
       });
       btnToggleTrack.addEventListener('click', () => {
         tracking = !tracking;
