@@ -55,7 +55,7 @@ export default defineConfig(({command}) => {
           globPatterns: ['**/*.{js,css,html,ico,svg,woff,woff2,webmanifest}'],
           globIgnores: ['audio/**'],
           navigateFallback: `${base}index.html`,
-          navigateFallbackDenylist: [/\/(?:feed-lab|paranormal-watch-lab)\.html(?:\?|$)/, /^\/api\//, /\/audio\//, /\/thumbs\//, /\/src\/assets\/images\//],
+          navigateFallbackDenylist: [/\/(?:cases|municipalities|timeline|podcast|statistics|sources|discoveries|discover|support|roadmap|status|privacy|editorial)(?:\/|$)/, /\/(?:feed-lab|paranormal-watch-lab)\.html(?:\?|$)/, /^\/api\//, /\/audio\//, /\/thumbs\//, /\/src\/assets\/images\//],
           maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
           runtimeCaching: [
             {
