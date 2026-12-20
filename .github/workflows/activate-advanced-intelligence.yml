@@ -1,12 +1,7 @@
 name: Activate Advanced Visitor Intelligence
+# Legacy initial activation; production already contains the visitor module.
+# New updates use activate-phase1.yml to preserve installed reporting.
 on:
-  push:
-    branches: [main]
-    paths:
-      - '.github/workflows/activate-advanced-intelligence.yml'
-      - 'visitor-intelligence/activate.mjs'
-      - 'visitor-intelligence/handler.mjs'
-      - 'visitor-intelligence/schema.sql'
   workflow_dispatch:
 permissions:
   contents: read
