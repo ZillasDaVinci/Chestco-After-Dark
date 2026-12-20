@@ -20,27 +20,27 @@ small{color:#a2bdb0}a{color:#74e8b0}#error{color:#ff9898}
 </style></head><body>
 <header><small>CHESTCO. AFTER DARK / EXPERIMENTAL SYSTEMS</small><h1>PARANORMAL WATCH <span style="color:#72ffb6">// TEST LAB</span></h1>
 <p>Live video + browser-based motion analysis. This unlisted test page is not connected to the public app's navigation.</p></header>
-<div class="notice"><strong>NOT A COURTHOUSE CAMERA.</strong> Use your own live laptop camera for reliable real-world tracking, or try the public internet streams from Nyecom. The FOX 29 West Chester courthouse feed remains disconnected pending permission. Motion tracking detects pixel changes, not paranormal entities.</div>
+<div class="notice"><strong>NOT A COURTHOUSE CAMERA.</strong> Play a ghost-hunting motion game with your phone's rear camera or laptop webcam. Switch between front and rear cameras on supported phones. The FOX 29 West Chester courthouse feed remains disconnected pending permission. Motion tracking detects pixel changes, not paranormal entities.</div>
 <div class="stage"><video id="video" muted playsinline controls crossorigin="anonymous"></video><canvas id="overlay"></canvas><div class="hud" id="hud">STREAM INITIALIZING</div></div>
-<div class="controls"><button id="webcam">Use my laptop camera</button><button id="real">Connect remote camera (unreliable)</button><button id="start">Test pattern fallback</button><button id="toggle">Tracking: ON</button>
+<div class="controls"><button id="webcam">Start ghost hunt (camera)</button><button id="flip" disabled>Switch front / rear</button><button id="stop" disabled>Stop Camera</button><button id="real">Connect remote camera (unreliable)</button><button id="start">Test pattern fallback</button><button id="toggle">Tracking: ON</button>
 <label>Sensitivity <input id="sensitivity" type="range" min="0" max="100" value="40"></label>
 <label class="upload">Test local video <input id="file" type="file" accept="video/*" hidden></label>
 </div>
 <div class="stats"><div><small>Motion coverage</small><strong id="motion">0%</strong></div><div><small>Tracked regions</small><strong id="regions">0</strong></div><div><small>Source</small><strong id="source" style="font-size:15px">Not connected</strong></div></div>
 <p id="error" role="alert"></p><p><small>Camera 1 may reconnect intermittently. The detector uses grouped motion regions and temporal persistence to reduce noise; tracking identifiers are approximate and not object recognition.</small></p><p><a href="https://webcams.nyecom.net/embed-demo.html" target="_blank" rel="noopener">Test stream provider and embedding documentation</a></p>
-<p><small>Footage is analyzed in this browser only. No frames are uploaded, recorded, or shared. Motion boxes can be triggered by changes in the test counter, lighting, shadows, compression, or moving objects. Cross-origin processing depends on the provider's CORS configuration.</small></p>
+<p><small>Press Stop Camera to release your camera. Footage is analyzed in this browser only. No frames are uploaded, recorded, or shared. Motion boxes can be triggered by changes in the test counter, lighting, shadows, compression, or moving objects. Cross-origin processing depends on the provider's CORS configuration.</small></p>
 <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js"></script>
 <script>
 (()=>{'use strict';
 const video=document.getElementById('video'),canvas=document.getElementById('overlay'),hud=document.getElementById('hud');
 const motion=document.getElementById('motion'),regions=document.getElementById('regions'),source=document.getElementById('source'),error=document.getElementById('error');
-const start=document.getElementById('start'),real=document.getElementById('real'),webcam=document.getElementById('webcam'),toggle=document.getElementById('toggle'),sensitivity=document.getElementById('sensitivity');
+const start=document.getElementById('start'),real=document.getElementById('real'),webcam=document.getElementById('webcam'),flip=document.getElementById('flip'),stop=document.getElementById('stop'),toggle=document.getElementById('toggle'),sensitivity=document.getElementById('sensitivity');
 const W=160,H=90,CELL=8,COLS=W/CELL,ROWS=Math.ceil(H/CELL),sample=document.createElement('canvas');
 sample.width=W;sample.height=H;canvas.width=W;canvas.height=H;
 const ctx=sample.getContext('2d',{willReadFrequently:true}),out=canvas.getContext('2d');
-let hls=null,objectUrl=null,localMedia=null,prev=null,tracking=true,last=0,raf=0,tracks=[],nextId=1,retryTimer=null,retryCount=0,activeStream=null;
+let hls=null,objectUrl=null,localMedia=null,prev=null,tracking=true,last=0,raf=0,tracks=[],nextId=1,retryTimer=null,retryCount=0,activeStream=null,facing='environment',cameraRequest=0;
 function clear(){prev=null;tracks=[];out.clearRect(0,0,W,H);motion.textContent='0%';regions.textContent='0';}
-function cleanup(){if(localMedia){localMedia.getTracks().forEach(t=>t.stop());localMedia=null;}if(retryTimer){clearTimeout(retryTimer);retryTimer=null;}if(hls){hls.destroy();hls=null;}if(objectUrl){URL.revokeObjectURL(objectUrl);objectUrl=null;}video.pause();video.srcObject=null;video.removeAttribute('src');video.load();clear();}
+function cleanup(){cameraRequest++;stop.disabled=true;flip.disabled=true;if(localMedia){localMedia.getTracks().forEach(t=>t.stop());localMedia=null;}if(retryTimer){clearTimeout(retryTimer);retryTimer=null;}if(hls){hls.destroy();hls=null;}if(objectUrl){URL.revokeObjectURL(objectUrl);objectUrl=null;}video.pause();video.srcObject=null;video.removeAttribute('src');video.load();clear();}
 function fail(msg){error.textContent=msg;hud.textContent='STREAM ERROR';}
 function scheduleRetry(message){if(activeStream!=='cam1'||retryTimer)return;retryCount++;const wait=Math.min(30000,2000*Math.pow(1.6,Math.min(retryCount,6)));error.textContent=message+' — retrying in '+Math.round(wait/1000)+' seconds (attempt '+retryCount+').';hud.textContent='CAMERA RECONNECTING';retryTimer=setTimeout(()=>{retryTimer=null;connect('cam1',true);},wait);}
 async function connect(stream='teststream',retry=false){cleanup();activeStream=stream;if(!retry)retryCount=0;error.textContent='';source.textContent=stream==='cam1'?'Nyecom real camera':'Nyecom test pattern';hud.textContent='CONNECTING TO '+(stream==='cam1'?'REAL CAMERA':'TEST PATTERN');
@@ -49,14 +49,23 @@ if(window.Hls&&Hls.isSupported()){hls=new Hls({lowLatencyMode:true,enableWorker:
 else if(video.canPlayType('application/vnd.apple.mpegurl')){video.src=url;video.play().catch(()=>{hud.textContent='PRESS PLAY TO START';});}
 else fail('HLS playback unsupported. Try Chrome or Safari.');}
 start.addEventListener('click',()=>connect('teststream'));real.addEventListener('click',()=>connect('cam1'));
-webcam.addEventListener('click',async()=>{cleanup();activeStream=null;error.textContent='';source.textContent='Laptop webcam';hud.textContent='REQUESTING CAMERA PERMISSION';
+async function startCamera(nextFacing='environment'){
+cleanup();activeStream=null;error.textContent='';source.textContent='Device camera';hud.textContent='REQUESTING CAMERA PERMISSION';
 if(!navigator.mediaDevices?.getUserMedia){fail('Camera access requires HTTPS and a supported browser.');return;}
-try{const media=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:1280},height:{ideal:720}},audio:false});
-localMedia=media;video.srcObject=media;await video.play();hud.textContent='LIVE LAPTOP CAMERA · TRACKING';}
-catch(e){fail('Could not access your webcam: '+(e?.message||'permission denied'));}});
+const request=++cameraRequest;
+try{
+const media=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:nextFacing},width:{ideal:1280},height:{ideal:720}},audio:false});
+if(request!==cameraRequest){media.getTracks().forEach(t=>t.stop());return;}
+localMedia=media;facing=nextFacing;video.srcObject=media;await video.play();
+stop.disabled=false;flip.disabled=false;source.textContent=facing==='environment'?'Rear / device camera':'Front / device camera';hud.textContent='GHOST HUNT · MOTION TRACKING';
+}catch(e){if(request===cameraRequest){cleanup();fail('Could not access camera: '+(e?.message||'permission denied'));}}
+}
+webcam.addEventListener('click',()=>startCamera('environment'));
+flip.addEventListener('click',()=>startCamera(facing==='environment'?'user':'environment'));
+stop.addEventListener('click',()=>{cleanup();activeStream=null;source.textContent='Camera stopped';hud.textContent='CAMERA OFF · PRIVACY ACTIVE';error.textContent='Camera access stopped. Restart the hunt whenever you are ready.';});
 toggle.addEventListener('click',()=>{tracking=!tracking;toggle.textContent='Tracking: '+(tracking?'ON':'OFF');if(!tracking)clear();});
 document.getElementById('file').addEventListener('change',e=>{const file=e.target.files?.[0];if(!file)return;cleanup();activeStream=null;error.textContent='';objectUrl=URL.createObjectURL(file);video.src=objectUrl;source.textContent='Local test file';hud.textContent='LOCAL TEST';video.play().catch(()=>{hud.textContent='PRESS PLAY TO START';});});
-video.addEventListener('playing',()=>{retryCount=0;error.textContent='';hud.textContent=localMedia?'LIVE LAPTOP CAMERA · TRACKING':objectUrl?'LOCAL TEST · TRACKING':source.textContent.includes('real')?'REMOTE CAMERA · TRACKING':'LIVE TEST · TRACKING';});
+video.addEventListener('playing',()=>{retryCount=0;error.textContent='';hud.textContent=localMedia?'GHOST HUNT · MOTION TRACKING':objectUrl?'LOCAL TEST · TRACKING':source.textContent.includes('real')?'REMOTE CAMERA · TRACKING':'LIVE TEST · TRACKING';});
 function loop(t){raf=requestAnimationFrame(loop);if(!tracking||video.paused||video.readyState<2||t-last<160)return;last=t;
 try{ctx.drawImage(video,0,0,W,H);const pixels=ctx.getImageData(0,0,W,H).data;const previous=prev;prev=new Uint8ClampedArray(pixels);out.clearRect(0,0,W,H);if(!previous)return;
 const threshold=75-Number(sensitivity.value)*.55,active=new Set();
