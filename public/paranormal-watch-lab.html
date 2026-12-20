@@ -820,8 +820,8 @@
       <div class="settings-drawer" id="settings-drawer">
         <div class="drawer-line">
           <label for="sensitivity">Motion Sensitivity</label>
-          <input id="sensitivity" type="range" min="0" max="100" value="62" />
-          <span id="sensitivity-val" style="font-family:var(--font-mono);width:28px;text-align:right">62</span>
+          <input id="sensitivity" type="range" min="0" max="20" value="20" />
+          <span id="sensitivity-val" style="font-family:var(--font-mono);width:28px;text-align:right">20</span>
         </div>
         <div class="drawer-actions">
           <button type="button" class="back-link" id="btn-toggle-range">Range: Far</button>
@@ -990,9 +990,6 @@
       let lastIsWarning = false;
       let lastIsDanger = false;
       let lastBgMotion = 0;
-      let prevNormBgMotion = 0;
-      let isCompensatingPan = false;
-      let lastEffectiveMode = RANGE_MODES[0];
       let nextId = 1;
       let stableFrames = 0;
       let smoothedSweep = 0;
@@ -1056,9 +1053,6 @@
         lastIsWarning = false;
         lastIsDanger = false;
         lastBgMotion = 0;
-        prevNormBgMotion = 0;
-        isCompensatingPan = false;
-        lastEffectiveMode = RANGE_MODES[rangeIndex];
         stableFrames = 0;
         smoothedSweep = 0;
         speedNeedle.style.left = '0%';
@@ -1337,21 +1331,19 @@
         }
       }
 
-      // Wide-range whole-frame translation estimator (±20px coarse + ±3px fine on 240x135)
-      // Tracks ordinary handheld panning without clamping & returns alignment residual score
+      // Whole-frame translation estimator for handheld pan compensation (±12px on 240x135)
       function estimateShift(now, old) {
         const gray = (a, x, y) => {
           const i = (y * W + x) * 4;
           return (a[i] * 3 + a[i + 1] * 6 + a[i + 2]) / 10;
         };
         let best = { dx: 0, dy: 0, score: Infinity };
-        for (let dy = -20; dy <= 20; dy += 4) {
-          for (let dx = -20; dx <= 20; dx += 4) {
+        for (let dy = -12; dy <= 12; dy += 3) {
+          for (let dx = -12; dx <= 12; dx += 3) {
             let score = 0, n = 0;
-            for (let y = 22; y < H - 22; y += 10) {
-              for (let x = 22; x < W - 22; x += 10) {
-                const d = Math.abs(gray(now, x, y) - gray(old, x - dx, y - dy));
-                score += Math.min(d, 55);
+            for (let y = 18; y < H - 18; y += 8) {
+              for (let x = 18; x < W - 18; x += 8) {
+                score += Math.abs(gray(now, x, y) - gray(old, x - dx, y - dy));
                 n++;
               }
             }
@@ -1362,16 +1354,15 @@
           }
         }
         let refined = best;
-        for (let dy = best.dy - 3; dy <= best.dy + 3; dy++) {
-          for (let dx = best.dx - 3; dx <= best.dx + 3; dx++) {
+        for (let dy = best.dy - 2; dy <= best.dy + 2; dy++) {
+          for (let dx = best.dx - 2; dx <= best.dx + 2; dx++) {
             let score = 0, n = 0;
-            for (let y = 22; y < H - 22; y += 8) {
-              for (let x = 22; x < W - 22; x += 8) {
+            for (let y = 18; y < H - 18; y += 7) {
+              for (let x = 18; x < W - 18; x += 7) {
                 const ox = x - dx;
                 const oy = y - dy;
                 if (ox < 0 || ox >= W || oy < 0 || oy >= H) continue;
-                const d = Math.abs(gray(now, x, y) - gray(old, ox, oy));
-                score += Math.min(d, 55);
+                score += Math.abs(gray(now, x, y) - gray(old, ox, oy));
                 n++;
               }
             }
@@ -1824,9 +1815,9 @@
         );
       }
 
-      // Compute pixel RGB diff against aligned (px, py) with sub-pixel + optional directional pan-blur tolerance
-      // Kills static edge shimmer & rolling-shutter smear when the user tilts or pans the phone
-      function neighborMinDiff(pixels, i, prevBuf, px, py, expShift, dirX = 0, dirY = 0, wide = false) {
+      // Compute minimum RGB diff across the aligned pixel and its 1px cross neighbors
+      // Absorbs sub-pixel camera jitter and sharpening halo on stationary edges
+      function neighborMinDiff(pixels, i, prevBuf, px, py, expShift) {
         const pr = pixels[i] - expShift;
         const pg = pixels[i + 1] - expShift;
         const pb = pixels[i + 2] - expShift;
@@ -1847,69 +1838,7 @@
         const d2 = dAt(px + 1, py); if (d2 < best) best = d2;
         const d3 = dAt(px, py - 1); if (d3 < best) best = d3;
         const d4 = dAt(px, py + 1); if (d4 < best) best = d4;
-
-        // During slight camera drift, also absorb 2px smear along the pan axis
-        if (wide && best > 12) {
-          if (dirX !== 0) {
-            const dx1 = dAt(px - dirX * 2, py); if (dx1 < best) best = dx1;
-            const dx2 = dAt(px + dirX * 2, py); if (dx2 < best) best = dx2;
-          }
-          if (dirY !== 0) {
-            const dy1 = dAt(px, py - dirY * 2); if (dy1 < best) best = dy1;
-            const dy2 = dAt(px, py + dirY * 2); if (dy2 < best) best = dy2;
-          }
-        }
         return best;
-      }
-
-      // Per-box parallax detector: checks if a candidate patch is just a RIGID stationary object
-      // sliding along the camera's pan axis (e.g., closer chair/door/table shifting faster than far wall)
-      function isParallaxBox(box, pixels, previous, shift, expShift) {
-        const panLen = Math.hypot(shift.dx, shift.dy);
-        if (panLen < 0.7) return false;
-
-        const ux = shift.dx / panLen;
-        const uy = shift.dy / panLen;
-        const x0 = Math.max(2, box.x);
-        const y0 = Math.max(2, box.y);
-        const x1 = Math.min(W - 3, box.x + box.w);
-        const y1 = Math.min(H - 3, box.y + box.h);
-        const step = box.w * box.h > 900 ? 3 : 2;
-
-        const patchError = (sdx, sdy) => {
-          let sum = 0, n = 0;
-          for (let y = y0; y < y1; y += step) {
-            const qy = y - sdy;
-            if (qy < 0 || qy >= H) continue;
-            for (let x = x0; x < x1; x += step) {
-              const qx = x - sdx;
-              if (qx < 0 || qx >= W) continue;
-              const i = (y * W + x) * 4;
-              const j = (qy * W + qx) * 4;
-              const d =
-                (Math.abs(pixels[i] - expShift - previous[j]) +
-                  Math.abs(pixels[i + 1] - expShift - previous[j + 1]) +
-                  Math.abs(pixels[i + 2] - expShift - previous[j + 2])) / 3;
-              sum += Math.min(d, 60);
-              n++;
-            }
-          }
-          return n > 0 ? sum / n : 99;
-        };
-
-        const globalErr = patchError(shift.dx, shift.dy);
-        if (globalErr < 10) return true;
-
-        // Test rigid shifts along the camera pan vector (depth parallax moves objects strictly along ±pan axis)
-        for (const k of [-6, -4, -3, -2, -1, 1, 2, 3, 4, 6]) {
-          const sdx = Math.round(shift.dx + ux * k);
-          const sdy = Math.round(shift.dy + uy * k);
-          const altErr = patchError(sdx, sdy);
-          if (altErr < 18 && altErr < globalErr * 0.62) {
-            return true;
-          }
-        }
-        return false;
       }
 
       // CV Analysis tick (~10.5 Hz) decoupled from 60fps overlay rendering
@@ -1931,8 +1860,6 @@
 
         // Scale backgroundMotion to match original 160x90 calibration (240/160 = 1.5x)
         const normBgMotion = backgroundMotion / 1.5;
-        const panAccel = Math.abs(normBgMotion - prevNormBgMotion);
-        prevNormBgMotion = normBgMotion;
 
         // Preserved scanning-speed authority & smoothing (0-70 GREEN, 71-85 YELLOW, 86-100 RED)
         smoothedSweep = smoothedSweep * 0.55 + normBgMotion * 0.45;
@@ -1953,7 +1880,6 @@
           activeCellsSnapshot = [];
           slowBg = new Uint8ClampedArray(pixels);
           bgFrameCount = 0;
-          isCompensatingPan = false;
           hudTargets.textContent = '0 Locks';
           motionReadout.textContent = 'Motion 0%';
           speedStatus.textContent = 'HOLD STEADY';
@@ -1965,46 +1891,8 @@
 
         greenSampleFrames++;
         steadyBanner.classList.remove('visible');
-
-        // Ego-motion gate: when YOU pan/rotate/tilt the camera (parallax + rolling shutter + motion blur),
-        // suppress new object locks so stationary furniture/walls/trees are NEVER mistaken for moving objects.
-        // As soon as you settle steady for ~0.25s, full near+far moving-object detection resumes immediately.
-        const activePanPause =
-          normBgMotion >= 1.25 ||
-          shift.score >= 16 ||
-          panAccel >= 1.35;
-
-        if (activePanPause) {
-          isCompensatingPan = true;
-          stableFrames = 0;
-          tracks = [];
-          activeCellsSnapshot = [];
-          slowBg = new Uint8ClampedArray(pixels);
-          bgFrameCount = 0;
-          hudTargets.textContent = '0 Locks';
-          motionReadout.textContent = 'Motion 0%';
-          speedStatus.textContent = 'Compensating Pan';
-          hudPill.className = 'hud-pill warn';
-          hudText.textContent = 'Compensating Pan';
-          return;
-        }
-
-        isCompensatingPan = false;
-        const camDrifting = normBgMotion >= 0.45;
         speedStatus.textContent = 'Active Scanning';
-        stableFrames = Math.min(6, stableFrames + 1);
-
-        // Require 3 clean settled frames after panning stops so we never compare against a blurry pan frame
-        if (stableFrames < 3) {
-          tracks = [];
-          activeCellsSnapshot = [];
-          slowBg = new Uint8ClampedArray(pixels);
-          hudTargets.textContent = '0 Locks';
-          motionReadout.textContent = 'Motion 0%';
-          hudPill.className = 'hud-pill';
-          hudText.textContent = 'Stabilizing';
-          return;
-        }
+        stableFrames = Math.min(5, stableFrames + 1);
 
         // Estimate global auto-exposure / brightness shift so room lighting fluctuations don't trigger static locks
         let expSum = 0, expN = 0;
@@ -2026,9 +1914,9 @@
         }
         const expShift = expN > 0 ? Math.max(-18, Math.min(18, expSum / expN)) : 0;
 
-        // Only maintain lagged background reference when the camera is genuinely tripod-steady
+        // Maintain lagged background reference while steady to detect slow distant movement
         bgFrameCount++;
-        const useSlowBg = normBgMotion < 0.35;
+        const useSlowBg = normBgMotion < 0.45;
         if (!useSlowBg) {
           slowBg = new Uint8ClampedArray(pixels);
           bgFrameCount = 0;
@@ -2041,14 +1929,17 @@
           }
         }
 
+        if (stableFrames < 2) {
+          tracks = [];
+          activeCellsSnapshot = [];
+          hudPill.className = 'hud-pill';
+          hudText.textContent = 'Stabilizing';
+          return;
+        }
+
         const mode = RANGE_MODES[rangeIndex];
         const sens = Number(sensitivity.value);
-        // Dynamically raise threshold slightly during mild handheld drift/blur
-        const panBoost = camDrifting ? normBgMotion * 8 : 0;
-        const blurBoost = Math.max(0, shift.score - 5) * 1.4;
-        const baseThreshold = Math.max(14, 58 - sens * 0.42 + mode.thresholdBias + panBoost + blurBoost);
-        const dirX = Math.sign(shift.dx);
-        const dirY = Math.sign(shift.dy);
+        const baseThreshold = Math.max(14, 58 - sens * 0.42 + mode.thresholdBias);
 
         const active = new Map(); // idx -> energy (0..1)
         const cellCenters = [];
@@ -2066,13 +1957,13 @@
                 if (px < 0 || px >= W || py < 0 || py >= H) continue;
                 const i = (y * W + x) * 4;
 
-                // Neighbor-tolerant frame-to-frame difference (+2px directional tolerance during drift)
-                const dFast = neighborMinDiff(pixels, i, previous, px, py, expShift, dirX, dirY, camDrifting);
+                // Neighbor-tolerant frame-to-frame difference (kills static edge shimmer)
+                const dFast = neighborMinDiff(pixels, i, previous, px, py, expShift);
 
                 // Only let slowBg boost a pixel that already shows real active frame-to-frame change
                 let dEff = dFast;
                 if (useSlowBg && dFast > baseThreshold * 0.58) {
-                  const dSlow = neighborMinDiff(pixels, i, slowBg, x, y, 0, 0, 0, false);
+                  const dSlow = neighborMinDiff(pixels, i, slowBg, x, y, 0);
                   dEff = Math.max(dFast, dSlow * mode.maxLagMix + dFast * (1 - mode.maxLagMix));
                 }
 
@@ -2136,8 +2027,7 @@
           }
 
           const avgEnergy = energySum / cells;
-          const minRequiredCells = camDrifting ? Math.max(2, mode.minCells) : mode.minCells;
-          if (cells < minRequiredCells) continue;
+          if (cells < mode.minCells) continue;
           if (cells === 1 && avgEnergy < 0.28) continue;
 
           occupied += cells;
@@ -2157,33 +2047,10 @@
           });
         }
 
-        // Ignore huge whole-screen flash/pan bursts (>50% of frame lighting up at once)
-        const nonGlobalBoxes = boxes.filter((b) => b.area / (W * H) < 0.5);
-
-        // If many disjoint patches light up simultaneously during camera drift, that's ego-motion/parallax — suppress!
-        if (camDrifting && (nonGlobalBoxes.length >= 4 || occupied / (COLS * ROWS) > 0.14)) {
-          tracks = [];
-          activeCellsSnapshot = [];
-          hudTargets.textContent = '0 Locks';
-          motionReadout.textContent = 'Motion 0%';
-          hudPill.className = 'hud-pill warn';
-          hudText.textContent = 'Compensating Pan';
-          return;
-        }
-
-        // Per-box rigid parallax check during slight camera drift
-        const independentBoxes = camDrifting
-          ? nonGlobalBoxes.filter((b) => !isParallaxBox(b, pixels, previous, shift, expShift))
-          : nonGlobalBoxes;
-
-        independentBoxes.sort((a, b) => b.cells * b.energy - a.cells * a.energy);
-        const filteredBoxes = independentBoxes.slice(0, 10);
-
-        // Effective mode slightly stricter while camera is drifting
-        const effectiveMode = camDrifting
-          ? { ...mode, minConfirmAge: mode.minConfirmAge + 2, minMovePx: mode.minMovePx * 1.8 }
-          : mode;
-        lastEffectiveMode = effectiveMode;
+        // Ignore huge whole-screen flash/pan bursts (>55% of frame lighting up at once)
+        const nonGlobalBoxes = boxes.filter((b) => b.area / (W * H) < 0.55);
+        nonGlobalBoxes.sort((a, b) => b.cells * b.energy - a.cells * a.energy);
+        const filteredBoxes = nonGlobalBoxes.slice(0, 10);
 
         // Centroid persistent tracking with displacement & path-length tracking for true motion gating
         const used = new Set();
@@ -2265,7 +2132,7 @@
         }
         tracks = updated;
 
-        const activeConfirmed = tracks.filter((tr) => isMovingTrack(tr, effectiveMode));
+        const activeConfirmed = tracks.filter((tr) => isMovingTrack(tr, mode));
         // Only shimmer active cells that sit inside confirmed moving locks (no sparkle on static furniture!)
         activeCellsSnapshot = activeConfirmed.length
           ? cellCenters.filter((c) => {
@@ -2296,7 +2163,7 @@
         hudEvents.textContent = `${confirmedTrackStats.size} ${confirmedTrackStats.size === 1 ? 'Event' : 'Events'}`;
         motionReadout.textContent = `Motion ${activeConfirmed.length ? Math.min(100, Math.round((occupied / (COLS * ROWS)) * 100)) : 0}%`;
         hudPill.className = 'hud-pill';
-        hudText.textContent = camDrifting ? 'Stabilizing' : 'Active Scanning';
+        hudText.textContent = normBgMotion >= 1 ? 'Stabilizing' : 'Active Scanning';
       }
 
       // Smooth 60fps overlay render loop with decoupled ~10.5 Hz CV engine
@@ -2333,15 +2200,16 @@
         out.clearRect(0, 0, cw, ch);
         const tx = getOverlayTransform(cw, ch);
         const nowMs = Date.now();
-        const activeConfirmed = tracking && !lastIsWarning && !lastIsDanger && !isCompensatingPan
-          ? tracks.filter((tr) => isMovingTrack(tr, lastEffectiveMode))
+        const mode = RANGE_MODES[rangeIndex];
+        const activeConfirmed = tracking && !lastIsWarning && !lastIsDanger
+          ? tracks.filter((tr) => isMovingTrack(tr, mode))
           : [];
 
-        if (tracking && !lastIsWarning && !lastIsDanger && !isCompensatingPan) {
+        if (tracking && !lastIsWarning && !lastIsDanger) {
           drawMotionGridShimmer(tx, cw);
         }
 
-        drawHudFrame(t, cw, ch, lastIsWarning || isCompensatingPan, lastIsDanger);
+        drawHudFrame(t, cw, ch, lastIsWarning, lastIsDanger);
 
         for (const tr of activeConfirmed) {
           drawTrackLock(tr, tx, cw, ch, t, nowMs);
