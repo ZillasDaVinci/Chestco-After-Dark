@@ -9,7 +9,6 @@ export default defineConfig(({command}) => {
   const rawBase =
     process.env.VITE_BASE_PATH || (command === 'build' ? '/' : '/');
   const base = rawBase.endsWith('/') ? rawBase : `${rawBase}/`;
-  const logoIcon = `${base}assets/aistudio/927085F8-C40B-473C-93A2-3A8828E09501_b20f1b65.png`;
 
   return {
     base,
@@ -18,7 +17,13 @@ export default defineConfig(({command}) => {
       tailwindcss(),
       VitePWA({
         registerType: 'autoUpdate',
-        includeAssets: ['assets/aistudio/927085F8-C40B-473C-93A2-3A8828E09501_b20f1b65.png'],
+        includeAssets: [
+          'apple-touch-icon.png',
+          'pwa-192x192.png',
+          'pwa-512x512.png',
+          'pwa-maskable-512x512.png',
+          'assets/aistudio/927085F8-C40B-473C-93A2-3A8828E09501_b20f1b65.png',
+        ],
         manifest: {
           id: base,
           name: 'ChestCo. After Dark',
@@ -32,19 +37,19 @@ export default defineConfig(({command}) => {
           scope: base,
           icons: [
             {
-              src: logoIcon,
+              src: `${base}pwa-192x192.png`,
               sizes: '192x192',
               type: 'image/png',
               purpose: 'any',
             },
             {
-              src: logoIcon,
+              src: `${base}pwa-512x512.png`,
               sizes: '512x512',
               type: 'image/png',
               purpose: 'any',
             },
             {
-              src: logoIcon,
+              src: `${base}pwa-maskable-512x512.png`,
               sizes: '512x512',
               type: 'image/png',
               purpose: 'maskable',
