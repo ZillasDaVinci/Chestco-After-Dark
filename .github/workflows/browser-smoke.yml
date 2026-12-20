@@ -1,0 +1,41 @@
+name: Public browser smoke tests
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '40 15 * * 1'
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - run: npm install --no-save playwright
+      - run: npx playwright install --with-deps chromium webkit
+      - name: Check desktop and mobile public routes
+        run: |
+          node --input-type=module <<'JS'
+          import {chromium,webkit,devices} from 'playwright';
+          for(const [engine,options] of [[chromium,{}],[chromium,devices['Pixel 7']],[webkit,devices['iPhone 13']],[webkit,devices['iPad Mini']]]){
+            const browser=await engine.launch();
+            try{
+              const context=await browser.newContext(options);
+              const page=await context.newPage();
+              for(const route of ['/','/cases/','/cases/cada-0001/','/podcast/','/discover/','/feed-lab.html','/paranormal-watch-lab.html']){
+                const response=await page.goto('https://chestcoafterdark.com'+route,{waitUntil:'domcontentloaded'});
+                if(!response?.ok())throw Error(route+' HTTP '+response?.status());
+                await page.locator('body').waitFor({state:'visible'});
+                if(route==='/cases/cada-0001/'&&!await page.locator('h1').filter({hasText:'Paoli Battlefield'}).count())throw Error('Case routing failed');
+                if(route==='/podcast/'&&!await page.locator('audio').count())throw Error('Missing podcast controls');
+              }
+              await page.goto('https://chestcoafterdark.com/');
+              const manifest=await context.request.get('https://chestcoafterdark.com/manifest.webmanifest');
+              if(!manifest.ok())throw Error('Missing manifest');
+              const sw=await context.request.get('https://chestcoafterdark.com/sw.js');
+              if(!sw.ok())throw Error('Missing service worker');
+            }finally{await browser.close()}
+          }
+          JS
