@@ -96,6 +96,13 @@ jobs:
       - name: Generate searchable case pages
         run: node scripts/generate-case-pages.mjs
 
+      - name: Assemble complete podcast episodes
+        run: |
+          if ! command -v ffmpeg >/dev/null; then
+            sudo apt-get update && sudo apt-get install -y ffmpeg
+          fi
+          node scripts/generate-podcast.mjs
+
       - name: Validate deployment assets and scan for secrets
         run: node scripts/validate-deployment.mjs
 
