@@ -38,6 +38,9 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Validate TypeScript
+        run: npm run lint
+
       - name: Build production bundle for GitHub Pages
         env:
           VITE_BASE_PATH: /
@@ -89,6 +92,9 @@ jobs:
             }
             console.log(\`OK: \${actual} MP3 files packaged (\${ready} ready in manifest).\`);
           " "$MP3_COUNT"
+
+      - name: Validate deployment assets and scan for secrets
+        run: node scripts/validate-deployment.mjs
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v5
