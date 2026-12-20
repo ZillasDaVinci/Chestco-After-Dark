@@ -6,6 +6,7 @@ import {
   Image as ImageIcon,
   Map as MapIcon,
   Newspaper,
+  Menu,
   Search,
   Send,
   Shield,
@@ -92,6 +93,13 @@ function AppInner() {
   const [showSplash, setShowSplash] = useState(() => window.location.hash !== '#archive-home');
   const [reducedMotion, setReducedMotion] = useState(false);
 
+  const [quickMenuOpen, setQuickMenuOpen] = useState(false);
+  useEffect(() => {
+    if (!quickMenuOpen) return;
+    const close = (event: KeyboardEvent) => { if (event.key === 'Escape') setQuickMenuOpen(false); };
+    window.addEventListener('keydown', close);
+    return () => window.removeEventListener('keydown', close);
+  }, [quickMenuOpen]);
   const [activeTab, setActiveTab] = useState<NavTab>('home');
   const [subView, setSubView] = useState<SubView>(null);
   const [selectedCase, setSelectedCase] = useState<CaseFile | null>(null);
@@ -452,7 +460,20 @@ function AppInner() {
     <div className={`min-h-screen bg-[#08090B] text-[#E5E5E5] flex flex-col ${reducedMotion ? 'reduced-motion' : ''}`}>
       {/* Persistent Top Header (compact mobile spacing so Ask button never clips) */}
       <header className="sticky top-0 z-30 h-[56px] bg-[#08090B]/96 border-b border-[#9B8050]/20 px-3 sm:px-6 lg:px-8 flex items-center justify-between gap-2 sm:gap-6">
-        {/* Zone 1: Single-line Brand Wordmark */}
+        {/* Zone 1: Quick navigation and brand */}
+        <div className="flex items-center gap-1 sm:gap-2 min-w-0">
+          <button type="button" aria-label={quickMenuOpen ? 'Close archive menu' : 'Open archive menu'} aria-expanded={quickMenuOpen} aria-controls="archive-quick-menu" onClick={() => setQuickMenuOpen(v => !v)} className="shrink-0 w-9 h-10 flex items-center justify-center text-[#D8C7A3] hover:text-white cursor-pointer">
+            {quickMenuOpen ? <X size={22} /> : <Menu size={22} />}
+          </button>
+          {quickMenuOpen && <>
+            <button type="button" aria-label="Dismiss archive menu" onClick={() => setQuickMenuOpen(false)} className="fixed inset-0 top-[56px] bg-black/50 z-30" />
+            <nav id="archive-quick-menu" aria-label="Explore archive" className="absolute top-full left-2 sm:left-4 z-40 w-[min(320px,calc(100vw-16px))] max-h-[calc(100dvh-70px)] overflow-y-auto bg-[#08090B] border border-[#9B8050]/50 rounded-b-lg shadow-xl p-3">
+              <p className="px-3 py-2 text-xs uppercase tracking-widest text-[#D8C7A3]">Explore ChestCo. After Dark</p>
+              {([['home','Home'],['archive','Historical archive'],['map','Location map'],['submit','Submit an experience'],['profile','Profile']] as const).map(([id,label]) => <button key={id} type="button" onClick={() => {setQuickMenuOpen(false); navigateTab(id);}} className="block w-full text-left px-3 py-2.5 text-sm text-[#E5E5E5] hover:bg-[#9B8050]/15 rounded">{label}</button>)}
+              <div className="border-t border-[#9B8050]/25 my-2" />
+              {[['/cases/','Historical case files'],['/podcast/','Podcast'],['/municipalities/','Explore municipalities'],['/discoveries/','Latest discoveries'],['/timeline/','Historical timelines'],['/sources/','Research sources'],['/feed-lab.html','Live cameras'],['/paranormal-watch-lab.html','Investigation game'],['/support/','Support the archive'],['/roadmap/','Research roadmap'],['/statistics/','Archive statistics']].map(([href,label]) => <a key={href} href={href} onClick={() => setQuickMenuOpen(false)} className="block px-3 py-2.5 text-sm text-[#D8C7A3] hover:bg-[#9B8050]/15 rounded">{label}</a>)}
+            </nav>
+          </>}
         <button
           onClick={() => navigateTab('home')}
           className="min-w-0 flex items-center gap-2 sm:gap-2.5 text-left cursor-pointer"
@@ -467,6 +488,7 @@ function AppInner() {
           </span>
         </button>
 
+        </div>
         {/* Zone 2: Desktop Single-Line Navigation */}
         <nav className="hidden md:flex items-center gap-3 lg:gap-6 text-sm font-medium text-[#D8C7A3]/80 shrink-0">
           {(
