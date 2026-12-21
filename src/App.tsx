@@ -53,7 +53,6 @@ import {
 import { AudioNarrationProvider } from './lib/narration';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { CaseCoverPlate } from './components/CaseCoverPlate';
-import { ProfileCard } from './components/ProfileCard';
 import { SplashScreen } from './components/SplashScreen';
 import {
   OfflineIndicator,
@@ -63,6 +62,9 @@ import {
   PWAInstallNavTab,
 } from './components/PWAControls';
 
+const ProfileCard = React.lazy(() =>
+  import('./components/ProfileCard').then((m) => ({ default: m.ProfileCard }))
+);
 const InteractiveMap = React.lazy(() =>
   import('./components/InteractiveMap').then((m) => ({ default: m.InteractiveMap }))
 );
