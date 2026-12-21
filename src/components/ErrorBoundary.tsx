@@ -24,18 +24,11 @@ export class ErrorBoundary extends React.Component<{ children: React.ReactNode }
 
   render() {
     if (this.state.hasError) {
-      let displayMessage = this.state.errorMessage;
-      try {
-        const parsed = JSON.parse(this.state.errorMessage);
-        if (parsed?.error) {
-          displayMessage = `${parsed.operationType || 'Operation'} error on ${parsed.path || 'archive'}: ${parsed.error}`;
-        }
-      } catch {
-        // Not JSON
-      }
+      // Keep technical exception details in the console, not on public screens.
+      const displayMessage = 'The archive encountered a problem loading this section. Reload to try again. If the problem continues, return to the archive homepage.';
 
       return (
-        <div className="min-h-screen bg-[#08090B] text-[#E5E5E5] flex items-center justify-center p-6">
+        <div role="alert" aria-live="assertive" className="min-h-screen bg-[#08090B] text-[#E5E5E5] flex items-center justify-center p-6">
           <div className="max-w-lg w-full bg-[#15171B] border border-[#9B8050]/30 p-8 rounded-md">
             <p className="text-xs font-mono text-[#B32632] uppercase tracking-widest mb-2">
               Archive Recovery
@@ -48,10 +41,11 @@ export class ErrorBoundary extends React.Component<{ children: React.ReactNode }
             </p>
             <button
               onClick={() => window.location.reload()}
-              className="px-5 py-2.5 text-sm font-medium bg-[#8B0000] hover:bg-[#B32632] text-[#E5E5E5] rounded transition-colors cursor-pointer"
+              className="min-h-11 px-5 py-2.5 text-sm font-medium bg-[#8B0000] hover:bg-[#B32632] text-[#E5E5E5] rounded transition-colors cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D8C7A3]"
             >
               Reload Archive
             </button>
+            <a href="/#archive-home" className="ml-3 inline-flex min-h-11 items-center rounded px-3 text-sm text-[#D8C7A3] underline underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#D8C7A3]">Return to archive</a>
           </div>
         </div>
       );
