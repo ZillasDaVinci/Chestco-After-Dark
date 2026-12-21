@@ -42,6 +42,7 @@ export const CaseCoverPlate: React.FC<CaseCoverPlateProps> = ({
   const useThumb = Boolean(!captionInside && thumb && thumb !== original);
   const candidates = useThumb ? [thumb!, original!] : original ? [original] : [];
   const image = candidates[attempt];
+  // Once all image sources fail, show the archival fallback instead of a broken image.
   // Only crop artwork known to contain a printed photographic border.
   // Do not zoom every case image: that unnecessarily cuts off other artwork.
   const cropPrintedBorder = Boolean(original?.includes("cada_0004_duffys_cut_"));
