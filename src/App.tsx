@@ -1,3 +1,4 @@
+import { ArchiveIntelligence } from './components/ArchiveIntelligence';
 import { CommunityHub } from './components/CommunityHub';
 import { trackVisitor } from './lib/visitorIntelligence';
 import React, { Suspense, useEffect, useMemo, useState } from 'react';
@@ -804,7 +805,7 @@ function AppInner() {
             </div>
           </div>
         ) : subView === 'community' ? (
-          <CommunityHub />
+          <><CommunityHub /><ArchiveIntelligence cases={allCases} onOpenCase={openCaseFile}/></>
         ) : subView === 'tiktok' ? (
           <TikTokPage
             videos={tiktokVideos}
