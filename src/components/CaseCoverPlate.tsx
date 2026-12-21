@@ -42,6 +42,9 @@ export const CaseCoverPlate: React.FC<CaseCoverPlateProps> = ({
   const useThumb = Boolean(!captionInside && thumb && thumb !== original);
   const candidates = useThumb ? [thumb!, original!] : original ? [original] : [];
   const image = candidates[attempt];
+  // Only crop artwork known to contain a printed photographic border.
+  // Do not zoom every case image: that unnecessarily cuts off other artwork.
+  const cropPrintedBorder = Boolean(original?.includes("cada_0004_duffys_cut_"));
 
   if (image) {
     return (
@@ -54,7 +57,7 @@ export const CaseCoverPlate: React.FC<CaseCoverPlateProps> = ({
           alt={`${caseFile.title} — illustrative archival artwork`}
           referrerPolicy="no-referrer"
           loading={captionInside ? 'eager' : 'lazy'}
-          className="w-full h-full object-cover opacity-85 scale-[1.035]"
+          className={`w-full h-full object-cover opacity-85 ${cropPrintedBorder ? "scale-[1.055]" : ""}`}
         />
         <div className="absolute inset-0 bg-gradient-to-t from-[#15171B] via-transparent to-transparent" />
         {showBadge && (
