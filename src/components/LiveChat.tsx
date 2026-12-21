@@ -90,6 +90,7 @@ export function LiveChat() {
   const [savingUsername, setSavingUsername] = useState(false);
   const [room, setRoom] = useState<Room>('general');
   const [messages, setMessages] = useState<Message[]>([]);
+  const [connectionState, setConnectionState] = useState<'connecting' | 'connected' | 'error'>('connecting');
   const [body, setBody] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -174,6 +175,7 @@ export function LiveChat() {
 
   useEffect(() => {
     setMessages([]);
+    setConnectionState('connecting');
     setBody('');
     setLocked(false);
     setMuted(false);
@@ -184,6 +186,7 @@ export function LiveChat() {
     const mutePath = `chatMutes/${uid}`;
 
     const onMessagesError = (err: unknown) => {
+      setConnectionState('error');
       logChatError(err, OperationType.LIST, messagesPath);
       setError('Chat messages unavailable. ' + friendlyChatError(err));
     };
@@ -197,6 +200,7 @@ export function LiveChat() {
     const unsubMessages = onSnapshot(
       query(collection(db, 'chatRooms', room, 'messages'), orderBy('createdAt', 'desc'), limit(60)),
       (s) => {
+        setConnectionState('connected');
         setMessages(s.docs.map((d) => ({ id: d.id, ...d.data() }) as Message).reverse());
         setError('');
       },
@@ -230,6 +234,7 @@ export function LiveChat() {
   }, [messages.length, room]);
 
   async function run(fn: () => Promise<unknown>, operationType = OperationType.WRITE, path = `chatRooms/${room}`) {
+    if (busy) return;
     setBusy(true);
     setError('');
     try {
@@ -297,7 +302,7 @@ export function LiveChat() {
 
   async function send() {
     const trimmed = body.trim();
-    if (!uid || !hasValidUsername || !trimmed || locked || muted) return;
+    if (!uid || !hasValidUsername || !trimmed || locked || muted || connectionState !== 'connected') return;
     if (Date.now() < cooldownUntil) {
       setError(`Please wait ${Math.ceil((cooldownUntil - Date.now()) / 1000)}s before sending another message.`);
       return;
@@ -315,7 +320,7 @@ export function LiveChat() {
     });
     batch.set(doc(db, 'chatRate', uid), { lastAt: serverTimestamp() });
     await batch.commit();
-    setBody('');
+    setBody((current) => current === trimmed ? '' : current);
     setCooldownUntil(Date.now() + RATE_LIMIT_MS);
     setClock(Date.now());
   }
@@ -442,7 +447,7 @@ export function LiveChat() {
                 <div className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl border border-[#9B8050]/35 bg-[#332B20] text-[#E6C58A]"><MessageCircle size={21}/></div>
                 <div className="min-w-0">
                   <h3 className="truncate text-base font-semibold capitalize text-[#F1E6D1]">#{room}</h3>
-                  <p className="flex items-center gap-1.5 text-xs text-white/55"><Wifi size={12} className="text-emerald-400"/> Live room · {visibleMessages.length} recent messages</p>
+                  <p role="status" className="flex items-center gap-1.5 text-xs text-white/55"><Wifi size={12} className={connectionState === 'connected' ? 'text-emerald-400' : 'text-amber-400'}/> {connectionState === 'connected' ? 'Live room' : connectionState === 'error' ? 'Connection unavailable' : 'Connecting…'} · {visibleMessages.length} recent messages</p>
                 </div>
               </div>
               <span className={'shrink-0 rounded-full px-2.5 py-1 text-[11px] font-semibold '+(locked?'bg-amber-950 text-amber-200':'bg-emerald-950/80 text-emerald-300')}>{locked?'Locked':'Live'}</span>
@@ -505,7 +510,7 @@ export function LiveChat() {
                 <span className="sr-only">Message #{room}</span>
                 <input type="text" className="min-h-[48px] w-full rounded-3xl border border-white/15 bg-[#0E1015] px-4 py-3 text-base text-[#F0EDE7] outline-none placeholder:text-white/35 focus:border-[#C4A56F] disabled:opacity-50" maxLength={500} autoComplete="off" enterKeyHint="send" value={body} onChange={e=>setBody(e.target.value)} placeholder={locked?'Room locked':muted?'Chat access muted':`Message #${room}…`} disabled={locked||muted} />
               </label>
-              <button type="submit" className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-[#B79A68] text-[#141414] transition hover:bg-[#E4C58B] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E6BD63] disabled:cursor-not-allowed disabled:opacity-40" disabled={busy||locked||muted||!body.trim()||cooldownSecs>0} aria-label="Send message" aria-busy={busy} title={cooldownSecs>0?`Wait ${cooldownSecs}s`:'Send message'}>{cooldownSecs>0?<span className="font-mono text-xs">{cooldownSecs}s</span>:<Send size={19}/>}</button>
+              <button type="submit" className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-[#B79A68] text-[#141414] transition hover:bg-[#E4C58B] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E6BD63] disabled:cursor-not-allowed disabled:opacity-40" disabled={busy||locked||muted||connectionState!=='connected'||!body.trim()||cooldownSecs>0} aria-label="Send message" aria-busy={busy} title={cooldownSecs>0?`Wait ${cooldownSecs}s`:'Send message'}>{cooldownSecs>0?<span className="font-mono text-xs">{cooldownSecs}s</span>:<Send size={19}/>}</button>
             </form>
             <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 border-t border-white/5 bg-[#1B1D23] px-4 pb-3 text-[11px] text-white/55"><span>Posting as @{rawUsername}</span><span>500 characters max · 3s between sends</span></div>
           </div>
