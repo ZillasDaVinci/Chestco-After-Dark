@@ -29,5 +29,5 @@ for(const s of ['Live release intelligence','Incident review queue','Browser per
 const browser=fs.readFileSync('.github/workflows/browser-smoke.yml','utf8');
 assert.doesNotMatch(browser,/locator\('body'\)\.waitFor/);
 assert.match(browser,/PASS rendered deployment route/);
-assert.match(browser,/Custom domain deep-link forwarding requires review/);
+assert.match(browser,/PASS custom domain rendered route/);
 console.log('PASS live service monitoring classification, camera URL allowlist, archive/citation checks, release identity and browser render checks');

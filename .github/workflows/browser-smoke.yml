@@ -103,13 +103,15 @@ jobs:
               const response=await page.goto('https://chestcoafterdark.com/',{waitUntil:'domcontentloaded'});
               if(!response?.ok())throw Error('Custom domain HTTP '+response?.status());
               await findFrame(async f=>await f.getByRole('button',{name:/^enter the archives$/i}).first().isVisible()||await f.getByRole('heading',{name:/^where history meets the unknown$/i}).first().isVisible(),'Custom domain app');
-              // Deep-link forwarding is distinct from the canonical Pages deployment. Keep its result explicit.
-              const deep=await page.goto('https://chestcoafterdark.com/cases/cada-0001/',{waitUntil:'domcontentloaded'});
-              try{
-                if(!deep?.ok())throw Error('HTTP '+deep?.status());
-                await findFrame(f=>f.getByRole('heading',{name:/^Paoli Battlefield & Memorial Grounds$/i}).first().isVisible(),'Custom domain case deep link');
-                console.log('PASS custom domain case deep link');
-              }catch(e){console.log('::warning::Custom domain deep-link forwarding requires review: '+e.message);}
+              // Keep all custom-domain route checks required, resolving forwarding frames as needed.
+              for(const [route,heading] of routes){
+                const custom=await page.goto('https://chestcoafterdark.com/'+route,{waitUntil:'domcontentloaded'});
+                if(!custom?.ok())throw Error('Custom domain '+route+' HTTP '+custom?.status());
+                const frame=await findFrame(f=>f.getByRole('heading',{name:heading}).first().isVisible(),'Custom domain '+route);
+                if(route==='cases/cada-0001/')await frame.getByRole('heading',{name:'Sources',exact:true}).waitFor({state:'visible'});
+                if(route==='podcast/')await frame.locator('audio[controls]').first().waitFor({state:'visible'});
+                console.log('PASS custom domain rendered route '+route);
+              }
               const manifest=await context.request.get(new URL('manifest.webmanifest',base).href);
               if(!manifest.ok())throw Error('Missing manifest');
               const manifestData=await manifest.json();
