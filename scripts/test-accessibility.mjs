@@ -1,0 +1,12 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+const error = fs.readFileSync('src/components/ErrorBoundary.tsx', 'utf8');
+const chat = fs.readFileSync('src/components/LiveChat.tsx', 'utf8');
+assert.match(error, /role="alert"/, 'Archive failures must be announced');
+assert.match(error, /Return to archive/, 'Archive recovery must offer a safe navigation route');
+assert.match(error, /focus-visible:outline/, 'Recovery controls need visible keyboard focus');
+assert.doesNotMatch(error, /\{displayMessage\}.*errorMessage/s, 'Do not display internal exception details');
+assert.match(chat, /role="alert" aria-live="assertive"/, 'Chat errors must be announced');
+assert.match(chat, /aria-busy=\{busy\}/, 'Sending status must be accessible');
+assert.match(chat, /aria-invalid=\{Boolean\(error/, 'Username errors must be identified');
+console.log('Accessibility and error recovery checks passed.');
