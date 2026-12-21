@@ -745,7 +745,7 @@ function AppInner() {
           <PWAInstallNavTab />
         </nav>
 
-        {/* Zone 3: Live feeds, TikTok videos, mobile search and Archivist */}
+        {/* Zone 3: Live feeds, TikTok videos and Archivist */}
         <div className="flex items-center gap-0.5 sm:gap-2 shrink-0">
           {(user?.emailVerified&&!user.isAnonymous||notificationOpen)&&<Suspense fallback={null}><NotificationCenter user={user} cases={allCases} accountCollections={collectionScope} dashboardRequest={dashboardRequest} onDashboardSummary={setDashboardCommunity} open={notificationOpen} onOpen={()=>{setQuickMenuOpen(false);setNotificationOpen(true);}} onClose={()=>setNotificationOpen(false)} onNavigate={(action,caseId)=>{if(action==='community')openSubView('community');else if(action==='case'){const target=allCases.find(c=>c.id===caseId);if(target)void openCaseFile(target);}else navigateTab('profile');}}/></Suspense>}
           <a
@@ -775,13 +775,6 @@ function AppInner() {
               <path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-5.2 1.74 2.89 2.89 0 0 1 2.31-4.64 2.93 2.93 0 0 1 .88.13V9.4a6.84 6.84 0 0 0-1-.05A6.33 6.33 0 0 0 5 20.1a6.34 6.34 0 0 0 10.86-4.43v-7a8.16 8.16 0 0 0 4.77 1.52v-3.4a4.85 4.85 0 0 1-1-.1Z" />
             </svg>
             <span className="hidden lg:inline">TikTok</span>
-          </button>
-          <button
-            onClick={() => setSearchOpen(true)}
-            aria-label="Search archive"
-            className="min-w-[32px] sm:min-w-[36px] min-h-[36px] flex items-center justify-center text-[#D8C7A3] hover:text-[#E5E5E5] cursor-pointer md:hidden"
-          >
-            <Search className="w-4 h-4" />
           </button>
           <button
             onClick={() => openSubView('archivist')}
