@@ -49,6 +49,18 @@ function SignedDashboard({user,cases,accountCollections,community,onOpenCase,onS
     {label:'Inbox & messaging',icon:Inbox,action:()=>onSection('messaging')},{label:'Notifications',icon:Bell,action:onNotifications},{label:'Saved case files',icon:Bookmark,action:()=>onSection('saved')},{label:'Research workspace',icon:ClipboardList,action:()=>onSection('workspace')},{label:'Badges & ranks',icon:Award,action:()=>onSection('progression')},{label:'Community',icon:Compass,action:onCommunity}
    ].map(({label,icon:Icon,action})=><button key={label} type="button" className={button+' flex items-center gap-2 text-left'} onClick={action}><Icon size={17} className="shrink-0"/>{label}</button>)}</nav>
   </header>
+  <section className={shell} aria-label="Getting started">
+   <h3 className={title}><Compass size={19}/>Getting started</h3>
+   <p className={muted}>Build your investigator profile by completing these first research milestones.</p>
+   <div className="space-y-2">{[
+    {label:'Sign in with a verified account',done:true,action:null},
+    {label:'Explore your first case file',done:data.visits>0,action:onArchive},
+    {label:'Save a case for later',done:data.saves>0,action:onArchive},
+    {label:'Start a personal investigation',done:projects.length>0,action:()=>onSection('workspace')}
+   ].map(step=><div key={step.label} className={inner+' flex flex-wrap items-center justify-between gap-2'}><span className="text-sm">{step.done?'✓ Complete: ': '○ Next step: '}{step.label}</span>{!step.done&&step.action&&<button type="button" className={button} onClick={step.action}>Get started</button>}</div>)}</div>
+   <progress aria-label="Getting started progress" className="block w-full h-2 accent-[#C0A36A]" max={4} value={1+Number(data.visits>0)+Number(data.saves>0)+Number(projects.length>0)}/>
+   <p className="text-xs text-[#E5E5E5]/65">Progress reflects available account and device records.</p>
+  </section>
   <div className="grid md:grid-cols-2 gap-4">
    <section className={shell}><h3 className={title}><BookOpen size={19}/>Continue investigating</h3>{recent.length===0?<p className={muted}>{accountCollections?'No viewed archive cases recorded yet.':'Reading history is not available.'}</p>:<div className="space-y-2">{recent.map(({record,cf})=><button type="button" key={record.caseId} className={inner+' block text-left w-full hover:border-[#9B8050]/60 focus-visible:outline focus-visible:outline-2'} onClick={()=>cf&&onOpenCase(cf)}><p className="text-xs text-[#9B8050]">{cf?.caseNumber} · {cf?.municipality}</p><strong className="text-sm break-words">{cf?.title}</strong></button>)}</div>}<button type="button" className={button} onClick={onArchive}>Browse archive</button></section>
    <section className={shell}><h3 className={title}><Compass size={19}/>Recommended cases</h3><p className="text-xs text-[#E5E5E5]/65">{accountCollections?'Suggestions from your available saved cases and reading history.':'General archive suggestions until account history is available.'}</p>{recommended.length===0?<p className={muted}>No unread cases remain in the available archive.</p>:<div className="space-y-2">{recommended.map(({caseFile:c,reason})=><button type="button" key={c.id} className={inner+' w-full block text-left hover:border-[#9B8050]/60 focus-visible:outline focus-visible:outline-2'} onClick={()=>onOpenCase(c)}><p className="text-xs text-[#9B8050]">{c.caseNumber} · {c.municipality}</p><strong className="block text-sm break-words">{c.title}</strong><p className="text-xs text-[#E5E5E5]/65 mt-1">{reason}</p></button>)}</div>}</section>
