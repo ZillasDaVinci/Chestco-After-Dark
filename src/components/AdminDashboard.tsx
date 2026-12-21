@@ -506,8 +506,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
       {tab === 'pipeline' && (
         <div className="space-y-6">
+          <div className="rounded-lg border border-[#9B8050]/30 bg-gradient-to-br from-[#25241F] via-[#17191D] to-[#101214] p-5 sm:p-7"><div className="text-xs font-mono tracking-[.2em] text-[#C0A36A]">RESEARCH DEVELOPMENT STATION</div><h3 className="mt-2 font-editorial text-3xl sm:text-4xl text-[#E4D5B4]">Research Pipeline</h3><p className="mt-2 text-sm text-white/65">Develop unpublished research candidates and review archival leads.</p></div>
           {/* Grounded AI Researcher */}
-          <form onSubmit={handleRunResearch} className="p-5 bg-[#15171B] border border-[#9B8050]/25 rounded-sm space-y-4">
+          <form onSubmit={handleRunResearch} className="p-5 bg-[#15171B] border border-[#9B8050]/30 rounded-lg space-y-4">
             <h3 className="text-2xl font-editorial text-[#D8C7A3] flex items-center gap-2">
               <Search className="w-5 h-5 text-[#9B8050]" />
               Draft New Research Candidate (Grounded Web Search)
@@ -518,12 +519,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 onChange={(e) => setCandName(e.target.value)}
                 required
                 placeholder="Candidate location or legend name"
-                className="min-h-[42px] bg-[#08090B] border border-white/15 rounded-sm px-3 text-sm text-[#E5E5E5]"
+                className="min-h-[44px] bg-[#101214] border border-[#9B8050]/35 rounded-md px-3 text-sm text-[#E5E5E5]"
               />
               <select
                 value={candMuni}
                 onChange={(e) => setCandMuni(e.target.value)}
-                className="min-h-[42px] bg-[#08090B] border border-white/15 rounded-sm px-3 text-sm text-[#E5E5E5]"
+                className="min-h-[44px] bg-[#101214] border border-[#9B8050]/35 rounded-md px-3 text-sm text-[#E5E5E5]"
               >
                 {ALL_MUNICIPALITY_NAMES.map((m) => (
                   <option key={m} value={m}>{m}</option>
@@ -534,12 +535,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               value={candNotes}
               onChange={(e) => setCandNotes(e.target.value)}
               placeholder="Optional archival lead notes..."
-              className="w-full min-h-[42px] bg-[#08090B] border border-white/15 rounded-sm px-3 text-sm text-[#E5E5E5]"
+              className="w-full min-h-[44px] bg-[#101214] border border-[#9B8050]/35 rounded-md px-3 text-sm text-[#E5E5E5]"
             />
             <button
               type="submit"
               disabled={researchBusy}
-              className="min-h-[42px] px-5 bg-[#8B0000] hover:bg-[#B32632] text-xs font-medium text-[#E5E5E5] rounded-sm flex items-center gap-2 cursor-pointer disabled:opacity-50"
+              className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-md border border-[#9B8050]/40 px-3 py-2 text-sm text-[#E8D9B9] hover:bg-[#9B8050]/15 disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#D8C7A3]"
             >
               <FilePlus2 className="w-4 h-4" />
               {researchBusy ? 'Researching...' : 'Generate Unpublished Research Draft'}
@@ -551,14 +552,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             <div className="space-y-3">
               <h4 className="text-xl font-editorial text-[#D8C7A3]">Saved Drafts in Firestore</h4>
               {drafts.map((d) => (
-                <div key={d.id} className="p-5 bg-[#15171B] border border-[#9B8050]/20 rounded-sm space-y-2">
+                <div key={d.id} className="p-5 bg-[#15171B] border border-[#9B8050]/30 rounded-lg space-y-2">
                   <div className="flex flex-wrap justify-between text-xs font-mono text-[#9B8050]">
                     <span>{d.municipality} · {d.stage}</span>
                     <span>{d.flagsCount || 0} auto-flag(s)</span>
                   </div>
                   <h5 className="text-xl font-editorial text-[#E5E5E5]">{d.candidateName}</h5>
                   {d.flags && d.flags.length > 0 && (
-                    <div className="space-y-1 text-xs text-[#B32632]">
+                    <div className="rounded-md border border-amber-500/30 bg-amber-950/30 p-3 space-y-1 text-xs text-amber-200">
                       {d.flags.map((f, i) => (
                         <p key={i} className="flex items-center gap-1.5">
                           <AlertTriangle className="w-3.5 h-3.5 shrink-0" /> {f}
@@ -592,9 +593,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           {/* Static Unpublished Queue */}
           <div className="space-y-3">
             <h4 className="text-xl font-editorial text-[#D8C7A3]">Pending Archival Verification Queue</h4>
-            <div className="divide-y divide-white/10 border border-[#9B8050]/20 bg-[#15171B] rounded-sm">
+            <div className="space-y-2 border border-[#9B8050]/30 bg-[#15171B] rounded-lg p-3">
               {INITIAL_RESEARCH_QUEUE.map((q) => (
-                <div key={q.name} className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div key={q.name} className="p-4 rounded-md border border-white/10 bg-[#101214] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                   <div>
                     <p className="text-sm font-medium text-[#E5E5E5]">{q.name}</p>
                     <p className="text-xs text-[#E5E5E5]/65 mt-0.5">{q.note}</p>
@@ -611,16 +612,17 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
       {tab === 'submissions' && (
         <div className="space-y-3">
+          <div className="rounded-lg border border-[#9B8050]/30 bg-gradient-to-br from-[#25241F] via-[#17191D] to-[#101214] p-5 sm:p-7"><div className="text-xs font-mono tracking-[.2em] text-[#C0A36A]">COMMUNITY REVIEW STATION</div><h3 className="mt-2 font-editorial text-3xl sm:text-4xl text-[#E4D5B4]">Moderation Queue</h3><p className="mt-2 text-sm text-white/65">Review community submissions and publication permissions.</p></div>
           {!queuesAvailable ? null : submissions.length === 0 ? (
-            <p className="text-sm text-[#E5E5E5]/60 py-8 text-center bg-[#15171B] border border-[#9B8050]/20 rounded-sm">
+            <p className="text-sm text-[#E5E5E5]/60 py-8 text-center bg-[#15171B] border border-[#9B8050]/30 rounded-lg">
               No community submissions in the queue yet.
             </p>
           ) : (
             submissions.map((s) => (
-              <div key={s.id} className="p-5 bg-[#15171B] border border-[#9B8050]/20 rounded-sm space-y-3">
+              <div key={s.id} className="p-5 bg-[#15171B] border border-[#9B8050]/30 rounded-lg space-y-3">
                 <div className="flex flex-wrap justify-between text-xs font-mono text-[#9B8050]">
                   <span>{s.municipality} · {s.encounterDate || 'Date unspecified'}</span>
-                  <span>Status: {s.status}</span>
+                  <span className="rounded-full border border-[#9B8050]/40 px-3 py-1 text-[#E8D9B9]">Status: {s.status}</span>
                 </div>
                 <h4 className="text-xl font-editorial text-[#E5E5E5]">{s.locationName}</h4>
                 <p className="text-sm text-[#E5E5E5]/85 whitespace-pre-wrap">{s.description}</p>
@@ -632,7 +634,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     <button
                       key={st}
                       onClick={() => s.id && updateSubmissionStatus(s.id, st)}
-                      className="px-3 py-1.5 text-xs bg-[#08090B] hover:bg-[#8B0000]/40 border border-[#9B8050]/35 text-[#D8C7A3] rounded-sm cursor-pointer"
+                      className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-md border border-[#9B8050]/40 px-3 py-2 text-sm text-[#E8D9B9] hover:bg-[#9B8050]/15 disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#D8C7A3]"
                     >
                       Mark {st}
                     </button>
@@ -646,29 +648,30 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
       {tab === 'corrections' && (
         <div className="space-y-3">
+          <div className="rounded-lg border border-[#9B8050]/30 bg-gradient-to-br from-[#25241F] via-[#17191D] to-[#101214] p-5 sm:p-7"><div className="text-xs font-mono tracking-[.2em] text-[#C0A36A]">EDITORIAL REVIEW STATION</div><h3 className="mt-2 font-editorial text-3xl sm:text-4xl text-[#E4D5B4]">Corrections</h3><p className="mt-2 text-sm text-white/65">Review reader corrections and source references.</p></div>
           {!queuesAvailable ? null : corrections.length === 0 ? (
-            <p className="text-sm text-[#E5E5E5]/60 py-8 text-center bg-[#15171B] border border-[#9B8050]/20 rounded-sm">
+            <p className="text-sm text-[#E5E5E5]/60 py-8 text-center bg-[#15171B] border border-[#9B8050]/30 rounded-lg">
               No reader corrections currently open.
             </p>
           ) : (
             corrections.map((c) => (
-              <div key={c.id} className="p-5 bg-[#15171B] border border-[#9B8050]/20 rounded-sm space-y-2">
-                <div className="text-xs font-mono text-[#9B8050] flex justify-between">
+              <div key={c.id} className="p-5 bg-[#15171B] border border-[#9B8050]/30 rounded-lg space-y-2">
+                <div className="text-xs font-mono text-[#B7A27B] flex flex-wrap justify-between gap-2">
                   <span>{c.caseTitle || c.caseId}</span>
-                  <span>{c.status}</span>
+                  <span className="rounded-full border border-[#9B8050]/40 px-3 py-1 text-[#E8D9B9]">{c.status}</span>
                 </div>
                 <p className="text-sm text-[#E5E5E5]/90">{c.message}</p>
                 {c.sourceReference && <p className="text-xs text-[#D8C7A3]/80">Ref: {c.sourceReference}</p>}
                 <div className="flex gap-2 pt-2">
                   <button
                     onClick={() => c.id && updateCorrectionStatus(c.id, 'Resolved')}
-                    className="px-3 py-1.5 text-xs bg-[#08090B] border border-[#9B8050]/35 text-[#D8C7A3] rounded-sm cursor-pointer"
+                    className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-md border border-[#9B8050]/40 px-3 py-2 text-sm text-[#E8D9B9] hover:bg-[#9B8050]/15 disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#D8C7A3]"
                   >
                     Resolve
                   </button>
                   <button
                     onClick={() => c.id && updateCorrectionStatus(c.id, 'Dismissed')}
-                    className="px-3 py-1.5 text-xs bg-[#08090B] border border-white/15 text-[#E5E5E5]/70 rounded-sm cursor-pointer"
+                    className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-md border border-[#9B8050]/40 px-3 py-2 text-sm text-[#E8D9B9] hover:bg-[#9B8050]/15 disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#D8C7A3] opacity-80"
                   >
                     Dismiss
                   </button>
@@ -681,7 +684,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
       {tab === 'tiktok' && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <div className="p-5 bg-[#15171B] border border-[#9B8050]/25 rounded-sm space-y-4">
+          <div className="lg:col-span-2"><div className="rounded-lg border border-[#9B8050]/30 bg-gradient-to-br from-[#25241F] via-[#17191D] to-[#101214] p-5 sm:p-7"><div className="text-xs font-mono tracking-[.2em] text-[#C0A36A]">CONTENT PRODUCTION STATION</div><h3 className="mt-2 font-editorial text-3xl sm:text-4xl text-[#E4D5B4]">TikTok &amp; Scripts</h3><p className="mt-2 text-sm text-white/65">Generate source-grounded narration and associate published episodes.</p></div></div>
+          <div className="p-5 bg-[#15171B] border border-[#9B8050]/30 rounded-lg space-y-4">
             <h3 className="text-2xl font-editorial text-[#D8C7A3] flex items-center gap-2">
               <Video className="w-5 h-5 text-[#9B8050]" />
               Narration Script Generator
@@ -692,7 +696,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             <select
               value={scriptCaseId}
               onChange={(e) => setScriptCaseId(e.target.value)}
-              className="w-full min-h-[42px] bg-[#08090B] border border-white/15 rounded-sm px-3 text-sm text-[#E5E5E5]"
+              className="w-full min-h-[44px] bg-[#101214] border border-[#9B8050]/35 rounded-md px-3 text-sm text-[#E5E5E5]"
             >
               {cases.map((c) => (
                 <option key={c.id} value={c.id}>{c.caseNumber} — {c.title}</option>
@@ -703,9 +707,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 <button
                   key={sec}
                   onClick={() => setScriptDuration(sec)}
-                  className={`px-4 py-2 text-xs rounded-sm border cursor-pointer ${
+                  className={`min-h-[44px] px-4 py-2 text-sm rounded-md border cursor-pointer ${
                     scriptDuration === sec
-                      ? 'bg-[#8B0000] border-[#B32632] text-[#E5E5E5]'
+                      ? 'bg-[#9B8050]/20 border-[#C0A36A] text-[#F0E4CC]'
                       : 'bg-[#08090B] border-white/15 text-[#D8C7A3]'
                   }`}
                 >
@@ -716,36 +720,36 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             <button
               onClick={handleGenerateScript}
               disabled={scriptBusy}
-              className="min-h-[42px] px-5 bg-[#8B0000] hover:bg-[#B32632] text-xs font-medium text-[#E5E5E5] rounded-sm cursor-pointer disabled:opacity-50"
+              className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-md border border-[#9B8050]/40 px-3 py-2 text-sm text-[#E8D9B9] hover:bg-[#9B8050]/15 disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#D8C7A3]"
             >
               {scriptBusy ? 'Writing Script...' : 'Generate Script & Captions'}
             </button>
             {scriptOutput && (
-              <pre className="p-4 bg-[#08090B] border border-[#9B8050]/25 rounded-sm text-xs text-[#E5E5E5]/90 whitespace-pre-wrap font-sans leading-relaxed max-h-80 overflow-y-auto">
+              <pre className="p-4 bg-[#08090B] border border-[#9B8050]/30 rounded-lg text-xs text-[#E5E5E5]/90 whitespace-pre-wrap font-sans leading-relaxed max-h-80 overflow-y-auto">
                 {scriptOutput}
               </pre>
             )}
           </div>
 
-          <form onSubmit={handleAddTikTok} className="p-5 bg-[#15171B] border border-[#9B8050]/25 rounded-sm space-y-4 h-fit">
+          <form onSubmit={handleAddTikTok} className="p-5 bg-[#15171B] border border-[#9B8050]/30 rounded-lg space-y-4 h-fit">
             <h3 className="text-2xl font-editorial text-[#D8C7A3]">Associate TikTok Episode</h3>
             <input
               value={newTtTitle}
               onChange={(e) => setNewTtTitle(e.target.value)}
               required
               placeholder="Episode title"
-              className="w-full min-h-[42px] bg-[#08090B] border border-white/15 rounded-sm px-3 text-sm text-[#E5E5E5]"
+              className="w-full min-h-[44px] bg-[#101214] border border-[#9B8050]/35 rounded-md px-3 text-sm text-[#E5E5E5]"
             />
             <input
               value={newTtUrl}
               onChange={(e) => setNewTtUrl(e.target.value)}
               required
               placeholder="https://www.tiktok.com/@chestcoafterdark/video/..."
-              className="w-full min-h-[42px] bg-[#08090B] border border-white/15 rounded-sm px-3 text-sm text-[#E5E5E5]"
+              className="w-full min-h-[44px] bg-[#101214] border border-[#9B8050]/35 rounded-md px-3 text-sm text-[#E5E5E5]"
             />
             <button
               type="submit"
-              className="min-h-[42px] px-5 bg-[#1D2026] hover:bg-[#8B0000] border border-[#9B8050]/35 text-xs font-medium text-[#E5E5E5] rounded-sm cursor-pointer transition-colors"
+              className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-md border border-[#9B8050]/40 px-3 py-2 text-sm text-[#E8D9B9] hover:bg-[#9B8050]/15 disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#D8C7A3]"
             >
               Link Video to Selected Case
             </button>
