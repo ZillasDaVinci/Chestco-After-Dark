@@ -251,6 +251,26 @@ service cloud.firestore {
       }
     }
 
+    // Batch 28: one immutable referral claim per verified registered account.
+    // A claim requires both Firestore user profiles to exist. No client may
+    // increment counters or grant a reward; counts are derived from claims.
+    match /referralClaims/{referredUid} {
+      allow get: if isValidId(referredUid) && (isOwner(referredUid) || isAdmin() ||
+        (isVerifiedUser() && resource.data.inviterUid == request.auth.uid));
+      allow list: if isAdmin() || (isVerifiedUser() && resource.data.inviterUid == request.auth.uid);
+      allow create: if isValidId(referredUid) && isOwner(referredUid)
+        && incoming().keys().hasAll(['referredUid', 'inviterUid', 'createdAt'])
+        && incoming().keys().hasOnly(['referredUid', 'inviterUid', 'createdAt'])
+        && incoming().referredUid == referredUid
+        && incoming().inviterUid is string
+        && isValidId(incoming().inviterUid)
+        && incoming().inviterUid != referredUid
+        && exists(/databases/$(database)/documents/users/$(referredUid))
+        && exists(/databases/$(database)/documents/users/$(incoming().inviterUid))
+        && incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+
     // Validation blueprint: CorrectionReport
     function isValidCorrection(data) {
       return data.keys().hasAll(['caseId', 'message', 'status', 'submitterUid', 'createdAt'])
