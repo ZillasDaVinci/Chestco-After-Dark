@@ -359,5 +359,46 @@ service cloud.firestore {
         && incoming().createdAt == request.time;
       allow delete: if isAdmin();
     }
+    function chatLead() {
+      return isVerifiedUser() && request.auth.token.email == 'zillaswheelsndeals@gmail.com';
+    }
+    function chatProfile() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+    function chatMember() {
+      return isVerifiedUser() && chatProfile().username is string && chatProfile().username.size() >= 2;
+    }
+    match /chatRooms/{room} {
+      allow get: if chatMember();
+      allow create, update: if chatLead() && incoming().keys().hasOnly(['locked']) && incoming().locked is bool;
+      match /messages/{id} {
+        allow list: if chatMember() && request.query.limit <= 400;
+        allow get: if chatMember();
+        allow create: if chatMember()
+          && room in ['general','hauntings','investigations','evidence','research']
+          && !exists(/databases/$(database)/documents/chatMutes/$(request.auth.uid))
+          && (!exists(/databases/$(database)/documents/chatRooms/$(room)) || get(/databases/$(database)/documents/chatRooms/$(room)).data.locked == false)
+          && incoming().keys().hasOnly(['uid','username','avatarUrl','lead','body','createdAt','badges'])
+          && incoming().uid == request.auth.uid && incoming().username == chatProfile().username
+          && incoming().avatarUrl == chatProfile().get('avatarUrl','')
+          && incoming().lead == chatLead()
+          && incoming().body is string && incoming().body.size() > 0 && incoming().body.size() <= 500
+          && incoming().badges is list && incoming().badges.size() <= 4
+          && incoming().badges.hasOnly(['Archive Initiate','Historical Researcher','Field Investigator','Evidence Collector'])
+          && incoming().createdAt == request.time
+          && getAfter(/databases/$(database)/documents/chatRate/$(request.auth.uid)).data.lastAt == request.time;
+        allow delete: if chatLead();
+      }
+    }
+    match /chatRate/{uid} {
+      allow create, update: if isOwner(uid) && incoming().keys().hasOnly(['lastAt'])
+        && incoming().lastAt == request.time
+        && (!exists(/databases/$(database)/documents/chatRate/$(uid)) || request.time >= existing().lastAt + duration.value(3,'s'));
+    }
+    match /chatMutes/{uid} {
+      allow get: if isOwner(uid) || chatLead();
+      allow create, update: if chatLead() && incoming().keys().hasOnly(['muted']) && incoming().muted == true;
+      allow delete: if chatLead();
+    }
   }
 }
