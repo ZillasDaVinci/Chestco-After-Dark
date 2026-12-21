@@ -1,3 +1,4 @@
+import type {AccountCollections} from './lib/investigatorProgression';
 import { trackVisitor } from './lib/visitorIntelligence';
 import React, { Suspense, useEffect, useMemo, useState } from 'react';
 import {
@@ -107,6 +108,7 @@ const CommunityHub = React.lazy(() => import('./components/CommunityHub').then(m
 const ProfileCard = React.lazy(() =>
   import('./components/ProfileCard').then((m) => ({ default: m.ProfileCard }))
 );
+const InvestigatorProgression = React.lazy(() => import('./components/InvestigatorProgression').then(m => ({default:m.InvestigatorProgression})));
 const InvestigatorWorkspace = React.lazy(() => import('./components/InvestigatorWorkspace').then(m => ({default:m.InvestigatorWorkspace})));
 const MessagingCenter = React.lazy(() => import('./components/MessagingCenter').then(m => ({ default: m.MessagingCenter })));
 const InteractiveMap = React.lazy(() =>
@@ -290,8 +292,10 @@ function AppInner() {
       return {};
     }
   });
-  const [savedCases, setSavedCases] = useState<SavedCaseEntry[]>([]);
-  const [readingHistory, setReadingHistory] = useState<SavedCaseEntry[]>([]);
+  const [collections, setCollections] = useState<AccountCollections|null>(null);
+  const collectionScope = collections?.uid === user?.uid ? collections : null;
+  const savedCases = collectionScope?.saved ?? [];
+  const readingHistory = collectionScope?.history ?? [];
   const [tiktokVideos, setTiktokVideos] = useState<TikTokVideoItem[]>(INITIAL_TIKTOK_VIDEOS);
   const [toast, setToast] = useState<string>('');
 
@@ -439,10 +443,9 @@ function AppInner() {
         getDocs(collection(db, 'users', uid, 'savedCases')),
         getDocs(collection(db, 'users', uid, 'history')),
       ]);
-      setSavedCases(savedSnap.docs.map((d) => d.data() as SavedCaseEntry));
-      setReadingHistory(histSnap.docs.map((d) => d.data() as SavedCaseEntry));
-    } catch (error) {
-      handleFirestoreError(error, OperationType.LIST, `users/${uid}/collections`);
+      if (auth.currentUser?.uid === uid) setCollections({uid,saved:savedSnap.docs.map((d) => d.data() as SavedCaseEntry),history:histSnap.docs.map((d) => d.data() as SavedCaseEntry),cached:savedSnap.metadata.fromCache||histSnap.metadata.fromCache});
+    } catch {
+      if (auth.currentUser?.uid === uid) setCollections(null);
     }
   };
 
@@ -465,8 +468,7 @@ function AppInner() {
     if (authReady && user) {
       loadUserCollections(user.uid);
     } else {
-      setSavedCases([]);
-      setReadingHistory([]);
+      setCollections(null);
     }
   }, [authReady, user]);
 
@@ -875,7 +877,7 @@ function AppInner() {
         ) : subView === 'chat' ? (
           <LiveChat />
         ) : subView === 'community' ? (
-          <><CommunityHub /><ArchiveIntelligence cases={allCases} onOpenCase={openCaseFile}/></>
+          <><CommunityHub accountCollections={collectionScope} /><ArchiveIntelligence cases={allCases} onOpenCase={openCaseFile}/></>
         ) : subView === 'tiktok' ? (
           <TikTokPage
             videos={tiktokVideos}
@@ -1291,6 +1293,8 @@ function AppInner() {
 
             <MessagingCenter key={user?.uid || 'guest'} user={user} profile={userProfile} />
 
+            <InvestigatorProgression user={user} accountCollections={collectionScope} />
+
             <InvestigatorWorkspace key={'workspace:'+ (user?.uid || 'guest')} user={user} cases={allCases} requestedCaseId={workspaceCaseId} onOpenCase={openCaseFile} />
 
             {isAdmin && (
@@ -1321,7 +1325,7 @@ function AppInner() {
               {savedCases.length === 0 ? (
                 <p className="text-sm text-[#E5E5E5]/60 p-5 bg-[#15171B] border border-[#9B8050]/15 rounded-sm">
                   {user
-                    ? 'You have not bookmarked any case files yet.'
+                    ? (collectionScope ? 'You have not bookmarked any case files yet.' : 'Saved collections are not available yet.')
                     : 'Sign in to save personal collections across devices.'}
                 </p>
               ) : (

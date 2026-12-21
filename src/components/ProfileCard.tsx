@@ -244,7 +244,7 @@ export const ProfileCard: React.FC<ProfileCardProps> = ({
             )}
             <p className="text-xs text-[#E5E5E5]/65 mt-0.5 leading-snug">
               {user
-                ? `${user.email}${isAdmin ? ' · Administrator' : ''}`
+                ? `${user.email}${isAdmin && user.emailVerified && !user.isAnonymous ? ' · Lead Investigator · Administrator' : ''}`
                 : 'Sign in with Google to sync your profile, collections, and submissions across devices.'}
             </p>
           </div>

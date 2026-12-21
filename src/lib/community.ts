@@ -19,9 +19,4 @@ export async function submitCommunityEntry(kind: 'event' | 'investigation' | 'ev
 export async function listPublishedCommunity(kind: 'event' | 'challenge' | 'newsletter' | 'evidence' | 'directory' | 'spotlight' | 'poll') {
   return getDocs(query(collection(db, 'communityPublished'), where('kind', '==', kind), limit(100)));
 }
-export const investigatorBadges = [
-  { id: 'initiate', title: 'Archive Initiate', description: 'Join the investigator community.' },
-  { id: 'researcher', title: 'Historical Researcher', description: 'Explore ten documented case files.' },
-  { id: 'field', title: 'Field Investigator', description: 'Complete an approved investigation.' },
-  { id: 'evidence', title: 'Evidence Collector', description: 'Submit approved supporting evidence.' },
-] as const;
+export {BADGES as investigatorBadges} from './investigatorProgression';

@@ -1,0 +1,77 @@
+import React,{useEffect,useMemo,useState} from 'react';
+import type {User} from 'firebase/auth';
+import {collection,getDocsFromServer,query,where,limit} from 'firebase/firestore';
+import {Award,Shield,LockKeyhole,RefreshCw,BookOpen} from 'lucide-react';
+import {auth,db,isVerifiedAdminEmail} from '../lib/firebase';
+import {keyFor,loadWorkspace} from '../lib/investigatorWorkspace';
+import {BADGES,RANKS,COMMUNITY_LIMIT,WORKSPACE_CHANGE,deriveProgression,summarizeCommunity,summarizeWorkspace,historyKey,readHistory,recordUnlocks,type AccountCollections,type CommunityMetrics,type LocalMetrics,type HistoryEntry} from '../lib/investigatorProgression';
+
+const panel='rounded-lg border border-[#9B8050]/30 bg-[#15171B] p-5 space-y-4';
+const button='min-h-[44px] px-4 py-2 border border-[#9B8050]/40 text-[#E8D9B9] rounded-md hover:bg-[#9B8050]/15 disabled:opacity-50';
+export function InvestigatorProgression({user,accountCollections,initialOpen=false}:{user:User|null;accountCollections:AccountCollections|null;initialOpen?:boolean}){
+ if(!user?.uid||!user.emailVerified||user.isAnonymous)return <section className={panel}><h3 className="text-xl font-editorial text-[#D8C7A3] flex gap-2 items-center"><Award size={21}/>Investigator Progression</h3><p className="text-sm text-[#E5E5E5]/70">Sign in with a verified account to unlock your investigator progression and badge collection.</p></section>;
+ return <SignedProgression key={user.uid} user={user} accountCollections={accountCollections?.uid===user.uid?accountCollections:null} initialOpen={initialOpen}/>;
+}
+function SignedProgression({user,accountCollections,initialOpen}:{user:User;accountCollections:AccountCollections|null;initialOpen:boolean}){
+ const uid=user.uid;
+ const [open,setOpen]=useState(initialOpen);
+ const [local,setLocal]=useState<LocalMetrics|null>(null);
+ const [community,setCommunity]=useState<CommunityMetrics|null>(null);
+ const [refresh,setRefresh]=useState(0);
+ const [loading,setLoading]=useState(false);
+ const [communityError,setCommunityError]=useState('');
+ const [history,setHistory]=useState<HistoryEntry[]>([]);
+ const [historyError,setHistoryError]=useState(false);
+ const data=useMemo(()=>deriveProgression(accountCollections,community,local),[accountCollections,community,local]);
+ const isLead=isVerifiedAdminEmail(user.email,user.emailVerified);
+ useEffect(()=>{
+  const reload=()=>{try{setLocal(summarizeWorkspace(loadWorkspace(localStorage,uid)));}catch{setLocal(null);}};
+  const onStorage=(e:StorageEvent)=>{if(e.key===null||e.key===keyFor(uid))reload();};
+  reload();window.addEventListener('storage',onStorage);window.addEventListener(WORKSPACE_CHANGE,reload);
+  return()=>{window.removeEventListener('storage',onStorage);window.removeEventListener(WORKSPACE_CHANGE,reload);};
+ },[uid,refresh]);
+ useEffect(()=>{
+  if(!open)return;
+  let active=true;
+  setCommunity(null);setCommunityError('');setLoading(true);
+  getDocsFromServer(query(collection(db,'communityEntries'),where('uid','==',uid),limit(COMMUNITY_LIMIT))).then(s=>{
+   if(active&&auth.currentUser?.uid===uid)setCommunity(summarizeCommunity(s.docs.map(d=>d.data())));
+  }).catch(()=>{if(active)setCommunityError('Approved investigations could not be checked. Try again when connected.');}).finally(()=>{if(active)setLoading(false);});
+  return()=>{active=false;};
+ },[uid,open,refresh]);
+ useEffect(()=>{
+  try{
+   const previous=readHistory(localStorage.getItem(historyKey(uid)));
+   const next=recordUnlocks(previous,data.unlocks,new Date().toISOString());
+   if(next.length!==previous.length)localStorage.setItem(historyKey(uid),JSON.stringify(next));
+   setHistory(next);setHistoryError(false);
+  }catch{setHistory([]);setHistoryError(true);}
+ },[uid,data]);
+ const count=(n:number|null)=>n===null?'Not available':String(n);
+ const rankProgress=data.next?Math.min(100,Math.round(100*data.xp/data.next.xp)):100;
+ return <section className={panel} aria-label="Investigator progression">
+  <header className="flex flex-wrap items-center justify-between gap-3">
+   <div><h3 className="text-2xl font-editorial text-[#D8C7A3] flex items-center gap-2"><Award size={24}/>Investigator Progression</h3>
+    <p className="mt-1 text-sm text-[#E5E5E5]/70">Personal research level and community achievements</p></div>
+   <button type="button" className={button} aria-expanded={open} onClick={()=>setOpen(v=>!v)}>{open?'Hide achievements':'View achievements'}</button>
+  </header>
+  <div className="rounded-md bg-[#0D0F12] border border-[#9B8050]/25 p-4 space-y-2">
+   {isLead&&<p className="flex items-center gap-2 text-sm text-[#D8C7A3]"><Shield size={16}/>Lead Investigator · Administrator</p>}
+   <div className="flex flex-wrap items-baseline justify-between gap-2"><span className="font-editorial text-2xl text-[#E8D9B9]">{data.rank.title}</span><strong className="text-[#D8C7A3]">{data.xp} XP{data.incomplete?' (partial)':''}</strong></div>
+   <progress aria-label="XP toward next rank" value={rankProgress} max={100} className="block w-full h-2 accent-[#C0A36A]"/>
+   {data.next?<p className="text-sm text-[#E5E5E5]/75">Next: {data.next.title} · {data.next.xp} XP{data.next.visits>0?' · '+data.next.visits+' case files':''}{data.next.approved>0?' · 1 approved investigation':''}</p>:<p className="text-sm text-green-300">Highest personal research level reached.</p>}
+  </div>
+  {open&&<>
+   <div className="flex flex-wrap items-center justify-between gap-2"><p role="status" className="text-sm text-[#E5E5E5]/75">{loading?'Checking approved investigations…':communityError|| (community?.limited?'Showing up to 50 submissions; additional approvals may not be counted.':'Calculated from current records.')}{accountCollections?.cached?' Case history is cached.':''}{!accountCollections?' Account collections unavailable.':''}{!local?' Local workspace unavailable.':''}</p><button type="button" className={button} disabled={loading} onClick={()=>setRefresh(n=>n+1)}><RefreshCw size={14} className="inline mr-2"/>Refresh progress</button></div>
+   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">{[['Different cases read',data.visits],['Cases saved',data.saves],['Approved investigations',community?.approved??null],['Local investigations',local?.started??null]].map(([label,n])=><div key={String(label)} className="bg-[#0D0F12] border border-[#9B8050]/20 p-3 rounded"><p className="text-xs text-[#E5E5E5]/70">{label}</p><p className="font-semibold text-[#D8C7A3] mt-1">{count(n as number|null)}</p></div>)}</div>
+   <h4 className="text-lg font-editorial text-[#D8C7A3] flex items-center gap-2"><Shield size={18}/>Community badges</h4>
+   <div className="grid sm:grid-cols-2 gap-2">{data.badges.map(b=><div key={b.id} className="border border-[#9B8050]/25 p-3 rounded"><div className="flex items-center gap-2"><Award size={18} className={b.state==='earned'?'text-[#C0A36A]':'text-gray-500'}/><strong>{b.title}</strong></div><p className="text-sm my-1 text-[#E5E5E5]/70">{b.description}</p><p className={'text-xs '+(b.state==='earned'?'text-green-300':'text-gray-400')}>{b.state==='earned'?'Unlocked':b.state==='locked'?'Locked':'Not yet confirmed'}</p></div>)}</div>
+   <h4 className="text-lg font-editorial text-[#D8C7A3] flex items-center gap-2"><BookOpen size={18}/>Personal research challenges</h4>
+   <div className="space-y-2">{data.milestones.map(m=><div key={m.id} className="border border-[#9B8050]/25 p-3 rounded"><div className="flex flex-wrap justify-between gap-2"><strong>{m.title}</strong><span className="text-sm text-[#D8C7A3]">{m.value===null?'Unavailable':Math.min(m.value,m.target)+' / '+m.target+(m.value>=m.target?' · Complete':'')}</span></div><p className="text-sm text-[#E5E5E5]/70">{m.description}</p><progress aria-label={m.title+' progress'} className="block mt-2 w-full h-2 accent-[#C0A36A]" max={m.target} value={m.value===null?0:Math.min(m.value,m.target)}/></div>)}</div>
+   <details className="border border-[#9B8050]/25 rounded p-3"><summary className="cursor-pointer text-[#D8C7A3]">Rank requirements and XP scoring</summary><ul className="mt-2 text-sm space-y-1">{RANKS.map(r=><li key={r.title}>{r.title} — {r.xp} XP{r.visits?' · '+r.visits+' case files':''}{r.approved?' · 1 approved investigation':''}</li>)}</ul><p className="mt-2 text-xs text-[#E5E5E5]/75">Verified membership +25; unique case read or saved +5 each; approved investigation +100; supporting reference +50; personal investigation +10; completed research checklist +30; bookmarked case-source +5 (first 50); case with journal entries +10. Repeated actions do not add duplicate credit. Score reflects current records and may decrease if records are deleted or approval is revoked.</p></details>
+   <h4 className="text-lg font-editorial text-[#D8C7A3]">Achievement history</h4>
+   {historyError?<p role="alert" className="text-sm text-amber-300">Achievement history could not be saved or read on this device. Existing storage was not reset.</p>:history.length===0?<p className="text-sm">No milestones recorded yet.</p>:<ul className="space-y-1 text-sm">{history.map(h=><li key={h.id} className="flex flex-wrap justify-between gap-1 border-b border-white/10 py-1"><span>{BADGES.find(b=>b.id===h.id)?.title??data.milestones.find(m=>m.id===h.id)?.title}{!data.unlocks.some(u=>u.id===h.id)?' · Previously observed':''}</span><time dateTime={h.firstObserved}>{new Date(h.firstObserved).toLocaleDateString()}</time></li>)}</ul>}
+   <div className="flex items-start gap-2 text-xs text-[#E5E5E5]/75"><LockKeyhole size={16} className="shrink-0"/><p>Personal XP, research challenges and achievement history are device-local, not encrypted or shared with other members. Case activity and approved submissions use existing account data. Only the existing four community badge labels can appear publicly; they are cosmetic, not permissions or professional credentials. Clearing browser data removes local history. Dates show first observation in this browser, not original award dates.</p></div>
+  </>}
+ </section>;
+}

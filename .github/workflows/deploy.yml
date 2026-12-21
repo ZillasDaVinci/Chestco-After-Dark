@@ -103,6 +103,9 @@ jobs:
       - name: Verify investigator workspace privacy and persistence
         run: node --experimental-strip-types scripts/test-investigator-workspace.mjs
 
+      - name: Verify investigator progression and account isolation
+        run: node --experimental-strip-types scripts/test-investigator-progression.mjs
+
       - name: Validate TypeScript
         run: npm run lint
 
