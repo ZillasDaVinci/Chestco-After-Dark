@@ -40,13 +40,13 @@ for (const endpoint of endpoints) {
           assert(body.includes('<rss') && body.includes('<enclosure') && body.includes('audio/mpeg'), 'Missing podcast enclosures');
           break;
         case 'robots':
-          assert(/Sitemap:\\s*https:\/\/chestcoafterdark\\.com\/sitemap\\.xml/i.test(body), 'Canonical sitemap directive missing');
+          assert(body.includes('https://chestcoafterdark.com/sitemap.xml'), 'Canonical sitemap directive missing');
           break;
         case 'worker':
           assert(body.includes('self') || body.includes('workbox'), 'Unexpected service worker response');
           break;
         default:
-          assert(/<html[\\s>]/i.test(body), 'Missing HTML document');
+          assert(body.toLowerCase().includes('<html'), 'Missing HTML document');
       }
       console.log('PASS ' + endpoint.name + ' (HTTP ' + response.status + ')');
       ok = true;
