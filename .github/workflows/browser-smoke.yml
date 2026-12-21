@@ -73,6 +73,9 @@ jobs:
               await app.getByRole('heading',{name:'Investigator Messenger',exact:true}).waitFor({state:'visible'});
               await app.getByText('Sign in with a verified ChestCo. profile to access your private inbox.',{exact:true}).waitFor({state:'visible'});
               if(await app.getByRole('button',{name:'Open inbox',exact:true}).count())throw Error('Guest messaging inbox unexpectedly available');
+              await app.getByRole('heading',{name:'Investigator Workspace',exact:true}).waitFor({state:'visible'});
+              await app.getByText('Sign in with a verified ChestCo. profile to open your personal investigator workspace.',{exact:true}).waitFor({state:'visible'});
+              if(await app.getByRole('button',{name:'Open workspace',exact:true}).count())throw Error('Guest investigator workspace unexpectedly available');
               console.log('PASS rendered launch, case dossier, anonymous chat and private messaging guest gate: '+engine.name());
               // Verify rendered content rather than the body box, which is zero-height during the fixed-position launch screen.
               const base='https://zillasdavinci.github.io/Chestco-After-Dark/';

@@ -3,6 +3,7 @@ import React, { useState } from 'react';
 import {
   ArrowLeft,
   Bookmark,
+  FolderOpen,
   BookmarkCheck,
   ExternalLink,
   Flag,
@@ -22,6 +23,7 @@ interface CaseFileDetailProps {
   allCases: CaseFile[];
   isSaved: boolean;
   onToggleSave: (caseFile: CaseFile) => void;
+  onOpenWorkspace?: (caseFile: CaseFile) => void;
   onBack: () => void;
   onOpenCase: (caseFile: CaseFile) => void;
   user: User | null;
@@ -33,6 +35,7 @@ export const CaseFileDetail: React.FC<CaseFileDetailProps> = ({
   allCases,
   isSaved,
   onToggleSave,
+  onOpenWorkspace,
   onBack,
   onOpenCase,
   user,
@@ -102,7 +105,8 @@ export const CaseFileDetail: React.FC<CaseFileDetailProps> = ({
           Back to Archive
         </button>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {onOpenWorkspace&&<button type="button" onClick={()=>onOpenWorkspace(caseFile)} className="min-h-[42px] px-3.5 py-2 text-xs font-medium bg-[#15171B] hover:bg-[#1D2026] border border-[#9B8050]/30 rounded-sm text-[#D8C7A3] flex items-center gap-1.5"><FolderOpen className="w-4 h-4"/>Research in workspace</button>}
           <button
             onClick={() => onToggleSave(caseFile)}
             className="min-h-[42px] px-3.5 py-2 text-xs font-medium bg-[#15171B] hover:bg-[#1D2026] border border-[#9B8050]/30 rounded-sm text-[#D8C7A3] flex items-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap"

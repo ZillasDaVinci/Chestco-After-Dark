@@ -1,0 +1,38 @@
+name: Investigator workspace validation
+on:
+  push:
+    branches: [batch22-investigator-workspace, main]
+    paths:
+      - 'src/lib/investigatorWorkspace.ts'
+      - 'src/components/InvestigatorWorkspace.tsx'
+      - 'src/App.tsx'
+      - 'src/components/CaseFileDetail.tsx'
+      - 'scripts/test-investigator-workspace.mjs'
+      - 'scripts/test-investigator-browser.mjs'
+      - '.github/workflows/investigator-workspace-validation.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+      - run: node --experimental-strip-types scripts/test-investigator-workspace.mjs
+      - run: npm ci
+      - run: node scripts/test-private-messaging.mjs
+      - run: npm run lint
+      - run: npm run build
+        env:
+          VITE_BASE_PATH: /
+      - name: Install isolated browser test tooling
+        run: npm install --no-save --package-lock=false playwright && npx playwright install --with-deps chromium
+      - name: Exercise workspace with synthetic identities and device sizes
+        run: node scripts/test-investigator-browser.mjs

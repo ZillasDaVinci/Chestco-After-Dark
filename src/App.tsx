@@ -107,6 +107,7 @@ const CommunityHub = React.lazy(() => import('./components/CommunityHub').then(m
 const ProfileCard = React.lazy(() =>
   import('./components/ProfileCard').then((m) => ({ default: m.ProfileCard }))
 );
+const InvestigatorWorkspace = React.lazy(() => import('./components/InvestigatorWorkspace').then(m => ({default:m.InvestigatorWorkspace})));
 const MessagingCenter = React.lazy(() => import('./components/MessagingCenter').then(m => ({ default: m.MessagingCenter })));
 const InteractiveMap = React.lazy(() =>
   import('./components/InteractiveMap').then((m) => ({ default: m.InteractiveMap }))
@@ -229,6 +230,7 @@ function AppInner() {
       document.removeEventListener('wheel', preventBgWheel);
     };
   }, [quickMenuOpen]);
+  const [workspaceCaseId,setWorkspaceCaseId]=useState<string|undefined>();
   const [activeTab, setActiveTab] = useState<NavTab>(restoredView?.tab ?? 'home');
   const [subView, setSubView] = useState<SubView>(restoredView?.subView ?? null);
   const [selectedCase, setSelectedCase] = useState<CaseFile | null>(
@@ -538,6 +540,7 @@ function AppInner() {
   }, [allCases, archiveCategory, archiveMunicipality, searchQuery]);
 
   const navigateTab = (tab: NavTab) => {
+    setWorkspaceCaseId(undefined);
     setActiveTab(tab);
     setSubView(null);
     setSelectedCase(null);
@@ -795,6 +798,7 @@ function AppInner() {
             allCases={allCases}
             isSaved={savedCases.some((s) => s.caseId === selectedCase.id)}
             onToggleSave={handleToggleSave}
+            onOpenWorkspace={(c)=>{navigateTab('profile');setWorkspaceCaseId(c.id);}}
             onBack={() => {
               setSubView(null);
               setSelectedCase(null);
@@ -1286,6 +1290,8 @@ function AppInner() {
             />
 
             <MessagingCenter key={user?.uid || 'guest'} user={user} profile={userProfile} />
+
+            <InvestigatorWorkspace key={'workspace:'+ (user?.uid || 'guest')} user={user} cases={allCases} requestedCaseId={workspaceCaseId} onOpenCase={openCaseFile} />
 
             {isAdmin && (
               <div className="p-5 bg-[#8B0000]/12 border border-[#B32632]/45 rounded-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
