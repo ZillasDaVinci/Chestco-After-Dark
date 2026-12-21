@@ -66,6 +66,45 @@ import {
   PWAInstallNavTab,
 } from './components/PWAControls';
 
+// One shared Eastern-calendar date for all visitors, regardless of device time zone.
+const easternCalendarDay = (timestamp: number): number => {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit',
+  }).formatToParts(timestamp);
+  const number = (type: string) => Number(parts.find(part => part.type === type)?.value);
+  return Math.floor(Date.UTC(number('year'), number('month') - 1, number('day')) / 86400000);
+};
+
+// Deterministically shuffle each full archive cycle. Every case appears once per cycle,
+// and the last case in a cycle cannot match the first case of the following cycle.
+const dailyArchiveCase = (cases: CaseFile[], day: number): CaseFile | undefined => {
+  if (!cases.length) return undefined;
+  const ordered = [...cases].sort((a, b) => a.caseNumber.localeCompare(b.caseNumber));
+  if (ordered.length === 1) return ordered[0];
+  const size = ordered.length;
+  const cycle = Math.floor(day / size);
+  const offset = ((day % size) + size) % size;
+  const shuffle = (cycleNumber: number): number[] => {
+    const indices = ordered.map((_, index) => index);
+    let seed = (Math.imul(cycleNumber ^ 0x6d2b79f5, 0x9e3779b1) ^ size) >>> 0;
+    const random = () => {
+      seed ^= seed << 13; seed ^= seed >>> 17; seed ^= seed << 5;
+      return (seed >>> 0) / 4294967296;
+    };
+    for (let i = size - 1; i > 0; i--) {
+      const j = Math.floor(random() * (i + 1));
+      [indices[i], indices[j]] = [indices[j], indices[i]];
+    }
+    return indices;
+  };
+  const indices = shuffle(cycle);
+  const nextFirst = shuffle(cycle + 1)[0];
+  if (indices[size - 1] === nextFirst) {
+    [indices[size - 1], indices[size - 2]] = [indices[size - 2], indices[size - 1]];
+  }
+  return ordered[indices[offset]];
+};
+
 const ProfileCard = React.lazy(() =>
   import('./components/ProfileCard').then((m) => ({ default: m.ProfileCard }))
 );
@@ -450,12 +489,24 @@ function AppInner() {
   }, [searchQuery, subView, allCases]);
 
   const featuredCase = allCases.find((c) => c.featured) || allCases[0];
-  const [dailyClock, setDailyClock] = useState(()=>Date.now());
-  useEffect(()=>{const timer=window.setInterval(()=>setDailyClock(Date.now()),30000);return ()=>window.clearInterval(timer);},[]);
-  const easternDay = new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(dailyClock);
-  const dayPart = (type:string)=>Number(easternDay.find(p=>p.type===type)?.value);
-  const dailyIndex = Math.floor(Date.UTC(dayPart('year'),dayPart('month')-1,dayPart('day'))/86400000);
-  const dailyCase = allCases.length ? [...allCases].sort((a,b)=>a.caseNumber.localeCompare(b.caseNumber))[dailyIndex%allCases.length] : undefined;
+  const [dailyClock, setDailyClock] = useState(() => Date.now());
+  useEffect(() => {
+    const refreshDay = () => setDailyClock(Date.now());
+    // The clock runs while the app is visible; foreground/wake events immediately
+    // catch up after mobile browsers suspend background timers overnight.
+    const timer = window.setInterval(refreshDay, 30000);
+    document.addEventListener('visibilitychange', refreshDay);
+    window.addEventListener('focus', refreshDay);
+    window.addEventListener('pageshow', refreshDay);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', refreshDay);
+      window.removeEventListener('focus', refreshDay);
+      window.removeEventListener('pageshow', refreshDay);
+    };
+  }, []);
+  const dailyIndex = easternCalendarDay(dailyClock);
+  const dailyCase = useMemo(() => dailyArchiveCase(allCases, dailyIndex), [allCases, dailyIndex]);
 
   const filteredCases = useMemo(() => {
     return allCases.filter((c) => {
