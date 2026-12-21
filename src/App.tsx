@@ -628,9 +628,9 @@ function AppInner() {
           className="min-w-0 flex items-center gap-2 sm:gap-2.5 text-left cursor-pointer"
         >
           <img
-            src={ARCHIVE_CONSTANTS.logoPath}
+            src={`${import.meta.env.BASE_URL}pwa-512x512-v4.png`}
             alt="ChestCo. After Dark logo"
-            className="w-7 h-7 sm:w-8 sm:h-8 rounded-full border border-[#9B8050]/45 object-cover shrink-0"
+            className="w-7 h-7 sm:w-8 sm:h-8 object-contain shrink-0 [clip-path:inset(1.2%_round_26%)]"
           />
           <span className="font-editorial text-[16px] sm:text-xl font-semibold tracking-tight text-[#E5E5E5] whitespace-nowrap truncate">
             ChestCo. After Dark
