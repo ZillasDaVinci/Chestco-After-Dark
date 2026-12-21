@@ -1,0 +1,12 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+const chat = fs.readFileSync('src/components/LiveChat.tsx', 'utf8');
+assert.match(chat, /aria-label="Chat rooms"/);
+assert.match(chat, /overflow-x-auto/, 'Chat rooms must scroll on narrow screens');
+assert.match(chat, /safe-area-inset-bottom/, 'Composer must respect mobile safe areas');
+assert.match(chat, /enterKeyHint="send"/, 'Mobile keyboard must show send key');
+assert.match(chat, /focus-visible:outline/, 'Interactive controls must show keyboard focus');
+assert.match(chat, /min-h-9 min-w-9/, 'Moderation controls need usable touch targets');
+assert.match(chat, /disabled=\{busy\|\|locked\|\|muted/, 'Send control must respect disabled states');
+assert.match(chat, /ref=\{thread\}/, 'Chat thread must retain independent scrolling');
+console.log('Mobile chat layout and accessibility regression checks passed.');
