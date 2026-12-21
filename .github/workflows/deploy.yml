@@ -82,6 +82,9 @@ jobs:
       - name: Verify admin dashboard queue and write safeguards
         run: node scripts/test-admin-reliability.mjs
 
+      - name: Verify PWA artwork caching and image priorities
+        run: node scripts/test-pwa-image-cache.mjs
+
       - name: Validate TypeScript
         run: npm run lint
 
