@@ -54,11 +54,11 @@ function SignedDashboard({user,cases,accountCollections,community,onOpenCase,onS
    <p className={muted}>Build your investigator profile by completing these first research milestones.</p>
    <div className="space-y-2">{[
     {label:'Sign in with a verified account',done:true,action:null},
-    {label:'Explore your first case file',done:data.visits>0,action:onArchive},
-    {label:'Save a case for later',done:data.saves>0,action:onArchive},
+    {label:'Explore your first case file',done:(data.visits??0)>0,action:onArchive},
+    {label:'Save a case for later',done:(data.saves??0)>0,action:onArchive},
     {label:'Start a personal investigation',done:projects.length>0,action:()=>onSection('workspace')}
    ].map(step=><div key={step.label} className={inner+' flex flex-wrap items-center justify-between gap-2'}><span className="text-sm">{step.done?'✓ Complete: ': '○ Next step: '}{step.label}</span>{!step.done&&step.action&&<button type="button" className={button} onClick={step.action}>Get started</button>}</div>)}</div>
-   <progress aria-label="Getting started progress" className="block w-full h-2 accent-[#C0A36A]" max={4} value={1+Number(data.visits>0)+Number(data.saves>0)+Number(projects.length>0)}/>
+   <progress aria-label="Getting started progress" className="block w-full h-2 accent-[#C0A36A]" max={4} value={1+Number((data.visits??0)>0)+Number((data.saves??0)>0)+Number(projects.length>0)}/>
    <p className="text-xs text-[#E5E5E5]/65">Progress reflects available account and device records.</p>
   </section>
   <div className="grid md:grid-cols-2 gap-4">
