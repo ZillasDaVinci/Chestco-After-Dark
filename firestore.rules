@@ -272,6 +272,28 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
+    // Batch 28 newsletter preference only: no bulk mailing or email export
+    // is performed until a provider is explicitly configured.
+    match /newsletterSubscribers/{uid} {
+      allow get: if isValidId(uid) && (isOwner(uid) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(uid) && isOwner(uid)
+        && incoming().keys().hasAll(['uid','email','subscribed','updatedAt'])
+        && incoming().keys().hasOnly(['uid','email','subscribed','updatedAt'])
+        && incoming().uid == uid
+        && incoming().email == request.auth.token.email
+        && incoming().subscribed is bool
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(uid) && isOwner(uid)
+        && incoming().keys().hasOnly(['uid','email','subscribed','updatedAt'])
+        && incoming().uid == existing().uid
+        && incoming().email == existing().email
+        && incoming().subscribed is bool
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['subscribed','updatedAt']);
+      allow delete: if isOwner(uid);
+    }
+
     // Validation blueprint: CorrectionReport
     function isValidCorrection(data) {
       return data.keys().hasAll(['caseId', 'message', 'status', 'submitterUid', 'createdAt'])
