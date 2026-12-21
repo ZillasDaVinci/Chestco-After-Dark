@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import {
+  onSnapshot,
   addDoc,
   collection,
   doc,
@@ -51,11 +52,11 @@ interface AdminDashboardProps {
 }
 
 type AdminSection = 'command' | 'growth' | 'activity' | 'pipeline' | 'submissions' |
-  'corrections' | 'tiktok' | 'analytics' | 'health' | 'operations' | 'backup';
+  'broadcast' | 'corrections' | 'tiktok' | 'analytics' | 'health' | 'operations' | 'backup';
 const ADMIN_SECTION_KEY = 'chestco-admin-section-v1';
 const ADMIN_SECTIONS: AdminSection[] = [
   'command', 'growth', 'activity', 'pipeline', 'submissions', 'corrections',
-  'tiktok', 'analytics', 'health', 'operations', 'backup',
+  'tiktok', 'analytics', 'health', 'operations', 'backup', 'broadcast',
 ];
 
 export const AdminDashboard: React.FC<AdminDashboardProps> = ({
@@ -456,6 +457,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         {(
           [
             ['command', 'Command Center'],
+            ['broadcast', 'Broadcast Control Center'],
             ['growth', 'Growth Reporting'],
             ['activity', 'Activity Journal'],
             ['pipeline', `Research Pipeline (${queuesAvailable ? drafts.length + INITIAL_RESEARCH_QUEUE.length : '—'})`],
@@ -493,6 +495,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         onNavigate={setTab}
       />}
 
+      {tab === 'broadcast' && <BroadcastControls />}
       {tab === 'activity' && <AdminActivity user={user} refresh={journalRefresh} />}
 
       {(['pipeline', 'submissions', 'corrections'] as AdminSection[]).includes(tab) &&
@@ -981,3 +984,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     </div>
   );
 };
+
+const broadcastCameras = [{"id":"CAM-13","place":"Beaver Creek","name":"Reservoir Lower Staff"},{"id":"CAM-14","place":"Lake City","name":"Lake City — Woodland Garden"},{"id":"CAM-15","place":"West Chester","name":"Historic Chester County Courthouse"},{"id":"CAM-11","place":"North East","name":"Freeport Beach — Lake Erie"},{"id":"CAM-01","place":"Phoenixville","name":"NS Harrisburg Line"},{"id":"CAM-02","place":"Benezette","name":"PA Elk Country Visitor Center - 1"},{"id":"CAM-03","place":"Gettysburg","name":"Bird Feeder & Wildlife - Gettysburg, PA"},{"id":"CAM-04","place":"Lock Haven","name":"West Branch Susquehanna River at Lock Haven"},{"id":"CAM-05","place":"Altoona","name":"Horseshoe Curve, Altoona: trains"},{"id":"CAM-06","place":"Tafton","name":"Lake Wallenpaupack"},{"id":"CAM-07","place":"North Huntingdon","name":"Wooded Valley & Sky"},{"id":"CAM-08","place":"Lake Arthur","name":"Osprey Nest & Lake"},{"id":"CAM-09","place":"Long Level","name":"Susquehanna River Marina"},{"id":"CAM-10","place":"Blue Mountain","name":"Mountain & Sky"},{"id":"CAM-12","place":"Eastern Backwoods","name":"Deer and Wildlife in the Backwoods"}];
+function BroadcastControls() {
+ const [state,setState]=useState<{blackout:boolean;disabled:string[]}|null>(null);
+ const [error,setError]=useState(''); const [busy,setBusy]=useState(false);
+ const ref=doc(db,'broadcastControl','public');
+ useEffect(()=>onSnapshot(doc(db,'broadcastControl','public'),{includeMetadataChanges:true},snap=>{if(!snap.metadata.fromCache){const d=snap.data();setState({blackout:d?.blackout===true,disabled:Array.isArray(d?.disabled)?d.disabled:[]});setError('');}},e=>{setState(null);setError(e.message);}),[]);
+ async function save(blackout:boolean,disabled:string[]){setBusy(true);setError('');try{await setDoc(ref,{blackout,disabled,updatedAt:serverTimestamp()});}catch(e){setError(e instanceof Error?e.message:String(e));}finally{setBusy(false);}}
+ return <section className="space-y-4 border border-[#9B8050]/35 bg-[#15171B] p-5"><h3 className="text-2xl font-editorial text-[#D8C7A3]">Broadcast Control Center</h3><p role="status">{state?state.blackout?'ALL BROADCASTS SUSPENDED': 'Broadcast enabled — '+(broadcastCameras.length-state.disabled.length)+' cameras':'Awaiting server authorization'}</p>{error&&<p role="alert" className="text-red-400">{error}</p>}<div className="flex flex-wrap gap-3"><button disabled={!state||busy} className="bg-red-800 text-white p-4 font-bold disabled:opacity-50" onClick={()=>state&&void save(true,state.disabled)}>MASTER KILL SWITCH</button><button disabled={!state||busy} className="bg-green-800 text-white p-4 disabled:opacity-50" onClick={()=>state&&window.confirm('Restore all broadcasts?')&&void save(false,[])}>Restore all broadcasts</button></div>{broadcastCameras.map(c=><div key={c.id} className="flex justify-between items-center gap-3 border-t border-white/10 py-3"><span>{c.id} · {c.place} — {c.name}</span><button disabled={!state||busy} className="border border-[#9B8050]/50 p-2 disabled:opacity-50" onClick={()=>state&&void save(state.blackout,state.disabled.includes(c.id)?state.disabled.filter(id=>id!==c.id):[...state.disabled,c.id])}>{state?.disabled.includes(c.id)?'Restore':'Blackout'}</button></div>)}</section>;
+}
