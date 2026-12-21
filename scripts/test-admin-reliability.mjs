@@ -1,0 +1,11 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+const admin = fs.readFileSync('src/components/AdminDashboard.tsx','utf8');
+assert.match(admin, /const queueRequestId = useRef\(0\)/, 'Queue loads require request sequencing');
+assert.match(admin, /const requestId = \+\+queueRequestId\.current/, 'Each refresh must receive a new request ID');
+assert.match(admin, /if \(requestId !== queueRequestId\.current\) return;/, 'Outdated queue results must be ignored');
+assert.match(admin, /return \(\) => \{ queueRequestId\.current \+= 1; \}/, 'Unloading dashboard must invalidate pending requests');
+assert.match(admin, /if \(requestId === queueRequestId\.current\) setQueueBusy\(false\)/, 'Old requests must not clear newer loading state');
+assert.match(admin, /window\.confirm\('Sync the first 10 case headers/, 'Archive sync must require confirmation');
+assert.match(admin, /aria-pressed=\{tab === k\}/, 'Admin tabs must announce active state');
+console.log('Admin dashboard reliability checks passed.');
