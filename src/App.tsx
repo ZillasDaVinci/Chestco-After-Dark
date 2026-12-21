@@ -2,6 +2,7 @@ import type {DashboardCommunity,DashboardSection} from './lib/investigatorDashbo
 import type {AccountCollections} from './lib/investigatorProgression';
 import { trackVisitor } from './lib/visitorIntelligence';
 import { captureFirstCampaign } from './lib/campaignAttribution';
+import { captureReferral, claimReferral } from './lib/referrals';
 import React, { Suspense, useEffect, useMemo, useState } from 'react';
 import {
   Archive,
@@ -179,7 +180,7 @@ function restoreCurrentView(): SavedView | null {
 }
 
 function AppInner() {
-  useEffect(() => { captureFirstCampaign(window.localStorage, window.location.search); }, []);
+  useEffect(() => { captureFirstCampaign(window.localStorage, window.location.search); captureReferral(window.localStorage, window.location.search); }, []);
   const [restoredView] = useState(restoreCurrentView);
   const [showSplash, setShowSplash] = useState(
     () => !restoredView && window.location.hash !== '#archive-home'
@@ -403,6 +404,7 @@ function AppInner() {
               avatarUrl: data.avatarUrl || '',
             };
             if(auth.currentUser?.uid===nextUser.uid){setProfileRecord({uid:nextUser.uid,data:loaded});persistLocalProfile(loaded, nextUser.uid);}
+            if(auth.currentUser?.uid===nextUser.uid) void claimReferral(nextUser);
           } else {
             // Seed initial profile doc once (carrying over any guest username/avatar if created first)
             let guest: UserProfileData = {};
@@ -427,6 +429,7 @@ function AppInner() {
               updatedAt: serverTimestamp(),
             });
             if(auth.currentUser?.uid===nextUser.uid){setProfileRecord({uid:nextUser.uid,data:seeded});persistLocalProfile(seeded, nextUser.uid);}
+            if(auth.currentUser?.uid===nextUser.uid) void claimReferral(nextUser);
           }
         } catch {
           // Non-blocking profile load failure
