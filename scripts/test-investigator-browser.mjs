@@ -24,7 +24,7 @@ try{
  browser=await chromium.launch();
  for(const options of [{viewport:{width:1280,height:900}},devices['Pixel 7']]){
   const context=await browser.newContext({...options,acceptDownloads:true});
-  const page=await context.newPage();
+  const page=await context.newPage();page.setDefaultTimeout(15000);page.on('pageerror',e=>console.error('Synthetic fixture page error:',e.message));
   await page.goto(url);
   await page.getByText('Sign in with a verified ChestCo. profile to open your personal investigator workspace.',{exact:true}).waitFor({state:'visible'});
   assert.equal(await page.getByRole('button',{name:'Open workspace'}).count(),0);
