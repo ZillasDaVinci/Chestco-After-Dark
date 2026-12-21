@@ -24,7 +24,7 @@ import {
   formatAuthError,
   OperationType,
 } from '../lib/firebase';
-import { Shield, Send, Trash2, Lock, VolumeX } from 'lucide-react';
+import { Shield, Send, Trash2, Lock, VolumeX, MessageCircle, Wifi } from 'lucide-react';
 
 const rooms = ['general', 'hauntings', 'investigations', 'evidence', 'research'] as const;
 type Room = (typeof rooms)[number];
@@ -99,6 +99,7 @@ export function LiveChat() {
   const [clock, setClock] = useState(Date.now());
   const [cooldownUntil, setCooldownUntil] = useState(0);
   const bottom = useRef<HTMLDivElement>(null);
+  const thread = useRef<HTMLDivElement>(null);
 
   const lead = isVerifiedAdminEmail(user?.email, user?.emailVerified);
   const uid = user?.emailVerified && !user.isAnonymous ? user.uid : null;
@@ -173,6 +174,7 @@ export function LiveChat() {
 
   useEffect(() => {
     setMessages([]);
+    setBody('');
     setLocked(false);
     setMuted(false);
     if (!uid || !hasValidUsername) return;
@@ -219,7 +221,12 @@ export function LiveChat() {
   }, [uid, hasValidUsername, room]);
 
   useEffect(() => {
-    bottom.current?.scrollIntoView({ block: 'nearest' });
+    const element = thread.current;
+    if (!element) return;
+    const distanceFromBottom = element.scrollHeight - element.scrollTop - element.clientHeight;
+    if (distanceFromBottom < 220 || messages.length === 0) {
+      element.scrollTop = element.scrollHeight;
+    }
   }, [messages.length, room]);
 
   async function run(fn: () => Promise<unknown>, operationType = OperationType.WRITE, path = `chatRooms/${room}`) {
@@ -428,148 +435,79 @@ export function LiveChat() {
             </div>
           )}
 
-          <div
-            className="h-[50dvh] min-h-[260px] overflow-y-auto rounded border border-[#9B8050]/30 bg-[#101214] p-3 space-y-3"
-            role="log"
-            aria-live="polite"
-          >
-            {visibleMessages.length === 0 ? (
-              <p className="text-sm text-[#D8C7A3]/60 py-6 text-center">
-                No recent messages in #{room} yet — start the conversation.
-              </p>
-            ) : (
-              visibleMessages.map((m) => (
-                <article key={m.id} className="flex gap-3 border-b border-white/10 pb-3">
-                  {m.avatarUrl && SAFE_AVATAR_REGEX.test(m.avatarUrl) ? (
-                    <img
-                      src={m.avatarUrl}
-                      referrerPolicy="no-referrer"
-                      alt=""
-                      className="w-10 h-10 rounded-full object-cover shrink-0"
-                    />
-                  ) : (
-                    <div className="w-10 h-10 rounded-full bg-[#30291D] grid place-items-center shrink-0 text-[#D8C7A3]">
-                      {(m.username || '?').slice(0, 1).toUpperCase()}
-                    </div>
-                  )}
-                  <div className="min-w-0 flex-1">
-                    <strong className="text-[#D8C7A3]">{m.username}</strong>
-                    {m.lead && (
-                      <span className="ml-2 text-xs text-[#E6BD63]">
-                        <Shield size={14} className="inline -mt-0.5 mr-0.5" /> Lead Investigator · ADMIN
-                      </span>
-                    )}
-                    <p className="text-xs text-gray-400">
-                      {m.createdAt?.toDate().toLocaleTimeString()}
-                      {m.uid === uid && ' · You'}
-                    </p>
-                    {m.badges && m.badges.length > 0 && (
-                      <p className="text-xs text-[#C0A36A]">{m.badges.join(' · ')}</p>
-                    )}
-                    <p className="whitespace-pre-wrap break-words text-[#E5E5E5] mt-1">{m.body}</p>
-                    {lead && (
-                      <div className="flex items-center gap-3 mt-1.5">
-                        <button
-                          type="button"
-                          aria-label="Delete message"
-                          className="text-[#D8C7A3]/70 hover:text-[#B32632] cursor-pointer"
-                          onClick={() =>
-                            run(
-                              () => deleteDoc(doc(db, 'chatRooms', room, 'messages', m.id)),
-                              OperationType.DELETE,
-                              `chatRooms/${room}/messages/${m.id}`
-                            )
-                          }
-                        >
-                          <Trash2 size={16} />
-                        </button>
-                        {m.uid !== uid && (
-                          <>
-                            <button
-                              type="button"
-                              className="text-xs text-[#D8C7A3]/75 hover:text-[#E5E5E5] cursor-pointer"
-                              onClick={() =>
-                                run(
-                                  () => setDoc(doc(db, 'chatMutes', m.uid), { muted: true }),
-                                  OperationType.WRITE,
-                                  `chatMutes/${m.uid}`
-                                )
-                              }
-                            >
-                              Mute
-                            </button>
-                            <button
-                              type="button"
-                              className="text-xs text-[#D8C7A3]/75 hover:text-[#E5E5E5] cursor-pointer"
-                              onClick={() =>
-                                run(
-                                  () => deleteDoc(doc(db, 'chatMutes', m.uid)),
-                                  OperationType.DELETE,
-                                  `chatMutes/${m.uid}`
-                                )
-                              }
-                            >
-                              Unmute
-                            </button>
-                          </>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                </article>
-              ))
-            )}
-            <div ref={bottom} />
-          </div>
-
-          {(locked || muted) && (
-            <p className="text-xs text-[#E6BD63] flex items-center gap-1.5">
-              {locked ? <Lock size={14} /> : <VolumeX size={14} />}
-              {locked
-                ? 'This room is currently locked by an administrator.'
-                : 'Your account is currently muted in live chat.'}
-            </p>
-          )}
-
-          <form
-            className="flex gap-2 items-center"
-            onSubmit={(e) => {
-              e.preventDefault();
-              void run(send, OperationType.CREATE, `chatRooms/${room}/messages`);
-            }}
-          >
-            <input
-              type="text"
-              className={inputCls + ' flex-1 min-w-0'}
-              maxLength={500}
-              autoComplete="off"
-              enterKeyHint="send"
-              value={body}
-              onChange={(e) => setBody(e.target.value)}
-              placeholder={
-                locked
-                  ? 'Room locked'
-                  : muted
-                    ? 'Chat access muted'
-                    : `Message #${room} as @${rawUsername}`
-              }
-              disabled={locked || muted}
-              aria-label={`Message #${room}`}
-            />
-            <button
-              type="submit"
-              className={btnCls + ' min-h-[48px] px-4 shrink-0'}
-              disabled={busy || locked || muted || !body.trim() || cooldownSecs > 0}
-              aria-label="Send message"
-              title={cooldownSecs > 0 ? `Wait ${cooldownSecs}s` : 'Send message'}
+          <div className="overflow-hidden rounded-2xl border border-[#9B8050]/35 bg-[#0D1015] shadow-[0_20px_55px_rgba(0,0,0,.3)]">
+            <div className="flex items-center justify-between gap-3 border-b border-white/10 bg-[#1B1D23] px-4 py-3 sm:px-5">
+              <div className="flex min-w-0 items-center gap-3">
+                <div className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl border border-[#9B8050]/35 bg-[#332B20] text-[#E6C58A]"><MessageCircle size={21}/></div>
+                <div className="min-w-0">
+                  <h3 className="truncate text-base font-semibold capitalize text-[#F1E6D1]">#{room}</h3>
+                  <p className="flex items-center gap-1.5 text-xs text-white/55"><Wifi size={12} className="text-emerald-400"/> Live room · {visibleMessages.length} recent messages</p>
+                </div>
+              </div>
+              <span className={'shrink-0 rounded-full px-2.5 py-1 text-[11px] font-semibold '+(locked?'bg-amber-950 text-amber-200':'bg-emerald-950/80 text-emerald-300')}>{locked?'Locked':'Live'}</span>
+            </div>
+            <div
+              ref={thread}
+              className="h-[min(62dvh,650px)] min-h-[320px] overflow-y-auto overscroll-contain bg-[radial-gradient(ellipse_at_top,#202129_0%,#101217_58%,#0C0E12_100%)] px-3 py-5 sm:px-6"
+              role="log"
+              aria-live="polite"
+              aria-label={`Messages in #${room}`}
             >
-              {cooldownSecs > 0 ? (
-                <span className="font-mono text-xs">{cooldownSecs}s</span>
+              {visibleMessages.length === 0 ? (
+                <div className="flex h-full flex-col items-center justify-center gap-3 text-center">
+                  <MessageCircle size={32} className="text-[#B7A27B]/60"/>
+                  <p className="text-sm text-[#D8C7A3]/70">No recent messages in #{room}.<br/>Start the conversation.</p>
+                </div>
               ) : (
-                <Send size={18} />
+                <div className="space-y-3">
+                  {visibleMessages.map((m, index) => {
+                    const mine = m.uid === uid;
+                    const previous = visibleMessages[index - 1];
+                    const day = m.createdAt?.toDate().toDateString();
+                    const previousDay = previous?.createdAt?.toDate().toDateString();
+                    const newDay = day && day !== previousDay;
+                    const grouped = previous?.uid === m.uid && day === previousDay;
+                    const stamp = m.createdAt?.toDate().toLocaleTimeString([], {hour:'numeric',minute:'2-digit'});
+                    return <React.Fragment key={m.id}>
+                      {newDay && <div className="flex items-center gap-3 py-3" aria-label={day}><span className="h-px flex-1 bg-white/10"/><span className="rounded-full bg-white/10 px-3 py-1 text-[11px] text-white/60">{new Date(m.createdAt!.toMillis()).toLocaleDateString([], {month:'short',day:'numeric',year:'numeric'})}</span><span className="h-px flex-1 bg-white/10"/></div>}
+                      <article className={'flex items-end gap-2.5 '+(mine?'flex-row-reverse':'flex-row')+(grouped?' mt-1':'')}>
+                        {!grouped ? (m.avatarUrl && SAFE_AVATAR_REGEX.test(m.avatarUrl) ? (
+                          <img src={m.avatarUrl} referrerPolicy="no-referrer" alt="" className="h-8 w-8 shrink-0 rounded-full border border-white/15 object-cover"/>
+                        ) : (
+                          <div className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-[#9B8050]/40 bg-[#30291D] text-xs font-semibold text-[#D8C7A3]">{(m.username||'?').slice(0,1).toUpperCase()}</div>
+                        )) : <div className="w-8 shrink-0"/>}
+                        <div className={'flex max-w-[min(82%,520px)] min-w-0 flex-col '+(mine?'items-end':'items-start')}>
+                          {!grouped && <div className={'mb-1 flex flex-wrap items-center gap-1.5 px-1 text-xs '+(mine?'justify-end':'justify-start')}>
+                            <strong className={mine?'text-[#E9C98E]':'text-[#D8C7A3]'}>@{m.username}</strong>
+                            {m.lead && <span className="inline-flex items-center gap-1 rounded-full border border-[#D2A34B]/40 bg-[#45331A]/70 px-1.5 py-0.5 text-[10px] text-[#F4CC79]"><Shield size={11}/> Lead Investigator · ADMIN</span>}
+                          </div>}
+                          <div className={'min-w-0 rounded-2xl px-3.5 py-2.5 shadow-md '+(mine?'rounded-br-sm border border-[#A58B59]/40 bg-[#51402B] text-[#FFF2D9]':'rounded-bl-sm border border-white/10 bg-[#262A33] text-[#F0F0F2]')}>
+                            <p className="whitespace-pre-wrap break-words text-[15px] leading-relaxed">{m.body}</p>
+                            <div className={'mt-1 flex items-center gap-1.5 text-[10px] '+(mine?'justify-end text-[#E8D2A7]/70':'text-white/45')}><time>{stamp||'Sending…'}</time>{mine&&<span aria-label="Your message">✓</span>}</div>
+                          </div>
+                          {!grouped && !!m.badges?.length && <p className="mt-1 max-w-full break-words px-1 text-[10px] text-[#C0A36A]">{m.badges.join(' · ')}</p>}
+                          {lead && <div className={'mt-1 flex flex-wrap items-center gap-3 px-1 '+(mine?'justify-end':'justify-start')}>
+                            <button type="button" aria-label="Delete message" disabled={busy} className="text-white/40 hover:text-red-400 disabled:opacity-40" onClick={()=>run(()=>deleteDoc(doc(db,'chatRooms',room,'messages',m.id)),OperationType.DELETE,`chatRooms/${room}/messages/${m.id}`)}><Trash2 size={14}/></button>
+                            {!mine && <><button type="button" disabled={busy} className="text-[11px] text-white/45 hover:text-white" onClick={()=>run(()=>setDoc(doc(db,'chatMutes',m.uid),{muted:true}),OperationType.WRITE,`chatMutes/${m.uid}`)}>Mute</button><button type="button" disabled={busy} className="text-[11px] text-white/45 hover:text-white" onClick={()=>run(()=>deleteDoc(doc(db,'chatMutes',m.uid)),OperationType.DELETE,`chatMutes/${m.uid}`)}>Unmute</button></>}
+                          </div>}
+                        </div>
+                      </article>
+                    </React.Fragment>;
+                  })}
+                </div>
               )}
-            </button>
-          </form>
+              <div ref={bottom}/>
+            </div>
+            {(locked || muted) && <p className="flex items-center gap-2 border-t border-white/10 px-4 pt-3 text-xs text-[#E6BD63]">{locked?<Lock size={14}/>:<VolumeX size={14}/>} {locked?'This room is locked by an administrator.':'Your account is muted in live chat.'}</p>}
+            <form className="flex items-end gap-2 border-t border-white/10 bg-[#1B1D23] p-3 sm:p-4" onSubmit={e=>{e.preventDefault();void run(send,OperationType.CREATE,`chatRooms/${room}/messages`);}}>
+              <label className="min-w-0 flex-1">
+                <span className="sr-only">Message #{room}</span>
+                <input type="text" className="min-h-[48px] w-full rounded-3xl border border-white/15 bg-[#0E1015] px-4 py-3 text-base text-[#F0EDE7] outline-none placeholder:text-white/35 focus:border-[#C4A56F] disabled:opacity-50" maxLength={500} autoComplete="off" enterKeyHint="send" value={body} onChange={e=>setBody(e.target.value)} placeholder={locked?'Room locked':muted?'Chat access muted':`Message #${room}…`} disabled={locked||muted} />
+              </label>
+              <button type="submit" className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-[#B79A68] text-[#141414] transition hover:bg-[#E4C58B] disabled:cursor-not-allowed disabled:opacity-40" disabled={busy||locked||muted||!body.trim()||cooldownSecs>0} aria-label="Send message" title={cooldownSecs>0?`Wait ${cooldownSecs}s`:'Send message'}>{cooldownSecs>0?<span className="font-mono text-xs">{cooldownSecs}s</span>:<Send size={19}/>}</button>
+            </form>
+            <div className="flex items-center justify-between gap-2 border-t border-white/5 bg-[#1B1D23] px-4 pb-3 text-[11px] text-white/40"><span>Posting as @{rawUsername}</span><span>500 characters max · 3s between sends</span></div>
+          </div>
         </>
       )}
 
