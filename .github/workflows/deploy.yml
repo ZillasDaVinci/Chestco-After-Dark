@@ -55,6 +55,9 @@ jobs:
       - name: Validate queue error handling and admin rule alignment
         run: node scripts/test-queue-status.mjs
 
+      - name: Test daily archive rotation and Eastern midnight rollover
+        run: node scripts/test-daily-case.mjs
+
       - name: Validate TypeScript
         run: npm run lint
 
