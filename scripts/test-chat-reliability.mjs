@@ -4,7 +4,7 @@ const chat = fs.readFileSync('src/components/LiveChat.tsx', 'utf8');
 assert.match(chat, /setConnectionState\('connecting'\)/, 'Room changes must reset connection state');
 assert.match(chat, /setConnectionState\('connected'\)/, 'Successful subscription must mark room connected');
 assert.match(chat, /setConnectionState\('error'\)/, 'Subscription failures must be visible');
-assert.match(chat, /connectionState !== 'connected'\) return/, 'Send must not proceed before subscription');
+assert.match(chat, /connectionState !== 'connected' \|\| !moderationReady\) return/, 'Send must not proceed before subscription');
 assert.match(chat, /connectionState!=='connected'/, 'Send button must disable during connection loss');
 assert.match(chat, /if \(busy\) return/, 'Prevent overlapping chat operations');
 assert.match(chat, /return \(\) => \{\s*unsubMessages\(\);\s*unsubRoom\(\);\s*unsubMute\(\);/m, 'Room listeners must unsubscribe');
