@@ -1,10 +1,11 @@
 import React, {createContext,useCallback,useContext,useEffect,useRef,useState} from 'react';
 import {RefreshCw,Download} from 'lucide-react';
+import {refreshCurrentApp} from '../lib/manualAppRefresh';
 declare const __CHESTCO_BUILD__: string;
 const BUILD=__CHESTCO_BUILD__;
 const ACK='chestco-app-release-ack-v1';
 type Release={version:string;iconRevision:string;label:string};
-type UpdateState={latest:Release|null;busy:boolean;status:string;installed:boolean;notice:boolean;different:boolean;check:()=>Promise<void>;apply:()=>Promise<void>;dismiss:()=>void};
+type UpdateState={latest:Release|null;busy:boolean;status:string;installed:boolean;notice:boolean;different:boolean;check:()=>Promise<void>;apply:()=>Promise<void>;refresh:()=>Promise<void>;dismiss:()=>void};
 const Context=createContext<UpdateState|null>(null);
 const installedMode=()=>matchMedia('(display-mode: standalone)').matches||matchMedia('(display-mode: window-controls-overlay)').matches||(navigator as Navigator&{standalone?:boolean}).standalone===true;
 const getAck=()=>{try{return localStorage.getItem(ACK)||'';}catch{return '';}};
@@ -74,11 +75,35 @@ export function AppUpdateProvider({children}:{children:React.ReactNode}){
     }catch(e){setStatus(e instanceof Error?e.message:'Update could not be confirmed. Try again.');}
     finally{working.current=false;setBusy(false);}
   },[read]);
+  const refresh=useCallback(async()=>{
+    if(working.current)return;
+    working.current=true;setBusy(true);setStatus('Refreshing application…');
+    try{
+      await refreshCurrentApp({
+        online:navigator.onLine,
+        updateServiceWorker:async()=>{
+          if('serviceWorker' in navigator){
+            const reg=await navigator.serviceWorker.getRegistration();
+            if(reg){await reg.update();if(reg.waiting)reg.waiting.postMessage({type:'SKIP_WAITING'});}
+          }
+        },
+        reload:()=>window.location.reload(),
+      });
+    }catch{setStatus('Refresh unavailable. Try again.');}
+    finally{working.current=false;setBusy(false);}
+  },[]);
   const different=!!latest&&latest.version!==BUILD;
   const notice=installed&&!!latest&&(different||ack!==latest.version)&&!dismissed;
-  return <Context.Provider value={{latest,busy,status,installed,notice,different,check,apply,dismiss:()=>setDismissed(true)}}>{children}</Context.Provider>;
+  return <Context.Provider value={{latest,busy,status,installed,notice,different,check,apply,refresh,dismiss:()=>setDismissed(true)}}>{children}</Context.Provider>;
 }
 function useUpdate(){const value=useContext(Context);if(!value)throw Error('App update provider unavailable');return value;}
+export function AppRefreshMenuItem(){
+  const u=useUpdate();
+  return <button type="button" disabled={u.busy} onClick={()=>void u.refresh()} className="flex items-center gap-2 min-h-[44px] w-full text-left px-3 py-2.5 text-sm text-[#D8C7A3] hover:bg-[#9B8050]/15 rounded disabled:opacity-50">
+    <RefreshCw className="w-4 h-4 shrink-0" aria-hidden="true"/>
+    {u.busy&&u.status==='Refreshing application…'?'Refreshing App…':'Refresh App'}
+  </button>;
+}
 export function AppUpdateNotice(){
   const u=useUpdate();if(!u.notice)return null;
   return <section aria-label="Application update" className="border-b border-[#9B8050]/40 bg-[#15171B] px-4 py-3 text-[#E5E5E5]">

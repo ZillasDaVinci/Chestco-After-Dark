@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {refreshCurrentApp} from '../src/lib/manualAppRefresh.ts';
 import {readFileSync} from 'node:fs';
 const get=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
 const vite=get('vite.config.ts'),html=get('index.html'),manager=get('src/components/AppUpdateControls.tsx'),app=get('src/App.tsx');
@@ -11,3 +12,20 @@ assert.ok(manager.includes("cache:'no-store'"));assert.ok(manager.includes("fres
 assert.ok(manager.includes("window.location.reload()"));assert.ok(!/localStorage\.clear|caches\.delete|\.unregister\(/.test(manager));
 assert.ok(manager.includes('Check for Updates'));assert.ok(app.includes('<AppUpdateProvider>')&&app.includes('<AppUpdateNotice />')&&app.includes('<AppUpdatePanel />'));
 console.log('PASS: same installed-app identity, versioned icons, fresh release/manifest, camera network-first loading, update controls without deleting data');
+
+assert.match(app,/<nav id="archive-quick-menu"[\s\S]*?<AppRefreshMenuItem \/>/);
+assert.match(manager,/onClick=\{\(\)=>void u\.refresh\(\)\}/);
+assert.match(manager,/reload:\(\)=>window\.location\.reload\(\)/);
+assert.match(app,/window\.sessionStorage\.setItem\(VIEW_SESSION_KEY/);
+assert.match(app,/useState\(restoreCurrentView\)/);
+let reloads=0,updates=0;
+const reload=()=>{reloads++;};
+await refreshCurrentApp({online:true,updateServiceWorker:async()=>{updates++;},reload});
+assert.equal(reloads,1);assert.equal(updates,1);
+await refreshCurrentApp({online:false,updateServiceWorker:async()=>{updates++;},reload});
+assert.equal(reloads,2);assert.equal(updates,1);
+await refreshCurrentApp({online:true,updateServiceWorker:async()=>{throw Error('network failed');},reload});
+assert.equal(reloads,3);
+await refreshCurrentApp({online:true,updateServiceWorker:()=>new Promise(()=>{}),reload,timeoutMs:5});
+assert.equal(reloads,4);
+console.log('PASS: hamburger Refresh App, current view persistence, online/offline reload, failed and stalled update check fallback');
