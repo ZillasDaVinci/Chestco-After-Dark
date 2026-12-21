@@ -97,9 +97,10 @@ export default defineConfig(({command}) => {
             },
             {
               urlPattern: /\/assets\/aistudio\/.*\.(?:png|jpg|jpeg|webp)$/i,
-              handler: 'CacheFirst',
+              // Serve offline branding immediately while revalidating updated artwork.
+              handler: 'StaleWhileRevalidate',
               options: {
-                cacheName: 'brand-assets-cache',
+                cacheName: 'brand-assets-cache-v2',
                 expiration: { maxEntries: 20, maxAgeSeconds: 60 * 60 * 24 * 30 },
                 cacheableResponse: { statuses: [0, 200] },
               },
