@@ -385,7 +385,7 @@ export function LiveChat() {
         </form>
       ) : (
         <>
-          <nav className="flex flex-wrap gap-2" aria-label="Chat rooms">
+          <nav className="flex gap-2 overflow-x-auto overscroll-x-contain pb-2 [scrollbar-width:thin]" aria-label="Chat rooms">
             {rooms.map((r) => {
               const active = room === r;
               return (
@@ -394,7 +394,7 @@ export function LiveChat() {
                   type="button"
                   className={
                     btnCls +
-                    ' capitalize ' +
+                    ' capitalize min-h-[44px] shrink-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E6BD63] ' +
                     (active ? 'bg-[#9B8050]/25 border-[#D8C7A3] text-[#E5E5E5]' : '')
                   }
                   aria-pressed={active}
@@ -448,7 +448,7 @@ export function LiveChat() {
             </div>
             <div
               ref={thread}
-              className="h-[min(62dvh,650px)] min-h-[320px] overflow-y-auto overscroll-contain bg-[radial-gradient(ellipse_at_top,#202129_0%,#101217_58%,#0C0E12_100%)] px-3 py-5 sm:px-6"
+              className="h-[min(62dvh,650px)] min-h-[260px] overflow-y-auto overscroll-contain bg-[radial-gradient(ellipse_at_top,#202129_0%,#101217_58%,#0C0E12_100%)] px-3 py-5 sm:px-6"
               role="log"
               aria-live="polite"
               aria-label={`Messages in #${room}`}
@@ -487,8 +487,8 @@ export function LiveChat() {
                           </div>
                           {!grouped && !!m.badges?.length && <p className="mt-1 max-w-full break-words px-1 text-[10px] text-[#C0A36A]">{m.badges.join(' · ')}</p>}
                           {lead && <div className={'mt-1 flex flex-wrap items-center gap-3 px-1 '+(mine?'justify-end':'justify-start')}>
-                            <button type="button" aria-label="Delete message" disabled={busy} className="text-white/40 hover:text-red-400 disabled:opacity-40" onClick={()=>run(()=>deleteDoc(doc(db,'chatRooms',room,'messages',m.id)),OperationType.DELETE,`chatRooms/${room}/messages/${m.id}`)}><Trash2 size={14}/></button>
-                            {!mine && <><button type="button" disabled={busy} className="text-[11px] text-white/45 hover:text-white" onClick={()=>run(()=>setDoc(doc(db,'chatMutes',m.uid),{muted:true}),OperationType.WRITE,`chatMutes/${m.uid}`)}>Mute</button><button type="button" disabled={busy} className="text-[11px] text-white/45 hover:text-white" onClick={()=>run(()=>deleteDoc(doc(db,'chatMutes',m.uid)),OperationType.DELETE,`chatMutes/${m.uid}`)}>Unmute</button></>}
+                            <button type="button" aria-label="Delete message" disabled={busy} className="grid min-h-9 min-w-9 place-items-center rounded-full text-white/55 hover:bg-white/10 hover:text-red-400 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#E6BD63] disabled:opacity-40" onClick={()=>run(()=>deleteDoc(doc(db,'chatRooms',room,'messages',m.id)),OperationType.DELETE,`chatRooms/${room}/messages/${m.id}`)}><Trash2 size={14}/></button>
+                            {!mine && <><button type="button" disabled={busy} className="min-h-9 rounded-lg px-2 text-xs text-white/60 hover:bg-white/10 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#E6BD63]" onClick={()=>run(()=>setDoc(doc(db,'chatMutes',m.uid),{muted:true}),OperationType.WRITE,`chatMutes/${m.uid}`)}>Mute</button><button type="button" disabled={busy} className="min-h-9 rounded-lg px-2 text-xs text-white/60 hover:bg-white/10 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#E6BD63]" onClick={()=>run(()=>deleteDoc(doc(db,'chatMutes',m.uid)),OperationType.DELETE,`chatMutes/${m.uid}`)}>Unmute</button></>}
                           </div>}
                         </div>
                       </article>
@@ -499,14 +499,14 @@ export function LiveChat() {
               <div ref={bottom}/>
             </div>
             {(locked || muted) && <p className="flex items-center gap-2 border-t border-white/10 px-4 pt-3 text-xs text-[#E6BD63]">{locked?<Lock size={14}/>:<VolumeX size={14}/>} {locked?'This room is locked by an administrator.':'Your account is muted in live chat.'}</p>}
-            <form className="flex items-end gap-2 border-t border-white/10 bg-[#1B1D23] p-3 sm:p-4" onSubmit={e=>{e.preventDefault();void run(send,OperationType.CREATE,`chatRooms/${room}/messages`);}}>
+            <form className="flex items-end gap-2 border-t border-white/10 bg-[#1B1D23] p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:p-4" onSubmit={e=>{e.preventDefault();void run(send,OperationType.CREATE,`chatRooms/${room}/messages`);}}>
               <label className="min-w-0 flex-1">
                 <span className="sr-only">Message #{room}</span>
                 <input type="text" className="min-h-[48px] w-full rounded-3xl border border-white/15 bg-[#0E1015] px-4 py-3 text-base text-[#F0EDE7] outline-none placeholder:text-white/35 focus:border-[#C4A56F] disabled:opacity-50" maxLength={500} autoComplete="off" enterKeyHint="send" value={body} onChange={e=>setBody(e.target.value)} placeholder={locked?'Room locked':muted?'Chat access muted':`Message #${room}…`} disabled={locked||muted} />
               </label>
-              <button type="submit" className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-[#B79A68] text-[#141414] transition hover:bg-[#E4C58B] disabled:cursor-not-allowed disabled:opacity-40" disabled={busy||locked||muted||!body.trim()||cooldownSecs>0} aria-label="Send message" title={cooldownSecs>0?`Wait ${cooldownSecs}s`:'Send message'}>{cooldownSecs>0?<span className="font-mono text-xs">{cooldownSecs}s</span>:<Send size={19}/>}</button>
+              <button type="submit" className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-[#B79A68] text-[#141414] transition hover:bg-[#E4C58B] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E6BD63] disabled:cursor-not-allowed disabled:opacity-40" disabled={busy||locked||muted||!body.trim()||cooldownSecs>0} aria-label="Send message" title={cooldownSecs>0?`Wait ${cooldownSecs}s`:'Send message'}>{cooldownSecs>0?<span className="font-mono text-xs">{cooldownSecs}s</span>:<Send size={19}/>}</button>
             </form>
-            <div className="flex items-center justify-between gap-2 border-t border-white/5 bg-[#1B1D23] px-4 pb-3 text-[11px] text-white/40"><span>Posting as @{rawUsername}</span><span>500 characters max · 3s between sends</span></div>
+            <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 border-t border-white/5 bg-[#1B1D23] px-4 pb-3 text-[11px] text-white/55"><span>Posting as @{rawUsername}</span><span>500 characters max · 3s between sends</span></div>
           </div>
         </>
       )}
