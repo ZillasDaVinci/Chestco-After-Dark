@@ -1,5 +1,6 @@
 import React,{useEffect,useMemo,useState} from 'react';
 import {countReferrals,referralBadges,referralUrl} from '../lib/referrals';
+import {NewsletterPreference} from './NewsletterPreference';
 import type {User} from 'firebase/auth';
 import type {CaseFile} from '../types';
 import {Award,Bell,BookOpen,Bookmark,Calendar,ClipboardList,Compass,Eye,Inbox,RefreshCw,Clock} from 'lucide-react';
@@ -67,6 +68,7 @@ function SignedDashboard({user,cases,accountCollections,community,onOpenCase,onS
    <div className="flex flex-wrap gap-2">{referralBadges(referralCount??0).map(b=><span key={b.title} className="rounded border border-[#9B8050]/35 px-2 py-1 text-xs text-[#D8C7A3]">{b.earned?'★ ':'○ '}{b.title} ({b.threshold})</span>)}</div>
    <p className="text-xs text-[#E5E5E5]/65">This invitation contains your investigator account identifier, not your email. Referral claims require a verified new account and are counted only after Firebase security rules are deployed. Milestone badges are calculated from recorded claims.</p>
   </section>
+  <NewsletterPreference user={user}/>
   <section className={shell} aria-label="Getting started">
    <h3 className={title}><Compass size={19}/>Getting started</h3>
    <p className={muted}>Build your investigator profile by completing these first research milestones.</p>
