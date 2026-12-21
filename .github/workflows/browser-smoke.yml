@@ -1,6 +1,11 @@
 name: Public browser smoke tests
 on:
   workflow_dispatch:
+  workflow_call:
+    inputs:
+      quick:
+        type: boolean
+        default: false
   schedule:
     - cron: '40 15 * * 1'
 permissions:
@@ -14,16 +19,40 @@ jobs:
         with:
           node-version: '24'
       - run: npm install --no-save playwright
-      - run: npx playwright install --with-deps chromium webkit
-      - name: Check desktop and mobile public routes
+      - name: Install browser engines
+        env:
+          QUICK: ${{ inputs.quick }}
+        run: |
+          if [ "$QUICK" = true ]; then
+            npx playwright install --with-deps chromium
+          else
+            npx playwright install --with-deps chromium webkit
+          fi
+      - name: Check rendered public archive and anonymous chat gate
+        env:
+          QUICK: ${{ inputs.quick }}
         run: |
           node --input-type=module <<'JS'
           import {chromium,webkit,devices} from 'playwright';
-          for(const [engine,options] of [[chromium,{}],[chromium,devices['Pixel 7']],[webkit,devices['iPhone 13']],[webkit,devices['iPad Mini']]]){
+          const matrix=[[chromium,{}],[chromium,devices['Pixel 7']]];
+          if(process.env.QUICK!=='true')matrix.push([webkit,devices['iPhone 13']],[webkit,devices['iPad Mini']]);
+          for(const [engine,options] of matrix){
             const browser=await engine.launch();
             try{
               const context=await browser.newContext(options);
               const page=await context.newPage();
+              const launch=await page.goto('https://chestcoafterdark.com/',{waitUntil:'domcontentloaded'});
+              if(!launch?.ok())throw Error('Homepage HTTP '+launch?.status());
+              await page.getByRole('button',{name:'ENTER THE ARCHIVES',exact:true}).click({timeout:30000});
+              await page.getByRole('heading',{name:'Where History Meets the Unknown',exact:true}).waitFor({state:'visible',timeout:30000});
+              await page.getByRole('button',{name:'Read CADA-0001',exact:true}).click();
+              await page.getByRole('heading',{name:'Paoli Battlefield & Memorial Grounds',exact:true}).waitFor({state:'visible'});
+              await page.getByRole('button',{name:'Open archive menu'}).click();
+              await page.getByRole('button',{name:'After Dark Live — Community Chat'}).click();
+              await page.getByRole('heading',{name:'After Dark Live',exact:true}).waitFor({state:'visible'});
+              await page.getByRole('button',{name:'Sign in with Google'}).waitFor({state:'visible'});
+              if(await page.getByRole('button',{name:'Send message',exact:true}).count())throw Error('Unexpected anonymous chat send control');
+              console.log('PASS rendered launch, case dossier and anonymous chat gate: '+engine.name());
               for(const route of ['/','/cases/','/cases/cada-0001/','/podcast/','/discover/','/feed-lab.html','/paranormal-watch-lab.html']){
                 const response=await page.goto('https://chestcoafterdark.com'+route,{waitUntil:'domcontentloaded'});
                 if(!response?.ok())throw Error(route+' HTTP '+response?.status());
@@ -36,6 +65,7 @@ jobs:
               if(!manifest.ok())throw Error('Missing manifest');
               const sw=await context.request.get('https://chestcoafterdark.com/sw.js');
               if(!sw.ok())throw Error('Missing service worker');
+              console.log('PASS public routes and PWA assets: '+engine.name());
             }finally{await browser.close()}
           }
           JS

@@ -13,7 +13,7 @@ Last reviewed: 2026-12-21. This document describes repository procedures, not a 
 
 ## Daily launch check
 
-1. Review the most recent **Deploy to GitHub Pages** GitHub Actions run. Confirm **both** build and deploy jobs passed, including the public smoke test.
+1. Review the most recent **Deploy to GitHub Pages** GitHub Actions run. Confirm build, deploy and browser-certification jobs passed, including exact revision identity on the published release and public smoke tests. Check the `release-certification.json` artifact for build gate evidence.
 2. Open the public homepage, a case page, the podcast feed, and the installed PWA. Check images and navigation.
 3. In a verified administrator session, confirm the admin dashboard loads. In a separate ordinary verified account, confirm chat cannot perform admin actions.
 4. Check Cloudflare Worker availability and analytics in the authorized dashboard. A static GitHub Pages check cannot prove these integrations are operational.
@@ -46,8 +46,9 @@ Last reviewed: 2026-12-21. This document describes repository procedures, not a 
 
 ## Launch exit criteria
 
-- Latest build and deployment jobs pass.
-- Public health checks pass.
+- Latest build, deployment and browser-certification jobs pass.
+- Public health checks confirm the published commit matches the checked-out revision.
+- Review the production-validation artifact and [Batch 18 certification checklist](BATCH-18-CERTIFICATION.md).
 - Real administrator and ordinary-user sessions are tested without privilege leakage.
 - PWA installation/update and offline behavior are tested on an actual phone.
 - Recovery procedure and responsible owner are identified.
