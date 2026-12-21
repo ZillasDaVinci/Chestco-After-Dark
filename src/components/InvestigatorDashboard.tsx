@@ -18,6 +18,11 @@ export function InvestigatorDashboard(props:Props){
 }
 function SignedDashboard({user,cases,accountCollections,community,onOpenCase,onSection,onNotifications,onCommunity,onArchive,onRefreshCommunity}:Props&{user:User}){
  const uid=user.uid;
+ const [shareStatus,setShareStatus]=useState('');
+ const inviteUrl='https://zillasdavinci.github.io/Chestco-After-Dark/?utm_source=investigator&utm_medium=referral&utm_campaign=archive_invite';
+ const copyInvite=async()=>{try{await navigator.clipboard.writeText(inviteUrl);setShareStatus('Archive link copied.');}catch{setShareStatus('Select and copy the link above.');}};
+ const shareInvite=async()=>{if(typeof navigator.share!=='function'){await copyInvite();return;}try{await navigator.share({title:'ChestCo. After Dark',text:'Explore Chester County history, hauntings and folklore.',url:inviteUrl});setShareStatus('Share completed.');}catch(e){if(!(e instanceof Error&&e.name==='AbortError'))setShareStatus('Sharing unavailable. Copy the link instead.');}};
+
  const [workspace,setWorkspace]=useState<Workspace|null>(null);
  const [history,setHistory]=useState<HistoryEntry[]>([]);
  const [historyUnavailable,setHistoryUnavailable]=useState(false);
@@ -49,6 +54,14 @@ function SignedDashboard({user,cases,accountCollections,community,onOpenCase,onS
     {label:'Inbox & messaging',icon:Inbox,action:()=>onSection('messaging')},{label:'Notifications',icon:Bell,action:onNotifications},{label:'Saved case files',icon:Bookmark,action:()=>onSection('saved')},{label:'Research workspace',icon:ClipboardList,action:()=>onSection('workspace')},{label:'Badges & ranks',icon:Award,action:()=>onSection('progression')},{label:'Community',icon:Compass,action:onCommunity}
    ].map(({label,icon:Icon,action})=><button key={label} type="button" className={button+' flex items-center gap-2 text-left'} onClick={action}><Icon size={17} className="shrink-0"/>{label}</button>)}</nav>
   </header>
+  <section className={shell} aria-label="Share the archive">
+   <h3 className={title}><Compass size={19}/>Invite fellow investigators</h3>
+   <p className={muted}>Help others discover Chester County history, haunted locations and documented folklore.</p>
+   <label className="block text-xs text-[#D8C7A3]">Share link<input readOnly value={inviteUrl} onFocus={e=>e.currentTarget.select()} className="mt-1 block w-full rounded border border-[#9B8050]/40 bg-[#0D0F12] p-3 text-sm text-[#E5E5E5]"/></label>
+   <div className="flex flex-wrap gap-2"><button type="button" className={button} onClick={()=>void copyInvite()}>Copy link</button><button type="button" className={button} onClick={()=>void shareInvite()}>Share archive</button></div>
+   <p role="status" className="text-xs text-[#E5E5E5]/70">{shareStatus}</p>
+   <p className="text-xs text-[#E5E5E5]/65">This public campaign link contains no account identifier. Referral rewards and individual referral attribution are not enabled.</p>
+  </section>
   <section className={shell} aria-label="Getting started">
    <h3 className={title}><Compass size={19}/>Getting started</h3>
    <p className={muted}>Build your investigator profile by completing these first research milestones.</p>
