@@ -1,3 +1,4 @@
+import {withMessageQuotaGuard} from './messageQuotaGuard';
 import type { User } from 'firebase/auth';
 import {
   collection, deleteDoc, doc, endAt, getDocFromServer, getDocsFromServer,
@@ -107,6 +108,7 @@ export async function updateMail(uid:string,id:string,changes:Partial<Pick<MailI
 export async function sendMessage(user:User,toUid:string,subject:string,body:string,draftId?:string){
   verified(user);
   if(user.uid===toUid || !toUid || !body.trim() || body.length>2000 || subject.length>100)throw Error('Choose another investigator and enter a valid message.');
+  return withMessageQuotaGuard(async()=>{
   const [from,to]=await Promise.all([getDirectory(user.uid),getDirectory(toUid)]);
   if(!from||!to)throw Error('Both investigators must have messaging enabled.');
   const ref=doc(collection(db,'directMessages'));
@@ -119,6 +121,7 @@ export async function sendMessage(user:User,toUid:string,subject:string,body:str
   if(draftId)batch.delete(doc(accounts(user.uid,'drafts'),draftId));
   await batch.commit();
   return ref.id;
+  });
 }
 export async function blockPeer(uid:string,peerUid:string,peerName:string) {
   await setDoc(doc(accounts(uid,'blocks'),peerUid),{peerName,createdAt:serverTimestamp()});

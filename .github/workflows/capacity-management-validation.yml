@@ -1,0 +1,34 @@
+name: Capacity management validation
+on:
+  push:
+    branches: [batch20-capacity-management, main]
+    paths:
+      - 'src/lib/capacityModel.ts'
+      - 'src/lib/messageQuotaGuard.ts'
+      - 'src/components/CapacityManagementCenter.tsx'
+      - 'src/components/AdminDashboard.tsx'
+      - 'scripts/test-capacity-management.mjs'
+      - '.github/workflows/capacity-management-validation.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: node --experimental-strip-types scripts/test-capacity-management.mjs
+      - run: node scripts/test-private-messaging.mjs
+      - run: node scripts/test-chat-reliability.mjs
+      - run: npm run lint
+      - run: npm run build
+        env:
+          VITE_BASE_PATH: /

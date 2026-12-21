@@ -1,3 +1,4 @@
+import {withMessageQuotaGuard} from '../lib/messageQuotaGuard';
 import React, { useEffect, useState, useRef } from 'react';
 import { onAuthStateChanged, User } from 'firebase/auth';
 import {
@@ -336,7 +337,7 @@ export function LiveChat() {
       badges,
     });
     batch.set(doc(db, 'chatRate', uid), { lastAt: serverTimestamp() });
-    await batch.commit();
+    await withMessageQuotaGuard(async()=>{await batch.commit();});
     setBody((current) => current === trimmed ? '' : current);
     setCooldownUntil(Date.now() + RATE_LIMIT_MS);
     setClock(Date.now());

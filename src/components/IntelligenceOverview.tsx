@@ -11,7 +11,7 @@ type Visitor={rows:Metric[];trend:{day:string;count:number}[];detected:number;up
 type Platform={name:string;lifetime:number;detected:number;active:number;returning:number};
 type Installs={lifetime:number;detected:number;active:number;returning:number;platforms:Platform[];platformTrend:{name:string;counts:Record<string,number>}[];retention:{days:number;eligible:number;returned:number}[]};
 type Analytics={totals?:{visits?:number;visitsAvailable?:boolean;pageViews?:number;pageViewsAvailable?:boolean};timeSeries?:{items?:{date?:string;datetime?:string;pageViews?:number}[]};updatedAt?:string};
-type Props={mode:'command'|'growth';user:User;cases:CaseFile[];drafts:ResearchDraft[];corrections:CorrectionReport[];submissions:CommunitySubmission[];queueError:string;queueBusy:boolean;onRefreshQueues:()=>void;onNavigate:(tab:'analytics'|'health'|'operations'|'activity')=>void};
+type Props={mode:'command'|'growth';user:User;cases:CaseFile[];drafts:ResearchDraft[];corrections:CorrectionReport[];submissions:CommunitySubmission[];queueError:string;queueBusy:boolean;onRefreshQueues:()=>void;onNavigate:(tab:'analytics'|'health'|'operations'|'activity'|'capacity')=>void};
 const num=(v:number|undefined)=>typeof v==='number'&&Number.isFinite(v)?v.toLocaleString():'—';
 const pct=(n:number,d:number)=>d>0?(100*n/d).toFixed(1)+'%':'—';
 const change=(n:number,old:number)=>old>0?((n-old)*100/old).toFixed(1)+'%':old===0&&n===0?'0%':'—';
@@ -106,7 +106,7 @@ export const IntelligenceOverview:React.FC<Props>=({mode,user,cases,drafts,corre
   const commandPanel='rounded-lg border border-[#9B8050]/30 bg-[#15171B] p-4 sm:p-5';
   const commandButton='inline-flex min-h-[44px] items-center justify-center gap-2 rounded-md border border-[#9B8050]/40 px-3 py-2 text-sm text-[#E8D9B9] hover:bg-[#9B8050]/15 disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#D8C7A3]';
   const metric=(label:string,value:string,detail?:string)=><div key={label} className="rounded-lg border border-[#9B8050]/30 bg-[#15171B] p-4 min-w-0"><p className="text-xs uppercase tracking-wider text-[#B7A27B]">{label}</p><p className="mt-1 text-2xl sm:text-3xl font-mono text-[#F0E4CC] break-words tabular-nums">{value}</p>{detail&&<p className="mt-1 text-xs text-white/55">{detail}</p>}</div>;
-  const nav=(tab:'analytics'|'health'|'operations'|'activity',label:string)=><button key={tab} type="button" onClick={()=>onNavigate(tab)}
+  const nav=(tab:'analytics'|'health'|'operations'|'activity'|'capacity',label:string)=><button key={tab} type="button" onClick={()=>onNavigate(tab)}
     className={command?commandButton:"text-xs border border-[#9B8050]/35 px-3 py-2 text-[#D8C7A3] hover:bg-[#9B8050]/10"}>{label} →</button>;
   return <section className="space-y-5" aria-label={mode==='command'?'Administrator Command Center':'Growth and Performance Reporting'}>
     <div className={commandPanel+" bg-gradient-to-br from-[#25241F] via-[#17191D] to-[#101214] flex flex-wrap items-start justify-between gap-4"}>
@@ -138,7 +138,7 @@ export const IntelligenceOverview:React.FC<Props>=({mode,user,cases,drafts,corre
           <p className="text-xs text-[#E5E5E5]/75">Worker API: <span className={"inline-flex rounded-full border px-3 py-1 "+(health.worker===true?"border-emerald-500/50 text-emerald-300":"border-amber-500/50 text-amber-200")}>{health.worker===null?'Unverified':health.worker?'Responding':'Unverified / unexpected response'}</span></p>
           <p className="text-xs text-[#E5E5E5]/75">Latest scheduled uptime run: <span className="font-mono text-[#D8C7A3]">{health.monitor}</span></p>
           <p className="text-xs text-[#E5E5E5]/60">A successful Worker probe does not verify all features. See Platform Health for detailed checks.</p>
-          {nav('health','Open Platform Health')}
+          {nav('health','Open Platform Health')}{nav('capacity','Capacity Management')}
         </div>
         <div className={commandPanel+' space-y-3'}>
           <h4 className="font-editorial text-xl text-[#D8C7A3]">Research & editorial priorities</h4>

@@ -94,6 +94,9 @@ jobs:
       - name: Verify private messaging integration and security invariants
         run: node scripts/test-private-messaging.mjs
 
+      - name: Verify capacity management model and safe message cooldown
+        run: node --experimental-strip-types scripts/test-capacity-management.mjs
+
       - name: Validate TypeScript
         run: npm run lint
 

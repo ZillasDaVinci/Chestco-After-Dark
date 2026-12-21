@@ -53,12 +53,14 @@ interface AdminDashboardProps {
 
 const CommunicationsOversight = React.lazy(() => import('./CommunicationsOversight').then(m => ({default:m.CommunicationsOversight})));
 
+const CapacityManagementCenter = React.lazy(() => import('./CapacityManagementCenter').then(m => ({default:m.CapacityManagementCenter})));
+
 type AdminSection = 'command' | 'growth' | 'activity' | 'pipeline' | 'submissions' |
-  'broadcast' | 'corrections' | 'tiktok' | 'analytics' | 'health' | 'operations' | 'backup' | 'communications';
+  'broadcast' | 'corrections' | 'tiktok' | 'analytics' | 'health' | 'operations' | 'backup' | 'communications' | 'capacity';
 const ADMIN_SECTION_KEY = 'chestco-admin-section-v1';
 const ADMIN_SECTIONS: AdminSection[] = [
   'command', 'growth', 'activity', 'pipeline', 'submissions', 'corrections',
-  'tiktok', 'analytics', 'health', 'operations', 'backup', 'broadcast', 'communications',
+  'tiktok', 'analytics', 'health', 'operations', 'backup', 'broadcast', 'communications', 'capacity',
 ];
 
 export const AdminDashboard: React.FC<AdminDashboardProps> = ({
@@ -476,6 +478,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             ['tiktok', 'TikTok & Scripts'],
             ['analytics', 'Visitor Intelligence'],
             ['health', 'Platform Health'],
+            ['capacity', 'Capacity Management'],
             ['operations', 'Research Operations'],
             ['backup', 'Import / Export'],
           ] as const
@@ -963,6 +966,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       })()}
 
       {tab === 'health' && <PlatformHealth />}
+      {tab === 'capacity' && <React.Suspense fallback={<p role="status" className="text-sm text-[#D8C7A3]">Loading capacity management…</p>}><CapacityManagementCenter key={user.uid} user={user} /></React.Suspense>}
 
       {tab === 'operations' && <ResearchOperations
         cases={cases}
