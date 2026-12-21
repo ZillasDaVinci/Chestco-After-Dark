@@ -337,5 +337,15 @@ service cloud.firestore {
         && incoming().date is string && incoming().date.size() <= 40;
       allow delete: if isAdmin();
     }
+    match /users/{uid}/investigatorRecords/{id} {
+      allow read, delete: if isOwner(uid);
+      allow create: if isOwner(uid) && isVerifiedUser()
+        && incoming().keys().hasOnly(['kind','title','details','date','createdAt'])
+        && incoming().kind in ['journal','passport']
+        && incoming().title is string && incoming().title.size() > 0 && incoming().title.size() <= 200
+        && incoming().details is string && incoming().details.size() <= 5000
+        && incoming().date is string && incoming().date.size() <= 40
+        && incoming().createdAt == request.time;
+    }
   }
 }
