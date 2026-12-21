@@ -12,11 +12,9 @@ type Platform={name:string;lifetime:number;detected:number;active:number;returni
 type Installs={lifetime:number;detected:number;active:number;returning:number;platforms:Platform[];platformTrend:{name:string;counts:Record<string,number>}[];retention:{days:number;eligible:number;returned:number}[]};
 type Analytics={totals?:{visits?:number;visitsAvailable?:boolean;pageViews?:number;pageViewsAvailable?:boolean};timeSeries?:{items?:{date?:string;datetime?:string;pageViews?:number}[]};updatedAt?:string};
 type Props={mode:'command'|'growth';user:User;cases:CaseFile[];drafts:ResearchDraft[];corrections:CorrectionReport[];submissions:CommunitySubmission[];queueError:string;queueBusy:boolean;onRefreshQueues:()=>void;onNavigate:(tab:'analytics'|'health'|'operations'|'activity')=>void};
-const panel='p-4 bg-[#15171B] border border-[#9B8050]/25 rounded-sm';
 const num=(v:number|undefined)=>typeof v==='number'&&Number.isFinite(v)?v.toLocaleString():'—';
 const pct=(n:number,d:number)=>d>0?(100*n/d).toFixed(1)+'%':'—';
 const change=(n:number,old:number)=>old>0?((n-old)*100/old).toFixed(1)+'%':old===0&&n===0?'0%':'—';
-const stat=(label:string,value:string,detail?:string)=><div key={label} className={panel}><p className="text-xs text-[#9B8050]">{label}</p><p className="font-editorial text-2xl text-[#D8C7A3] mt-1 tabular-nums">{value}</p>{detail&&<p className="text-[11px] text-[#E5E5E5]/55 mt-1">{detail}</p>}</div>;
 async function fetchJSON(url:string,token:string,signal:AbortSignal) {
   const response=await fetch(url,{headers:{Authorization:'Bearer '+token},signal,cache:'no-store'});
   if(!response.ok)throw Error('HTTP '+response.status);
@@ -107,22 +105,21 @@ export const IntelligenceOverview:React.FC<Props>=({mode,user,cases,drafts,corre
   const command=mode==='command';
   const commandPanel='rounded-lg border border-[#9B8050]/30 bg-[#15171B] p-4 sm:p-5';
   const commandButton='inline-flex min-h-[44px] items-center justify-center gap-2 rounded-md border border-[#9B8050]/40 px-3 py-2 text-sm text-[#E8D9B9] hover:bg-[#9B8050]/15 disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#D8C7A3]';
-  const metric=(label:string,value:string,detail?:string)=>command?<div key={label} className="rounded-lg border border-[#9B8050]/30 bg-[#15171B] p-4 min-w-0"><p className="text-xs uppercase tracking-wider text-[#B7A27B]">{label}</p><p className="mt-1 text-2xl sm:text-3xl font-mono text-[#F0E4CC] break-words tabular-nums">{value}</p>{detail&&<p className="mt-1 text-xs text-white/55">{detail}</p>}</div>:stat(label,value,detail);
+  const metric=(label:string,value:string,detail?:string)=><div key={label} className="rounded-lg border border-[#9B8050]/30 bg-[#15171B] p-4 min-w-0"><p className="text-xs uppercase tracking-wider text-[#B7A27B]">{label}</p><p className="mt-1 text-2xl sm:text-3xl font-mono text-[#F0E4CC] break-words tabular-nums">{value}</p>{detail&&<p className="mt-1 text-xs text-white/55">{detail}</p>}</div>;
   const nav=(tab:'analytics'|'health'|'operations'|'activity',label:string)=><button key={tab} type="button" onClick={()=>onNavigate(tab)}
     className={command?commandButton:"text-xs border border-[#9B8050]/35 px-3 py-2 text-[#D8C7A3] hover:bg-[#9B8050]/10"}>{label} →</button>;
   return <section className="space-y-5" aria-label={mode==='command'?'Administrator Command Center':'Growth and Performance Reporting'}>
-    <div className={command?commandPanel+" bg-gradient-to-br from-[#25241F] via-[#17191D] to-[#101214] flex flex-wrap items-start justify-between gap-4":"flex flex-wrap items-center justify-between gap-3"}>
-      <div>{command&&<div className="flex items-center gap-2 text-xs font-mono tracking-[.2em] text-[#C0A36A]"><Activity size={15}/> ADMINISTRATION OPERATIONS STATION</div>}<h3 className={command?"mt-2 font-editorial text-3xl sm:text-4xl text-[#E4D5B4]":"text-2xl font-editorial text-[#D8C7A3] flex items-center gap-2"}>
-        {!command&&<BarChart3 className="w-5 h-5"/>}
+    <div className={commandPanel+" bg-gradient-to-br from-[#25241F] via-[#17191D] to-[#101214] flex flex-wrap items-start justify-between gap-4"}>
+      <div><div className="flex items-center gap-2 text-xs font-mono tracking-[.2em] text-[#C0A36A]">{command?<Activity size={15}/>:<BarChart3 size={15}/>} {command?"ADMINISTRATION OPERATIONS STATION":"AUDIENCE INTELLIGENCE STATION"}</div><h3 className="mt-2 font-editorial text-3xl sm:text-4xl text-[#E4D5B4]">
         {mode==='command'?'Administrator Command Center':'Growth & Performance Reporting'}
-      </h3><p className={command?"mt-2 max-w-2xl text-sm text-white/65":"text-xs text-[#E5E5E5]/60 mt-1"}>Consolidated, read-only intelligence from existing services. No new visitor tracking.</p></div>
+      </h3><p className="mt-2 max-w-2xl text-sm text-white/65">Consolidated, read-only intelligence from existing services. No new visitor tracking.</p></div>
       <div className="flex flex-wrap items-center gap-2">
         <select aria-label="Reporting period" value={range} onChange={e=>setRange(e.target.value as typeof range)}
-          className={command?"min-h-[44px] rounded-md border border-[#9B8050]/35 bg-[#101214] px-3 text-sm":"min-h-[40px] bg-[#08090B] border border-[#9B8050]/35 text-[#E5E5E5] px-2 text-xs"}>
+          className="min-h-[44px] rounded-md border border-[#9B8050]/35 bg-[#101214] px-3 text-sm">
           <option value="7d">Last 7 days</option><option value="30d">Last 30 days</option><option value="90d">Last 90 days</option>
         </select>
-        <button type="button" disabled={loading} onClick={()=>setRefresh(n=>n+1)} className={command?commandButton:"min-h-[40px] border border-[#9B8050]/35 px-3 text-xs text-[#D8C7A3] disabled:opacity-50 flex gap-1 items-center"}><RefreshCw className="w-3 h-3"/>Refresh</button>
-        {mode==='growth'&&<button type="button" onClick={csv} disabled={!visitor&&!installs&&!analytics} className="min-h-[40px] border border-[#9B8050]/35 px-3 text-xs text-[#D8C7A3] disabled:opacity-50 flex gap-1 items-center"><Download className="w-3 h-3"/>Export CSV</button>}
+        <button type="button" disabled={loading} onClick={()=>setRefresh(n=>n+1)} className={commandButton}><RefreshCw className="w-3 h-3"/>Refresh</button>
+        {mode==='growth'&&<button type="button" onClick={csv} disabled={!visitor&&!installs&&!analytics} className={commandButton}><Download className="w-3 h-3"/>Export CSV</button>}
       </div>
     </div>
     {loading&&<p role="status" className="text-xs text-[#D8C7A3]">Retrieving operational intelligence…</p>}
@@ -170,19 +167,19 @@ export const IntelligenceOverview:React.FC<Props>=({mode,user,cases,drafts,corre
       </div>
     </>:<>
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        {stat('Android new installs',installs?num(os('Android')?.detected):'—','Detected devices')}
-        {stat('iOS new installs',installs?num(os('iOS')?.detected):'—','iPadOS reported separately')}
-        {stat('Returning installed devices',installs?num(installs.returning):'—','Active devices first seen before period')}
-        {stat('7-day session trend',recent.available?change(recent.current,recent.prior):'—','Recent 7 UTC dates vs preceding 7; partial days')}
+        {metric('Android new installs',installs?num(os('Android')?.detected):'—','Detected devices')}
+        {metric('iOS new installs',installs?num(os('iOS')?.detected):'—','iPadOS reported separately')}
+        {metric('Returning installed devices',installs?num(installs.returning):'—','Active devices first seen before period')}
+        {metric('7-day session trend',recent.available?change(recent.current,recent.prior):'—','Recent 7 UTC dates vs preceding 7; partial days')}
       </div>
-      <div className={panel+' space-y-3'}>
+      <div className={commandPanel+' space-y-3'}>
         <h4 className="font-editorial text-xl text-[#D8C7A3]">Daily session trend · last 30 days</h4>
         {dailySessions.length>0 ? <>
-          <div className="grid grid-cols-[repeat(30,minmax(0,1fr))] items-end gap-[2px] sm:gap-1 h-28 border-b border-[#9B8050]/25 pb-1"
+          <div className="grid grid-cols-[repeat(30,minmax(0,1fr))] items-end gap-[2px] sm:gap-1 h-40 rounded-md bg-[#101214] p-3 border-b border-[#9B8050]/25 pb-1"
             role="img" aria-label={`First-party sessions over the last 30 UTC dates: ${dailyTotal} total; individual days shown as bars.`}>
             {dailySessions.map(p=><div key={p.day}
               title={`${p.day}: ${p.count} session${p.count===1?'':'s'}`}
-              className="w-full min-w-0 bg-[#9B8050] rounded-t-[1px]"
+              className="w-full min-w-0 bg-gradient-to-t from-[#75603C] to-[#C0A36A] rounded-t-sm"
               style={{height:p.count===0?'2px':Math.max(3,100*p.count/dailyMax)+'%'}} />)}
           </div>
           <div className="flex items-center justify-between text-[10px] font-mono text-[#E5E5E5]/55" aria-hidden="true">
@@ -193,28 +190,28 @@ export const IntelligenceOverview:React.FC<Props>=({mode,user,cases,drafts,corre
         <p className="text-xs text-[#E5E5E5]/55">First-party detected sessions, not unique visitors. UTC days; edge dates may be partial. The selected reporting period applies to the KPI cards above.</p>
       </div>
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <div className={panel+' space-y-3'}>
+        <div className={commandPanel+' space-y-3'}>
           <h4 className="font-editorial text-xl text-[#D8C7A3]">Installed app adoption</h4>
           {['Android','iOS','iPadOS','Windows','macOS','ChromeOS','Linux','Unknown'].map(name=>{
             const p=os(name);if(!p)return null;
-            return <div key={name} className="text-xs flex justify-between border-b border-white/10 pb-2">
+            return <div key={name} className="text-sm flex flex-wrap justify-between gap-2 rounded-md border border-white/10 bg-[#101214] p-3">
               <span className="text-[#E5E5E5]/80">{name}</span>
               <span className="font-mono text-[#D8C7A3]">{p.detected} new · {p.active} active · {pct(p.returning,p.active)} returning</span>
             </div>;
           })}
           {installs?.retention?.map(r=><p key={r.days} className="text-xs text-[#E5E5E5]/75">Day {r.days} exact-day retention: <span className="font-mono text-[#D8C7A3]">{pct(r.returned,r.eligible)} ({r.returned}/{r.eligible})</span></p>)}
         </div>
-        <div className={panel+' space-y-3'}>
+        <div className={commandPanel+' space-y-3'}>
           <h4 className="font-editorial text-xl text-[#D8C7A3]">Content & engagement</h4>
-          {stat('Case file opens',visitor?num(sum('dossier_view')):'—')}
-          {stat('Ghost Hunt starts',visitor?num(sum('game_start')):'—')}
-          {stat('Searches with results',visitor?num(sum('search_has_results')):'—')}
-          {stat('Searches without results',visitor?num(sum('search_no_results')):'—')}
+          {metric('Case file opens',visitor?num(sum('dossier_view')):'—')}
+          {metric('Ghost Hunt starts',visitor?num(sum('game_start')):'—')}
+          {metric('Searches with results',visitor?num(sum('search_has_results')):'—')}
+          {metric('Searches without results',visitor?num(sum('search_no_results')):'—')}
         </div>
       </div>
-      <div className={panel+' space-y-3'}>
+      <div className={commandPanel+' space-y-3'}>
         <h4 className="font-editorial text-xl text-[#D8C7A3]">Top case files by detected opens</h4>
-        {by('dossier_view').slice(0,10).length?by('dossier_view').slice(0,10).map(row=><div key={row.dimension} className="flex justify-between text-xs border-b border-white/10 py-2 gap-3">
+        {by('dossier_view').slice(0,10).length?by('dossier_view').slice(0,10).map(row=><div key={row.dimension} className="flex justify-between text-sm rounded-md border border-white/10 bg-[#101214] p-3 gap-3">
           <span className="text-[#E5E5E5]/80">{names.get(row.dimension)||row.dimension}</span>
           <span className="font-mono text-[#D8C7A3]">{num(row.count)}</span>
         </div>):<p className="text-xs text-[#E5E5E5]/55">No detected case opens in the selected period.</p>}
