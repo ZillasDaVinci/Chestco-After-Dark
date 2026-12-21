@@ -79,6 +79,9 @@ jobs:
       - name: Verify live chat connection and send reliability
         run: node scripts/test-chat-reliability.mjs
 
+      - name: Verify admin dashboard queue and write safeguards
+        run: node scripts/test-admin-reliability.mjs
+
       - name: Validate TypeScript
         run: npm run lint
 
