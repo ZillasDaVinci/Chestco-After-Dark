@@ -77,9 +77,15 @@ export function AdvancedVisitorIntelligence({user,range,refresh,cases,platformRe
       </div></div>
       <div><h4 className="text-sm font-medium text-[#D8C7A3] mb-2">Podcast and feature usage</h4><div className="grid grid-cols-2 lg:grid-cols-3 gap-3">
         <Stat title="Podcast play starts" value={count('podcast_start')}/><Stat title="Podcast completions" value={count('podcast_complete')}/><Stat title="Completion / start ratio" value={count('podcast_start')?line(100*count('podcast_complete')/count('podcast_start'))+'%':'—'}/>
-        <Stat title="Live camera page opens" value={count('live_cameras')}/><Stat title="Investigation game opens" value={count('investigation_game')}/><Stat title="AI Archivist questions" value={count('archivist_question')}/>
+        <Stat title="Live camera page opens" value={count('live_cameras')}/><Stat title="Investigation game opens" value={count('investigation_game')}/>
       </div><p className="text-xs text-[#E5E5E5]/55 mt-2">Completion ratio is aggregate, not a matched listener cohort. Feature opens do not indicate camera permission or game completion.</p></div>
 
+      <div><h4 className="text-sm font-medium text-[#D8C7A3] mb-2">AI Archivist Intelligence</h4><div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <Stat title="New AI browsers (estimated)" value={rows('archivist_visitor').length?count('archivist_visitor'):'—'}/>
+        <Stat title="Conversations started" value={rows('archivist_conversation').length?count('archivist_conversation'):'—'}/>
+        <Stat title="Questions submitted" value={count('archivist_question')}/>
+        <Stat title="Successful responses" value={rows('archivist_response').length?count('archivist_response'):'—'}/>
+      </div><p className="text-xs text-[#E5E5E5]/55 mt-2">New browsers are counted once using a local yes/no flag, not a personal identifier. Counts are aggregate; no chat text is included. A dash indicates no reported metric yet.</p></div>
       <div><h4 className="text-sm font-medium text-[#D8C7A3] mb-2">Ghost Hunt · Game Intelligence</h4>
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
           <Stat title="Homepage banner clicks" value={count('game_banner_click')}/>
