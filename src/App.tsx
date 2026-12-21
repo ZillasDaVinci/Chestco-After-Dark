@@ -1013,6 +1013,18 @@ function AppInner() {
               ))}
             </section>
 
+            <section aria-label="Explore cases by municipality" className="space-y-4">
+              <h2 className="text-3xl font-editorial text-[#E5E5E5] border-b border-white/10 pb-2">Explore by Municipality</h2>
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+                {Array.from(new Set(allCases.map(c=>c.municipality))).filter(Boolean).sort((a,b)=>a.localeCompare(b)).map(name=>(
+                  <button key={name} type="button" onClick={()=>{setSearchQuery('');setArchiveCategory('All');setArchiveMunicipality(name);navigateTab('archive');}} className="text-left min-h-[64px] p-3 bg-[#15171B] hover:bg-[#1D2026] border border-[#9B8050]/25 rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#D8C7A3]">
+                    <span className="block text-sm text-[#E5E5E5]">{name}</span>
+                    <span className="block text-xs text-[#D8C7A3] mt-1">{allCases.filter(c=>c.municipality===name).length} case files</span>
+                  </button>
+                ))}
+              </div>
+            </section>
+
             {/* Explore by Category */}
             <section className="space-y-4">
               <h2 className="text-3xl font-editorial text-[#E5E5E5] border-b border-white/10 pb-2">
@@ -1025,6 +1037,7 @@ function AppInner() {
                     <button
                       key={cat}
                       onClick={() => {
+                        setSearchQuery('');
                         setArchiveCategory(cat);
                         setArchiveMunicipality('All');
                         navigateTab('archive');
@@ -1046,6 +1059,8 @@ function AppInner() {
               <img
                 src={ARCHIVE_CONSTANTS.creekFogBg}
                 alt="Midnight creek fog atmosphere"
+                loading="lazy"
+                decoding="async"
                 referrerPolicy="no-referrer"
                 className="absolute inset-0 w-full h-full object-cover opacity-40"
               />
