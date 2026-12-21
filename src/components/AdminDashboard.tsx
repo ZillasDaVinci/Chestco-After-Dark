@@ -1024,7 +1024,7 @@ function BroadcastControls({user}:{user:User}) {
   }
   return <section className="space-y-4 border border-[#9B8050]/35 bg-[#15171B] p-4 sm:p-5 rounded-sm" aria-label="Broadcast Control Center">
     <h3 className="text-2xl font-editorial text-[#D8C7A3]">Broadcast Control Center</h3>
-    <p className="text-sm text-[#E5E5E5]/70">Controls only the black cover over the website's video player. All original streams remain untouched. Public viewers receive updates within about 15 seconds.</p>
+    <p className="text-sm text-[#E5E5E5]/70">Controls only the black cover over the website's video player. All original streams remain untouched. Connected public viewers receive live updates. If the live connection is unavailable, the player checks the saved settings automatically.</p>
     <div className="flex flex-wrap justify-between items-center gap-3" role="status">
       <span className={state?.blackout?'font-bold text-red-300':'text-[#D8C7A3]'}>{busy?'Syncing broadcast settings…':!state?(error?'Status unavailable':'Checking secure connection…'):state.blackout?'ALL BROADCASTS SUSPENDED':(broadcastCameras.length-state.disabled.length)+' of 15 cameras visible'}</span>
       <button type="button" disabled={busy} className="border border-[#9B8050]/40 px-3 py-2 text-xs disabled:opacity-50" onClick={()=>setRefresh(n=>n+1)}>Refresh status</button>

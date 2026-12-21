@@ -148,6 +148,8 @@ jobs:
         run: |
           node visitor-intelligence/test.mjs
           node scripts/test-broadcast.mjs
+          node scripts/test-app-update.mjs
+          node broadcast-realtime/test.mjs
           node scripts/inject-visitor-intelligence.mjs
 
       - name: Validate deployment assets and scan for secrets

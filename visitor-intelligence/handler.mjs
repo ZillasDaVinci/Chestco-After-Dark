@@ -80,7 +80,15 @@ export async function handleVisitorIntelligence(request,env,authorizeAdmin) {
         else {disabled='broadcast_control.disabled_mask & ?';extra=[mask^bit];}
       }else return json({error:'Invalid broadcast action'},400);
       // Atomic per-action updates prevent one admin tab from overwriting another camera's setting.
-      const row=await db.prepare('INSERT INTO broadcast_control(id,blackout,disabled_mask,updated) VALUES(1,?,?,?) ON CONFLICT(id) DO UPDATE SET blackout='+master+',disabled_mask='+disabled+',updated=excluded.updated RETURNING blackout,disabled_mask,updated').bind(initialMaster,initialMask,now,...extra).first();
+      const row=await db.prepare('INSERT INTO broadcast_control(id,blackout,disabled_mask,updated) VALUES(1,?,?,?) ON CONFLICT(id) DO UPDATE SET blackout='+master+',disabled_mask='+disabled+',updated=MAX(broadcast_control.updated+1,excluded.updated) RETURNING blackout,disabled_mask,updated').bind(initialMaster,initialMask,now,...extra).first();
+      // The DB commit is authoritative. A private binding wakes the hibernating
+      // relay after an authorized write; a missed signal falls back to polling.
+      if(env.BROADCAST_RELAY){
+        try{
+          const relay=env.BROADCAST_RELAY.get(env.BROADCAST_RELAY.idFromName('field-surveillance'));
+          await relay.fetch('https://broadcast.internal/signal',{method:'POST',signal:AbortSignal.timeout(2500)});
+        }catch{/* The durable setting was already saved. */}
+      }
       return json(publicState(row));
     }
     if(url.searchParams.get('activity')==='1' && ['/api/visitor-intelligence','/api/visitor-intelligence/summary'].includes(url.pathname)) {

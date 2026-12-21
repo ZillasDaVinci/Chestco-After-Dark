@@ -3,7 +3,8 @@ import {readFileSync, writeFileSync, mkdtempSync, rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {spawnSync} from 'node:child_process';
-import {createHash} from 'node:crypto';
+import {createHash,randomBytes} from 'node:crypto';
+import {request as httpsRequest} from 'node:https';
 import {handleInstallAnalytics} from '../install-analytics/handler.mjs';
 import {handleVisitorIntelligence} from '../visitor-intelligence/handler.mjs';
 const ACCOUNT = '5c98fbf5992bdff038ac5ec44e1d1c8f';
@@ -13,6 +14,11 @@ const LIVE = 'https://chestco-ai-archivist.zillaswheelsndeals.workers.dev';
 const API = 'https://api.cloudflare.com/client/v4/accounts/'+ACCOUNT;
 const LEGACY = '/workers/scripts/'+WORKER;
 const VERSIONS = '/workers/workers/'+WORKER+'/versions';
+const RELAY='chestco-broadcast-relay';
+const RELAY_CLASS='BroadcastRelay';
+const RELAY_BINDING='BROADCAST_RELAY';
+const RELAY_LIVE='https://'+RELAY+'.zillaswheelsndeals.workers.dev/broadcast';
+const relayCode=readFileSync(new URL('../broadcast-realtime/relay.mjs',import.meta.url),'utf8');
 const token = process.env.CLOUDFLARE_API_TOKEN;
 assert(token, 'Cloudflare API secret is not configured');
 const handler = readFileSync(new URL('../install-analytics/handler.mjs',import.meta.url),'utf8');
@@ -22,6 +28,7 @@ const visitorModuleName = 'chestco-visitor-handler.mjs';
 
 const originalHash = createHash('sha256').update(readFileSync(new URL('../install-analytics/handler.mjs',import.meta.url))).digest('hex');
 const originalVisitorHash = createHash('sha256').update(readFileSync(new URL('../visitor-intelligence/handler-baseline.mjs',import.meta.url))).digest('hex');
+const blackoutVisitorHash = '84063eb6ecb1ed5e072dd760a03ed91dcae13e893428c0ed5d655246fd9075d8';
 const priorVisitorHash = 'c7cd6716639314266a3e5c11c95168d751c6bf61c3281931d66b224625d94b5a';
 const sha = buffer=>createHash('sha256').update(buffer).digest('hex');
 const moduleName='chestco-install-handler.mjs';
@@ -122,10 +129,79 @@ async function liveVisitorTest(){
   assert((await probe('/api/visitor-intelligence/summary?archivist=1&range=today')).status===403,'AI reporting not protected');
   log('PASS: live public blackout state, CORS, anonymous mutation denial, private AI reporting');
 }
+async function verifyRelay(db){
+  const path='/workers/scripts/'+RELAY;
+  const settingsResponse=await fetch(API+path+'/settings',{headers:{Authorization:'Bearer '+token},signal:AbortSignal.timeout(30000)});
+  const settings=await settingsResponse.json().catch(()=>({}));
+  if(settingsResponse.status===404){
+    // Create ONLY the new isolated script; the original Worker is not overwritten.
+    const data=new FormData();
+    data.append('metadata',new Blob([JSON.stringify({
+      main_module:'relay.mjs',compatibility_date:'2026-12-20',
+      bindings:[{type:'durable_object_namespace',name:'RELAY',class_name:RELAY_CLASS},{type:'d1',name:'INSTALL_DB',id:db}],
+      migrations:{new_tag:'broadcast-relay-v1',new_sqlite_classes:[RELAY_CLASS]}
+    })],{type:'application/json'}),'metadata.json');
+    data.append('relay.mjs',new Blob([relayCode],{type:'application/javascript+module'}),'relay.mjs');
+    const response=await fetch(API+path,{method:'PUT',headers:{Authorization:'Bearer '+token},body:data,signal:AbortSignal.timeout(30000)});
+    const j=await response.json().catch(()=>({}));
+    assert(response.ok&&j.success,'Isolated free-tier relay creation failed: HTTP '+response.status+' (codes '+(j.errors||[]).map(e=>e.code).join(',')+')');
+    log('PASS: created separate SQLite-backed hibernating relay; original Worker unchanged');
+  }else assert(settingsResponse.ok&&settings.success,'Unable to verify whether the relay already exists; refusing overwrite');
+  const dep=await api(path+'/deployments');
+  const versions=dep?.deployments?.[0]?.versions;
+  assert(versions?.length===1&&Number(versions[0].percentage)===100,'Unexpected relay deployment');
+  const ver=await api('/workers/workers/'+RELAY+'/versions/'+versions[0].version_id+'?include=modules');
+  assert(ver.main_module==='relay.mjs'&&ver.modules?.length===1&&sha(Buffer.from(ver.modules[0].content_base64,'base64'))===sha(Buffer.from(relayCode)),'Relay code differs from reviewed code; refusing overwrite');
+  const relayDb=ver.bindings?.find(b=>b.name==='INSTALL_DB'&&b.type==='d1');
+  const relayDo=ver.bindings?.find(b=>b.name==='RELAY'&&b.type==='durable_object_namespace');
+  assert(ver.bindings?.length===2&&relayDb&&(relayDb.database_id||relayDb.id)===db&&relayDo&&relayDo.class_name===RELAY_CLASS,'Unexpected relay bindings');
+  const subdomain=await api(path+'/subdomain');
+  if(!subdomain?.enabled)await api(path+'/subdomain','POST',{enabled:true});
+  // Public route permits only a read-only socket from approved origin; no
+  // public /signal endpoint is routed to the Durable Object.
+  await testLiveRelay();
+  return relayDo;
+}
+async function socketSnapshot(){
+  return new Promise((resolve,reject)=>{
+    const key=randomBytes(16).toString('base64');
+    let done=false,activeSocket,buffer=Buffer.alloc(0);
+    const finish=(err,value)=>{if(done)return;done=true;clearTimeout(timer);if(activeSocket)activeSocket.destroy();if(err)reject(err);else resolve(value);};
+    const timer=setTimeout(()=>{req.destroy();finish(Error('Live WebSocket initial state timed out'));},12000);
+    const req=httpsRequest(RELAY_LIVE,{headers:{Origin:ORIGIN,Connection:'Upgrade',Upgrade:'websocket','Sec-WebSocket-Version':'13','Sec-WebSocket-Key':key}},res=>{res.resume();finish(Error('Relay WebSocket rejected: HTTP '+res.statusCode));});
+    req.on('error',e=>finish(e));req.on('upgrade',(res,socket,head)=>{
+      activeSocket=socket;
+      const expected=createHash('sha1').update(key+'258EAFA5-E914-47DA-95CA-C5AB0DC85B11').digest('base64');
+      if(res.statusCode!==101||res.headers['sec-websocket-accept']!==expected){finish(Error('Invalid WebSocket handshake'));return;}
+      const consume=chunk=>{
+        buffer=Buffer.concat([buffer,chunk]);if(buffer.length<2)return;
+        if((buffer[0]&15)!==1||(buffer[1]&128)!==0){finish(Error('Unexpected first WebSocket frame'));return;}
+        let len=buffer[1]&127,offset=2;
+        if(len===126){if(buffer.length<4)return;len=buffer.readUInt16BE(2);offset=4;}
+        if(len===127||len>4096){finish(Error('Oversized WebSocket snapshot'));return;}
+        if(buffer.length<offset+len)return;
+        try{finish(null,JSON.parse(buffer.subarray(offset,offset+len).toString('utf8')));}catch(e){finish(e);}
+      };
+      socket.on('data',consume);socket.on('error',e=>finish(e));if(head.length)consume(head);
+    });req.end();
+  });
+}
+async function testLiveRelay(){
+  const normal=await probe('/api/visitor-intelligence?broadcast=1');
+  assert(normal.status===200,'Existing broadcast settings unavailable');
+  const [a,b]=await Promise.all([socketSnapshot(),socketSnapshot()]);
+  for(const state of [a,b])assert(typeof state.blackout==='boolean'&&Array.isArray(state.disabled)&&state.disabled.every(id=>/^CAM-(0[1-9]|1[0-5])$/.test(id))&&Number.isSafeInteger(state.updated)&&state.updated>=normal.data.updated,'Relay initial state does not reconcile with existing D1 state');
+  if(a.updated===normal.data.updated)assert(equal(a,normal.data),'Relay and HTTP state differ');
+  const denied=await fetch(RELAY_LIVE,{headers:{Origin:'https://other.example'},signal:AbortSignal.timeout(10000)});
+  assert(denied.status===403,'Untrusted WebSocket origin not rejected');
+  const signal=await fetch(new URL('/signal',RELAY_LIVE),{method:'POST',signal:AbortSignal.timeout(10000)});
+  assert(signal.status===404,'Private signal unexpectedly public');
+  log('PASS: two independent production WebSocket connections received current D1 state; unauthorized origin and public signal rejected');
+}
 async function main(){
   const oldId=await active(), old=await getVersion(oldId,true);
   assert(old?.id===oldId&&Array.isArray(old.bindings)&&Array.isArray(old.modules)&&old.main_module&&old.compatibility_date,'Could not verify active Worker version');
-  assert(!old.assets?.jwt&&!old.bindings.some(b=>['assets','durable_object_namespace'].includes(b.type))&&!old.containers?.length,'Unexpected complex deployment; refusing automatic update');
+  assert(!old.assets?.jwt&&!old.bindings.some(b=>b.type==='assets'||b.type==='durable_object_namespace'&&b.name!==RELAY_BINDING)&&!old.containers?.length,'Unexpected complex deployment; refusing automatic update');
   assert(old.modules.every(m=>m.name&&m.content_type&&m.content_base64),'Missing module data');
   const install=old.modules.find(m=>m.name===moduleName);
   const visitor=old.modules.find(m=>m.name===visitorModuleName);
@@ -136,7 +212,7 @@ async function main(){
   const current=sha(Buffer.from(install.content_base64,'base64')), desired=sha(Buffer.from(handler));
   const visitorCurrent=sha(Buffer.from(visitor.content_base64,'base64')), visitorDesired=sha(Buffer.from(visitorHandler));
   assert(current===originalHash&&current===desired,'Live installation module differs from the reviewed Phase 2 baseline; refusing overwrite');
-  assert(visitorCurrent===originalVisitorHash||visitorCurrent===priorVisitorHash||visitorCurrent===visitorDesired,'Live visitor module differs from the reviewed baseline; refusing overwrite');
+  assert(visitorCurrent===originalVisitorHash||visitorCurrent===priorVisitorHash||visitorCurrent===blackoutVisitorHash||visitorCurrent===visitorDesired,'Live visitor module differs from the reviewed baseline; refusing overwrite');
   const syntax=mkdtempSync(join(tmpdir(),'chestco-platform-'));try{
     for(const [name,content] of [['handler.mjs',handler],['visitor.mjs',visitorHandler]]){
       const file=join(syntax,name);writeFileSync(file,content,{mode:0o600});
@@ -153,19 +229,25 @@ async function main(){
   assert(tables.length===1,'Admin activity journal table not available');
   await actualReportTest(db);
   await actualVisitorReportTest(db);
-  if(visitorCurrent===visitorDesired){await liveVisitorTest();log('SUCCESS: broadcast and AI reporting already active; existing live route checks passed');return;}
+  const relayDo=await verifyRelay(db);
+  const oldRelay=old.bindings.find(b=>b.name===RELAY_BINDING);
+  const isExpectedRelay=b=>b?.type==='durable_object_namespace'&&((b.namespace_id&&relayDo.namespace_id&&b.namespace_id===relayDo.namespace_id)||(b.class_name===RELAY_CLASS&&b.script_name===RELAY));
+  if(oldRelay)assert(isExpectedRelay(oldRelay),'Unexpected existing broadcast relay; refusing overwrite');
+  if(visitorCurrent===visitorDesired&&oldRelay){await liveVisitorTest();log('SUCCESS: broadcast and AI reporting already active; existing live route checks passed');return;}
   const generated=old.modules.map(m=>({name:m.name,content_type:m.content_type,content_base64:
     m.name===visitorModuleName?Buffer.from(visitorHandler).toString('base64'):m.content_base64}));
   const payload={main_module:old.main_module,modules:generated,compatibility_date:old.compatibility_date,compatibility_flags:old.compatibility_flags||[],bindings:old.bindings.map(b=>({type:'inherit',name:b.name,version_id:oldId}))};
+  if(!oldRelay)payload.bindings.push({name:RELAY_BINDING,type:'durable_object_namespace',class_name:RELAY_CLASS,script_name:RELAY});
   for(const key of ['cache_options','limits','exports'])if(old[key]!=null)payload[key]=old[key];
   const candidate=await api(VERSIONS,'POST',payload);
   assert(candidate?.id&&candidate.id!==oldId,'Candidate version not created');
   const staged=await getVersion(candidate.id,true);
-  checkBindings(old.bindings,staged.bindings);
+  checkBindings(old.bindings,oldRelay?staged.bindings:staged.bindings.filter(b=>b.name!==RELAY_BINDING));
+  assert(isExpectedRelay(staged.bindings.find(b=>b.name===RELAY_BINDING)),'Staged relay binding not verified');
   assert(staged.main_module===old.main_module&&staged.compatibility_date===old.compatibility_date&&equal(staged.compatibility_flags||[],old.compatibility_flags||[]),'Runtime configuration changed');
   assert(Array.isArray(staged.modules)&&staged.modules.length===generated.length,'Unexpected module change');
   for(const m of generated){const got=staged.modules.find(x=>x.name===m.name);assert(got?.content_type===m.content_type&&sha(Buffer.from(got.content_base64,'base64'))===sha(Buffer.from(m.content_base64,'base64')),'Module verification failed: '+m.name);}
-  log('PASS: staged version verified; only visitor handler changed; existing Worker code and bindings preserved');
+  log('PASS: staged version verified; only visitor handler and additive relay binding changed; original Worker modules and bindings preserved');
   assert(await active()===oldId,'Worker changed concurrently; refusing deployment');
   let attempted=false;
   try{
@@ -180,12 +262,13 @@ async function main(){
     await actualReportTest(db);
     await actualVisitorReportTest(db);
     await liveVisitorTest();
+    await testLiveRelay();
     log('PASS: live deployment, summary authorization, CORS, invalid-event rejection and existing Worker routes verified');
     const journal=await probe('/api/visitor-intelligence/summary?activity=1');
     assert(journal.status===403,'Admin activity journal did not enforce authorization or route was not registered');
     const journalCors=await probe('/api/visitor-intelligence?activity=1',{method:'OPTIONS',headers:{'Access-Control-Request-Method':'POST','Access-Control-Request-Headers':'Authorization,Content-Type'}});
     assert(journalCors.status===204&&journalCors.cors===ORIGIN,'Activity journal CORS failed');
-    log('SUCCESS: broadcast controls and AI reporting active; admin journal and existing Worker routes preserved');
+    log('SUCCESS: real-time broadcast relay and existing AI reporting active; existing Worker routes preserved');
   }catch(e){
     try{if(attempted&&await active()===candidate.id){await deploy(oldId);log('Rolled back to original Worker version after failure');}}catch{log('WARNING: automatic rollback could not be confirmed');}
     throw e;

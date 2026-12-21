@@ -9,6 +9,7 @@ on:
       - 'phase3/activity-test.mjs'
       - 'visitor-intelligence/handler.mjs'
       - 'visitor-intelligence/handler-baseline.mjs'
+      - 'broadcast-realtime/**'
   workflow_dispatch:
 permissions:
   contents: read
@@ -31,6 +32,7 @@ jobs:
           node install-analytics/platform-test.mjs
           node visitor-intelligence/test.mjs
           node phase3/activity-test.mjs
+          node broadcast-realtime/test.mjs
           node --check phase3/activate.mjs
       - name: Deploy additive activity journal
         env:

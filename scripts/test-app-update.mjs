@@ -1,0 +1,13 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const get=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
+const vite=get('vite.config.ts'),html=get('index.html'),manager=get('src/components/AppUpdateControls.tsx'),app=get('src/App.tsx');
+assert.match(vite,/id: base,/);assert.match(vite,/start_url: base,/);assert.match(vite,/scope: base,/);
+for(const name of ['pwa-192x192-v4.png','pwa-512x512-v4.png','pwa-maskable-512x512-v4.png'])assert.ok(vite.includes(name+'?rev=5'));
+assert.ok(html.includes('apple-touch-icon-v4.png?rev=5'));
+assert.ok(vite.includes("fileName:'app-release.json'"));assert.ok(vite.includes("'**/manifest.webmanifest'"));assert.ok(vite.includes("'**/app-release.json'"));
+assert.ok(vite.includes("'**/feed-lab.html'"));assert.ok(vite.includes("handler: 'NetworkFirst'"));
+assert.ok(manager.includes("cache:'no-store'"));assert.ok(manager.includes("fresh('manifest.webmanifest')"));assert.ok(manager.includes("await reg.update()"));
+assert.ok(manager.includes("window.location.reload()"));assert.ok(!/localStorage\.clear|caches\.delete|\.unregister\(/.test(manager));
+assert.ok(manager.includes('Check for Updates'));assert.ok(app.includes('<AppUpdateProvider>')&&app.includes('<AppUpdateNotice />')&&app.includes('<AppUpdatePanel />'));
+console.log('PASS: same installed-app identity, versioned icons, fresh release/manifest, camera network-first loading, update controls without deleting data');

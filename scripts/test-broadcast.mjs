@@ -28,3 +28,23 @@ for(let i=0;i<15;i++){
   check({blackout:false,disabled:[cams[(i+1)%15].id]},i,true);
 }
 console.log('PASS: permanent opaque overlay, all 15 camera selections, master override, individual restore, fail-closed and script syntax');
+
+const realtime=script.slice(script.indexOf("const broadcastEndpoint="),script.lastIndexOf('    })();'));
+const plan=[];
+const webSockets=[];
+const connections={};
+class FakeSocket{constructor(url){this.url=url;webSockets.push(this);}close(){this.onclose?.();}publish(state){this.onmessage?.({data:JSON.stringify(state)});}}
+const ctx2=vm.createContext({document:{hidden:false,addEventListener:(name,fn)=>connections[name]=fn},window:{addEventListener:(n,fn)=>connections[n]=fn},navigator:{onLine:true},WebSocket:FakeSocket,AbortController,fetch:()=>new Promise(()=>{}),setTimeout:(fn,delay)=>{plan.push({fn,delay});return plan.length;},clearTimeout:()=>{},Math,JSON,Number,Array});
+vm.runInContext("let broadcastState=null,broadcastCheck='loading'; const applied=[]; function applyBlackout(){applied.push({state:broadcastState,status:broadcastCheck})};"+realtime,ctx2);
+assert.equal(webSockets.length,1);
+const ws=webSockets[0];
+ws.publish({blackout:false,disabled:[],updated:1});
+ws.publish({blackout:true,disabled:[],updated:2});
+assert.equal(vm.runInContext('broadcastState.blackout',ctx2),true);
+ws.publish({blackout:false,disabled:[],updated:3});
+assert.equal(vm.runInContext('broadcastState.blackout',ctx2),false);
+ws.publish({blackout:true,disabled:[],updated:2});
+assert.equal(vm.runInContext('broadcastState.blackout',ctx2),false);
+ws.close();assert.equal(vm.runInContext('broadcastState',ctx2),null);
+assert(plan.some(p=>p.delay<3000),'Reconnect should be scheduled promptly');
+console.log('PASS: socket updates applied immediately without waiting for polling, stale messages ignored, disconnection covers player and reconnect scheduled');

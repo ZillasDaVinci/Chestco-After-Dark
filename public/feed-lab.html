@@ -1273,35 +1273,89 @@
       // selecting a camera, and refreshing a third-party iframe cannot remove it.
       // Fail covered until the shared public setting is verified.
       const broadcastEndpoint='https://chestco-ai-archivist.zillaswheelsndeals.workers.dev/api/visitor-intelligence?broadcast=1';
-      let broadcastTimer, broadcastFetching=false;
+      const socketEndpoint='wss://chestco-broadcast-relay.zillaswheelsndeals.workers.dev/broadcast';
+      let broadcastTimer, broadcastFetching=false, broadcastSocket=null, reconnectTimer, reconnectAttempt=0, socketDeadline, broadcastController;
+      let latestRevision=-1, socketReady=false, broadcastGeneration=0;
+      const validState=state=>state&&typeof state.blackout==='boolean'&&Number.isSafeInteger(state.updated)&&state.updated>=0&&Array.isArray(state.disabled)&&state.disabled.every(id=>typeof id==='string'&&/^CAM-(0[1-9]|1[0-5])$/.test(id));
+      function acceptBroadcast(state){
+        if(!validState(state))throw Error('Invalid broadcast state');
+        if(state.updated<latestRevision)return false;
+        latestRevision=state.updated;broadcastState=state;broadcastCheck='ready';applyBlackout();return true;
+      }
+      function coverBroadcast(status='unavailable'){
+        broadcastState=null;broadcastCheck=status;applyBlackout();
+      }
+      function schedulePoll(){
+        clearTimeout(broadcastTimer);
+        if(!document.hidden)broadcastTimer=setTimeout(checkBroadcast,socketReady?15000:(reconnectAttempt<3?3000:15000));
+      }
       async function checkBroadcast(){
         clearTimeout(broadcastTimer);
         if(document.hidden||broadcastFetching)return;
         broadcastFetching=true;
-        const controller=new AbortController();
+        const generation=broadcastGeneration, controller=new AbortController();
+        broadcastController=controller;
         const timeout=setTimeout(()=>controller.abort(),7000);
         try{
           const response=await fetch(broadcastEndpoint,{cache:'no-store',credentials:'omit',signal:controller.signal});
           if(!response.ok)throw Error('Broadcast state unavailable');
           const state=await response.json();
-          if(typeof state.blackout!=='boolean'||!Array.isArray(state.disabled)||!state.disabled.every(id=>typeof id==='string'&&/^CAM-(0[1-9]|1[0-5])$/.test(id)))throw Error('Invalid broadcast state');
-          broadcastState=state;broadcastCheck='ready';
+          if(generation===broadcastGeneration)acceptBroadcast(state);
         }catch{
-          broadcastState=null;broadcastCheck='unavailable';
+          // If authoritative verification fails, keep the player covered until a fresh state arrives.
+          if(generation===broadcastGeneration)coverBroadcast();
         }finally{
-          clearTimeout(timeout);broadcastFetching=false;applyBlackout();
-          if(!document.hidden)broadcastTimer=setTimeout(checkBroadcast,15000);
+          clearTimeout(timeout);
+          if(broadcastController===controller){broadcastController=null;broadcastFetching=false;schedulePoll();}
         }
       }
-      document.addEventListener('visibilitychange',()=>{
-        if(document.hidden)clearTimeout(broadcastTimer);
-        else {broadcastState=null;broadcastCheck='loading';applyBlackout();void checkBroadcast();}
-      });
-      window.addEventListener('pageshow',()=>{if(!broadcastFetching)void checkBroadcast();});
-      window.addEventListener('pagehide',()=>clearTimeout(broadcastTimer));
-      window.addEventListener('online',()=>void checkBroadcast());
-      window.addEventListener('offline',()=>{broadcastState=null;broadcastCheck='unavailable';applyBlackout();});
-      void checkBroadcast();
+      function disconnectBroadcast(){
+        broadcastGeneration++;
+        clearTimeout(reconnectTimer);clearTimeout(socketDeadline);clearTimeout(broadcastTimer);
+        if(broadcastController){broadcastController.abort();broadcastController=null;broadcastFetching=false;}
+        const old=broadcastSocket;broadcastSocket=null;socketReady=false;
+        if(old)try{old.close();}catch{}
+      }
+      function connectBroadcast(){
+        if(document.hidden||!navigator.onLine||broadcastSocket||typeof WebSocket!=='function')return;
+        let ws;try{ws=new WebSocket(socketEndpoint);}catch{scheduleReconnect();return;}
+        broadcastSocket=ws;socketReady=false;
+        // Require an actual verified snapshot, not merely a TCP connection.
+        socketDeadline=setTimeout(()=>{if(broadcastSocket===ws&&!socketReady)try{ws.close();}catch{}},7000);
+        ws.onmessage=event=>{
+          if(broadcastSocket!==ws||document.hidden)return;
+          try{
+            const state=JSON.parse(event.data);
+            if(!validState(state))throw Error('Invalid broadcast state');
+            acceptBroadcast(state);
+            socketReady=true;reconnectAttempt=0;clearTimeout(socketDeadline);schedulePoll();
+          }catch{try{ws.close();}catch{}}
+        };
+        ws.onerror=()=>{if(broadcastSocket===ws)try{ws.close();}catch{}};
+        ws.onclose=()=>{
+          if(broadcastSocket!==ws)return;
+          clearTimeout(socketDeadline);broadcastSocket=null;socketReady=false;
+          if(!document.hidden){coverBroadcast('loading');void checkBroadcast();scheduleReconnect();}
+        };
+      }
+      function scheduleReconnect(){
+        clearTimeout(reconnectTimer);
+        if(document.hidden||!navigator.onLine)return;
+        const delay=Math.min(30000,1000*2**Math.min(reconnectAttempt++,5));
+        reconnectTimer=setTimeout(connectBroadcast,delay+Math.random()*250);
+      }
+      function resumeBroadcast(){
+        if(document.hidden)return;
+        disconnectBroadcast();coverBroadcast('loading');reconnectAttempt=0;
+        if(!navigator.onLine){coverBroadcast();return;}
+        connectBroadcast();void checkBroadcast();
+      }
+      document.addEventListener('visibilitychange',()=>{if(document.hidden){disconnectBroadcast();coverBroadcast('loading');}else resumeBroadcast();});
+      window.addEventListener('pageshow',event=>{if(event.persisted||!broadcastSocket&&!broadcastFetching)resumeBroadcast();});
+      window.addEventListener('pagehide',disconnectBroadcast);
+      window.addEventListener('online',resumeBroadcast);
+      window.addEventListener('offline',()=>{disconnectBroadcast();coverBroadcast();});
+      resumeBroadcast();
     })();
   </script>
   <!-- Cloudflare Web Analytics -->

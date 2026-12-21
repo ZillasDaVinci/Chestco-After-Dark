@@ -54,6 +54,7 @@ import { AudioNarrationProvider } from './lib/narration';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { CaseCoverPlate } from './components/CaseCoverPlate';
 import { SplashScreen } from './components/SplashScreen';
+import { AppUpdateProvider, AppUpdateNotice, AppUpdatePanel } from './components/AppUpdateControls';
 import {
   OfflineIndicator,
   PWAInstallBanner,
@@ -708,6 +709,7 @@ function AppInner() {
 
       {/* Slim Install Now bar — shown only when not yet installed */}
       {subView !== 'archivist' && <PWAInstallBanner />}
+      <AppUpdateNotice />
 
       {/* Main Content Container */}
       <main
@@ -1231,6 +1233,8 @@ function AppInner() {
               </div>
             )}
 
+            <AppUpdatePanel />
+
             {/* Saved Collections */}
             <section className="space-y-3">
               <h3 className="text-2xl font-editorial text-[#D8C7A3]">Saved Case Files</h3>
@@ -1413,7 +1417,7 @@ export default function App() {
   return (
     <ErrorBoundary>
       <AudioNarrationProvider>
-        <AppInner />
+        <AppUpdateProvider><AppInner /></AppUpdateProvider>
       </AudioNarrationProvider>
     </ErrorBoundary>
   );

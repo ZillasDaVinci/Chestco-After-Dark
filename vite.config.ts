@@ -1,6 +1,7 @@
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import fs from 'fs';
+import {execFileSync} from 'node:child_process';
 import path from 'path';
 import {defineConfig} from 'vite';
 import {VitePWA} from 'vite-plugin-pwa';
@@ -10,10 +11,15 @@ export default defineConfig(({command}) => {
     process.env.VITE_BASE_PATH || (command === 'build' ? '/' : '/');
   const base = rawBase.endsWith('/') ? rawBase : `${rawBase}/`;
 
+  const release = (() => { try { return execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8',stdio:['ignore','pipe','ignore']}).trim(); } catch { return 'dev'; } })();
   return {
     base,
+    define: { __CHESTCO_BUILD__: JSON.stringify(release) },
     plugins: [
       react(),
+      { name: 'chestco-release', apply: 'build', generateBundle() {
+        this.emitFile({type:'asset',fileName:'app-release.json',source:JSON.stringify({version:release,iconRevision:'5',label:'ChestCo. After Dark application update'})});
+      } },
       tailwindcss(),
       VitePWA({
         registerType: 'autoUpdate',
@@ -37,19 +43,19 @@ export default defineConfig(({command}) => {
           scope: base,
           icons: [
             {
-              src: `${base}pwa-192x192-v4.png`,
+              src: `${base}pwa-192x192-v4.png?rev=5`,
               sizes: '192x192',
               type: 'image/png',
               purpose: 'any',
             },
             {
-              src: `${base}pwa-512x512-v4.png`,
+              src: `${base}pwa-512x512-v4.png?rev=5`,
               sizes: '512x512',
               type: 'image/png',
               purpose: 'any',
             },
             {
-              src: `${base}pwa-maskable-512x512-v4.png`,
+              src: `${base}pwa-maskable-512x512-v4.png?rev=5`,
               sizes: '512x512',
               type: 'image/png',
               purpose: 'maskable',
@@ -58,11 +64,17 @@ export default defineConfig(({command}) => {
         },
         workbox: {
           globPatterns: ['**/*.{js,css,html,ico,svg,woff,woff2,webmanifest}'],
-          globIgnores: ['audio/**'],
+          globIgnores: ['audio/**','**/manifest.webmanifest','**/feed-lab.html','**/app-release.json'],
           navigateFallback: `${base}index.html`,
-          navigateFallbackDenylist: [/\/(?:cases|municipalities|timeline|podcast|statistics|sources|discoveries|discover|support|roadmap|status|privacy|editorial)(?:\/|$)/, /\/(?:feed-lab|paranormal-watch-lab)\.html(?:\?|$)/, /^\/api\//, /\/audio\//, /\/thumbs\//, /\/src\/assets\/images\//],
+          navigateFallbackDenylist: [/\/(?:cases|municipalities|timeline|podcast|statistics|sources|discoveries|discover|support|roadmap|status|privacy|editorial)(?:\/|$)/, /\/(?:feed-lab|paranormal-watch-lab)\.html(?:\?|$)/, /^\/api\//, /\/(?:manifest\.webmanifest|app-release\.json)(?:\?|$)/, /\/audio\//, /\/thumbs\//, /\/src\/assets\/images\//],
           maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
           runtimeCaching: [
+            // Fresh release metadata and manifest: never return an earlier precache entry.
+            { urlPattern: /\/(?:manifest\.webmanifest|app-release\.json)(?:\?|$)/, handler: 'NetworkOnly' },
+            // Emergency control pages prioritize fresh HTML; cached offline HTML
+            // still starts with a covered player until shared status is confirmed.
+            { urlPattern: /\/feed-lab\.html(?:\?|$)/, handler: 'NetworkFirst',
+              options: { cacheName:'live-camera-page-v2', expiration:{maxEntries:4,maxAgeSeconds:86400}, cacheableResponse:{statuses:[200]} } },
             {
               urlPattern: /\/thumbs\/.*\.(?:jpg|jpeg|png|webp)$/i,
               handler: 'CacheFirst',

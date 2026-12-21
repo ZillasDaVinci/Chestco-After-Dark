@@ -57,6 +57,11 @@ check((ROOT / "404.html").is_file(), "Missing branded 404")
 check((ROOT / ".nojekyll").is_file(), "Missing .nojekyll")
 check((ROOT / "sw.js").is_file(), "Missing service worker")
 check((ROOT / "manifest.webmanifest").is_file(), "Missing PWA manifest")
+check((ROOT / "app-release.json").is_file(), "Missing app release metadata")
+if (ROOT / "app-release.json").is_file():
+    release = json.loads((ROOT / "app-release.json").read_text())
+    check(bool(re.fullmatch(r"[0-9a-f]{40}", release.get("version", ""))), "App release not linked to the deployed commit")
+    check(release.get("iconRevision") == "5", "Unexpected app icon revision")
 check((ROOT / "robots.txt").is_file(), "Missing robots.txt")
 check((ROOT / "sitemap.xml").is_file(), "Missing sitemap")
 if (ROOT / "manifest.webmanifest").is_file():
@@ -64,6 +69,8 @@ if (ROOT / "manifest.webmanifest").is_file():
     check(manifest.get("display") == "standalone", "PWA must be standalone")
     check(manifest.get("start_url"), "PWA missing start_url")
     check(manifest.get("scope"), "PWA missing scope")
+    check(manifest.get("id") == manifest.get("start_url") == manifest.get("scope"), "PWA identity changed")
+    check(all("?rev=5" in icon.get("src", "") for icon in manifest.get("icons", [])), "PWA icon URLs not revisioned")
     icons = manifest.get("icons", [])
     for size in ("192x192", "512x512"):
         matches = [i for i in icons if size in i.get("sizes", "")]
