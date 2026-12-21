@@ -77,18 +77,20 @@ export default defineConfig(({command}) => {
               options: { cacheName:'live-camera-page-v2', expiration:{maxEntries:4,maxAgeSeconds:86400}, cacheableResponse:{statuses:[200]} } },
             {
               urlPattern: /\/thumbs\/.*\.(?:jpg|jpeg|png|webp)$/i,
-              handler: 'CacheFirst',
+              // Display cached thumbnails immediately, then refresh changed art in the background.
+              handler: 'StaleWhileRevalidate',
               options: {
-                cacheName: 'case-thumbs-cache',
+                cacheName: 'case-thumbs-cache-v2',
                 expiration: { maxEntries: 100, maxAgeSeconds: 60 * 60 * 24 * 30 },
                 cacheableResponse: { statuses: [0, 200] },
               },
             },
             {
               urlPattern: /\/src\/assets\/images\/.*\.(?:jpg|jpeg|png|webp)$/i,
-              handler: 'CacheFirst',
+              // Keep offline dossier images while revalidating them on subsequent visits.
+              handler: 'StaleWhileRevalidate',
               options: {
-                cacheName: 'case-artwork-cache',
+                cacheName: 'case-artwork-cache-v2',
                 expiration: { maxEntries: 80, maxAgeSeconds: 60 * 60 * 24 * 30 },
                 cacheableResponse: { statuses: [0, 200] },
               },
