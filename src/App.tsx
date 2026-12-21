@@ -444,7 +444,9 @@ function AppInner() {
   }, [searchQuery, subView, allCases]);
 
   const featuredCase = allCases.find((c) => c.featured) || allCases[0];
-  const dailyCase = allCases.length ? [...allCases].sort((a,b)=>a.caseNumber.localeCompare(b.caseNumber))[Math.floor(Date.now()/86400000)%allCases.length] : undefined;
+  const [dailyClock, setDailyClock] = useState(()=>Date.now());
+  useEffect(()=>{const timer=window.setInterval(()=>setDailyClock(Date.now()),30000);return ()=>window.clearInterval(timer);},[]);
+  const dailyCase = allCases.length ? [...allCases].sort((a,b)=>a.caseNumber.localeCompare(b.caseNumber))[Math.floor(dailyClock/86400000)%allCases.length] : undefined;
 
   const filteredCases = useMemo(() => {
     return allCases.filter((c) => {
@@ -868,7 +870,9 @@ function AppInner() {
               </div>
             </section>
 
-            {dailyCase && <section aria-label="Daily archive discovery" className="border border-[#9B8050]/30 bg-[#15171B] rounded-sm p-4 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            {dailyCase && <section aria-label="Daily archive discovery" className="relative isolate overflow-hidden min-h-[180px] border border-[#9B8050]/30 bg-[#15171B] rounded-sm p-5 sm:p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="absolute inset-0 -z-20 pointer-events-none" aria-hidden="true"><CaseCoverPlate key={dailyCase.id} caseFile={dailyCase} className="h-full" showBadge={false} /></div>
+              <div className="absolute inset-0 -z-10 bg-gradient-to-r from-[#08090B]/95 via-[#08090B]/75 to-[#08090B]/45 pointer-events-none" />
               <div className="min-w-0"><p className="text-xs font-mono uppercase tracking-wider text-[#D8C7A3]">Case of the Day · {dailyCase.caseNumber}</p><h2 className="font-editorial text-xl sm:text-2xl text-[#E5E5E5] mt-1">{dailyCase.title}</h2><p className="text-sm text-[#E5E5E5]/75 mt-1">{dailyCase.municipality} · {dailyCase.category}</p></div>
               <div className="flex flex-wrap gap-2"><button type="button" onClick={()=>openCaseFile(dailyCase)} className="min-h-[44px] px-4 border border-[#9B8050]/50 text-[#D8C7A3] text-sm rounded-sm focus-visible:outline focus-visible:outline-2">Explore today's case</button><button type="button" onClick={()=>{const pool=allCases.filter(c=>c.caseNumber!==dailyCase.caseNumber);openCaseFile(pool[Math.floor(Math.random()*pool.length)]||dailyCase);}} className="min-h-[44px] px-4 bg-[#8B0000] text-white text-sm rounded-sm focus-visible:outline focus-visible:outline-2">Discover a random case</button></div>
             </section>}
