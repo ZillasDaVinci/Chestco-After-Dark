@@ -1,3 +1,4 @@
+import { CommunityHub } from './components/CommunityHub';
 import { trackVisitor } from './lib/visitorIntelligence';
 import React, { Suspense, useEffect, useMemo, useState } from 'react';
 import {
@@ -105,7 +106,7 @@ const VIEW_SESSION_KEY = 'chestco-current-view-v1';
 type SavedView = { tab: NavTab; subView: SubView; caseId?: string };
 const RESTORABLE_TABS: NavTab[] = ['home', 'archive', 'map', 'submit', 'profile'];
 const RESTORABLE_VIEWS: SubView[] = [
-  null, 'case-detail', 'newspapers', 'gallery', 'archivist', 'admin', 'tiktok', 'municipalities',
+  null, 'case-detail', 'newspapers', 'gallery', 'archivist', 'admin', 'tiktok', 'municipalities', 'community',
 ];
 
 function restoreCurrentView(): SavedView | null {
@@ -612,6 +613,7 @@ function AppInner() {
             <nav id="archive-quick-menu" aria-label="Explore archive" className="absolute top-full left-[max(0.5rem,env(safe-area-inset-left,0px))] sm:left-4 z-50 w-[min(320px,calc(100vw-16px))] max-h-[calc(100dvh-132px-var(--header-top-pad)-env(safe-area-inset-bottom,0px))] md:max-h-[calc(100dvh-76px-var(--header-top-pad))] overflow-y-auto overscroll-contain touch-pan-y ios-scroll bg-[#08090B] border border-[#9B8050]/50 rounded-b-lg shadow-xl p-3 pb-5">
               <p className="px-3 py-2 text-xs uppercase tracking-widest text-[#D8C7A3]">Explore ChestCo. After Dark</p>
               <AppRefreshMenuItem />
+              <button type="button" onClick={() => {setQuickMenuOpen(false); openSubView('community');}} className="block w-full text-left px-3 py-2.5 text-sm text-[#D8C7A3] hover:bg-[#9B8050]/15 rounded">After Dark Community</button>
               <PWAInstallMenuItem onAction={() => setQuickMenuOpen(false)} />
               {([['home','Home'],['archive','Historical archive'],['map','Location map'],['submit','Submit an experience'],['profile','Profile']] as const).map(([id,label]) => <button key={id} type="button" onClick={() => {setQuickMenuOpen(false); navigateTab(id);}} className="block w-full text-left px-3 py-2.5 text-sm text-[#E5E5E5] hover:bg-[#9B8050]/15 rounded">{label}</button>)}
               <div className="border-t border-[#9B8050]/25 my-2" />
@@ -801,6 +803,8 @@ function AppInner() {
               })}
             </div>
           </div>
+        ) : subView === 'community' ? (
+          <CommunityHub />
         ) : subView === 'tiktok' ? (
           <TikTokPage
             videos={tiktokVideos}
