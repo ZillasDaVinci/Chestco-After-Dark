@@ -256,6 +256,17 @@ function AppInner() {
   const [archiveCategory, setArchiveCategory] = useState<'All' | ArchiveCategory>('All');
   const [archiveMunicipality, setArchiveMunicipality] = useState<string>('All');
   const [searchOpen, setSearchOpen] = useState(false);
+  // Keep the search overlay dismissible from a hardware keyboard and restore
+  // normal page interaction when the visitor closes it.
+  useEffect(() => {
+    if (!searchOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setSearchOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [searchOpen]);
+
   useEffect(() => {
     if (subView === 'admin') { trackVisitor('pause'); return; }
     trackVisitor('resume');
@@ -1394,7 +1405,7 @@ function AppInner() {
       {/* Mobile 5-Button Bottom Navigation Bar (Home | Archive | Map | Submit | Profile) */}
       <nav
         aria-label="Primary navigation"
-        className="md:hidden fixed bottom-0 left-0 right-0 z-40 h-[60px] pb-safe bg-[#08090B] border-t border-[#9B8050]/25 grid grid-cols-5 items-center"
+        className="md:hidden fixed bottom-0 left-0 right-0 z-40 min-h-[60px] pb-[env(safe-area-inset-bottom,0px)] bg-[#08090B] border-t border-[#9B8050]/25 grid grid-cols-5 items-center"
       >
         {(
           [
@@ -1410,7 +1421,9 @@ function AppInner() {
             <button
               key={id}
               onClick={() => navigateTab(id)}
-              className={`min-h-[48px] flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-colors ${
+              aria-current={active ? "page" : undefined}
+              aria-label={label}
+              className={`min-h-[48px] flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-[#D8C7A3] ${
                 active ? 'text-[#B32632]' : 'text-[#D8C7A3]/65 hover:text-[#E5E5E5]'
               }`}
             >
@@ -1423,11 +1436,11 @@ function AppInner() {
 
       {/* Mobile Search Modal */}
       {searchOpen && (
-        <div className="fixed inset-0 z-50 bg-black/80 p-4 flex items-start justify-center pt-[calc(4rem+var(--header-top-pad))]">
+        <div role="dialog" aria-modal="true" aria-label="Search archive" className="fixed inset-0 z-50 bg-black/80 p-4 flex items-start justify-center pt-[calc(4rem+var(--header-top-pad))]">
           <div className="w-full max-w-md bg-[#15171B] border border-[#9B8050]/35 rounded-sm p-4 space-y-3">
             <div className="flex items-center justify-between">
               <span className="text-xs font-mono text-[#9B8050] uppercase">Search Archive</span>
-              <button onClick={() => setSearchOpen(false)} className="text-[#D8C7A3] cursor-pointer">
+              <button onClick={() => setSearchOpen(false)} aria-label="Close archive search" className="min-h-11 min-w-11 flex items-center justify-center text-[#D8C7A3] cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#D8C7A3]">
                 <X className="w-4 h-4" />
               </button>
             </div>
