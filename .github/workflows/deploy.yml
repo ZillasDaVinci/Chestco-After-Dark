@@ -73,6 +73,9 @@ jobs:
       - name: Audit case artwork references and cropping
         run: node scripts/test-artwork-integrity.mjs
 
+      - name: Verify mobile navigation and search accessibility
+        run: node scripts/test-mobile-navigation.mjs
+
       - name: Validate TypeScript
         run: npm run lint
 
