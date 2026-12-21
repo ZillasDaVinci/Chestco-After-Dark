@@ -77,39 +77,40 @@ export const PlatformHealth: React.FC = () => {
 
   const passed = probes.filter(p => p.state === 'online').length;
   return <section className="space-y-5" aria-label="Platform Health Monitoring">
-    <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className="rounded-lg border border-[#9B8050]/30 bg-gradient-to-br from-[#25241F] via-[#17191D] to-[#101214] p-5 sm:p-7 flex flex-wrap items-start justify-between gap-4">
       <div>
-        <h3 className="text-2xl font-editorial text-[#D8C7A3] flex items-center gap-2"><Activity className="w-5 h-5" />Platform Health Monitoring</h3>
-        <p className="text-xs text-[#E5E5E5]/60 mt-1">Read-only checks of live public services and existing scheduled GitHub monitoring.</p>
+        <div className="flex items-center gap-2 text-xs font-mono tracking-[.2em] text-[#C0A36A]"><Activity size={15}/> SYSTEM DIAGNOSTICS STATION</div>
+        <h3 className="mt-2 font-editorial text-3xl sm:text-4xl text-[#E4D5B4]">Platform Health Monitoring</h3>
+        <p className="mt-2 max-w-2xl text-sm text-white/65">Read-only checks of live public services and existing scheduled GitHub monitoring.</p>
       </div>
       <button type="button" disabled={busy} onClick={() => setRefresh(n => n + 1)}
-        className="min-h-[40px] px-4 border border-[#9B8050]/40 text-[#D8C7A3] text-xs flex gap-2 items-center disabled:opacity-50">
+        className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-md border border-[#9B8050]/40 px-3 py-2 text-sm text-[#E8D9B9] hover:bg-[#9B8050]/15 disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#D8C7A3]">
         <RefreshCw className="w-3.5 h-3.5" />{busy ? 'Checking…' : 'Run checks'}
       </button>
     </div>
-    <div className="p-4 bg-[#15171B] border border-[#9B8050]/25 rounded-sm">
-      <p className="text-xs text-[#9B8050] uppercase tracking-wider">Current browser checks</p>
-      <p className="text-xl font-editorial text-[#D8C7A3] mt-1">{busy ? 'Checking services…' : passed + ' of 4 endpoints verified'}</p>
+    <div className="rounded-lg border border-[#9B8050]/30 bg-[#15171B] p-4 sm:p-5 min-w-0">
+      <p className="text-xs uppercase tracking-wider text-[#B7A27B]">Current browser checks</p>
+      <p className="mt-1 text-2xl sm:text-3xl font-mono text-[#F0E4CC] break-words tabular-nums">{busy ? 'Checking services…' : passed + ' of 4 endpoints verified'}</p>
       <p className="text-xs text-[#E5E5E5]/55">{checkedAt ? 'Last checked: ' + checkedAt : 'No completed check yet'}</p>
     </div>
     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-      {probes.map(p => <div key={p.name} className="p-4 bg-[#15171B] border border-[#9B8050]/25 rounded-sm">
-        <div className="flex justify-between gap-2">
-          <p className="text-sm text-[#E5E5E5]">{p.name}</p>
-          <span className={'text-xs font-mono uppercase ' + tone(p.state)}>{p.state}</span>
+      {probes.map(p => <div key={p.name} className="rounded-lg border border-[#9B8050]/30 bg-[#15171B] p-4 sm:p-5 min-w-0">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-lg font-medium text-[#E4D5B4]">{p.name}</p>
+          <span className={'inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-mono uppercase '+(p.state==='online'?'border-emerald-500/50 bg-emerald-950/50':p.state==='checking'?'border-[#9B8050]/35':'border-amber-500/50 bg-amber-950/50')+' '+tone(p.state)}><span className="h-2 w-2 rounded-full bg-current" aria-hidden="true"/>{p.state}</span>
         </div>
         <p className="text-xs text-[#E5E5E5]/60 mt-2">{p.detail}</p>
-        {typeof p.ms === 'number' && <p className="text-xs text-[#9B8050] mt-1">{p.ms} ms observed browser response</p>}
+        {typeof p.ms === 'number' && <p className="mt-3 rounded-md border border-white/10 bg-[#101214] p-3 text-xs text-white/60"><strong className="font-mono text-lg text-[#F0E4CC]">{p.ms} ms</strong> observed browser response</p>}
       </div>)}
     </div>
-    <div className="p-5 bg-[#15171B] border border-[#9B8050]/25 rounded-sm space-y-3">
-      <h4 className="text-lg font-editorial text-[#D8C7A3]">Automated monitoring history</h4>
+    <div className="rounded-lg border border-[#9B8050]/30 bg-[#15171B] p-4 sm:p-5 space-y-3">
+      <h4 className="text-xl font-editorial text-[#D8C7A3]">Automated monitoring history</h4>
       <p className="text-xs text-[#E5E5E5]/60">GitHub checks the website, sitemap, audio manifest and Worker every six hours. A passing run reflects those checks at that time, not continuous availability.</p>
       {runError && <p role="alert" className="text-xs text-amber-300 flex items-center gap-2"><AlertTriangle className="w-3.5 h-3.5" />{runError}</p>}
-      {runs.length ? <div className="divide-y divide-white/10">{runs.map(run => <a key={run.html_url} href={run.html_url}
-        target="_blank" rel="noopener noreferrer" className="py-3 flex flex-wrap items-center justify-between gap-2 text-xs hover:text-[#E5E5E5] text-[#D8C7A3]">
+      {runs.length ? <div className="space-y-2">{runs.map(run => <a key={run.html_url} href={run.html_url}
+        target="_blank" rel="noopener noreferrer" className="rounded-md border border-white/10 bg-[#101214] p-3 flex flex-wrap items-center justify-between gap-2 text-sm hover:border-[#9B8050]/50 hover:text-[#E5E5E5] text-[#D8C7A3]">
         <span>Run #{run.run_number} · {new Date(run.created_at).toLocaleString()}</span>
-        <span className="flex gap-2 items-center font-mono">{run.conclusion || run.status}<ExternalLink className="w-3 h-3" /></span>
+        <span className={"flex gap-2 items-center font-mono rounded-full border px-3 py-1 text-xs "+(run.conclusion==="success"?"border-emerald-500/50 text-emerald-300":run.conclusion==="failure"?"border-red-500/50 text-red-300":"border-[#9B8050]/35 text-[#D8C7A3]")}>{run.conclusion || run.status}<ExternalLink className="w-3 h-3" /></span>
       </a>)}</div> : !runError && <p className="text-xs text-[#E5E5E5]/55">No monitoring runs returned.</p>}
     </div>
     <p className="text-xs text-[#E5E5E5]/55">A browser-blocked request is not proof of downtime. These probes do not test Firebase authentication, AI response quality, or every page. Consult the scheduled workflow for independent monitoring.</p>
