@@ -24,12 +24,18 @@ class Meta(HTMLParser):
         self.canonical = []
         self.links = []
         self.icons = []
+        self.robots = []
+        self.og_urls = []
     def handle_starttag(self, tag, attrs):
         a = dict(attrs)
         if tag == "title":
             self.title = True
         if tag == "meta" and a.get("name") == "description" and a.get("content", "").strip():
             self.description = True
+        if tag == "meta" and a.get("name") == "robots":
+            self.robots.append(a.get("content", ""))
+        if tag == "meta" and a.get("property") == "og:url":
+            self.og_urls.append(a.get("content", ""))
         if tag == "link" and a.get("rel") == "canonical":
             self.canonical.append(a.get("href"))
         if tag in ("a", "img", "script", "audio", "source"):
@@ -41,10 +47,10 @@ class Meta(HTMLParser):
 
 def file_for_url(url):
     u = urlparse(url)
-    if u.scheme != "https" or u.netloc != "chestcoafterdark.com":
+    if u.scheme != "https" or u.netloc != "chestcoafterdark.com" or u.query:
         return None
     p = unquote(u.path)
-    if ".." in Path(p).parts:
+    if ".." in Path(p).parts or "\\x00" in p or "\\\\" in p:
         return None
     relative = p.lstrip("/")
     target = ROOT / relative
@@ -87,6 +93,9 @@ if (ROOT / "sitemap.xml").is_file():
         urls = [node.text for node in tree.findall(".//{http://www.sitemaps.org/schemas/sitemap/0.9}loc")]
         check(len(urls) >= 40, "Sitemap unexpectedly small")
         check(len(urls) == len(set(urls)), "Duplicate sitemap URLs")
+        check(all(url and url.startswith(ORIGIN + "/") for url in urls), "Sitemap contains off-domain or invalid URLs")
+        check(ORIGIN + "/" in urls, "Sitemap missing homepage")
+        check(ORIGIN + "/cases/" in urls, "Sitemap missing case index")
     except ET.ParseError as exc:
         errors.append("Invalid sitemap XML: " + str(exc))
 for url in urls:
@@ -98,6 +107,9 @@ for url in urls:
     page.feed(target.read_text(encoding="utf-8"))
     check(page.title, "Missing title: " + str(url))
     check(page.canonical == [url], "Wrong canonical: " + str(url))
+    check(not any("noindex" in rule.lower() for rule in page.robots), "Indexed sitemap page marked noindex: " + str(url))
+    if page.og_urls:
+        check(page.og_urls == [url], "Open Graph URL does not match canonical: " + str(url))
     # Some archive index pages intentionally omit a description; enforce it for individual case pages.
     if re.search(r"/cases/cada-\d+/$", url):
         check(page.description, "Missing case description: " + str(url))
