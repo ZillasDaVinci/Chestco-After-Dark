@@ -70,6 +70,9 @@ jobs:
       - name: Check accessible error recovery and chat feedback
         run: node scripts/test-accessibility.mjs
 
+      - name: Audit case artwork references and cropping
+        run: node scripts/test-artwork-integrity.mjs
+
       - name: Validate TypeScript
         run: npm run lint
 
