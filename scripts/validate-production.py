@@ -114,15 +114,20 @@ for url in urls:
     if re.search(r"/cases/cada-\d+/$", url):
         check(page.description, "Missing case description: " + str(url))
     for link in page.links:
-        if not link.startswith("/") or link.startswith("//"):
+        parsed = urlparse(link)
+        if parsed.scheme or parsed.netloc:
+            if parsed.scheme != "https" or parsed.netloc != "chestcoafterdark.com":
+                continue  # External links are outside this static build.
+        elif not link.startswith("/") or link.startswith("//"):
             continue
-        if link.startswith("/#"):
-            continue
-        relative = unquote(urlparse(link).path).lstrip("/")
+        relative = unquote(parsed.path).lstrip("/")
         if not relative:
+            continue  # Homepage fragment or root URL.
+        if ".." in Path(relative).parts:
+            check(False, "Unsafe internal link: " + link + " on " + str(url))
             continue
         local = ROOT / relative
-        if urlparse(link).path.endswith("/"):
+        if parsed.path.endswith("/"):
             local = local / "index.html"
         check(local.is_file(), "Broken internal asset/link: " + link + " on " + str(url))
 
