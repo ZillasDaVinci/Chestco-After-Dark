@@ -103,6 +103,7 @@ function FormattedArchivistText({ text }: { text: string }) {
 }
 
 export const ArchivistPanel: React.FC<ArchivistPanelProps> = ({ cases, onOpenCase, userAvatar }) => {
+  const conversationCounted = useRef(false);
   const [question, setQuestion] = useState('');
   const [allowWeb, setAllowWeb] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -193,7 +194,20 @@ export const ArchivistPanel: React.FC<ArchivistPanelProps> = ({ cases, onOpenCas
   const askArchivist = async (rawQuery: string, isRetry = false) => {
     const q = rawQuery.trim();
     if (!q || loading) return;
-    if (!isRetry) trackVisitor('archivist_question');
+    if (!isRetry) {
+      trackVisitor('archivist_question');
+      if (!conversationCounted.current) {
+        conversationCounted.current = true;
+        trackVisitor('archivist_conversation');
+      }
+      try {
+        const key = 'chestco:archivist:visitor';
+        if (!localStorage.getItem(key)) {
+          localStorage.setItem(key, '1');
+          trackVisitor('archivist_visitor');
+        }
+      } catch { /* Storage unavailable: do not inflate unique visitor estimates. */ }
+    }
 
     setError('');
     setLastFailedQuery('');
@@ -241,6 +255,7 @@ export const ArchivistPanel: React.FC<ArchivistPanelProps> = ({ cases, onOpenCas
         setLastFailedQuery(q);
         setError('The Archivist returned an empty response. Please try rephrasing your question.');
       } else {
+        trackVisitor('archivist_response');
         const msgId = `a-${Date.now()}`;
         const replyTime = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
         setMessages((prev) => [
@@ -285,6 +300,7 @@ export const ArchivistPanel: React.FC<ArchivistPanelProps> = ({ cases, onOpenCas
   };
 
   const handleNewChat = () => {
+    conversationCounted.current = false;
     setMessages([]);
     setError('');
     setLastFailedQuery('');
