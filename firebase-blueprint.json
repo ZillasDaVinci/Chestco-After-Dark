@@ -129,6 +129,47 @@
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["title", "videoUrl", "caseId", "createdAt"]
+    },
+    "ChatRoom": {
+      "title": "ChatRoom",
+      "description": "State metadata for a live community chat room.",
+      "type": "object",
+      "properties": {
+        "locked": { "type": "boolean" }
+      },
+      "required": ["locked"]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "A real-time message posted by a verified community member.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "username": { "type": "string", "maxLength": 32, "pattern": "^[a-zA-Z0-9_.-]{2,32}$" },
+        "avatarUrl": { "type": "string", "maxLength": 40000 },
+        "lead": { "type": "boolean" },
+        "body": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "username", "avatarUrl", "lead", "body", "createdAt"]
+    },
+    "ChatRate": {
+      "title": "ChatRate",
+      "description": "Per-user timestamp enforcing a 3-second cooldown between chat messages.",
+      "type": "object",
+      "properties": {
+        "lastAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["lastAt"]
+    },
+    "ChatMute": {
+      "title": "ChatMute",
+      "description": "Moderation marker indicating a user is muted from posting in live chat.",
+      "type": "object",
+      "properties": {
+        "muted": { "type": "boolean" }
+      },
+      "required": ["muted"]
     }
   },
   "firestore": {
@@ -167,6 +208,22 @@
     "/admins/{adminUid}": {
       "schema": "string",
       "description": "Trusted administrator registry; client writes disabled."
+    },
+    "/chatRooms/{room}": {
+      "schema": { "$ref": "#/entities/ChatRoom" },
+      "description": "Live chat room lock state."
+    },
+    "/chatRooms/{room}/messages/{id}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "Messages posted inside each live chat room."
+    },
+    "/chatRate/{uid}": {
+      "schema": { "$ref": "#/entities/ChatRate" },
+      "description": "Per-user live chat send cooldown record."
+    },
+    "/chatMutes/{uid}": {
+      "schema": { "$ref": "#/entities/ChatMute" },
+      "description": "Moderation mute flags for live chat."
     }
   }
 }

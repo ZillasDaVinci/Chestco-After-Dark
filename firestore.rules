@@ -362,43 +362,58 @@ service cloud.firestore {
     function chatLead() {
       return isVerifiedUser() && request.auth.token.email == 'zillaswheelsndeals@gmail.com';
     }
+    function chatProfileExists() {
+      return exists(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
     function chatProfile() {
       return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
     }
     function chatMember() {
-      return isVerifiedUser() && chatProfile().username is string && chatProfile().username.size() >= 2;
+      return isVerifiedUser()
+        && chatProfileExists()
+        && 'username' in chatProfile()
+        && chatProfile().username is string
+        && chatProfile().username.size() >= 2
+        && chatProfile().username.size() <= 32
+        && chatProfile().username.matches('^[a-zA-Z0-9_.-]{2,32}$');
+    }
+    function chatAvatarMatches(profile, avatarUrl) {
+      return avatarUrl is string && avatarUrl == (
+        ('avatarUrl' in profile && profile.avatarUrl is string) ? profile.avatarUrl : ''
+      );
     }
     match /chatRooms/{room} {
-      allow get: if chatMember();
-      allow create, update: if chatLead() && incoming().keys().hasOnly(['locked']) && incoming().locked is bool;
+      allow get: if isValidId(room) && chatMember();
+      allow create, update: if isValidId(room) && chatLead() && incoming().keys().hasOnly(['locked']) && incoming().locked is bool;
       match /messages/{id} {
         allow list: if chatMember() && request.query.limit <= 400;
-        allow get: if chatMember();
-        allow create: if chatMember()
+        allow get: if isValidId(id) && chatMember();
+        allow create: if isValidId(room) && isValidId(id) && chatMember()
           && room in ['general','hauntings','investigations','evidence','research']
           && !exists(/databases/$(database)/documents/chatMutes/$(request.auth.uid))
-          && (!exists(/databases/$(database)/documents/chatRooms/$(room)) || get(/databases/$(database)/documents/chatRooms/$(room)).data.locked == false)
+          && (!exists(/databases/$(database)/documents/chatRooms/$(room)) || get(/databases/$(database)/documents/chatRooms/$(room)).data.get('locked', false) == false)
+          && incoming().keys().hasAll(['uid','username','avatarUrl','lead','body','createdAt','badges'])
           && incoming().keys().hasOnly(['uid','username','avatarUrl','lead','body','createdAt','badges'])
           && incoming().uid == request.auth.uid && incoming().username == chatProfile().username
-          && incoming().avatarUrl == chatProfile().get('avatarUrl','')
+          && chatAvatarMatches(chatProfile(), incoming().avatarUrl)
           && incoming().lead == chatLead()
           && incoming().body is string && incoming().body.size() > 0 && incoming().body.size() <= 500
           && incoming().badges is list && incoming().badges.size() <= 4
           && incoming().badges.hasOnly(['Archive Initiate','Historical Researcher','Field Investigator','Evidence Collector'])
           && incoming().createdAt == request.time
           && getAfter(/databases/$(database)/documents/chatRate/$(request.auth.uid)).data.lastAt == request.time;
-        allow delete: if chatLead();
+        allow delete: if isValidId(id) && chatLead();
       }
     }
     match /chatRate/{uid} {
-      allow create, update: if isOwner(uid) && incoming().keys().hasOnly(['lastAt'])
+      allow create, update: if isValidId(uid) && isOwner(uid) && incoming().keys().hasOnly(['lastAt'])
         && incoming().lastAt == request.time
         && (!exists(/databases/$(database)/documents/chatRate/$(uid)) || request.time >= existing().lastAt + duration.value(3,'s'));
     }
     match /chatMutes/{uid} {
-      allow get: if isOwner(uid) || chatLead();
-      allow create, update: if chatLead() && incoming().keys().hasOnly(['muted']) && incoming().muted == true;
-      allow delete: if chatLead();
+      allow get: if isValidId(uid) && (isOwner(uid) || chatLead());
+      allow create, update: if isValidId(uid) && chatLead() && incoming().keys().hasOnly(['muted']) && incoming().muted == true;
+      allow delete: if isValidId(uid) && chatLead();
     }
   }
 }
