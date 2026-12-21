@@ -240,4 +240,5 @@ export type SubView =
   | 'admin'
   | 'tiktok'
   | 'municipalities'
-  | 'community';
+  | 'community'
+  | 'chat';
