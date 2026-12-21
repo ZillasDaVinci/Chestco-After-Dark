@@ -444,6 +444,7 @@ function AppInner() {
   }, [searchQuery, subView, allCases]);
 
   const featuredCase = allCases.find((c) => c.featured) || allCases[0];
+  const dailyCase = allCases.length ? [...allCases].sort((a,b)=>a.caseNumber.localeCompare(b.caseNumber))[Math.floor(Date.now()/86400000)%allCases.length] : undefined;
 
   const filteredCases = useMemo(() => {
     return allCases.filter((c) => {
@@ -865,6 +866,10 @@ function AppInner() {
               </div>
             </section>
 
+            {dailyCase && <section aria-label="Daily archive discovery" className="border border-[#9B8050]/30 bg-[#15171B] rounded-sm p-4 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="min-w-0"><p className="text-xs font-mono uppercase tracking-wider text-[#D8C7A3]">Case of the Day · {dailyCase.caseNumber}</p><h2 className="font-editorial text-xl sm:text-2xl text-[#E5E5E5] mt-1">{dailyCase.title}</h2><p className="text-sm text-[#E5E5E5]/75 mt-1">{dailyCase.municipality} · {dailyCase.category}</p></div>
+              <div className="flex flex-wrap gap-2"><button type="button" onClick={()=>openCaseFile(dailyCase)} className="min-h-[44px] px-4 border border-[#9B8050]/50 text-[#D8C7A3] text-sm rounded-sm focus-visible:outline focus-visible:outline-2">Explore today's case</button><button type="button" onClick={()=>{const pool=allCases.filter(c=>c.caseNumber!==dailyCase.caseNumber);openCaseFile(pool[Math.floor(Math.random()*pool.length)]||dailyCase);}} className="min-h-[44px] px-4 bg-[#8B0000] text-white text-sm rounded-sm focus-visible:outline focus-visible:outline-2">Discover a random case</button></div>
+            </section>}
             {/* Ghost Hunt — immediate access directly below the featured case */}
             <section aria-label="Ghost Hunt paranormal scanner game">
               <a
