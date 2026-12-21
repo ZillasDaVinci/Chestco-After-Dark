@@ -345,13 +345,13 @@ export function LiveChat() {
       </header>
 
       {!authReady ? (
-        <p className="text-sm text-[#D8C7A3]/75">Checking sign-in status…</p>
+        <p role="status" className="text-sm text-[#D8C7A3]/75">Checking sign-in status…</p>
       ) : !uid ? (
         <button className={btnCls} disabled={busy} onClick={handleSignIn}>
           Sign in with Google
         </button>
       ) : !profileLoaded ? (
-        <p className="text-sm text-[#D8C7A3]/75">Loading your chat profile…</p>
+        <p role="status" className="text-sm text-[#D8C7A3]/75">Loading your chat profile…</p>
       ) : !hasValidUsername ? (
         <form
           onSubmit={handleSaveUsername}
@@ -373,6 +373,7 @@ export function LiveChat() {
               autoComplete="username"
               className={inputCls + ' flex-1 min-w-0'}
               aria-label="Choose a chat username"
+              aria-invalid={Boolean(error && !hasValidUsername)}
             />
             <button
               type="submit"
@@ -504,7 +505,7 @@ export function LiveChat() {
                 <span className="sr-only">Message #{room}</span>
                 <input type="text" className="min-h-[48px] w-full rounded-3xl border border-white/15 bg-[#0E1015] px-4 py-3 text-base text-[#F0EDE7] outline-none placeholder:text-white/35 focus:border-[#C4A56F] disabled:opacity-50" maxLength={500} autoComplete="off" enterKeyHint="send" value={body} onChange={e=>setBody(e.target.value)} placeholder={locked?'Room locked':muted?'Chat access muted':`Message #${room}…`} disabled={locked||muted} />
               </label>
-              <button type="submit" className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-[#B79A68] text-[#141414] transition hover:bg-[#E4C58B] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E6BD63] disabled:cursor-not-allowed disabled:opacity-40" disabled={busy||locked||muted||!body.trim()||cooldownSecs>0} aria-label="Send message" title={cooldownSecs>0?`Wait ${cooldownSecs}s`:'Send message'}>{cooldownSecs>0?<span className="font-mono text-xs">{cooldownSecs}s</span>:<Send size={19}/>}</button>
+              <button type="submit" className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-[#B79A68] text-[#141414] transition hover:bg-[#E4C58B] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E6BD63] disabled:cursor-not-allowed disabled:opacity-40" disabled={busy||locked||muted||!body.trim()||cooldownSecs>0} aria-label="Send message" aria-busy={busy} title={cooldownSecs>0?`Wait ${cooldownSecs}s`:'Send message'}>{cooldownSecs>0?<span className="font-mono text-xs">{cooldownSecs}s</span>:<Send size={19}/>}</button>
             </form>
             <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 border-t border-white/5 bg-[#1B1D23] px-4 pb-3 text-[11px] text-white/55"><span>Posting as @{rawUsername}</span><span>500 characters max · 3s between sends</span></div>
           </div>
@@ -512,7 +513,7 @@ export function LiveChat() {
       )}
 
       {error && (
-        <p role="status" className="text-sm text-[#f28b82]">
+        <p role="alert" aria-live="assertive" className="text-sm text-[#f28b82]">
           {error}
         </p>
       )}
