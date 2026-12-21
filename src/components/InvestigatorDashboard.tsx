@@ -65,7 +65,7 @@ function SignedDashboard({user,cases,accountCollections,community,onOpenCase,onS
    <p role="status" className="text-xs text-[#E5E5E5]/70">{shareStatus}</p>
    <p className={muted}>Verified referral signups: {referralCount===null?'Unavailable':referralCount}</p>
    <div className="flex flex-wrap gap-2">{referralBadges(referralCount??0).map(b=><span key={b.title} className="rounded border border-[#9B8050]/35 px-2 py-1 text-xs text-[#D8C7A3]">{b.earned?'★ ':'○ '}{b.title} ({b.threshold})</span>)}</div>
-   <p className="text-xs text-[#E5E5E5]/65">This public campaign link contains no account identifier. Referral rewards and individual referral attribution are not enabled.</p>
+   <p className="text-xs text-[#E5E5E5]/65">This invitation contains your investigator account identifier, not your email. Referral claims require a verified new account and are counted only after Firebase security rules are deployed. Milestone badges are calculated from recorded claims.</p>
   </section>
   <section className={shell} aria-label="Getting started">
    <h3 className={title}><Compass size={19}/>Getting started</h3>
