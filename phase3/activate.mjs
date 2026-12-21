@@ -29,6 +29,7 @@ const visitorModuleName = 'chestco-visitor-handler.mjs';
 const originalHash = createHash('sha256').update(readFileSync(new URL('../install-analytics/handler.mjs',import.meta.url))).digest('hex');
 const originalVisitorHash = createHash('sha256').update(readFileSync(new URL('../visitor-intelligence/handler-baseline.mjs',import.meta.url))).digest('hex');
 const blackoutVisitorHash = '84063eb6ecb1ed5e072dd760a03ed91dcae13e893428c0ed5d655246fd9075d8';
+const broadcastV1Hash = 'f7f6a902688c835b21a3a80c41f9b8adb2d797de37b11f0db1ac28eb637ee71a';
 const priorVisitorHash = 'c7cd6716639314266a3e5c11c95168d751c6bf61c3281931d66b224625d94b5a';
 const sha = buffer=>createHash('sha256').update(buffer).digest('hex');
 const moduleName='chestco-install-handler.mjs';
@@ -109,13 +110,19 @@ async function actualVisitorReportTest(databaseId) {
     assert(/^SELECT\b/i.test(query),'Non-read-only visitor test query');
     const bound=(params)=>({all:async()=>({results:await sql(databaseId,query,params)}),first:async()=>(await sql(databaseId,query,params))[0]??null});
     return {...bound([]),bind:(...params)=>bound(params)};
-  }};
+  },async batch(statements){return Promise.all(statements.map(s=>s.all()));}};
   const env={INSTALL_DB:adapter,VISITOR_RATE_LIMITER:{limit:async()=>({success:true})}};
   for(const range of ['today','7d','30d','90d','all']){
     const r=await handleVisitorIntelligence(new Request(LIVE+'/api/visitor-intelligence/summary?archivist=1&range='+range,{headers:{Origin:ORIGIN}}),env,async()=>true);
     assert(r.status===200,'Candidate AI report could not read production D1');
     const data=await r.json();
     assert(data.range===range&&['archivist_visitor','archivist_active_browser_day','archivist_conversation','archivist_question','archivist_response'].every(k=>Number.isInteger(data.counts?.[k])&&data.counts[k]>=0),'AI reporting aggregate shape invalid');
+  }
+  for(const range of ['24h','7d','30d','90d']){
+    const cameraReport=await handleVisitorIntelligence(new Request(LIVE+'/api/visitor-intelligence/summary?cameras=1&range='+range,{headers:{Origin:ORIGIN}}),env,async()=>true);
+    assert(cameraReport.status===200,'Candidate camera report could not read production D1');
+    const data=await cameraReport.json();
+    assert(data.range===range&&Array.isArray(data.rows)&&Array.isArray(data.journal)&&Array.isArray(data.hourly),'Camera report invalid');
   }
   const r=await handleVisitorIntelligence(new Request(LIVE+'/api/visitor-intelligence?broadcast=1',{headers:{Origin:ORIGIN}}),env,async()=>false);
   const state=await r.json();assert(r.status===200&&typeof state.blackout==='boolean'&&Array.isArray(state.disabled),'Production blackout settings not readable');
@@ -127,7 +134,8 @@ async function liveVisitorTest(){
   assert((await probe('/api/visitor-intelligence?broadcast=1&admin=1')).status===403,'Broadcast admin status not protected');
   assert((await probe('/api/visitor-intelligence?broadcast=1',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'restore-all'})})).status===403,'Anonymous broadcast write not blocked');
   assert((await probe('/api/visitor-intelligence/summary?archivist=1&range=today')).status===403,'AI reporting not protected');
-  log('PASS: live public blackout state, CORS, anonymous mutation denial, private AI reporting');
+  assert((await probe('/api/visitor-intelligence/summary?cameras=1&range=7d')).status===403,'Camera reporting not protected');
+  log('PASS: live public blackout state, CORS, anonymous mutation denial, private AI and broadcast reporting');
 }
 async function verifyRelay(db){
   const path='/workers/scripts/'+RELAY;
@@ -212,7 +220,7 @@ async function main(){
   const current=sha(Buffer.from(install.content_base64,'base64')), desired=sha(Buffer.from(handler));
   const visitorCurrent=sha(Buffer.from(visitor.content_base64,'base64')), visitorDesired=sha(Buffer.from(visitorHandler));
   assert(current===originalHash&&current===desired,'Live installation module differs from the reviewed Phase 2 baseline; refusing overwrite');
-  assert(visitorCurrent===originalVisitorHash||visitorCurrent===priorVisitorHash||visitorCurrent===blackoutVisitorHash||visitorCurrent===visitorDesired,'Live visitor module differs from the reviewed baseline; refusing overwrite');
+  assert(visitorCurrent===originalVisitorHash||visitorCurrent===priorVisitorHash||visitorCurrent===blackoutVisitorHash||visitorCurrent===broadcastV1Hash||visitorCurrent===visitorDesired,'Live visitor module differs from the reviewed baseline; refusing overwrite');
   const syntax=mkdtempSync(join(tmpdir(),'chestco-platform-'));try{
     for(const [name,content] of [['handler.mjs',handler],['visitor.mjs',visitorHandler]]){
       const file=join(syntax,name);writeFileSync(file,content,{mode:0o600});
@@ -275,3 +283,4 @@ async function main(){
   }
 }
 main().catch(e=>{console.error(e.message);process.exitCode=1;});
+

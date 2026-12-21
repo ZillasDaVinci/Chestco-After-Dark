@@ -758,7 +758,7 @@
     <!-- Camera Selection Grid -->
     <div class="directory-head">
       <h3>Camera Directory</h3>
-      <span class="eyebrow" style="letter-spacing:0.12em">6 Active Public Embeds</span>
+      <span class="eyebrow" style="letter-spacing:0.12em" id="camera-directory-count">Configured cameras</span>
     </div>
     <div class="camera-grid" id="list" role="group" aria-label="Select a camera feed"></div>
 
@@ -1010,6 +1010,27 @@
       let activeIndex = 0;
       let broadcastState = null;
       let broadcastCheck = 'loading';
+      let exposureId = null, exposureSince = Date.now();
+      function metric(event,dimension,value){
+        window.dispatchEvent(new CustomEvent('chestco:visitor-metric',{detail:{event,dimension,value}}));
+      }
+      function syncExposure(force=false){
+        const cam=cams[activeIndex];
+        const next=!document.hidden&&broadcastState&&!broadcastState.blackout&&!broadcastState.disabled.includes(cam?.id)&&!feedStopped&&cam?.status==='live'?cam.id:null;
+        if(next===exposureId&&!force)return;
+        const now=Date.now(),seconds=Math.min(60,Math.max(0,Math.floor((now-exposureSince)/1000)));
+        if(exposureId&&seconds>0)metric('camera_seconds',exposureId,seconds);
+        exposureId=next;exposureSince=now;
+      }
+      function cameraDevice(){
+        const ua=navigator.userAgent||'';
+        if(/iPad|Tablet|PlayBook|Silk/i.test(ua)||/Macintosh/i.test(ua)&&navigator.maxTouchPoints>1||/Android/i.test(ua)&&!/Mobile/i.test(ua))return 'tablet';
+        if(/iPhone|iPod|Android.*Mobile|Windows Phone|Mobile/i.test(ua)||navigator.userAgentData?.mobile===true)return 'phone';
+        if(/Windows|Macintosh|Linux|CrOS/i.test(ua))return 'desktop';
+        return 'unknown';
+      }
+      setInterval(()=>syncExposure(true),60000);
+      document.addEventListener('DOMContentLoaded',()=>metric('camera_device',cameraDevice()),{once:true});
       function applyBlackout(){
         const screen=el('screen');
         const overlay=el('broadcast-overlay');
@@ -1021,6 +1042,7 @@
           screen.setAttribute('aria-hidden','true');
           if(document.fullscreenElement && screen.contains(document.fullscreenElement))void document.exitFullscreen?.().catch(()=>{});
         }else screen.removeAttribute('aria-hidden');
+        syncExposure();
       }
       const REFRESH_INTERVAL_MS = 5 * 60 * 1000;
       let refreshTimer = null;
@@ -1118,6 +1140,7 @@
 
       function stopFeed() {
         feedStopped = true;
+        syncExposure();
         cancelRefresh();
         const cam = cams[activeIndex];
         renderPlaceholder('Feed Stopped', 'Stream connection closed. Select Resume Feed or choose another camera from the directory below.');
@@ -1218,6 +1241,7 @@
 
       // Render camera directory cards
       const list = el('list');
+      el('camera-directory-count').textContent = cams.length+' Configured Cameras';
       cams.forEach((cam, idx) => {
         const btn = document.createElement('button');
         btn.type = 'button';
@@ -1243,23 +1267,28 @@
         tag.textContent = `${cam.id} · ${cam.region}`;
 
         btn.append(top, name, tag);
-        btn.addEventListener('click', () => show(idx));
+        btn.addEventListener('click', () => { metric('camera_select',cam.id); show(idx); });
         list.appendChild(btn);
       });
 
       el('reload').addEventListener('click', () => {
+        metric('camera_retry',cams[activeIndex].id);
         if (feedStopped) show(activeIndex);
         else refreshFeed();
       });
       document.addEventListener('visibilitychange', () => {
+        syncExposure();
         if (document.hidden) cancelRefresh();
         else if (!feedStopped && cams[activeIndex]?.status === 'live') {
           startRefresh();
           refreshFeed();
         }
       });
-      el('stop').addEventListener('click', stopFeed);
+      el('stop').addEventListener('click', () => { metric('camera_stop',cams[activeIndex].id); stopFeed(); });
+      el('original').addEventListener('click',()=>metric('camera_source',cams[activeIndex].id));
+      el('credit').addEventListener('click',e=>{if(e.target.closest('a'))metric('camera_source',cams[activeIndex].id);});
       window.addEventListener('pagehide', () => {
+        syncExposure(true);exposureId=null;
         cancelRefresh();
         if (cams[activeIndex]?.status === 'live') {
           el('screen').replaceChildren();

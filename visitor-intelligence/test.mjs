@@ -87,6 +87,31 @@ for(const [range,expected] of [['today',1],['7d',2],['30d',3],['90d',4],['all',5
   for(const key of aiNames)if(key!=='archivist_response')assert.equal(report.counts[key],key==='archivist_question'?2:1);
 }
 console.log('PASS: five anonymous AI events, input privacy, authorization and precise reporting periods');
+// Camera metrics and control journal use the existing anonymous aggregate and admin-only routes.
+assert.equal((await post([{event:'camera_select',dimension:'CAM-01'},{event:'camera_retry',dimension:'CAM-01'},{event:'camera_stop',dimension:'CAM-07'},{event:'camera_source',dimension:'CAM-15'},{event:'camera_seconds',dimension:'CAM-01',value:60},{event:'camera_device',dimension:'tablet'}])).status,200);
+for(const e of [{event:'camera_select',dimension:'CAM-16'},{event:'camera_select',dimension:'private'},{event:'camera_seconds',dimension:'CAM-01',value:61},{event:'camera_device',dimension:'private'},{event:'camera_source',dimension:'CAM-01',value:1}])assert.equal((await post([e])).status,400);
+const cameraReport=async(range,auth=admin)=>handle(req('/summary?cameras=1&range='+range),env,auth);
+assert.equal((await cameraReport('7d',anon)).status,403);
+assert.equal((await cameraReport('invalid')).status,400);
+for(const range of ['24h','7d','30d','90d']){
+  const response=await cameraReport(range);assert.equal(response.status,200);const report=await response.json();
+  assert.equal(report.range,range);
+  assert.equal(report.rows.find(r=>r.event==='camera_seconds'&&r.dimension==='CAM-01').total,60);
+  assert.equal(report.rows.find(r=>r.event==='camera_select'&&r.dimension==='CAM-01').count,1);
+  assert.equal(report.rows.find(r=>r.event==='camera_retry'&&r.dimension==='CAM-01').count,1);
+  assert.equal(report.rows.find(r=>r.event==='camera_stop'&&r.dimension==='CAM-07').count,1);
+  assert.equal(report.rows.find(r=>r.event==='camera_source'&&r.dimension==='CAM-15').count,1);
+  assert.equal(report.rows.find(r=>r.event==='camera_device'&&r.dimension==='tablet').count,1);
+  assert.equal(report.hourly.reduce((n,r)=>n+r.count,0),1);
+  assert(report.journal.length>15&&report.journal[0].action==='restore-all');
+  assert(report.journal.every((r,i)=>i===0||r.revision<report.journal[i-1].revision));
+  assert(!report.journal.some(r=>r.actor||r.email||r.ip));
+}
+const brokenJournal={...env,INSTALL_DB:{...db,prepare(q){if(q.startsWith('INSERT INTO broadcast_control_log'))throw Error('journal failure');return db.prepare(q);}}};
+const emergency=await handle(req('?broadcast=1','POST',{action:'suspend-all'}),brokenJournal,admin);
+assert.equal(emergency.status,200);assert.equal((await emergency.json()).journalRecorded,false);assert.equal((await getBroadcast()).blackout,true);
+await bc('restore-all');assert.equal((await getBroadcast()).blackout,false);
+console.log('PASS: camera metrics, bounded inputs, four reporting ranges, protected anonymous aggregates, ordered control journal, and emergency blackout succeeds even when journal is unavailable');
 sql.exec('UPDATE visitor_metric_budget SET units=6000');assert.equal((await post([{event:'search'}])).status,429);
 assert.equal(sql.prepare("SELECT count FROM visitor_metrics_hourly WHERE event='search'").get().count,1);
 const blocked={...env,VISITOR_RATE_LIMITER:{limit:async()=>({success:false})}};assert.equal((await handle(req('','POST',[{event:'search'}]),blocked,anon)).status,429);
@@ -128,3 +153,4 @@ const tmp=mkdtempSync(join(tmpdir(),'visitor-static-'));try{
   assert.ok(get('podcast/index.html').includes('data-page="podcast"'));assert.ok(get('feed-lab.html').includes('data-page="live-cameras"'));assert.ok(get('paranormal-watch-lab.html').includes('data-page="investigation-game"'));assert.ok(!get('privacy/index.html').includes('visitor-intelligence.js'));assert.ok(!get('404.html').includes('visitor-intelligence.js'));
 }finally{rmSync(tmp,{recursive:true,force:true});}
 console.log('PASS: browser event deduplication, opt-out, admin pause, attribution, podcast lifecycle, static page integration and private/error-page exclusion');
+

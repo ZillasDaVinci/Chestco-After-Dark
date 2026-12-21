@@ -18,6 +18,7 @@ import { AdvancedVisitorIntelligence } from './AdvancedVisitorIntelligence';
 import { PlatformHealth } from './PlatformHealth';
 import { ResearchOperations } from './ResearchOperations';
 import { IntelligenceOverview } from './IntelligenceOverview';
+import { BroadcastCommandCenter } from './BroadcastCommandCenter';
 import { AdminActivity } from './AdminActivity';
 import { recordAdminActivity } from '../lib/adminActivity';
 import type { ActivityInput } from '../lib/adminActivity';
@@ -494,7 +495,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         onNavigate={setTab}
       />}
 
-      {tab === 'broadcast' && <BroadcastControls user={user} />}
+      {tab === 'broadcast' && <BroadcastCommandCenter user={user} />}
       {tab === 'activity' && <AdminActivity user={user} refresh={journalRefresh} />}
 
       {(['pipeline', 'submissions', 'corrections'] as AdminSection[]).includes(tab) &&
@@ -984,63 +985,4 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   );
 };
 
-const broadcastCameras = [{"id":"CAM-13","place":"Beaver Creek","name":"Reservoir Lower Staff"},{"id":"CAM-14","place":"Lake City","name":"Lake City — Woodland Garden"},{"id":"CAM-15","place":"West Chester","name":"Historic Chester County Courthouse"},{"id":"CAM-11","place":"North East","name":"Freeport Beach — Lake Erie"},{"id":"CAM-01","place":"Jim Thorpe","name":"Historic Railroad Station"},{"id":"CAM-02","place":"Benezette","name":"PA Elk Country Visitor Center - 1"},{"id":"CAM-03","place":"Gettysburg","name":"Bird Feeder & Wildlife - Gettysburg, PA"},{"id":"CAM-04","place":"Sapsucker Woods","name":"Cornell Lab FeederWatch Cam"},{"id":"CAM-05","place":"Altoona","name":"Horseshoe Curve, Altoona: trains"},{"id":"CAM-06","place":"Tafton","name":"Lake Wallenpaupack"},{"id":"CAM-07","place":"Honesdale","name":"Historic Hillside & Town Panorama"},{"id":"CAM-08","place":"Lake Arthur","name":"Osprey Nest & Lake"},{"id":"CAM-09","place":"Long Level","name":"Susquehanna River Marina"},{"id":"CAM-10","place":"Blue Mountain","name":"Mountain & Sky"},{"id":"CAM-12","place":"Eastern Backwoods","name":"Deer and Wildlife in the Backwoods"}];
-type BroadcastState = { blackout: boolean; disabled: string[]; updated: number };
-type BroadcastAction = 'suspend-all' | 'restore-all' | 'suspend-camera' | 'restore-camera';
-const broadcastApi = () => apiUrl('/api/visitor-intelligence?broadcast=1&admin=1');
-async function loadBroadcast(user: User, action?: BroadcastAction, cameraId?: string, signal?: AbortSignal): Promise<BroadcastState> {
-  const token=await user.getIdToken();
-  const response=await fetch(broadcastApi(),{
-    method: action?'POST':'GET',cache:'no-store',signal,
-    headers:{Authorization:'Bearer '+token,...(action?{'Content-Type':'application/json'}:{})},
-    ...(action?{body:JSON.stringify({action,...(cameraId?{cameraId}:{})})}:{})
-  });
-  if(!response.ok)throw Error(response.status===403?'Your verified administrator account is not authorized. Sign in again.':response.status===429?'Too many updates. Wait a minute and retry.':'Broadcast settings are temporarily unavailable. Try Refresh status.');
-  const data=await response.json();
-  if(typeof data.blackout!=='boolean'||!Array.isArray(data.disabled)||!data.disabled.every((id:unknown)=>typeof id==='string'&&/^CAM-(0[1-9]|1[0-5])$/.test(id))||typeof data.updated!=='number')throw Error('Broadcast settings are not available.');
-  return data;
-}
-function BroadcastControls({user}:{user:User}) {
-  const [state,setState]=useState<BroadcastState|null>(null);
-  const [error,setError]=useState('');
-  const [busy,setBusy]=useState(false);
-  const [refresh,setRefresh]=useState(0);
-  useEffect(()=>{
-    const controller=new AbortController();
-    let active=true;
-    const timeout=setTimeout(()=>controller.abort(),15000);
-    setBusy(true);setError('');
-    void loadBroadcast(user,undefined,undefined,controller.signal).then(data=>{if(active)setState(data);}).catch(e=>{if(active){setState(null);setError(e instanceof Error?e.message:'Broadcast settings unavailable.');}}).finally(()=>{clearTimeout(timeout);if(active)setBusy(false);});
-    return ()=>{active=false;clearTimeout(timeout);controller.abort();};
-  },[user,refresh]);
-  async function save(action:BroadcastAction,cameraId?:string){
-    if(!state||busy)return;
-    setBusy(true);setError('');
-    const controller=new AbortController();
-    const timeout=setTimeout(()=>controller.abort(),15000);
-    try {setState(await loadBroadcast(user,action,cameraId,controller.signal));}
-    catch(e){setError(e instanceof Error?e.message:'Update could not be confirmed. Refresh status before retrying.');setState(null);}
-    finally{clearTimeout(timeout);setBusy(false);}
-  }
-  return <section className="space-y-4 border border-[#9B8050]/35 bg-[#15171B] p-4 sm:p-5 rounded-sm" aria-label="Broadcast Control Center">
-    <h3 className="text-2xl font-editorial text-[#D8C7A3]">Broadcast Control Center</h3>
-    <p className="text-sm text-[#E5E5E5]/70">Controls only the black cover over the website's video player. All original streams remain untouched. Connected public viewers receive live updates. If the live connection is unavailable, the player checks the saved settings automatically.</p>
-    <div className="flex flex-wrap justify-between items-center gap-3" role="status">
-      <span className={state?.blackout?'font-bold text-red-300':'text-[#D8C7A3]'}>{busy?'Syncing broadcast settings…':!state?(error?'Status unavailable':'Checking secure connection…'):state.blackout?'ALL BROADCASTS SUSPENDED':(broadcastCameras.length-state.disabled.length)+' of 15 cameras visible'}</span>
-      <button type="button" disabled={busy} className="border border-[#9B8050]/40 px-3 py-2 text-xs disabled:opacity-50" onClick={()=>setRefresh(n=>n+1)}>Refresh status</button>
-    </div>
-    {error&&<p role="alert" className="text-sm text-red-300">{error}</p>}
-    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-      <button type="button" disabled={!state||busy||state.blackout} className="min-h-[48px] bg-red-800 text-white p-3 font-bold disabled:opacity-50" onClick={()=>void save('suspend-all')}>MASTER KILL SWITCH</button>
-      <button type="button" disabled={!state||busy||(!state.blackout&&!state.disabled.length)} className="min-h-[48px] bg-green-800 text-white p-3 disabled:opacity-50" onClick={()=>void save('restore-all')}>Restore All Broadcasts</button>
-    </div>
-    {state?.blackout&&<p className="text-xs text-red-200">Master suspension overrides every individual setting. Restore All clears the master and all individual blackouts.</p>}
-    {broadcastCameras.map(c=>{
-      const suspended=!!state?.disabled.includes(c.id);
-      return <div key={c.id} className="flex flex-wrap sm:flex-nowrap justify-between items-center gap-3 border-t border-white/10 py-3">
-        <div className="min-w-0"><p className="text-sm text-[#D8C7A3]">{c.place} — {c.name}</p><p className="text-xs text-[#E5E5E5]/65">{c.id} · {!state?'Unknown':state.blackout?'Covered by master':suspended?'Suspended':'Visible'}</p></div>
-        <button type="button" aria-label={(suspended?'Restore ':'Blackout ')+c.id} disabled={!state||busy} className="min-h-[40px] shrink-0 border border-[#9B8050]/50 px-3 py-2 disabled:opacity-50" onClick={()=>void save(suspended?'restore-camera':'suspend-camera',c.id)}>{suspended?'Restore':'Blackout'}</button>
-      </div>;
-    })}
-  </section>;
-}
+

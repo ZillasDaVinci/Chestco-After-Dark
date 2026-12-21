@@ -6,6 +6,8 @@ const single = new Set(['install_click','install_prompt','install_accepted','ins
 const states = new Set('AL AK AZ AR CA CO CT DE DC FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY PR GU VI AS MP'.split(' '));
 const HOUR=3600000, DAY=24*HOUR, MAX_DAILY=6000;
 const casePattern=/^CADA-\d{4}$/;
+const cameraPattern=/^CAM-(0[1-9]|1[0-5])$/;
+const cameraClicks=new Set(['camera_select','camera_retry','camera_stop','camera_source']);
 function aggregate(events,cf) {
   if (!Array.isArray(events)||events.length<1||events.length>16) return null;
   const rows=new Map();
@@ -24,6 +26,9 @@ function aggregate(events,cf) {
     else if(event==='dossier_view'&&typeof dimension==='string'&&casePattern.test(dimension)) add(event,dimension);
     else if(event==='search_result_open'&&typeof dimension==='string'&&casePattern.test(dimension)&&value===undefined) add(event,dimension);
 
+    else if(cameraClicks.has(event)&&typeof dimension==='string'&&cameraPattern.test(dimension)&&value===undefined) add(event,dimension);
+    else if(event==='camera_seconds'&&typeof dimension==='string'&&cameraPattern.test(dimension)&&Number.isInteger(value)&&value>=1&&value<=60) add(event,dimension,value);
+    else if(event==='camera_device'&&['phone','tablet','desktop','unknown'].includes(dimension)&&value===undefined) add(event,dimension);
     else if(event==='game_start'&&['phone','tablet','desktop'].includes(dimension)&&value===undefined) add(event,dimension);
     else if(event==='game_seconds'&&dimension===undefined&&Number.isInteger(value)&&value>=1&&value<=3600) add(event,'all',value);
 
@@ -89,7 +94,16 @@ export async function handleVisitorIntelligence(request,env,authorizeAdmin) {
           await relay.fetch('https://broadcast.internal/signal',{method:'POST',signal:AbortSignal.timeout(2500)});
         }catch{/* The durable setting was already saved. */}
       }
-      return json(publicState(row));
+      // Record only successful administrator control changes. Journal failure
+      // must never prevent or roll back an emergency blackout.
+      let journalRecorded=false;
+      try{
+        await db.prepare('INSERT INTO broadcast_control_log(revision,at,action,camera_id,blackout,disabled_mask) VALUES(?,?,?,?,?,?)')
+          .bind(row.updated,now,action,cameraId||null,row.blackout,row.disabled_mask).run();
+        journalRecorded=true;
+        await db.prepare('DELETE FROM broadcast_control_log WHERE at<?').bind(day-91*DAY).run();
+      }catch{/* Control state is authoritative even if the journal is unavailable. */}
+      return json({...publicState(row),journalRecorded});
     }
     if(url.searchParams.get('activity')==='1' && ['/api/visitor-intelligence','/api/visitor-intelligence/summary'].includes(url.pathname)) {
       // Verified Firebase administrator token required for both reads and writes.
@@ -136,6 +150,19 @@ export async function handleVisitorIntelligence(request,env,authorizeAdmin) {
     if(url.pathname.endsWith('/summary')) {
       if(request.method!=='GET')return json({error:'Method not allowed'},405);
       if(await authorizeAdmin(request,env)!==true)return json({error:'Unauthorized'},403);
+      if(url.searchParams.get('cameras')==='1') {
+        if(!(await limiter.limit({key:'camera-summary:'+(request.headers.get('CF-Connecting-IP')||'unknown')})).success)return json({error:'Rate limit'},429);
+        const ranges=new Map([['24h',1],['7d',7],['30d',30],['90d',90]]);
+        const range=url.searchParams.get('range')||'7d';
+        if(!ranges.has(range))return json({error:'Invalid camera reporting range'},400);
+        const since=hour-(ranges.get(range)*24-1)*HOUR;
+        const results=await db.batch([
+          db.prepare("SELECT event,dimension,SUM(count) AS count,SUM(total) AS total FROM visitor_metrics_hourly WHERE hour>=? AND event IN ('live_cameras','camera_select','camera_retry','camera_stop','camera_source','camera_seconds','camera_device') GROUP BY event,dimension").bind(since),
+          db.prepare("SELECT CAST(strftime('%H',hour/1000,'unixepoch') AS INTEGER) AS hour,SUM(count) AS count FROM visitor_metrics_hourly WHERE hour>=? AND event='camera_select' GROUP BY 1 ORDER BY 1").bind(since),
+          db.prepare("SELECT revision,at,action,camera_id AS cameraId,blackout,disabled_mask AS disabledMask FROM broadcast_control_log ORDER BY revision DESC LIMIT 50")
+        ]);
+        return json({range,since,updated:now,rows:results[0].results||[],hourly:results[1].results||[],journal:results[2].results||[],retainedDays:91});
+      }
       if(url.searchParams.get('archivist')==='1') {
         if(!(await limiter.limit({key:'archivist-summary:'+(request.headers.get('CF-Connecting-IP')||'unknown')})).success)return json({error:'Rate limit'},429);
         const range=url.searchParams.get('range')||'7d';
@@ -180,3 +207,4 @@ export async function handleVisitorIntelligence(request,env,authorizeAdmin) {
     return json({recorded:true});
   }catch{return json({error:'Visitor reporting unavailable'},503);}
 }
+

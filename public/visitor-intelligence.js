@@ -30,7 +30,12 @@
   function flush() {
     clearTimeout(timer); timer = undefined;
     if (!queue.length) return;
-    const events = queue.splice(0,16);
+    // Keep new camera telemetry separate so older server deployments cannot reject existing metrics.
+    const cameraBatch=queue[0].event.startsWith('camera_'),events=[];
+    for(let i=0;i<queue.length&&events.length<16;){
+      if(queue[i].event.startsWith('camera_')===cameraBatch)events.push(...queue.splice(i,1));
+      else i++;
+    }
     // Best effort; no retries that would inflate totals, no persistent event IDs.
     fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(events),keepalive:true,credentials:'omit',referrerPolicy:'no-referrer'}).catch(()=>{});
     if(queue.length)timer=setTimeout(flush,1000);
@@ -112,3 +117,4 @@
     window.addEventListener('pointerdown',report,{once:true});window.addEventListener('keydown',report,{once:true});
   } catch {}
 })();
+

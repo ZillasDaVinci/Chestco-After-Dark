@@ -16,3 +16,14 @@ CREATE TABLE IF NOT EXISTS broadcast_control (
   disabled_mask INTEGER NOT NULL CHECK(disabled_mask BETWEEN 0 AND 32767),
   updated INTEGER NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS broadcast_control_log (
+  revision INTEGER PRIMARY KEY,
+  at INTEGER NOT NULL,
+  action TEXT NOT NULL CHECK(action IN ('suspend-all','restore-all','suspend-camera','restore-camera')),
+  camera_id TEXT,
+  blackout INTEGER NOT NULL CHECK(blackout IN (0,1)),
+  disabled_mask INTEGER NOT NULL CHECK(disabled_mask BETWEEN 0 AND 32767)
+);
+CREATE INDEX IF NOT EXISTS broadcast_control_log_at ON broadcast_control_log(at);
+
