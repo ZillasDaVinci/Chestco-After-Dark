@@ -1,6 +1,7 @@
 import type {DashboardCommunity,DashboardSection} from './lib/investigatorDashboard';
 import type {AccountCollections} from './lib/investigatorProgression';
 import { trackVisitor } from './lib/visitorIntelligence';
+import { captureFirstCampaign } from './lib/campaignAttribution';
 import React, { Suspense, useEffect, useMemo, useState } from 'react';
 import {
   Archive,
@@ -178,6 +179,7 @@ function restoreCurrentView(): SavedView | null {
 }
 
 function AppInner() {
+  useEffect(() => { captureFirstCampaign(window.localStorage, window.location.search); }, []);
   const [restoredView] = useState(restoreCurrentView);
   const [showSplash, setShowSplash] = useState(
     () => !restoredView && window.location.hash !== '#archive-home'
