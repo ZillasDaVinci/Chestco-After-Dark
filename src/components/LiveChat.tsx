@@ -96,6 +96,7 @@ export function LiveChat() {
   const [busy, setBusy] = useState(false);
   const [locked, setLocked] = useState(false);
   const [muted, setMuted] = useState(false);
+  const [moderationReady, setModerationReady] = useState(false);
   const [badges, setBadges] = useState<string[]>([]);
   const [clock, setClock] = useState(Date.now());
   const [cooldownUntil, setCooldownUntil] = useState(0);
@@ -179,6 +180,7 @@ export function LiveChat() {
     setBody('');
     setLocked(false);
     setMuted(false);
+    setModerationReady(false);
     if (!uid || !hasValidUsername) return;
 
     const messagesPath = `chatRooms/${room}/messages`;
@@ -191,16 +193,31 @@ export function LiveChat() {
       setError('Chat messages unavailable. ' + friendlyChatError(err));
     };
     const onRoomError = (err: unknown) => {
+      setConnectionState('error');
+      setError('Room permissions unavailable. ' + friendlyChatError(err));
       logChatError(err, OperationType.GET, roomPath);
     };
     const onMuteError = (err: unknown) => {
+      setConnectionState('error');
+      setError('Chat moderation status unavailable. ' + friendlyChatError(err));
       logChatError(err, OperationType.GET, mutePath);
+    };
+
+    let messagesReady = false;
+    let roomReady = false;
+    let muteReady = false;
+    const markReady = () => {
+      if (messagesReady && roomReady && muteReady) {
+        setModerationReady(true);
+        setConnectionState('connected');
+      }
     };
 
     const unsubMessages = onSnapshot(
       query(collection(db, 'chatRooms', room, 'messages'), orderBy('createdAt', 'desc'), limit(60)),
       (s) => {
-        setConnectionState('connected');
+        messagesReady = true;
+        markReady();
         setMessages(s.docs.map((d) => ({ id: d.id, ...d.data() }) as Message).reverse());
         setError('');
       },
@@ -208,12 +225,12 @@ export function LiveChat() {
     );
     const unsubRoom = onSnapshot(
       doc(db, 'chatRooms', room),
-      (s) => setLocked(s.data()?.locked === true),
+      (s) => { setLocked(s.data()?.locked === true); roomReady = true; markReady(); },
       onRoomError
     );
     const unsubMute = onSnapshot(
       doc(db, 'chatMutes', uid),
-      (s) => setMuted(s.exists()),
+      (s) => { setMuted(s.exists()); muteReady = true; markReady(); },
       onMuteError
     );
 
@@ -302,7 +319,7 @@ export function LiveChat() {
 
   async function send() {
     const trimmed = body.trim();
-    if (!uid || !hasValidUsername || !trimmed || locked || muted || connectionState !== 'connected') return;
+    if (!uid || !hasValidUsername || !trimmed || locked || muted || connectionState !== 'connected' || !moderationReady) return;
     if (Date.now() < cooldownUntil) {
       setError(`Please wait ${Math.ceil((cooldownUntil - Date.now()) / 1000)}s before sending another message.`);
       return;
@@ -510,7 +527,7 @@ export function LiveChat() {
                 <span className="sr-only">Message #{room}</span>
                 <input type="text" className="min-h-[48px] w-full rounded-3xl border border-white/15 bg-[#0E1015] px-4 py-3 text-base text-[#F0EDE7] outline-none placeholder:text-white/35 focus:border-[#C4A56F] disabled:opacity-50" maxLength={500} autoComplete="off" enterKeyHint="send" value={body} onChange={e=>setBody(e.target.value)} placeholder={locked?'Room locked':muted?'Chat access muted':`Message #${room}…`} disabled={locked||muted} />
               </label>
-              <button type="submit" className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-[#B79A68] text-[#141414] transition hover:bg-[#E4C58B] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E6BD63] disabled:cursor-not-allowed disabled:opacity-40" disabled={busy||locked||muted||connectionState!=='connected'||!body.trim()||cooldownSecs>0} aria-label="Send message" aria-busy={busy} title={cooldownSecs>0?`Wait ${cooldownSecs}s`:'Send message'}>{cooldownSecs>0?<span className="font-mono text-xs">{cooldownSecs}s</span>:<Send size={19}/>}</button>
+              <button type="submit" className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-[#B79A68] text-[#141414] transition hover:bg-[#E4C58B] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E6BD63] disabled:cursor-not-allowed disabled:opacity-40" disabled={busy||locked||muted||!moderationReady||connectionState!=='connected'||!body.trim()||cooldownSecs>0} aria-label="Send message" aria-busy={busy} title={cooldownSecs>0?`Wait ${cooldownSecs}s`:'Send message'}>{cooldownSecs>0?<span className="font-mono text-xs">{cooldownSecs}s</span>:<Send size={19}/>}</button>
             </form>
             <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 border-t border-white/5 bg-[#1B1D23] px-4 pb-3 text-[11px] text-white/55"><span>Posting as @{rawUsername}</span><span>500 characters max · 3s between sends</span></div>
           </div>
