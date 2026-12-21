@@ -1,6 +1,3 @@
-import { LiveChat } from './components/LiveChat';
-import { ArchiveIntelligence } from './components/ArchiveIntelligence';
-import { CommunityHub } from './components/CommunityHub';
 import { trackVisitor } from './lib/visitorIntelligence';
 import React, { Suspense, useEffect, useMemo, useState } from 'react';
 import {
@@ -99,6 +96,11 @@ const dailyArchiveCase = (cases: CaseFile[], day: number): CaseFile | undefined 
   const cycleShift = size > 2 ? ((cycle % size) + size) % size : 0;
   return ordered[indices[(offset + cycleShift) % size]];
 };
+
+// Load community features only when their dedicated pages are opened.
+const LiveChat = React.lazy(() => import('./components/LiveChat').then(m => ({ default: m.LiveChat })));
+const ArchiveIntelligence = React.lazy(() => import('./components/ArchiveIntelligence').then(m => ({ default: m.ArchiveIntelligence })));
+const CommunityHub = React.lazy(() => import('./components/CommunityHub').then(m => ({ default: m.CommunityHub })));
 
 const ProfileCard = React.lazy(() =>
   import('./components/ProfileCard').then((m) => ({ default: m.ProfileCard }))
