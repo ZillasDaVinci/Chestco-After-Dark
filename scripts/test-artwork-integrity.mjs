@@ -1,11 +1,9 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import path from 'node:path';
 
 const cases = fs.readFileSync('src/data/caseFiles.ts', 'utf8');
 const media = fs.readFileSync('src/data/archiveMedia.ts', 'utf8');
 const component = fs.readFileSync('src/components/CaseCoverPlate.tsx', 'utf8');
-const ids = [...cases.matchAll(/^  '?(cada-\d{4})'?: \{/gm)].map(m => m[1]);
 const artworkSection = cases.split('const ARTWORK_MAP')[1]?.split('export const INITIAL_CASE_FILES')[0] || '';
 const assigned = [...artworkSection.matchAll(/'?(cada-\d{4})'?: \{/g)].map(m => m[1]);
 assert(assigned.length > 0, 'No assigned artwork found');
