@@ -84,25 +84,20 @@ const dailyArchiveCase = (cases: CaseFile[], day: number): CaseFile | undefined 
   const size = ordered.length;
   const cycle = Math.floor(day / size);
   const offset = ((day % size) + size) % size;
-  const shuffle = (cycleNumber: number): number[] => {
-    const indices = ordered.map((_, index) => index);
-    let seed = (Math.imul(cycleNumber ^ 0x6d2b79f5, 0x9e3779b1) ^ size) >>> 0;
-    const random = () => {
-      seed ^= seed << 13; seed ^= seed >>> 17; seed ^= seed << 5;
-      return (seed >>> 0) / 4294967296;
-    };
-    for (let i = size - 1; i > 0; i--) {
-      const j = Math.floor(random() * (i + 1));
-      [indices[i], indices[j]] = [indices[j], indices[i]];
-    }
-    return indices;
+  // Shuffle the archive once with a stable seed; shift the starting position
+  // each cycle without risking a repeat across the cycle boundary.
+  const indices = ordered.map((_, index) => index);
+  let seed = (Math.imul(size ^ 0x6d2b79f5, 0x9e3779b1)) >>> 0;
+  const random = () => {
+    seed ^= seed << 13; seed ^= seed >>> 17; seed ^= seed << 5;
+    return (seed >>> 0) / 4294967296;
   };
-  const indices = shuffle(cycle);
-  const nextFirst = shuffle(cycle + 1)[0];
-  if (indices[size - 1] === nextFirst) {
-    [indices[size - 1], indices[size - 2]] = [indices[size - 2], indices[size - 1]];
+  for (let i = size - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1));
+    [indices[i], indices[j]] = [indices[j], indices[i]];
   }
-  return ordered[indices[offset]];
+  const cycleShift = size > 2 ? ((cycle % size) + size) % size : 0;
+  return ordered[indices[(offset + cycleShift) % size]];
 };
 
 const ProfileCard = React.lazy(() =>
