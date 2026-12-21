@@ -53,6 +53,7 @@ export const CaseCoverPlate: React.FC<CaseCoverPlateProps> = ({
           key={image}
           src={image}
           decoding="async"
+          fetchPriority={captionInside ? "high" : "low"}
           onError={() => setFailure({ source: original || '', count: attempt + 1 })}
           alt={`${caseFile.title} — illustrative archival artwork`}
           referrerPolicy="no-referrer"
