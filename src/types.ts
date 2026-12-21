@@ -239,4 +239,5 @@ export type SubView =
   | 'archivist'
   | 'admin'
   | 'tiktok'
-  | 'municipalities';
+  | 'municipalities'
+  | 'community';
