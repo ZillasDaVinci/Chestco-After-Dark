@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   addDoc,
   collection,
@@ -81,6 +81,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [drafts, setDrafts] = useState<ResearchDraft[]>([]);
   const [queueError, setQueueError] = useState('');
   const [queueBusy, setQueueBusy] = useState(true);
+  const queueRequestId = useRef(0);
   const [statusMsg, setStatusMsg] = useState('');
   const [journalWarning,setJournalWarning] = useState('');
   const [journalRefresh,setJournalRefresh] = useState(0);
@@ -207,6 +208,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
   const queuesAvailable = !queueBusy && !queueError;
   const loadAdminQueues = async () => {
+    const requestId = ++queueRequestId.current;
     setQueueBusy(true);
     setQueueError('');
     try {
@@ -215,25 +217,30 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         getDocsFromServer(query(collection(db, 'corrections'), limit(50))),
         getDocsFromServer(query(collection(db, 'researchDrafts'), limit(50))),
       ]);
+      if (requestId !== queueRequestId.current) return;
       setSubmissions(subSnap.docs.map((d) => ({ id: d.id, ...(d.data() as CommunitySubmission) })));
       setCorrections(corrSnap.docs.map((d) => ({ id: d.id, ...(d.data() as CorrectionReport) })));
       setDrafts(draftSnap.docs.map((d) => ({ id: d.id, ...(d.data() as ResearchDraft) })));
     } catch (error) {
+      if (requestId !== queueRequestId.current) return;
       // Keep private queue totals unknown instead of reporting an unverified zero.
       setSubmissions([]);
       setCorrections([]);
       setDrafts([]);
       setQueueError(describeQueueError(error));
     } finally {
-      setQueueBusy(false);
+      if (requestId === queueRequestId.current) setQueueBusy(false);
     }
   };
 
   useEffect(() => {
     void loadAdminQueues();
+    // Ignore outdated results after a user change or dashboard unmount.
+    return () => { queueRequestId.current += 1; };
   }, [user.uid]);
 
   const handleSeedArchive = async () => {
+    if (!window.confirm('Sync the first 10 case headers to Firestore? This updates existing records with matching IDs.')) return;
     setStatusMsg('Syncing flagship verified case files to Cloud Firestore...');
     try {
       const slice = INITIAL_CASE_FILES.slice(0, 10);
@@ -472,6 +479,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         ).map(([k, label]) => (
           <button
             key={k}
+            type="button"
+            aria-pressed={tab === k}
             onClick={() => setTab(k)}
             className={`min-h-[38px] px-3.5 py-1.5 text-xs font-medium rounded-sm cursor-pointer whitespace-nowrap ${
               tab === k ? 'bg-[#8B0000] text-[#E5E5E5]' : 'text-[#D8C7A3]/80 hover:text-[#E5E5E5]'
