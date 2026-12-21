@@ -38,6 +38,10 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Record production dependency security audit (advisory)
+        run: |
+          npm audit --omit=dev --json > dependency-audit.json || echo 'Dependency audit reported findings or registry error; review artifact.'
+
       - name: Validate queue error handling and admin rule alignment
         run: node scripts/test-queue-status.mjs
 
@@ -129,7 +133,10 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: production-validation
-          path: production-validation.json
+          path: |
+            production-validation.json
+            archive-integrity.json
+            dependency-audit.json
           if-no-files-found: ignore
           retention-days: 30
 
