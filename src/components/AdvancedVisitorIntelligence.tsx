@@ -9,17 +9,17 @@ type Summary = { rows:Metric[]; trend:{day:string;count:number}[]; detected:numb
 const label = (v:string) => v.replaceAll('_',' ').replaceAll('-',' ').replace(/^./, c=>c.toUpperCase());
 const format = (n:number) => n.toLocaleString();
 const line = (v:number) => v.toFixed(1);
-const panel = 'bg-[#15171B] border border-[#9B8050]/20 rounded-sm p-4';
-const card = 'border border-[#9B8050]/20 bg-[#111215] rounded-sm p-3';
+const panel = 'bg-[#15171B] border border-[#9B8050]/30 rounded-lg p-4';
+const card = 'border border-[#9B8050]/30 bg-[#111215] rounded-lg p-3';
 function Stat({title,value}:{title:string;value:string|number}) {
-  return <div className={card}><div className="text-xs text-[#9B8050]">{title}</div><div className="font-mono text-xl text-[#D8C7A3] mt-1 tabular-nums">{value}</div></div>;
+  return <div className={card}><div className="text-xs uppercase tracking-wider text-[#B7A27B]">{title}</div><div className="mt-1 text-2xl sm:text-3xl font-mono text-[#F0E4CC] break-words tabular-nums">{value}</div></div>;
 }
 function MetricList({title,rows,names}:{title:string;rows:Metric[];names?:Map<string,string>}) {
   const max=Math.max(1,...rows.map(r=>r.count));
   return <div className={card}><h4 className="text-sm text-[#D8C7A3] font-medium mb-3">{title}</h4>
     {rows.length===0?<p className="text-xs text-[#E5E5E5]/60">No data recorded yet.</p>:<div className="space-y-2 max-h-64 overflow-y-auto">{rows.map(r=><div key={r.dimension}>
       <div className="flex justify-between gap-3 text-xs"><span className="text-[#E5E5E5]/80 break-words">{names?.get(r.dimension)||label(r.dimension)}</span><span className="font-mono text-[#D8C7A3]">{format(r.count)}</span></div>
-      <div className="h-1 mt-1 bg-[#9B8050]/10"><div className="h-1 bg-[#9B8050]" style={{width:(100*r.count/max)+'%'}}/></div>
+      <div className="h-1 mt-1 bg-[#9B8050]/10"><div className="h-1 rounded-full bg-gradient-to-r from-[#75603C] to-[#C0A36A]" style={{width:(100*r.count/max)+'%'}}/></div>
     </div>)}</div>}</div>;
 }
 type AiRange='today'|'7d'|'30d'|'90d'|'all';
@@ -54,7 +54,7 @@ function ArchivistIntelligence({user,refresh}:{user:User;refresh:number}) {
   return <div>
     <div className="flex flex-wrap justify-between items-center gap-2 mb-2">
       <h4 className="text-sm font-medium text-[#D8C7A3]">AI Archivist Intelligence</h4>
-      <select aria-label="AI Archivist reporting period" value={range} onChange={e=>setRange(e.target.value as AiRange)} className="min-h-[40px] bg-[#08090B] border border-[#9B8050]/35 text-xs text-[#E5E5E5] px-2">
+      <select aria-label="AI Archivist reporting period" value={range} onChange={e=>setRange(e.target.value as AiRange)} className="min-h-[44px] rounded-md bg-[#101214] border border-[#9B8050]/35 text-sm text-[#E5E5E5] px-3">
         <option value="today">Today (UTC)</option><option value="7d">Last 7 days</option><option value="30d">Last 30 days</option><option value="90d">Last 90 days</option><option value="all">All retained history</option>
       </select>
     </div>
@@ -100,7 +100,7 @@ export function AdvancedVisitorIntelligence({user,range,refresh,cases,platformRe
     const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='chestco-visitor-intelligence-'+range+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
   };
   return <section className={panel} aria-label="Advanced Visitor Intelligence">
-    <div className="flex flex-wrap justify-between items-center gap-3 mb-4"><h3 className="font-editorial text-xl text-[#D8C7A3]">Advanced Visitor Intelligence</h3>{data&&<button onClick={exportCsv} className="px-3 py-2 border border-[#9B8050]/40 text-xs text-[#D8C7A3] hover:bg-[#9B8050]/10">Export CSV</button>}</div>
+    <div className="flex flex-wrap justify-between items-center gap-3 mb-4"><h3 className="font-editorial text-xl text-[#D8C7A3]">Advanced Visitor Intelligence</h3>{data&&<button onClick={exportCsv} className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-md border border-[#9B8050]/40 px-3 py-2 text-sm text-[#E8D9B9] hover:bg-[#9B8050]/15 disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#D8C7A3]">Export CSV</button>}</div>
     <p className="text-xs text-[#E5E5E5]/65 mb-4">Privacy-respecting, first-party aggregate activity. Estimates reflect detected activity since activation; opt-outs, blocked requests and offline activity may be missed. No personal identifiers or search text.</p>
     {loading?<p className="text-xs text-[#D8C7A3]">Loading advanced analytics…</p>:error?<p role="alert" className="text-xs text-[#E5E5E5]/70">{error}</p>:data&&<div className="space-y-5">
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
