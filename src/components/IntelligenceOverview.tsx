@@ -104,20 +104,24 @@ export const IntelligenceOverview:React.FC<Props>=({mode,user,cases,drafts,corre
     const url=URL.createObjectURL(new Blob([analyticsCsv(safe)],{type:'text/csv;charset=utf-8'}));
     const a=document.createElement('a');a.href=url;a.download='chestco-growth-'+range+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
   };
+  const command=mode==='command';
+  const commandPanel='rounded-lg border border-[#9B8050]/30 bg-[#15171B] p-4 sm:p-5';
+  const commandButton='inline-flex min-h-[44px] items-center justify-center gap-2 rounded-md border border-[#9B8050]/40 px-3 py-2 text-sm text-[#E8D9B9] hover:bg-[#9B8050]/15 disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#D8C7A3]';
+  const metric=(label:string,value:string,detail?:string)=>command?<div key={label} className="rounded-lg border border-[#9B8050]/30 bg-[#15171B] p-4 min-w-0"><p className="text-xs uppercase tracking-wider text-[#B7A27B]">{label}</p><p className="mt-1 text-2xl sm:text-3xl font-mono text-[#F0E4CC] break-words tabular-nums">{value}</p>{detail&&<p className="mt-1 text-xs text-white/55">{detail}</p>}</div>:stat(label,value,detail);
   const nav=(tab:'analytics'|'health'|'operations'|'activity',label:string)=><button key={tab} type="button" onClick={()=>onNavigate(tab)}
-    className="text-xs border border-[#9B8050]/35 px-3 py-2 text-[#D8C7A3] hover:bg-[#9B8050]/10">{label} →</button>;
+    className={command?commandButton:"text-xs border border-[#9B8050]/35 px-3 py-2 text-[#D8C7A3] hover:bg-[#9B8050]/10"}>{label} →</button>;
   return <section className="space-y-5" aria-label={mode==='command'?'Administrator Command Center':'Growth and Performance Reporting'}>
-    <div className="flex flex-wrap items-center justify-between gap-3">
-      <div><h3 className="text-2xl font-editorial text-[#D8C7A3] flex items-center gap-2">
-        {mode==='command'?<Activity className="w-5 h-5"/>:<BarChart3 className="w-5 h-5"/>}
+    <div className={command?commandPanel+" bg-gradient-to-br from-[#25241F] via-[#17191D] to-[#101214] flex flex-wrap items-start justify-between gap-4":"flex flex-wrap items-center justify-between gap-3"}>
+      <div>{command&&<div className="flex items-center gap-2 text-xs font-mono tracking-[.2em] text-[#C0A36A]"><Activity size={15}/> ADMINISTRATION OPERATIONS STATION</div>}<h3 className={command?"mt-2 font-editorial text-3xl sm:text-4xl text-[#E4D5B4]":"text-2xl font-editorial text-[#D8C7A3] flex items-center gap-2"}>
+        {!command&&<BarChart3 className="w-5 h-5"/>}
         {mode==='command'?'Administrator Command Center':'Growth & Performance Reporting'}
-      </h3><p className="text-xs text-[#E5E5E5]/60 mt-1">Consolidated, read-only intelligence from existing services. No new visitor tracking.</p></div>
+      </h3><p className={command?"mt-2 max-w-2xl text-sm text-white/65":"text-xs text-[#E5E5E5]/60 mt-1"}>Consolidated, read-only intelligence from existing services. No new visitor tracking.</p></div>
       <div className="flex flex-wrap items-center gap-2">
         <select aria-label="Reporting period" value={range} onChange={e=>setRange(e.target.value as typeof range)}
-          className="min-h-[40px] bg-[#08090B] border border-[#9B8050]/35 text-[#E5E5E5] px-2 text-xs">
+          className={command?"min-h-[44px] rounded-md border border-[#9B8050]/35 bg-[#101214] px-3 text-sm":"min-h-[40px] bg-[#08090B] border border-[#9B8050]/35 text-[#E5E5E5] px-2 text-xs"}>
           <option value="7d">Last 7 days</option><option value="30d">Last 30 days</option><option value="90d">Last 90 days</option>
         </select>
-        <button type="button" disabled={loading} onClick={()=>setRefresh(n=>n+1)} className="min-h-[40px] border border-[#9B8050]/35 px-3 text-xs text-[#D8C7A3] disabled:opacity-50 flex gap-1 items-center"><RefreshCw className="w-3 h-3"/>Refresh</button>
+        <button type="button" disabled={loading} onClick={()=>setRefresh(n=>n+1)} className={command?commandButton:"min-h-[40px] border border-[#9B8050]/35 px-3 text-xs text-[#D8C7A3] disabled:opacity-50 flex gap-1 items-center"}><RefreshCw className="w-3 h-3"/>Refresh</button>
         {mode==='growth'&&<button type="button" onClick={csv} disabled={!visitor&&!installs&&!analytics} className="min-h-[40px] border border-[#9B8050]/35 px-3 text-xs text-[#D8C7A3] disabled:opacity-50 flex gap-1 items-center"><Download className="w-3 h-3"/>Export CSV</button>}
       </div>
     </div>
@@ -125,42 +129,42 @@ export const IntelligenceOverview:React.FC<Props>=({mode,user,cases,drafts,corre
     {!!errors.length&&<div role="alert" className="border border-amber-700/35 p-3 text-xs text-amber-200">Partial data: {errors.join(' · ')}. Unavailable metrics are shown as —, not estimated.</div>}
     <p className="text-xs text-[#E5E5E5]/50">{updated?'Last refreshed: '+updated:'Not refreshed yet'} · UTC reporting windows may include partial days.</p>
     <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-      {stat('Website visits',analytics?.totals?.visitsAvailable?num(analytics.totals.visits):'—','Cloudflare, selected period')}
-      {stat('Page views',analytics?.totals?.pageViewsAvailable?num(analytics.totals.pageViews):'—','Cloudflare, selected period')}
-      {stat('Detected sessions',visitor?num(sum('session_start')):'—','First-party events, selected period')}
-      {stat('New installed devices',installs?num(installs.detected):'—','Detected PWA installations')}
+      {metric('Website visits',analytics?.totals?.visitsAvailable?num(analytics.totals.visits):'—','Cloudflare, selected period')}
+      {metric('Page views',analytics?.totals?.pageViewsAvailable?num(analytics.totals.pageViews):'—','Cloudflare, selected period')}
+      {metric('Detected sessions',visitor?num(sum('session_start')):'—','First-party events, selected period')}
+      {metric('New installed devices',installs?num(installs.detected):'—','Detected PWA installations')}
     </div>
     {mode==='command'?<>
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <div className={panel+' space-y-3'}>
+        <div className={commandPanel+' space-y-3'}>
           <h4 className="font-editorial text-xl text-[#D8C7A3]">Platform operations</h4>
-          <p className="text-xs text-[#E5E5E5]/75">Worker API: <span className={health.worker===true?'text-emerald-300':'text-amber-300'}>{health.worker===null?'Unverified':health.worker?'Responding':'Unverified / unexpected response'}</span></p>
+          <p className="text-xs text-[#E5E5E5]/75">Worker API: <span className={"inline-flex rounded-full border px-3 py-1 "+(health.worker===true?"border-emerald-500/50 text-emerald-300":"border-amber-500/50 text-amber-200")}>{health.worker===null?'Unverified':health.worker?'Responding':'Unverified / unexpected response'}</span></p>
           <p className="text-xs text-[#E5E5E5]/75">Latest scheduled uptime run: <span className="font-mono text-[#D8C7A3]">{health.monitor}</span></p>
           <p className="text-xs text-[#E5E5E5]/60">A successful Worker probe does not verify all features. See Platform Health for detailed checks.</p>
           {nav('health','Open Platform Health')}
         </div>
-        <div className={panel+' space-y-3'}>
+        <div className={commandPanel+' space-y-3'}>
           <h4 className="font-editorial text-xl text-[#D8C7A3]">Research & editorial priorities</h4>
           <div className="grid grid-cols-2 gap-3">
-            {stat('Open corrections',queuesAvailable?num(openCorrections):'—')}
-            {stat('Pending submissions',queuesAvailable?num(pendingSubmissions):'—')}
-            {stat('Saved research drafts',queuesAvailable?num(drafts.length):'—')}
-            {stat('Curated research leads',num(INITIAL_RESEARCH_QUEUE.length))}
+            {metric('Open corrections',queuesAvailable?num(openCorrections):'—')}
+            {metric('Pending submissions',queuesAvailable?num(pendingSubmissions):'—')}
+            {metric('Saved research drafts',queuesAvailable?num(drafts.length):'—')}
+            {metric('Curated research leads',num(INITIAL_RESEARCH_QUEUE.length))}
           </div>
           {queueBusy?<p role="status" className="text-xs text-[#D8C7A3]">Loading Firestore queues…</p>:queueError?<p role="alert" className="text-xs text-amber-200">{queueError} Counts are unavailable, not zero.</p>:null}
           <div className="flex flex-wrap gap-2">
             {nav('operations','Open Research Operations')}
-            <button type="button" disabled={queueBusy} onClick={onRefreshQueues} className="text-xs border border-[#9B8050]/35 px-3 py-2 text-[#D8C7A3] disabled:opacity-50">Refresh queues</button>
+            <button type="button" disabled={queueBusy} onClick={onRefreshQueues} className={commandButton}>Refresh queues</button>
           </div>
         </div>
       </div>
-      <div className={panel+' space-y-3'}>
+      <div className={commandPanel+' space-y-3'}>
         <h4 className="font-editorial text-xl text-[#D8C7A3]">Archive & audience pulse</h4>
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-          {stat('Published dossiers',num(cases.length))}
-          {stat('Source references',num(sources))}
-          {stat('Active installed devices',installs?num(installs.active):'—')}
-          {stat('Returning active devices',installs?num(installs.returning):'—')}
+          {metric('Published dossiers',num(cases.length))}
+          {metric('Source references',num(sources))}
+          {metric('Active installed devices',installs?num(installs.active):'—')}
+          {metric('Returning active devices',installs?num(installs.returning):'—')}
         </div>
         <div className="flex flex-wrap gap-2">{nav('analytics','Detailed Visitor Intelligence')}{nav('activity','Administrator Activity Journal')}</div>
       </div>
