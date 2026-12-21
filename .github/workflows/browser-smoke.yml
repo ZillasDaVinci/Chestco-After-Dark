@@ -41,18 +41,35 @@ jobs:
             try{
               const context=await browser.newContext(options);
               const page=await context.newPage();
-              const launch=await page.goto('https://chestcoafterdark.com/',{waitUntil:'domcontentloaded'});
+              const launch=await page.goto('https://zillasdavinci.github.io/Chestco-After-Dark/',{waitUntil:'domcontentloaded'});
               if(!launch?.ok())throw Error('Homepage HTTP '+launch?.status());
-              await page.getByRole('button',{name:'ENTER THE ARCHIVES',exact:true}).click({timeout:30000});
-              await page.getByRole('heading',{name:'Where History Meets the Unknown',exact:true}).waitFor({state:'visible',timeout:30000});
-              await page.getByRole('button',{name:'Read CADA-0001',exact:true}).click();
-              await page.getByRole('heading',{name:'Paoli Battlefield & Memorial Grounds',exact:true}).waitFor({state:'visible'});
-              await page.getByRole('button',{name:'Open archive menu'}).click();
-              await page.getByRole('button',{name:'After Dark Live — Community Chat'}).click();
-              await page.getByRole('heading',{name:'After Dark Live',exact:true}).waitFor({state:'visible'});
-              await page.getByRole('button',{name:'Sign in with Google'}).waitFor({state:'visible'});
-              if(await page.getByRole('button',{name:'Send message',exact:true}).count())throw Error('Unexpected anonymous chat send control');
-              console.log('PASS rendered launch, case dossier and anonymous chat gate: '+engine.name());
+              // A custom-domain redirect or forwarding frame may contain the real SPA.
+              let app;
+              for(let n=0;n<60&&!app;n++){
+                for(const frame of page.frames()){
+                  const start=frame.getByRole('button',{name:/^enter the archives$/i}).first();
+                  const home=frame.getByRole('heading',{name:/^where history meets the unknown$/i}).first();
+                  if(await start.isVisible().catch(()=>false)||await home.isVisible().catch(()=>false)){app=frame;break;}
+                }
+                if(!app)await new Promise(r=>setTimeout(r,500));
+              }
+              if(!app)throw Error('Rendered app launch/home not found. URL='+page.url()+' title='+await page.title()+' frames='+page.frames().map(f=>f.url()).join(','));
+              const home=app.getByRole('heading',{name:/^where history meets the unknown$/i}).first();
+              if(!await home.isVisible())await app.getByRole('button',{name:/^enter the archives$/i}).first().click({timeout:30000});
+              await home.waitFor({state:'visible',timeout:30000});
+              await app.getByRole('button',{name:/^read cada-0001$/i}).first().click();
+              await app.getByRole('heading',{name:/^Paoli Battlefield & Memorial Grounds$/i}).waitFor({state:'visible'});
+              await app.getByRole('button',{name:'Open archive menu'}).click();
+              await app.getByRole('button',{name:'After Dark Live — Community Chat'}).click();
+              await app.getByRole('heading',{name:'After Dark Live',exact:true}).waitFor({state:'visible'});
+              await app.getByRole('button',{name:'Sign in with Google'}).waitFor({state:'visible'});
+              if(await app.getByRole('button',{name:'Send message',exact:true}).count())throw Error('Unexpected anonymous chat send control');
+              await app.getByRole('button',{name:'Open archive menu'}).click();
+              await app.locator('#archive-quick-menu').getByRole('button',{name:'Profile',exact:true}).click();
+              await app.getByRole('heading',{name:'Investigator Messenger',exact:true}).waitFor({state:'visible'});
+              await app.getByText('Sign in with a verified ChestCo. profile to access your private inbox.',{exact:true}).waitFor({state:'visible'});
+              if(await app.getByRole('button',{name:'Open inbox',exact:true}).count())throw Error('Guest messaging inbox unexpectedly available');
+              console.log('PASS rendered launch, case dossier, anonymous chat and private messaging guest gate: '+engine.name());
               for(const route of ['/','/cases/','/cases/cada-0001/','/podcast/','/discover/','/feed-lab.html','/paranormal-watch-lab.html']){
                 const response=await page.goto('https://chestcoafterdark.com'+route,{waitUntil:'domcontentloaded'});
                 if(!response?.ok())throw Error(route+' HTTP '+response?.status());

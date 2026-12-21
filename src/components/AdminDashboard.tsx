@@ -51,12 +51,14 @@ interface AdminDashboardProps {
   onRefreshArchive: () => void;
 }
 
+const CommunicationsOversight = React.lazy(() => import('./CommunicationsOversight').then(m => ({default:m.CommunicationsOversight})));
+
 type AdminSection = 'command' | 'growth' | 'activity' | 'pipeline' | 'submissions' |
-  'broadcast' | 'corrections' | 'tiktok' | 'analytics' | 'health' | 'operations' | 'backup';
+  'broadcast' | 'corrections' | 'tiktok' | 'analytics' | 'health' | 'operations' | 'backup' | 'communications';
 const ADMIN_SECTION_KEY = 'chestco-admin-section-v1';
 const ADMIN_SECTIONS: AdminSection[] = [
   'command', 'growth', 'activity', 'pipeline', 'submissions', 'corrections',
-  'tiktok', 'analytics', 'health', 'operations', 'backup', 'broadcast',
+  'tiktok', 'analytics', 'health', 'operations', 'backup', 'broadcast', 'communications',
 ];
 
 export const AdminDashboard: React.FC<AdminDashboardProps> = ({
@@ -467,6 +469,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             ['broadcast', 'Broadcast Control Center'],
             ['growth', 'Growth Reporting'],
             ['activity', 'Activity Journal'],
+            ['communications', 'Communications Oversight'],
             ['pipeline', `Research Pipeline (${queuesAvailable ? drafts.length + INITIAL_RESEARCH_QUEUE.length : '—'})`],
             ['submissions', `Moderation Queue (${queuesAvailable ? submissions.length : '—'})`],
             ['corrections', `Corrections (${queuesAvailable ? corrections.length : '—'})`],
@@ -505,6 +508,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       />}
 
       {tab === 'broadcast' && <BroadcastCommandCenter user={user} />}
+      {tab === 'communications' && <React.Suspense fallback={<p role="status" className="text-sm text-[#D8C7A3]">Loading communications oversight…</p>}><CommunicationsOversight key={user.uid} user={user} /></React.Suspense>}
       {tab === 'activity' && <AdminActivity user={user} refresh={journalRefresh} />}
 
       {(['pipeline', 'submissions', 'corrections'] as AdminSection[]).includes(tab) &&

@@ -91,6 +91,9 @@ jobs:
       - name: Verify release certification regression checks
         run: node scripts/test-release-certification.mjs
 
+      - name: Verify private messaging integration and security invariants
+        run: node scripts/test-private-messaging.mjs
+
       - name: Validate TypeScript
         run: npm run lint
 

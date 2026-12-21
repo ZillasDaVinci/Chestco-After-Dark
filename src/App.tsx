@@ -107,6 +107,7 @@ const CommunityHub = React.lazy(() => import('./components/CommunityHub').then(m
 const ProfileCard = React.lazy(() =>
   import('./components/ProfileCard').then((m) => ({ default: m.ProfileCard }))
 );
+const MessagingCenter = React.lazy(() => import('./components/MessagingCenter').then(m => ({ default: m.MessagingCenter })));
 const InteractiveMap = React.lazy(() =>
   import('./components/InteractiveMap').then((m) => ({ default: m.InteractiveMap }))
 );
@@ -1283,6 +1284,8 @@ function AppInner() {
               authError={authError}
               authLoading={authLoading}
             />
+
+            <MessagingCenter key={user?.uid || 'guest'} user={user} profile={userProfile} />
 
             {isAdmin && (
               <div className="p-5 bg-[#8B0000]/12 border border-[#B32632]/45 rounded-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">

@@ -386,8 +386,8 @@ service cloud.firestore {
       allow get: if isValidId(room) && chatMember();
       allow create, update: if isValidId(room) && chatLead() && incoming().keys().hasOnly(['locked']) && incoming().locked is bool;
       match /messages/{id} {
-        allow list: if chatMember() && request.query.limit <= 400;
-        allow get: if isValidId(id) && chatMember();
+        allow list: if (chatMember() && request.query.limit <= 400) || (dmAdminSession() && request.query.limit <= 100);
+        allow get: if isValidId(id) && (chatMember() || dmAdminSession());
         allow create: if isValidId(room) && isValidId(id) && chatMember()
           && room in ['general','hauntings','investigations','evidence','research']
           && !exists(/databases/$(database)/documents/chatMutes/$(request.auth.uid))
@@ -414,6 +414,173 @@ service cloud.firestore {
       allow get: if isValidId(uid) && (isOwner(uid) || chatLead());
       allow create, update: if isValidId(uid) && chatLead() && incoming().keys().hasOnly(['muted']) && incoming().muted == true;
       allow delete: if isValidId(uid) && chatLead();
+    }
+
+    // Batch 19: private messages. No user email or private profile fields are exposed.
+    // Inbox envelopes are participant-owned and created atomically with the immutable sent message.
+    function dmMember() {
+      return isVerifiedUser() && exists(/databases/$(database)/documents/dmDirectory/$(request.auth.uid));
+    }
+    function dmPublicProfile(uid) {
+      return get(/databases/$(database)/documents/dmDirectory/$(uid)).data;
+    }
+    function dmParticipant(data) {
+      return isVerifiedUser() && (data.fromUid == request.auth.uid || data.toUid == request.auth.uid);
+    }
+    function dmAdminSession() {
+      return chatLead() && exists(/databases/$(database)/documents/dmOversightSessions/$(request.auth.uid))
+        && get(/databases/$(database)/documents/dmOversightSessions/$(request.auth.uid)).data.startedAt + duration.value(5,'m') > request.time;
+    }
+    function dmAuditMatches(auditId, action, target) {
+      let audit = getAfter(/databases/$(database)/documents/dmOversightAudit/$(auditId)).data;
+      return isValidId(auditId) && audit.action == action && audit.targetId == target
+        && audit.actorUid == request.auth.uid && audit.createdAt == request.time;
+    }
+    match /dmDirectory/{uid} {
+      allow get: if isOwner(uid) || dmMember();
+      allow list: if dmMember() && request.query.limit <= 30;
+      allow create, update: if isValidId(uid) && isOwner(uid) && chatMember()
+        && incoming().keys().hasAll(['uid','username','usernameLower','avatarUrl','lead','badges','policyVersion','updatedAt'])
+        && incoming().keys().hasOnly(['uid','username','usernameLower','avatarUrl','lead','badges','policyVersion','updatedAt'])
+        && incoming().uid == uid && incoming().username == chatProfile().username
+        && incoming().usernameLower == incoming().username.lower()
+        && chatAvatarMatches(chatProfile(), incoming().avatarUrl)
+        && incoming().lead == chatLead()
+        && incoming().badges is list && incoming().badges.size() >= 1 && incoming().badges.size() <= 4
+        && incoming().badges.hasAll(['Archive Initiate'])
+        && incoming().badges.hasOnly(['Archive Initiate','Historical Researcher','Field Investigator','Evidence Collector'])
+        && incoming().policyVersion == 1 && incoming().updatedAt == request.time;
+      allow delete: if isOwner(uid);
+    }
+    function dmSuspended(uid) {
+      return exists(/databases/$(database)/documents/dmSuspensions/$(uid))
+        && get(/databases/$(database)/documents/dmSuspensions/$(uid)).data.active == true;
+    }
+    match /dmRate/{uid} {
+      allow create, update: if isOwner(uid) && incoming().keys().hasOnly(['lastAt'])
+        && incoming().lastAt == request.time
+        && (!exists(/databases/$(database)/documents/dmRate/$(uid)) || request.time >= existing().lastAt + duration.value(3,'s'));
+    }
+    match /directMessages/{messageId} {
+      allow get: if dmParticipant(existing()) || dmAdminSession();
+      allow list: if dmAdminSession() && request.query.limit <= 100;
+      allow create: if isValidId(messageId) && isVerifiedUser()
+        && incoming().keys().hasAll(['fromUid','toUid','fromName','toName','subject','body','createdAt'])
+        && incoming().keys().hasOnly(['fromUid','toUid','fromName','toName','subject','body','createdAt'])
+        && incoming().fromUid == request.auth.uid && isValidId(incoming().toUid)
+        && incoming().fromUid != incoming().toUid
+        && incoming().fromName == dmPublicProfile(incoming().fromUid).username
+        && incoming().toName == dmPublicProfile(incoming().toUid).username
+        && incoming().subject is string && incoming().subject.size() <= 100
+        && incoming().body is string && incoming().body.size() > 0 && incoming().body.size() <= 2000
+        && incoming().createdAt == request.time
+        && !exists(/databases/$(database)/documents/dmAccounts/$(incoming().toUid)/blocks/$(incoming().fromUid))
+        && !exists(/databases/$(database)/documents/dmAccounts/$(incoming().fromUid)/blocks/$(incoming().toUid))
+        && !dmSuspended(incoming().fromUid)
+        && getAfter(/databases/$(database)/documents/dmRate/$(incoming().fromUid)).data.lastAt == request.time
+        && getAfter(/databases/$(database)/documents/dmAccounts/$(incoming().fromUid)/mail/$(messageId)).data.direction == 'sent'
+        && getAfter(/databases/$(database)/documents/dmAccounts/$(incoming().toUid)/mail/$(messageId)).data.direction == 'inbox';
+      allow update, delete: if false;
+    }
+    function dmEnvelopeValid(uid, messageId) {
+      let m = getAfter(/databases/$(database)/documents/directMessages/$(messageId)).data;
+      let from = m.fromUid == uid;
+      return isVerifiedUser() && m.fromUid == request.auth.uid && (from || m.toUid == uid)
+        && m.createdAt == request.time && !exists(/databases/$(database)/documents/directMessages/$(messageId))
+        && incoming().keys().hasAll(['peerUid','peerName','subject','direction','folder','read','starred','createdAt'])
+        && incoming().keys().hasOnly(['peerUid','peerName','subject','direction','folder','read','starred','createdAt'])
+        && incoming().peerUid == (from ? m.toUid : m.fromUid)
+        && incoming().peerName == (from ? m.toName : m.fromName)
+        && incoming().subject == m.subject
+        && incoming().direction == (from ? 'sent' : 'inbox')
+        && incoming().folder == 'active' && incoming().read == from && incoming().starred == false
+        && incoming().createdAt == request.time;
+    }
+    match /dmAccounts/{uid}/mail/{messageId} {
+      allow get: if isOwner(uid);
+      allow list: if isOwner(uid) && request.query.limit <= 100;
+      allow create: if isValidId(uid) && isValidId(messageId) && dmEnvelopeValid(uid, messageId);
+      allow update: if isOwner(uid)
+        && incoming().diff(existing()).affectedKeys().hasOnly(['folder','read','starred'])
+        && incoming().folder in ['active','archived','trash']
+        && incoming().read is bool && incoming().starred is bool;
+      allow delete: if false; // Trash hides only the owner's copy; it cannot erase the other participant's log.
+    }
+    match /dmAccounts/{uid}/drafts/{draftId} {
+      allow get: if isOwner(uid);
+      allow list: if isOwner(uid) && request.query.limit <= 100;
+      allow create, update: if isOwner(uid) && isValidId(draftId)
+        && incoming().keys().hasAll(['toUid','toName','subject','body','updatedAt'])
+        && incoming().keys().hasOnly(['toUid','toName','subject','body','updatedAt'])
+        && incoming().toUid is string && (incoming().toUid == '' || isValidId(incoming().toUid))
+        && incoming().toName is string && incoming().toName.size() <= 32
+        && incoming().subject is string && incoming().subject.size() <= 100
+        && incoming().body is string && incoming().body.size() <= 2000
+        && incoming().updatedAt == request.time;
+      allow delete: if isOwner(uid);
+    }
+    match /dmAccounts/{uid}/blocks/{peerUid} {
+      allow get: if isOwner(uid);
+      allow list: if isOwner(uid) && request.query.limit <= 100;
+      allow create, update: if isOwner(uid) && isValidId(peerUid) && uid != peerUid
+        && incoming().keys().hasAll(['peerName','createdAt'])
+        && incoming().keys().hasOnly(['peerName','createdAt'])
+        && incoming().peerName is string && incoming().peerName.size() <= 32
+        && incoming().createdAt == request.time;
+      allow delete: if isOwner(uid);
+    }
+    match /dmReports/{reportId} {
+      allow get: if dmAdminSession() || (isVerifiedUser() && existing().reporterUid == request.auth.uid);
+      allow list: if dmAdminSession() && request.query.limit <= 100;
+      allow create: if isVerifiedUser() && isValidId(reportId)
+        && incoming().keys().hasAll(['reporterUid','messageId','reason','status','createdAt'])
+        && incoming().keys().hasOnly(['reporterUid','messageId','reason','status','createdAt'])
+        && incoming().reporterUid == request.auth.uid && isValidId(incoming().messageId)
+        && reportId == incoming().messageId + '_' + request.auth.uid
+        && dmParticipant(get(/databases/$(database)/documents/directMessages/$(incoming().messageId)).data)
+        && incoming().reason is string && incoming().reason.size() >= 5 && incoming().reason.size() <= 500
+        && incoming().status == 'open' && incoming().createdAt == request.time;
+      allow update: if dmAdminSession()
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status','auditId','resolvedAt'])
+        && incoming().status == 'resolved' && incoming().resolvedAt == request.time
+        && dmAuditMatches(incoming().auditId,'resolve_report',reportId);
+      allow delete: if false;
+    }
+    match /dmSuspensions/{uid} {
+      allow get: if isOwner(uid) || dmAdminSession();
+      allow list: if dmAdminSession() && request.query.limit <= 100;
+      allow create, update: if dmAdminSession() && isValidId(uid) && uid != request.auth.uid
+        && incoming().keys().hasAll(['active','reason','auditId','updatedAt'])
+        && incoming().keys().hasOnly(['active','reason','auditId','updatedAt'])
+        && incoming().active is bool && incoming().reason is string
+        && incoming().reason.size() >= 5 && incoming().reason.size() <= 500
+        && incoming().updatedAt == request.time
+        && dmAuditMatches(incoming().auditId,incoming().active ? 'suspend' : 'restore',uid);
+      allow delete: if false;
+    }
+    // Only the existing verified Lead Investigator can open an oversight session.
+    // A time-limited, immutable reasoned audit event is required before listing private sent messages.
+    match /dmOversightAudit/{auditId} {
+      allow get: if chatLead();
+      allow list: if chatLead() && request.query.limit <= 100;
+      allow create: if chatLead() && isValidId(auditId)
+        && incoming().keys().hasAll(['actorUid','action','targetId','reason','createdAt'])
+        && incoming().keys().hasOnly(['actorUid','action','targetId','reason','createdAt'])
+        && incoming().actorUid == request.auth.uid
+        && incoming().action in ['access','suspend','restore','resolve_report']
+        && incoming().targetId is string && incoming().targetId.size() <= 128
+        && incoming().reason is string && incoming().reason.size() >= 5 && incoming().reason.size() <= 500
+        && incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+    match /dmOversightSessions/{uid} {
+      allow get: if chatLead() && isOwner(uid);
+      allow create, update: if chatLead() && isOwner(uid)
+        && incoming().keys().hasAll(['auditId','startedAt'])
+        && incoming().keys().hasOnly(['auditId','startedAt'])
+        && incoming().startedAt == request.time
+        && dmAuditMatches(incoming().auditId,'access',uid);
+      allow delete: if chatLead() && isOwner(uid);
     }
   }
 }

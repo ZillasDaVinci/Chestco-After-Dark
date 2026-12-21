@@ -1,0 +1,49 @@
+name: Private messaging security validation
+on:
+  push:
+    branches: [batch19-private-messaging, main]
+    paths:
+      - 'firestore.rules'
+      - 'src/lib/directMessages.ts'
+      - 'src/components/MessagingCenter.tsx'
+      - 'src/components/CommunicationsOversight.tsx'
+      - 'src/App.tsx'
+      - 'src/components/AdminDashboard.tsx'
+      - 'security/private-messaging-review.mjs'
+      - 'scripts/test-private-messaging.mjs'
+      - '.github/workflows/private-messaging-validation.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: 'npm'
+      - name: Install repository dependencies
+        run: npm ci
+      - name: Verify private messaging integration and security invariants
+        run: node scripts/test-private-messaging.mjs
+      - name: Validate TypeScript
+        run: npm run lint
+      - name: Validate production build
+        env:
+          VITE_BASE_PATH: /
+        run: npm run build
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Install emulator tooling without changing tracked manifests
+        run: npm install --no-save --package-lock=false firebase-tools @firebase/rules-unit-testing
+      - name: Validate actual checked-in rules with synthetic users
+        run: |
+          printf '%s' '{"firestore":{"rules":"firestore.rules"},"emulators":{"firestore":{"port":8080},"ui":{"enabled":false}}}' > firebase.messaging-review.json
+          npx firebase emulators:exec --only firestore --project demo-chestco-messaging --config firebase.messaging-review.json "node security/private-messaging-review.mjs"
