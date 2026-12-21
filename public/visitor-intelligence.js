@@ -40,6 +40,7 @@
     fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(events),keepalive:true,credentials:'omit',referrerPolicy:'no-referrer'}).catch(()=>{});
     if(queue.length)timer=setTimeout(flush,1000);
   }
+  function drain(){while(queue.length)flush();}
   function push(metric) {
     const now=Date.now();
     if(now-windowStart>=3600000){count=0;windowStart=now;}
@@ -74,7 +75,7 @@
   }
   window.addEventListener('chestco:visitor-metric', ({detail:d}) => {
     if(!d)return;
-    if(d.event==='pause'){enabled=false;flush();lastPage='';lastCase='';return;}
+    if(d.event==='pause'){enabled=false;drain();lastPage='';lastCase='';return;}
     if(d.event==='resume'){enabled=true;lastTick=Date.now();return;}
     if(d.event==='page_view'){if(lastPage===d.dimension)return;lastPage=d.dimension;}
     if(d.event==='dossier_view'){if(lastCase===d.dimension)return;lastCase=d.dimension;}
@@ -97,8 +98,8 @@
     if(enabled&&started&&document.visibilityState!=='hidden'&&now-lastActivity<120000&&elapsed>0)record('engaged_seconds',undefined,elapsed);
   }
   setInterval(tick,30000);
-  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')flush();else{lastTick=Date.now();lastActivity=lastTick;}});
-  window.addEventListener('pagehide',flush);
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')drain();else{lastTick=Date.now();lastActivity=lastTick;}});
+  window.addEventListener('pagehide',drain);
   if(staticPage) {
     record('page_view',staticPage);
     if(script.dataset.case)record('dossier_view',script.dataset.case);

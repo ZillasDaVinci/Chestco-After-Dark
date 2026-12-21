@@ -189,9 +189,9 @@ export function BroadcastCommandCenter({user}:{user:User}){
     if(s.updated<revision.current)return;
     revision.current=s.updated;setState(s);setSynced(Date.now());
   }
-  async function control(action?:Action,cameraId?:string,background=false){
+  async function control(action?:Action,cameraId?:string){
     if(busyRef.current||action&&!authenticated.current)return;
-    busyRef.current=true;if(!background)setBusy(true);setError('');if(action)setNotice('');
+    busyRef.current=true;setBusy(true);setError('');if(action)setNotice('');
     const controller=new AbortController();controllerRef.current=controller;
     const timeout=setTimeout(()=>controller.abort(),15000);
     try{
@@ -200,12 +200,12 @@ export function BroadcastCommandCenter({user}:{user:User}){
       if(!active.current||controller.signal.aborted)return;
       authenticated.current=true;receive(data);
       if(action){setNotice(data.journalRecorded===false?'Control saved; history entry unavailable.':'Control saved and confirmed.');setReportRefresh(x=>x+1);}
-    }catch(e){if(active.current&&!controller.signal.aborted||active.current&&controller.signal.aborted&&controllerRef.current===controller){authenticated.current=false;setState(null);setError(e instanceof Error?e.message:'Control could not be confirmed.');}}
+    }catch(e){if(active.current&&controllerRef.current===controller){authenticated.current=false;setState(null);setError(e instanceof Error?e.message:'Control could not be confirmed.');}}
     finally{clearTimeout(timeout);if(controllerRef.current===controller){busyRef.current=false;controllerRef.current=null;if(active.current)setBusy(false);}}
   }
   useEffect(()=>{
     active.current=true;revision.current=-1;authenticated.current=false;setState(null);void control();
-    const poll=setInterval(()=>{if(!document.hidden)void control(undefined,undefined,true);},30000);
+    const poll=setInterval(()=>{if(!document.hidden)void control();},30000);
     let socket:WebSocket|null=null, timer:ReturnType<typeof setTimeout>,deadline:ReturnType<typeof setTimeout>, cancelled=false;
     function connect(){
       if(cancelled)return;
@@ -244,7 +244,7 @@ export function BroadcastCommandCenter({user}:{user:User}){
   const hourly=Array.from({length:24},(_,hour)=>report?.hourly.find(h=>Number(h.hour)===hour)?.count||0);
   const maxHour=Math.max(1,...hourly);
   return <section aria-label="Broadcast Control Center" className="space-y-5 text-[#E5E5E5]">
-    <header className={panel+' overflow-hidden'}><div className="bg-gradient-to-br from-[#25241F] via-[#17191D] to-[#101214] p-5 sm:p-7"}>
+    <header className={panel+' overflow-hidden'}><div className="bg-gradient-to-br from-[#25241F] via-[#17191D] to-[#101214] p-5 sm:p-7">
       <div className="flex flex-wrap items-start justify-between gap-4"><div className="min-w-0"><div className="flex items-center gap-2 text-xs font-mono tracking-[.2em] text-[#C0A36A]"><Radio size={15}/> FIELD SURVEILLANCE STATION</div><h3 className="mt-2 font-editorial text-3xl sm:text-4xl text-[#E4D5B4]">Broadcast Command Center</h3><p className="mt-2 max-w-2xl text-sm text-white/65">Control the public video cover, monitor camera engagement and review confirmed broadcast changes. Original livestreams stay untouched.</p></div>
       <button className={button} disabled={busy} onClick={()=>{void control();setReportRefresh(x=>x+1);}}><RefreshCw size={16}/> Sync status</button></div>
       <div className="mt-5 flex flex-wrap gap-2 text-xs" role="status"><span className={'rounded-full border px-3 py-2 '+(state&&!state.blackout?'border-emerald-500/50 text-emerald-300':state?'border-red-500/50 text-red-300':'border-amber-500/50 text-amber-200')}><span className="mr-2 inline-block h-2 w-2 rounded-full bg-current"/>{!state?'Control status unknown':state.blackout?'MASTER BLACKOUT ACTIVE':'Public controls verified'}</span><span className="rounded-full border border-white/15 px-3 py-2 text-white/70">{relay?'Realtime relay confirmed':'HTTP synchronization / relay unconfirmed'}</span><span className="self-center text-white/50">Last confirmed: {synced?time(synced):'—'}</span></div>
