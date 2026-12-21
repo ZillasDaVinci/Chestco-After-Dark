@@ -36,9 +36,9 @@ export function InstallIntelligence({user, range, refresh, visits, onPlatformRep
     })();
     return () => controller.abort();
   },[user,range,refresh,onPlatformReport]);
-  const card = (label:string,value:number) => <div key={label} className="p-3 border border-[#9B8050]/25 rounded-sm"><p className="text-xs text-[#9B8050]">{label}</p><p className="text-xl text-[#D8C7A3] font-mono">{value.toLocaleString()}</p></div>;
+  const card = (label:string,value:number) => <div key={label} className="p-3 border border-[#9B8050]/30 rounded-lg"><p className="text-xs uppercase tracking-wider text-[#B7A27B]">{label}</p><p className="text-2xl sm:text-3xl text-[#F0E4CC] font-mono break-words">{value.toLocaleString()}</p></div>;
   const max = Math.max(1,...(data?.trend || []).map(r=>r.count));
-  return <section className="p-5 bg-[#15171B] border border-[#9B8050]/25 rounded-sm space-y-4">
+  return <section className="p-5 bg-[#15171B] border border-[#9B8050]/30 rounded-lg space-y-4">
     <h3 className="text-xl font-editorial text-[#D8C7A3]">App Installation Intelligence</h3>
     <p className="text-xs text-[#E5E5E5]/70">Detected PWA installs and first standalone launches, not app-store downloads. Device classifications are approximate; existing installs become visible on their next detected launch.</p>
     {loading && <p role="status" className="text-xs text-[#D8C7A3]">Loading installation data…</p>}
@@ -55,9 +55,9 @@ export function InstallIntelligence({user, range, refresh, visits, onPlatformRep
       <div className="space-y-2">
         <h4 className="text-sm text-[#D8C7A3]">Installed-app retention · exact return day</h4>
         {Array.isArray(data.retention) ? <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">{data.retention.map(r=>(
-          <div key={r.days} className="border border-[#9B8050]/25 rounded-sm p-3">
-            <p className="text-xs text-[#9B8050]">Day {r.days} retention</p>
-            <p className="text-xl font-mono text-[#D8C7A3]">{r.eligible ? (100*r.returned/r.eligible).toFixed(1)+'%' : '—'}</p>
+          <div key={r.days} className="border border-[#9B8050]/30 rounded-lg p-3">
+            <p className="text-xs uppercase tracking-wider text-[#B7A27B]">Day {r.days} retention</p>
+            <p className="text-2xl sm:text-3xl font-mono text-[#F0E4CC] break-words">{r.eligible ? (100*r.returned/r.eligible).toFixed(1)+'%' : '—'}</p>
             <p className="text-[11px] text-[#E5E5E5]/60">{r.returned} / {r.eligible} eligible installed devices</p>
             <div className="mt-2 space-y-1">{['Android','iOS'].map(os=>{
               const row=r.platforms.find(p=>p.os===os);
@@ -70,7 +70,7 @@ export function InstallIntelligence({user, range, refresh, visits, onPlatformRep
       <h4 className="text-sm text-[#D8C7A3]">Operating systems · selected period</h4>
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">{data.systems.map(r=>card(r.name,r.count))}</div>
       <h4 className="text-sm text-[#D8C7A3]">Daily detected installations · last 30 days</h4>
-      <div className="flex items-end gap-1 h-20" aria-label="Daily installation growth chart">{data.trend.map(r=><div key={r.name} title={r.name+': '+r.count} className="flex-1 bg-[#9B8050]" style={{height:Math.max(2,r.count/max*100)+'%'}}/>)}</div>
+      <div className="flex items-end gap-1 h-32 rounded-md bg-[#101214] p-3" aria-label="Daily installation growth chart">{data.trend.map(r=><div key={r.name} title={r.name+': '+r.count} className="flex-1 min-w-0 rounded-t-sm bg-gradient-to-t from-[#75603C] to-[#C0A36A]" style={{height:Math.max(2,r.count/max*100)+'%'}}/>)}</div>
       <p className="text-xs text-[#E5E5E5]/60">Active means at least one installed-mode launch in the selected period. Install totals are deduplicated using an installation-specific random ID; clearing browser storage can reset it.</p>
       {Array.isArray(data.platforms)&&['Android','iOS'].every(os=>data.platforms?.some(p=>p.name===os))&&Array.isArray(data.platformTrend)
         ? <AppUserIntelligence report={{range,platforms:data.platforms,platformTrend:data.platformTrend}}/>
