@@ -1,0 +1,28 @@
+name: Notification Center Validation
+on:
+  push:
+    branches: [batch24-notification-center]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: node --experimental-strip-types scripts/test-notifications.mjs
+      - run: node --experimental-strip-types scripts/test-investigator-progression.mjs
+      - run: node --experimental-strip-types scripts/test-investigator-workspace.mjs
+      - run: node scripts/test-private-messaging.mjs
+      - run: node scripts/test-mobile-navigation.mjs
+      - run: node scripts/test-route-splitting.mjs
+      - run: npm run lint
+      - run: npm run build

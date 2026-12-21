@@ -110,6 +110,7 @@ const ProfileCard = React.lazy(() =>
 );
 const InvestigatorProgression = React.lazy(() => import('./components/InvestigatorProgression').then(m => ({default:m.InvestigatorProgression})));
 const InvestigatorWorkspace = React.lazy(() => import('./components/InvestigatorWorkspace').then(m => ({default:m.InvestigatorWorkspace})));
+const NotificationCenter = React.lazy(() => import('./components/NotificationCenter').then(m => ({default:m.NotificationCenter})));
 const MessagingCenter = React.lazy(() => import('./components/MessagingCenter').then(m => ({ default: m.MessagingCenter })));
 const InteractiveMap = React.lazy(() =>
   import('./components/InteractiveMap').then((m) => ({ default: m.InteractiveMap }))
@@ -284,6 +285,7 @@ function AppInner() {
   const [authLoading, setAuthLoading] = useState(false);
   const [authError, setAuthError] = useState('');
   const [user, setUser] = useState<User | null>(null);
+  const [notificationOpen,setNotificationOpen]=useState(false);
   const [userProfile, setUserProfile] = useState<UserProfileData>(() => {
     try {
       const raw = window.localStorage.getItem('chestco_user_profile');
@@ -733,6 +735,7 @@ function AppInner() {
 
         {/* Zone 3: Live feeds, TikTok videos, mobile search and Archivist */}
         <div className="flex items-center gap-0.5 sm:gap-2 shrink-0">
+          {(user?.emailVerified&&!user.isAnonymous||notificationOpen)&&<Suspense fallback={null}><NotificationCenter user={user} cases={allCases} accountCollections={collectionScope} open={notificationOpen} onOpen={()=>{setQuickMenuOpen(false);setNotificationOpen(true);}} onClose={()=>setNotificationOpen(false)} onNavigate={(action,caseId)=>{if(action==='community')openSubView('community');else if(action==='case'){const target=allCases.find(c=>c.id===caseId);if(target)void openCaseFile(target);}else navigateTab('profile');}}/></Suspense>}
           <a
             href="./feed-lab.html"
             aria-label="Live Feeds"
@@ -1290,6 +1293,8 @@ function AppInner() {
               authError={authError}
               authLoading={authLoading}
             />
+
+            <section className="rounded-lg border border-[#9B8050]/30 bg-[#15171B] p-5 flex flex-wrap gap-3 items-center justify-between"><div><h3 className="text-xl font-editorial text-[#D8C7A3]">Notifications</h3><p className="mt-1 text-sm text-[#E5E5E5]/70">Research updates, achievements and community announcements.</p></div><button type="button" className="min-h-[44px] px-4 py-2 border border-[#9B8050]/40 text-[#D8C7A3] rounded-md hover:bg-[#9B8050]/15" onClick={()=>setNotificationOpen(true)}>Open notifications</button></section>
 
             <MessagingCenter key={user?.uid || 'guest'} user={user} profile={userProfile} />
 
