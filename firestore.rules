@@ -266,6 +266,7 @@ service cloud.firestore {
         && isValidId(incoming().inviterUid)
         && incoming().inviterUid != referredUid
         && exists(/databases/$(database)/documents/users/$(referredUid))
+        && get(/databases/$(database)/documents/users/$(referredUid)).data.createdAt >= request.time - duration.value(1, 'd')
         && exists(/databases/$(database)/documents/users/$(incoming().inviterUid))
         && incoming().createdAt == request.time;
       allow update, delete: if false;
