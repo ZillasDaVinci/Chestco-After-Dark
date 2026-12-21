@@ -85,6 +85,9 @@ jobs:
       - name: Verify PWA artwork caching and image priorities
         run: node scripts/test-pwa-image-cache.mjs
 
+      - name: Verify production security and readiness invariants
+        run: node scripts/test-production-readiness.mjs
+
       - name: Validate TypeScript
         run: npm run lint
 
