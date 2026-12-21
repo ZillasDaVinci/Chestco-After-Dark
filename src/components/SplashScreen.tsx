@@ -17,7 +17,7 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({
 }) => {
   return (
     <div
-      className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#08090B] text-[#E5E5E5] overflow-hidden px-6"
+      className="fixed inset-0 z-50 flex flex-col items-center justify-start sm:justify-center bg-[#08090B] text-[#E5E5E5] overflow-y-auto px-6 py-6"
       role="dialog"
       aria-label="ChestCo. After Dark title screen"
     >
@@ -49,7 +49,7 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({
         <line x1="218" y1="146" x2="132" y2="164" strokeDasharray="3 4" opacity="0.6" />
       </svg>
 
-      <div className="relative z-10 flex flex-col items-center text-center max-w-md w-full">
+      <div className="relative z-10 flex flex-col items-center text-center max-w-md w-full shrink-0 my-auto">
         {/* Official circular logo */}
         <div className="w-32 h-32 sm:w-40 sm:h-40 rounded-full overflow-hidden border border-[#9B8050]/55 shadow-2xl shadow-black/95 mb-7 bg-[#08090B]">
           <img
@@ -90,6 +90,25 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({
             <span>Enter the Archives</span>
             <ArrowRight className="w-4 h-4 shrink-0" />
           </button>
+
+          <a
+            href="https://www.tiktok.com/@chestcoafterdark"
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="Follow ChestCo. After Dark on TikTok (opens in a new tab or TikTok app)"
+            className="group w-full max-w-[260px] min-h-[64px] rounded-md border border-[#9B8050]/45 bg-gradient-to-r from-[#15171B] to-[#08090B] px-3 py-2.5 flex items-center gap-3 text-left shadow-lg shadow-black/40 hover:border-[#D8C7A3] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#D8C7A3] transition-colors"
+          >
+            <svg viewBox="0 0 24 24" className="w-8 h-8 shrink-0" aria-hidden="true" fill="currentColor">
+              <path className="text-[#25F4EE]" transform="translate(-.7 .6)" d="M14 2h3a5 5 0 0 0 5 5v3a8 8 0 0 1-5-1.7V16a6 6 0 1 1-6-6v3a3 3 0 1 0 3 3z"/>
+              <path className="text-[#FE2C55]" transform="translate(.7 -.4)" d="M14 2h3a5 5 0 0 0 5 5v3a8 8 0 0 1-5-1.7V16a6 6 0 1 1-6-6v3a3 3 0 1 0 3 3z"/>
+              <path className="text-white" d="M14 2h3a5 5 0 0 0 5 5v3a8 8 0 0 1-5-1.7V16a6 6 0 1 1-6-6v3a3 3 0 1 0 3 3z"/>
+            </svg>
+            <span className="flex-1 min-w-0">
+              <span className="block text-sm font-semibold text-[#E5E5E5]">Follow us on TikTok</span>
+              <span className="block text-xs text-[#D8C7A3]">@chestcoafterdark</span>
+            </span>
+            <ArrowRight className="w-4 h-4 shrink-0 text-[#D8C7A3]" />
+          </a>
 
           <button
             type="button"
