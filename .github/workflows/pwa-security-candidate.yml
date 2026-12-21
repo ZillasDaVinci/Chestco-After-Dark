@@ -1,0 +1,42 @@
+name: PWA dependency remediation candidate
+on:
+  push:
+    branches: [test/pwa-dependency-remediation]
+permissions:
+  contents: read
+jobs:
+  candidate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - name: Resolve patched candidate versions without modifying production
+        run: |
+          npm pkg set 'overrides.workbox-build.glob=^14.0.6' 'overrides.glob.minimatch=^11.0.8'
+          npm install --package-lock-only --ignore-scripts
+          npm ci
+      - name: Audit candidate
+        run: |
+          npm audit --omit=dev --json > candidate-audit.json || true
+          node -e "const a=require('./candidate-audit.json'); if(!a.metadata || a.metadata.vulnerabilities.total!==0){console.error('Candidate still has findings');process.exit(1)}"
+      - name: Validate compatibility
+        run: |
+          npm run lint
+          npm run build
+          node scripts/validate-deployment.mjs
+          node scripts/generate-case-pages.mjs
+      - name: Retain candidate evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: candidate-dependency-evidence
+          path: |
+            package.json
+            package-lock.json
+            candidate-audit.json
+          retention-days: 7
