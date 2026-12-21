@@ -29,7 +29,7 @@ function Identity({entry,name}:{entry?:DirectoryEntry|null;name:string}){
     {entry && <p className="text-[10px] text-[#C0A36A]">{entry.lead?'Lead Investigator · Administrator':'Verified Investigator'}{entry.badges?.length?' · '+entry.badges.join(' · '):''}</p>}
   </div></div>;
 }
-export const MessagingCenter:React.FC<{user:User|null;profile:UserProfileData}>=({user,profile})=>{
+export const MessagingCenter:React.FC<{user:User|null;profile:UserProfileData;openRequest?:number}>=({user,profile,openRequest=0})=>{
   const uid=user?.uid||'';
   const verified=Boolean(user?.emailVerified&&!user?.isAnonymous);
   const [directory,setDirectory]=useState<DirectoryEntry|null>(null);
@@ -90,6 +90,7 @@ export const MessagingCenter:React.FC<{user:User|null;profile:UserProfileData}>=
     const two=watchBlocks(uid,setBlocks,e=>setError(dmError(e)));
     return ()=>{one();two();};
   },[open,uid,verified,ready]);
+  useEffect(()=>{if(openRequest>0&&verified&&ready)setOpen(true);},[openRequest,verified,ready]);
   const all=[...recent,...older.filter(x=>!recent.some(r=>r.id===x.id))];
   const unread=all.filter(m=>m.direction==='inbox'&&m.folder==='active'&&!m.read).length;
   const rows=all.filter(m=>box==='inbox'||box==='sent'?m.folder==='active'&&m.direction===box:box==='starred'?m.starred&&m.folder!=='trash':m.folder===box);

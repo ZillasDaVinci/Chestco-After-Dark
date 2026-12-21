@@ -7,6 +7,7 @@ export type CommunityMetrics={approved:number;evidence:number;limited:boolean};
 export type LocalMetrics={started:number;completed:number;sources:number;journalCases:number};
 export const COMMUNITY_LIMIT=50;
 export const WORKSPACE_CHANGE='chestco-workspace-change';
+export const PROGRESSION_HISTORY_CHANGE='chestco-progression-history-change';
 export const BADGES=[
  {id:'initiate',title:'Archive Initiate',description:'Join with a verified account.'},
  {id:'researcher',title:'Historical Researcher',description:'Read ten different case files.'},

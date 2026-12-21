@@ -109,6 +109,9 @@ jobs:
       - name: Verify notification privacy and account-scoped receipts
         run: node --experimental-strip-types scripts/test-notifications.mjs
 
+      - name: Verify investigator dashboard model and account isolation
+        run: node --experimental-strip-types scripts/test-investigator-dashboard.mjs
+
       - name: Validate TypeScript
         run: npm run lint
 

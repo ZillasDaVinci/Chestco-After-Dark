@@ -1,3 +1,4 @@
+import type {DashboardCommunity,DashboardSection} from './lib/investigatorDashboard';
 import type {AccountCollections} from './lib/investigatorProgression';
 import { trackVisitor } from './lib/visitorIntelligence';
 import React, { Suspense, useEffect, useMemo, useState } from 'react';
@@ -108,6 +109,7 @@ const CommunityHub = React.lazy(() => import('./components/CommunityHub').then(m
 const ProfileCard = React.lazy(() =>
   import('./components/ProfileCard').then((m) => ({ default: m.ProfileCard }))
 );
+const InvestigatorDashboard = React.lazy(() => import('./components/InvestigatorDashboard').then(m => ({default:m.InvestigatorDashboard})));
 const InvestigatorProgression = React.lazy(() => import('./components/InvestigatorProgression').then(m => ({default:m.InvestigatorProgression})));
 const InvestigatorWorkspace = React.lazy(() => import('./components/InvestigatorWorkspace').then(m => ({default:m.InvestigatorWorkspace})));
 const NotificationCenter = React.lazy(() => import('./components/NotificationCenter').then(m => ({default:m.NotificationCenter})));
@@ -286,18 +288,23 @@ function AppInner() {
   const [authError, setAuthError] = useState('');
   const [user, setUser] = useState<User | null>(null);
   const [notificationOpen,setNotificationOpen]=useState(false);
-  const [userProfile, setUserProfile] = useState<UserProfileData>(() => {
+  const [dashboardCommunity,setDashboardCommunity]=useState<DashboardCommunity|null>(null);
+  const dashboardScope=dashboardCommunity?.uid===user?.uid?dashboardCommunity:null;
+  const [dashboardRequest,setDashboardRequest]=useState(0);
+  const [sectionRequests,setSectionRequests]=useState({messaging:0,progression:0,workspace:0,saved:0});
+  const [profileRecord, setProfileRecord] = useState<{uid:string|null;data:UserProfileData}>(() => {
     try {
       const raw = window.localStorage.getItem('chestco_user_profile');
-      return raw ? (JSON.parse(raw) as UserProfileData) : {};
+      return {uid:null,data:raw ? (JSON.parse(raw) as UserProfileData) : {}};
     } catch {
-      return {};
+      return {uid:null,data:{}};
     }
   });
+  const userProfile=profileRecord.uid===(user?.uid??null)?profileRecord.data:{};
   const [collections, setCollections] = useState<AccountCollections|null>(null);
   const collectionScope = collections?.uid === user?.uid ? collections : null;
   const savedCases = collectionScope?.saved ?? [];
-  const readingHistory = collectionScope?.history ?? [];
+  
   const [tiktokVideos, setTiktokVideos] = useState<TikTokVideoItem[]>(INITIAL_TIKTOK_VIDEOS);
   const [toast, setToast] = useState<string>('');
 
@@ -348,17 +355,16 @@ function AppInner() {
           });
         }
         persistLocalProfile(sanitized, user.uid);
-        setUserProfile(sanitized);
-        showToast('Profile saved to your account.');
+        if(auth.currentUser?.uid===user.uid){setProfileRecord({uid:user.uid,data:sanitized});showToast('Profile saved to your account.');}
       } catch (err) {
         console.error('Profile save failed:', err);
         persistLocalProfile(sanitized, user.uid);
-        setUserProfile(sanitized);
+        if(auth.currentUser?.uid===user.uid)setProfileRecord({uid:user.uid,data:sanitized});
         throw new Error('Could not sync profile to the cloud right now. Changes were saved on this device.');
       }
     } else {
       persistLocalProfile(sanitized);
-      setUserProfile(sanitized);
+      if(!auth.currentUser)setProfileRecord({uid:null,data:sanitized});
       showToast('Profile saved on this device.');
     }
   };
@@ -372,11 +378,13 @@ function AppInner() {
     const unsub = onAuthStateChanged(auth, async (nextUser) => {
       setUser(nextUser);
       setAuthReady(true);
+      setDashboardCommunity(null);setDashboardRequest(0);setSectionRequests({messaging:0,progression:0,workspace:0,saved:0});
+      setProfileRecord({uid:nextUser?.uid??null,data:{}});
       if (nextUser && nextUser.emailVerified) {
         try {
           const cached = window.localStorage.getItem(`chestco_user_profile_${nextUser.uid}`);
           if (cached) {
-            setUserProfile(JSON.parse(cached) as UserProfileData);
+            if(auth.currentUser?.uid===nextUser.uid)setProfileRecord({uid:nextUser.uid,data:JSON.parse(cached) as UserProfileData});
           }
         } catch {
           // Ignore cache read error
@@ -392,8 +400,7 @@ function AppInner() {
               username: data.username || '',
               avatarUrl: data.avatarUrl || '',
             };
-            setUserProfile(loaded);
-            persistLocalProfile(loaded, nextUser.uid);
+            if(auth.currentUser?.uid===nextUser.uid){setProfileRecord({uid:nextUser.uid,data:loaded});persistLocalProfile(loaded, nextUser.uid);}
           } else {
             // Seed initial profile doc once (carrying over any guest username/avatar if created first)
             let guest: UserProfileData = {};
@@ -417,8 +424,7 @@ function AppInner() {
               createdAt: serverTimestamp(),
               updatedAt: serverTimestamp(),
             });
-            setUserProfile(seeded);
-            persistLocalProfile(seeded, nextUser.uid);
+            if(auth.currentUser?.uid===nextUser.uid){setProfileRecord({uid:nextUser.uid,data:seeded});persistLocalProfile(seeded, nextUser.uid);}
           }
         } catch {
           // Non-blocking profile load failure
@@ -426,9 +432,9 @@ function AppInner() {
       } else if (!nextUser) {
         try {
           const raw = window.localStorage.getItem('chestco_user_profile');
-          setUserProfile(raw ? (JSON.parse(raw) as UserProfileData) : {});
+          if(!auth.currentUser)setProfileRecord({uid:null,data:raw ? (JSON.parse(raw) as UserProfileData) : {}});
         } catch {
-          setUserProfile({});
+          if(!auth.currentUser)setProfileRecord({uid:null,data:{}});
         }
       }
     });
@@ -610,6 +616,12 @@ function AppInner() {
     }
   };
 
+  const openDashboardSection = (section:DashboardSection) => {
+    setSectionRequests(previous=>({...previous,[section]:previous[section]+1}));
+    const target=document.getElementById('profile-'+section);
+    target?.focus({preventScroll:true});
+    target?.scrollIntoView({behavior:reducedMotion?'auto':'smooth',block:'start'});
+  };
   const handleSignIn = async () => {
     setAuthError('');
     setAuthLoading(true);
@@ -735,7 +747,7 @@ function AppInner() {
 
         {/* Zone 3: Live feeds, TikTok videos, mobile search and Archivist */}
         <div className="flex items-center gap-0.5 sm:gap-2 shrink-0">
-          {(user?.emailVerified&&!user.isAnonymous||notificationOpen)&&<Suspense fallback={null}><NotificationCenter user={user} cases={allCases} accountCollections={collectionScope} open={notificationOpen} onOpen={()=>{setQuickMenuOpen(false);setNotificationOpen(true);}} onClose={()=>setNotificationOpen(false)} onNavigate={(action,caseId)=>{if(action==='community')openSubView('community');else if(action==='case'){const target=allCases.find(c=>c.id===caseId);if(target)void openCaseFile(target);}else navigateTab('profile');}}/></Suspense>}
+          {(user?.emailVerified&&!user.isAnonymous||notificationOpen)&&<Suspense fallback={null}><NotificationCenter user={user} cases={allCases} accountCollections={collectionScope} dashboardRequest={dashboardRequest} onDashboardSummary={setDashboardCommunity} open={notificationOpen} onOpen={()=>{setQuickMenuOpen(false);setNotificationOpen(true);}} onClose={()=>setNotificationOpen(false)} onNavigate={(action,caseId)=>{if(action==='community')openSubView('community');else if(action==='case'){const target=allCases.find(c=>c.id===caseId);if(target)void openCaseFile(target);}else navigateTab('profile');}}/></Suspense>}
           <a
             href="./feed-lab.html"
             aria-label="Live Feeds"
@@ -1284,6 +1296,7 @@ function AppInner() {
           /* ================= PROFILE / COLLECTIONS / ADMIN ENTRY ================= */
           <div className="space-y-8 max-w-4xl mx-auto pb-10">
             <ProfileCard
+              key={user?.uid||'guest'}
               user={user}
               isAdmin={isAdmin}
               profile={userProfile}
@@ -1294,13 +1307,15 @@ function AppInner() {
               authLoading={authLoading}
             />
 
-            <section className="rounded-lg border border-[#9B8050]/30 bg-[#15171B] p-5 flex flex-wrap gap-3 items-center justify-between"><div><h3 className="text-xl font-editorial text-[#D8C7A3]">Notifications</h3><p className="mt-1 text-sm text-[#E5E5E5]/70">Research updates, achievements and community announcements.</p></div><button type="button" className="min-h-[44px] px-4 py-2 border border-[#9B8050]/40 text-[#D8C7A3] rounded-md hover:bg-[#9B8050]/15" onClick={()=>setNotificationOpen(true)}>Open notifications</button></section>
+            <InvestigatorDashboard user={user} cases={allCases} accountCollections={collectionScope} community={dashboardScope} onOpenCase={openCaseFile} onSection={openDashboardSection} onNotifications={()=>setNotificationOpen(true)} onCommunity={()=>openSubView('community')} onArchive={()=>navigateTab('archive')} onRefreshCommunity={()=>setDashboardRequest(r=>r+1)} />
 
-            <MessagingCenter key={user?.uid || 'guest'} user={user} profile={userProfile} />
+            {(!user?.emailVerified||user.isAnonymous)&&<section className="rounded-lg border border-[#9B8050]/30 bg-[#15171B] p-5 flex flex-wrap gap-3 items-center justify-between"><div><h3 className="text-xl font-editorial text-[#D8C7A3]">Notifications</h3><p className="mt-1 text-sm text-[#E5E5E5]/70">Research updates, achievements and community announcements.</p></div><button type="button" className="min-h-[44px] px-4 py-2 border border-[#9B8050]/40 text-[#D8C7A3] rounded-md hover:bg-[#9B8050]/15" onClick={()=>setNotificationOpen(true)}>Open notifications</button></section>}
 
-            <InvestigatorProgression user={user} accountCollections={collectionScope} />
+            <div id="profile-messaging" tabIndex={-1} className="scroll-mt-24"><MessagingCenter key={user?.uid || 'guest'} user={user} profile={userProfile} openRequest={sectionRequests.messaging} /></div>
 
-            <InvestigatorWorkspace key={'workspace:'+ (user?.uid || 'guest')} user={user} cases={allCases} requestedCaseId={workspaceCaseId} onOpenCase={openCaseFile} />
+            <div id="profile-progression" tabIndex={-1} className="scroll-mt-24"><InvestigatorProgression user={user} accountCollections={collectionScope} openRequest={sectionRequests.progression} sharedCommunity={dashboardScope?.community??null} sharedLoading={dashboardScope?.loading} sharedError={dashboardScope?.error} onRefreshCommunity={()=>setDashboardRequest(r=>r+1)} /></div>
+
+            <div id="profile-workspace" tabIndex={-1} className="scroll-mt-24"><InvestigatorWorkspace key={'workspace:'+ (user?.uid || 'guest')} user={user} cases={allCases} requestedCaseId={workspaceCaseId} onOpenCase={openCaseFile} openRequest={sectionRequests.workspace} /></div>
 
             {isAdmin && (
               <div className="p-5 bg-[#8B0000]/12 border border-[#B32632]/45 rounded-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -1325,7 +1340,7 @@ function AppInner() {
             <AppUpdatePanel />
 
             {/* Saved Collections */}
-            <section className="space-y-3">
+            <section id="profile-saved" tabIndex={-1} className="space-y-3 scroll-mt-24">
               <h3 className="text-2xl font-editorial text-[#D8C7A3]">Saved Case Files</h3>
               {savedCases.length === 0 ? (
                 <p className="text-sm text-[#E5E5E5]/60 p-5 bg-[#15171B] border border-[#9B8050]/15 rounded-sm">
@@ -1351,28 +1366,6 @@ function AppInner() {
                 </div>
               )}
             </section>
-
-            {/* Recently Viewed */}
-            {readingHistory.length > 0 && (
-              <section className="space-y-3">
-                <h3 className="text-2xl font-editorial text-[#D8C7A3]">Recently Viewed</h3>
-                <div className="divide-y divide-white/10 border border-[#9B8050]/15 bg-[#15171B] rounded-sm">
-                  {readingHistory.slice(0, 6).map((h) => {
-                    const cf = allCases.find((c) => c.id === h.caseId);
-                    return (
-                      <button
-                        key={h.caseId}
-                        onClick={() => cf && openCaseFile(cf)}
-                        className="w-full text-left px-4 py-3 hover:bg-[#1D2026] flex items-center justify-between cursor-pointer"
-                      >
-                        <span className="text-sm text-[#E5E5E5]">{h.title}</span>
-                        <span className="font-mono text-xs text-[#9B8050]">{h.caseNumber}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </section>
-            )}
 
             {/* Quick Preferences & Legal */}
             <section className="p-5 bg-[#15171B] border border-[#9B8050]/20 rounded-sm space-y-3 text-xs text-[#E5E5E5]/75">

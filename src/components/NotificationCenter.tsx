@@ -8,7 +8,9 @@ import {deriveProgression,summarizeWorkspace,WORKSPACE_CHANGE,type AccountCollec
 import {NOTICE_CATEGORIES,MAX_RECEIPTS,REFRESH_INTERVAL_MS,noticeKey,parseNoticeState,emptyNoticeState,observeNotices,changeDisposition,changePreference,displayRows,unreadNotices,achievementNotices,watchNotices,combineNotices,type Notice,type NoticeState,type Category,type Disposition} from '../lib/notifications';
 import {emptyRemote,fetchNotifications,publishAnnouncement,retractAnnouncement} from '../lib/notificationService';
 
-type Props={user:User|null;cases:CaseFile[];accountCollections:AccountCollections|null;open:boolean;onOpen:()=>void;onClose:()=>void;onNavigate:(action:Notice['action'],caseId?:string)=>void};
+import type {DashboardCommunity} from '../lib/investigatorDashboard';
+
+type Props={dashboardRequest?:number;onDashboardSummary?:(summary:DashboardCommunity)=>void;user:User|null;cases:CaseFile[];accountCollections:AccountCollections|null;open:boolean;onOpen:()=>void;onClose:()=>void;onNavigate:(action:Notice['action'],caseId?:string)=>void};
 const button='min-h-[44px] rounded border border-[#9B8050]/45 px-3 py-2 text-sm text-[#D8C7A3] hover:bg-[#9B8050]/15 disabled:opacity-50 focus-visible:outline focus-visible:outline-2';
 const input='w-full rounded border border-[#9B8050]/45 bg-[#08090B] p-3 text-sm text-[#E5E5E5]';
 const bellStyle='relative shrink-0 w-10 h-11 flex items-center justify-center text-[#D8C7A3] hover:text-white focus-visible:outline focus-visible:outline-2';
@@ -25,7 +27,7 @@ export function NotificationCenter(props:Props){
  if(!user?.uid||!user.emailVerified||user.isAnonymous)return open?<Dialog open={open} onClose={onClose}><p>Sign in with a verified account to view your notifications.</p><button className={button} onClick={()=>{onClose();onNavigate('profile');}}>Open profile</button></Dialog>:null;
  return <SignedNotificationCenter key={user.uid} {...props} user={user} accountCollections={props.accountCollections?.uid===user.uid?props.accountCollections:null}/>;
 }
-function SignedNotificationCenter({user,cases,accountCollections,open,onOpen,onClose,onNavigate}:Props&{user:User}){
+function SignedNotificationCenter({user,cases,accountCollections,open,onOpen,onClose,onNavigate,dashboardRequest=0,onDashboardSummary}:Props&{user:User}){
  const uid=user.uid;
  const [initial]=useState(()=>{try{return {state:parseNoticeState(localStorage.getItem(noticeKey(uid))),error:false};}catch{return {state:emptyNoticeState(),error:true};}});
  const [state,setState]=useState(initial.state);const latest=useRef(initial.state);
@@ -42,6 +44,8 @@ function SignedNotificationCenter({user,cases,accountCollections,open,onOpen,onC
  const [announcementTitle,setAnnouncementTitle]=useState('');
  const [announcementText,setAnnouncementText]=useState('');
  const lastAttempt=useRef(0);const active=useRef(false);const sequence=useRef(0);const inFlight=useRef(false);
+ const dashboardSnapshot=useRef<DashboardCommunity>({uid,checkedAt:'',loading:false,community:null,submissions:null,events:null,eventsLimited:false});
+ const lastDashboardAttempt=useRef(0);
  const admin=isVerifiedAdminEmail(user.email,user.emailVerified);
  const prefs=state.preferences;
  const prefsKey=NOTICE_CATEGORIES.map(c=>prefs[c.id]?'1':'0').join('');
@@ -59,17 +63,20 @@ function SignedNotificationCenter({user,cases,accountCollections,open,onOpen,onC
    const next=mutate(latest.current);latest.current=next;setState(next);setStorageError(true);
   }
  },[uid]);
- const refresh=useCallback(async(force=false)=>{
+ const refresh=useCallback(async(force=false,includeDashboard=false)=>{
   if(!active.current||inFlight.current||auth.currentUser?.uid!==uid)return;
   if(!force&&Date.now()-lastAttempt.current<REFRESH_INTERVAL_MS)return;
-  inFlight.current=true;lastAttempt.current=Date.now();const request=++sequence.current;setLoading(true);setRequestError('');
+  const report=(summary:DashboardCommunity)=>{dashboardSnapshot.current=summary;onDashboardSummary?.(summary);};
+  if(includeDashboard&&Date.now()-lastDashboardAttempt.current<30000){report({...dashboardSnapshot.current,loading:false,error:'Wait 30 seconds between activity checks.'});return;}
+  if(includeDashboard)lastDashboardAttempt.current=Date.now();
+  inFlight.current=true;lastAttempt.current=Date.now();const request=++sequence.current;setLoading(true);setRequestError('');report({...dashboardSnapshot.current,loading:true,error:undefined});
   try{
-   const result=await fetchNotifications(user,latest.current.preferences);
-   if(active.current&&sequence.current===request&&auth.currentUser?.uid===uid){setRemote(result);setLastChecked(new Date().toISOString());}
+   const result=await fetchNotifications(user,latest.current.preferences,includeDashboard);
+   if(active.current&&sequence.current===request&&auth.currentUser?.uid===uid){setRemote(result);const checkedAt=new Date().toISOString();setLastChecked(checkedAt);report({uid,checkedAt,loading:false,community:result.community,submissions:result.submissions,events:result.upcoming,eventsLimited:result.eventsLimited,error:result.errors.length?'Some sources are unavailable: '+result.errors.join(', ')+'.':undefined});}
   }catch{
-   if(active.current&&sequence.current===request){setRemote(emptyRemote());setRequestError('Could not check remote notifications. Retry when connected.');}
+   if(active.current&&sequence.current===request){setRemote(emptyRemote());setRequestError('Could not check remote notifications. Retry when connected.');report({uid,checkedAt:'',loading:false,community:null,submissions:null,events:null,eventsLimited:false,error:'Community activity unavailable. Retry when connected.'});}
   }finally{if(active.current&&sequence.current===request){inFlight.current=false;setLoading(false);}}
- },[uid,user]);
+ },[uid,user,onDashboardSummary]);
  useEffect(()=>{
   active.current=true;
   return()=>{active.current=false;inFlight.current=false;sequence.current++;};
@@ -89,6 +96,8 @@ function SignedNotificationCenter({user,cases,accountCollections,open,onOpen,onC
  useEffect(()=>{void refresh(true);},[prefsKey,refresh]);
  // Re-open after ten minutes for fresh results. No automatic background polling.
  useEffect(()=>{if(open)void refresh(false);},[open,refresh]);
+ // A deliberate dashboard request also checks activity when alert categories are disabled.
+ useEffect(()=>{if(dashboardRequest>0)void refresh(true,true);},[dashboardRequest,refresh]);
  useEffect(()=>{updateState(before=>observeNotices(before,notices,new Date().toISOString()));},[notices,updateState,prefsKey]);
  function setDisposition(ids:string[],status:Disposition){
   updateState(before=>changeDisposition(observeNotices(before,notices,new Date().toISOString()),ids,status));

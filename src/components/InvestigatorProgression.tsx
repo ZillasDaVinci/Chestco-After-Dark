@@ -4,22 +4,27 @@ import {collection,getDocsFromServer,query,where,limit} from 'firebase/firestore
 import {Award,Shield,LockKeyhole,RefreshCw,BookOpen} from 'lucide-react';
 import {auth,db,isVerifiedAdminEmail} from '../lib/firebase';
 import {keyFor,loadWorkspace} from '../lib/investigatorWorkspace';
-import {BADGES,RANKS,COMMUNITY_LIMIT,WORKSPACE_CHANGE,deriveProgression,summarizeCommunity,summarizeWorkspace,historyKey,readHistory,recordUnlocks,type AccountCollections,type CommunityMetrics,type LocalMetrics,type HistoryEntry} from '../lib/investigatorProgression';
+import {BADGES,RANKS,COMMUNITY_LIMIT,WORKSPACE_CHANGE,PROGRESSION_HISTORY_CHANGE,deriveProgression,summarizeCommunity,summarizeWorkspace,historyKey,readHistory,recordUnlocks,type AccountCollections,type CommunityMetrics,type LocalMetrics,type HistoryEntry} from '../lib/investigatorProgression';
 
 const panel='rounded-lg border border-[#9B8050]/30 bg-[#15171B] p-5 space-y-4';
 const button='min-h-[44px] px-4 py-2 border border-[#9B8050]/40 text-[#E8D9B9] rounded-md hover:bg-[#9B8050]/15 disabled:opacity-50';
-export function InvestigatorProgression({user,accountCollections,initialOpen=false}:{user:User|null;accountCollections:AccountCollections|null;initialOpen?:boolean}){
+type SharedProps={openRequest?:number;sharedCommunity?:CommunityMetrics|null;sharedLoading?:boolean;sharedError?:string;onRefreshCommunity?:()=>void};
+export function InvestigatorProgression({user,accountCollections,initialOpen=false,...shared}:{user:User|null;accountCollections:AccountCollections|null;initialOpen?:boolean}&SharedProps){
  if(!user?.uid||!user.emailVerified||user.isAnonymous)return <section className={panel}><h3 className="text-xl font-editorial text-[#D8C7A3] flex gap-2 items-center"><Award size={21}/>Investigator Progression</h3><p className="text-sm text-[#E5E5E5]/70">Sign in with a verified account to unlock your investigator progression and badge collection.</p></section>;
- return <SignedProgression key={user.uid} user={user} accountCollections={accountCollections?.uid===user.uid?accountCollections:null} initialOpen={initialOpen}/>;
+ return <SignedProgression key={user.uid} user={user} accountCollections={accountCollections?.uid===user.uid?accountCollections:null} initialOpen={initialOpen} {...shared}/>;
 }
-function SignedProgression({user,accountCollections,initialOpen}:{user:User;accountCollections:AccountCollections|null;initialOpen:boolean}){
+function SignedProgression({user,accountCollections,initialOpen,openRequest=0,sharedCommunity,sharedLoading,sharedError,onRefreshCommunity}:{user:User;accountCollections:AccountCollections|null;initialOpen:boolean}&SharedProps){
  const uid=user.uid;
  const [open,setOpen]=useState(initialOpen);
  const [local,setLocal]=useState<LocalMetrics|null>(null);
- const [community,setCommunity]=useState<CommunityMetrics|null>(null);
+ const [queriedCommunity,setCommunity]=useState<CommunityMetrics|null>(null);
+ const community=onRefreshCommunity?sharedCommunity??null:queriedCommunity;
  const [refresh,setRefresh]=useState(0);
- const [loading,setLoading]=useState(false);
- const [communityError,setCommunityError]=useState('');
+ const [queryLoading,setLoading]=useState(false);
+ const [queryError,setCommunityError]=useState('');
+ const loading=onRefreshCommunity?!!sharedLoading:queryLoading;
+ const communityError=onRefreshCommunity?sharedError||(!community?'Approved submissions have not been checked.':''):queryError;
+ useEffect(()=>{if(openRequest>0)setOpen(true);},[openRequest]);
  const [history,setHistory]=useState<HistoryEntry[]>([]);
  const [historyError,setHistoryError]=useState(false);
  const data=useMemo(()=>deriveProgression(accountCollections,community,local),[accountCollections,community,local]);
@@ -31,19 +36,19 @@ function SignedProgression({user,accountCollections,initialOpen}:{user:User;acco
   return()=>{window.removeEventListener('storage',onStorage);window.removeEventListener(WORKSPACE_CHANGE,reload);};
  },[uid,refresh]);
  useEffect(()=>{
-  if(!open)return;
+  if(!open||onRefreshCommunity)return;
   let active=true;
   setCommunity(null);setCommunityError('');setLoading(true);
   getDocsFromServer(query(collection(db,'communityEntries'),where('uid','==',uid),limit(COMMUNITY_LIMIT))).then(s=>{
    if(active&&auth.currentUser?.uid===uid)setCommunity(summarizeCommunity(s.docs.map(d=>d.data())));
   }).catch(()=>{if(active)setCommunityError('Approved investigations could not be checked. Try again when connected.');}).finally(()=>{if(active)setLoading(false);});
   return()=>{active=false;};
- },[uid,open,refresh]);
+ },[uid,open,refresh,onRefreshCommunity]);
  useEffect(()=>{
   try{
    const previous=readHistory(localStorage.getItem(historyKey(uid)));
    const next=recordUnlocks(previous,data.unlocks,new Date().toISOString());
-   if(next.length!==previous.length)localStorage.setItem(historyKey(uid),JSON.stringify(next));
+   if(next.length!==previous.length){localStorage.setItem(historyKey(uid),JSON.stringify(next));window.dispatchEvent(new Event(PROGRESSION_HISTORY_CHANGE));}
    setHistory(next);setHistoryError(false);
   }catch{setHistory([]);setHistoryError(true);}
  },[uid,data]);
@@ -62,7 +67,7 @@ function SignedProgression({user,accountCollections,initialOpen}:{user:User;acco
    {data.next?<p className="text-sm text-[#E5E5E5]/75">Next: {data.next.title} · {data.next.xp} XP{data.next.visits>0?' · '+data.next.visits+' case files':''}{data.next.approved>0?' · 1 approved investigation':''}</p>:<p className="text-sm text-green-300">Highest personal research level reached.</p>}
   </div>
   {open&&<>
-   <div className="flex flex-wrap items-center justify-between gap-2"><p role="status" className="text-sm text-[#E5E5E5]/75">{loading?'Checking approved investigations…':communityError|| (community?.limited?'Showing up to 50 submissions; additional approvals may not be counted.':'Calculated from current records.')}{accountCollections?.cached?' Case history is cached.':''}{!accountCollections?' Account collections unavailable.':''}{!local?' Local workspace unavailable.':''}</p><button type="button" className={button} disabled={loading} onClick={()=>setRefresh(n=>n+1)}><RefreshCw size={14} className="inline mr-2"/>Refresh progress</button></div>
+   <div className="flex flex-wrap items-center justify-between gap-2"><p role="status" className="text-sm text-[#E5E5E5]/75">{loading?'Checking approved investigations…':communityError|| (community?.limited?'Showing up to 50 submissions; additional approvals may not be counted.':'Calculated from current records.')}{accountCollections?.cached?' Case history is cached.':''}{!accountCollections?' Account collections unavailable.':''}{!local?' Local workspace unavailable.':''}</p><button type="button" className={button} disabled={loading} onClick={()=>{setRefresh(n=>n+1);onRefreshCommunity?.();}}><RefreshCw size={14} className="inline mr-2"/>Refresh progress</button></div>
    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">{[['Different cases read',data.visits],['Cases saved',data.saves],['Approved investigations',community?.approved??null],['Local investigations',local?.started??null]].map(([label,n])=><div key={String(label)} className="bg-[#0D0F12] border border-[#9B8050]/20 p-3 rounded"><p className="text-xs text-[#E5E5E5]/70">{label}</p><p className="font-semibold text-[#D8C7A3] mt-1">{count(n as number|null)}</p></div>)}</div>
    <h4 className="text-lg font-editorial text-[#D8C7A3] flex items-center gap-2"><Shield size={18}/>Community badges</h4>
    <div className="grid sm:grid-cols-2 gap-2">{data.badges.map(b=><div key={b.id} className="border border-[#9B8050]/25 p-3 rounded"><div className="flex items-center gap-2"><Award size={18} className={b.state==='earned'?'text-[#C0A36A]':'text-gray-500'}/><strong>{b.title}</strong></div><p className="text-sm my-1 text-[#E5E5E5]/70">{b.description}</p><p className={'text-xs '+(b.state==='earned'?'text-green-300':'text-gray-400')}>{b.state==='earned'?'Unlocked':b.state==='locked'?'Locked':'Not yet confirmed'}</p></div>)}</div>

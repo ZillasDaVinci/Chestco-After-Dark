@@ -10,14 +10,15 @@ const primary='min-h-[42px] rounded-sm bg-[#8B0000] px-4 py-2 text-sm font-mediu
 const field='w-full min-w-0 rounded-sm border border-[#9B8050]/35 bg-[#08090B] px-3 py-2.5 text-base text-[#E5E5E5] focus:outline-none focus:ring-1 focus:ring-[#D8C7A3]';
 const panel='rounded border border-[#9B8050]/25 bg-[#101214] p-3 sm:p-4';
 const formatDate=(v:string)=>new Date(v).toLocaleString();
-type Props={user:User|null;cases:CaseFile[];requestedCaseId?:string;onOpenCase:(c:CaseFile)=>void};
+type Props={openRequest?:number;user:User|null;cases:CaseFile[];requestedCaseId?:string;onOpenCase:(c:CaseFile)=>void};
 function download(filename:string,content:string,type='text/plain;charset=utf-8'){
  const blob=new Blob([content],{type});const url=URL.createObjectURL(blob);
  const a=document.createElement('a');a.href=url;a.download=filename;document.body.append(a);a.click();a.remove();
  window.setTimeout(()=>URL.revokeObjectURL(url),1500);
 }
-export function InvestigatorWorkspace({user,cases,requestedCaseId,onOpenCase}:Props){
- const [open,setOpen]=useState(Boolean(requestedCaseId));
+export function InvestigatorWorkspace({user,cases,requestedCaseId,onOpenCase,openRequest=0}:Props){
+ const [open,setOpen]=useState(Boolean(requestedCaseId)||openRequest>0);
+ useEffect(()=>{if(openRequest>0)setOpen(true);},[openRequest]);
  const verified=Boolean(user?.uid&&user.emailVerified&&!user.isAnonymous);
  return <section aria-label="Investigator Workspace" className="rounded border border-[#9B8050]/35 bg-gradient-to-br from-[#1A1A20] to-[#101214] p-4 sm:p-6 space-y-4">
    <div className="flex flex-wrap justify-between items-start gap-3"><div><div className="flex gap-2 items-center text-xs text-[#C0A36A]"><FolderOpen size={17}/> Personal research</div><h3 className="mt-1 font-editorial text-2xl sm:text-3xl text-[#E4D5B4]">Investigator Workspace</h3><p className="mt-1 text-sm text-[#E5E5E5]/75">Your research journal, case watchlist, notes and historical source bookmarks.</p></div>
