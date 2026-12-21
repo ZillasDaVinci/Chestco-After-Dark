@@ -21,41 +21,42 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({
       role="dialog"
       aria-label="ChestCo. After Dark title screen"
     >
-      {/* Atmospheric fog backdrop */}
-      <img
-        src={ARCHIVE_CONSTANTS.heroMistBg}
-        alt=""
-        aria-hidden="true"
-        referrerPolicy="no-referrer"
-        className={`absolute inset-0 h-full w-full object-cover opacity-40 ${reducedMotion ? '' : 'fog-layer'}`}
-      />
-      <div className="absolute inset-0 bg-gradient-to-b from-[#08090B]/90 via-[#08090B]/60 to-[#08090B]" />
-      <div className="absolute inset-0 archive-grain pointer-events-none" />
+      {/* Atmospheric fog backdrop + centered Chester County map outline */}
+      <div className="fixed inset-0 overflow-hidden pointer-events-none" aria-hidden="true">
+        <img
+          src={ARCHIVE_CONSTANTS.heroMistBg}
+          alt=""
+          referrerPolicy="no-referrer"
+          className={`absolute inset-0 h-full w-full object-cover opacity-40 ${reducedMotion ? '' : 'fog-layer'}`}
+        />
+        <div className="absolute inset-0 bg-gradient-to-b from-[#08090B]/90 via-[#08090B]/60 to-[#08090B]" />
+        <div className="absolute inset-0 archive-grain" />
 
-      {/* Subtle Chester County silhouette outline */}
-      <svg
-        viewBox="0 0 420 260"
-        className="absolute w-[340px] sm:w-[560px] opacity-[0.14] text-[#9B8050] pointer-events-none"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.2"
-        aria-hidden="true"
-      >
-        <path d="M58 175 L82 95 L138 64 L182 40 L254 44 L318 68 L368 106 L382 142 L348 168 L314 205 L268 214 L224 202 L180 218 L128 224 L84 202 Z" />
-        <circle cx="218" cy="146" r="3" fill="currentColor" />
-        <circle cx="292" cy="108" r="2.2" fill="currentColor" />
-        <circle cx="132" cy="164" r="2.2" fill="currentColor" />
-        <line x1="218" y1="146" x2="292" y2="108" strokeDasharray="3 4" opacity="0.6" />
-        <line x1="218" y1="146" x2="132" y2="164" strokeDasharray="3 4" opacity="0.6" />
-      </svg>
+        {/* Subtle Chester County silhouette outline centered behind text on mobile and desktop */}
+        <div className="absolute inset-0 flex items-center justify-center">
+          <svg
+            viewBox="0 0 420 260"
+            className="w-[min(92vw,420px)] sm:w-[560px] opacity-[0.16] text-[#9B8050]"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.2"
+          >
+            <path d="M58 175 L82 95 L138 64 L182 40 L254 44 L318 68 L368 106 L382 142 L348 168 L314 205 L268 214 L224 202 L180 218 L128 224 L84 202 Z" />
+            <circle cx="218" cy="146" r="3" fill="currentColor" />
+            <circle cx="292" cy="108" r="2.2" fill="currentColor" />
+            <circle cx="132" cy="164" r="2.2" fill="currentColor" />
+            <line x1="218" y1="146" x2="292" y2="108" strokeDasharray="3 4" opacity="0.6" />
+            <line x1="218" y1="146" x2="132" y2="164" strokeDasharray="3 4" opacity="0.6" />
+          </svg>
+        </div>
+      </div>
 
       <div className="relative z-10 flex flex-col items-center text-center max-w-md w-full shrink-0 my-auto">
-        {/* Official circular logo */}
-        <div className="w-32 h-32 sm:w-40 sm:h-40 rounded-full overflow-hidden border border-[#9B8050]/55 shadow-2xl shadow-black/95 mb-7 bg-[#08090B]">
+        {/* Official badge logo */}
+        <div className="w-36 h-36 sm:w-44 sm:h-44 rounded-[26%] overflow-hidden shadow-2xl shadow-black/95 mb-7 bg-[#08090B]">
           <img
-            src={ARCHIVE_CONSTANTS.logoPath}
+            src={`${import.meta.env.BASE_URL}assets/aistudio/ChatGPT_Image_Dec_21__2026__05_30_47_AM_cfc23a95.jpg`}
             alt="ChestCo. After Dark official emblem"
-            referrerPolicy="no-referrer"
             className="w-full h-full object-cover"
           />
         </div>

@@ -628,9 +628,9 @@ function AppInner() {
           className="min-w-0 flex items-center gap-2 sm:gap-2.5 text-left cursor-pointer"
         >
           <img
-            src={`${import.meta.env.BASE_URL}pwa-512x512-v4.png`}
+            src={`${import.meta.env.BASE_URL}assets/aistudio/ChatGPT_Image_Dec_21__2026__05_30_47_AM_cfc23a95.jpg`}
             alt="ChestCo. After Dark logo"
-            className="w-7 h-7 sm:w-8 sm:h-8 object-contain shrink-0 [clip-path:inset(1.2%_round_26%)]"
+            className="w-7 h-7 sm:w-8 sm:h-8 rounded-[24%] object-cover shrink-0"
           />
           <span className="font-editorial text-[16px] sm:text-xl font-semibold tracking-tight text-[#E5E5E5] whitespace-nowrap truncate">
             ChestCo. After Dark
