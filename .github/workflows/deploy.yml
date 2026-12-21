@@ -76,6 +76,9 @@ jobs:
       - name: Verify mobile navigation and search accessibility
         run: node scripts/test-mobile-navigation.mjs
 
+      - name: Verify live chat connection and send reliability
+        run: node scripts/test-chat-reliability.mjs
+
       - name: Validate TypeScript
         run: npm run lint
 
