@@ -596,7 +596,7 @@ function AppInner() {
         <div className="relative z-10 h-[56px] pl-[max(0.75rem,env(safe-area-inset-left,0px))] pr-[max(0.75rem,env(safe-area-inset-right,0px))] sm:pl-[max(1.5rem,env(safe-area-inset-left,0px))] sm:pr-[max(1.5rem,env(safe-area-inset-right,0px))] lg:px-8 flex items-center justify-between gap-2 sm:gap-6">
         {/* Zone 1: Quick navigation and brand */}
         <div className="flex items-center gap-1 sm:gap-2 min-w-0">
-          <button type="button" aria-label={quickMenuOpen ? 'Close archive menu' : 'Open archive menu'} aria-expanded={quickMenuOpen} aria-controls="archive-quick-menu" onClick={() => setQuickMenuOpen(v => !v)} className="shrink-0 w-8 sm:w-9 h-10 flex items-center justify-center text-[#D8C7A3] hover:text-white cursor-pointer">
+          <button type="button" aria-label={quickMenuOpen ? 'Close archive menu' : 'Open archive menu'} aria-expanded={quickMenuOpen} aria-controls="archive-quick-menu" onClick={() => setQuickMenuOpen(v => !v)} className="shrink-0 w-11 h-11 flex items-center justify-center text-[#D8C7A3] hover:text-white cursor-pointer">
             {quickMenuOpen ? <X size={22} /> : <Menu size={22} />}
           </button>
           {quickMenuOpen && <>
@@ -808,6 +808,8 @@ function AppInner() {
               <img
                 src={ARCHIVE_CONSTANTS.heroMistBg}
                 alt="Atmospheric midnight mist over rolling hills"
+                fetchPriority="high"
+                decoding="async"
                 className="absolute inset-0 w-full h-full object-cover opacity-55"
               />
               <div className="absolute inset-0 bg-gradient-to-t from-[#08090B] via-[#08090B]/70 to-[#08090B]/30" />
@@ -856,7 +858,7 @@ function AppInner() {
                         }
                       }}
                       placeholder="Paoli, Duffy's Cut, West Chester..."
-                      className="w-full min-h-[42px] bg-[#15171B] border border-white/15 rounded-sm pl-9 pr-3 text-sm text-[#E5E5E5] focus:outline-none focus:border-[#B32632]"
+                      className="w-full min-h-[42px] bg-[#15171B] border border-white/15 rounded-sm pl-9 pr-3 text-sm text-[#E5E5E5] focus:outline-none focus:border-[#B32632] focus-visible:ring-2 focus-visible:ring-[#D8C7A3]"
                     />
                   </div>
                   <p className="text-[11px] text-[#E5E5E5]/55">
