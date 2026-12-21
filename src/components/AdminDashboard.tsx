@@ -757,13 +757,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         const municipalities = new Set(cases.map((c) => c.municipality)).size;
         const totalSources = cases.reduce((acc, c) => acc + c.sources.length, 0);
         const section = (title: string, value: any, label: (item: any) => string) => (
-          <div className="p-5 bg-[#15171B] border border-[#9B8050]/25 rounded-sm space-y-3">
-            <h4 className="text-lg font-editorial text-[#D8C7A3]">{title}</h4>
+          <div className="p-5 bg-[#15171B] border border-[#9B8050]/30 rounded-lg space-y-3">
+            <h4 className="text-xl font-editorial text-[#D8C7A3]">{title}</h4>
             {value?.available === true && Array.isArray(value.items) ? (
               value.items.length ? (
-                <div className="divide-y divide-white/10">
+                <div className="space-y-2">
                   {value.items.slice(0, 12).map((item: any, index: number) => (
-                    <div key={index} className="py-2 flex items-center justify-between gap-3 text-xs">
+                    <div key={index} className="p-3 flex flex-wrap items-center justify-between gap-3 text-sm rounded-md border border-white/10 bg-[#101214]">
                       <span className="text-[#E5E5E5]/85 break-all">{label(item)}</span>
                       <span className="font-mono text-[#D8C7A3] text-right shrink-0">
                         {typeof item.visits === 'number' ? `${item.visits.toLocaleString()} visits` : ''}
@@ -790,15 +790,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         };
         return (
           <div className="space-y-6">
-            <div className="p-5 bg-[#15171B] border border-[#9B8050]/25 rounded-sm space-y-3">
+            <div className="rounded-lg border border-[#9B8050]/30 bg-gradient-to-br from-[#25241F] via-[#17191D] to-[#101214] p-5 sm:p-7 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <h3 className="text-2xl font-editorial text-[#D8C7A3] flex items-center gap-2">
-                  <BarChart3 className="w-5 h-5 text-[#9B8050]" /> Visitor Intelligence
-                </h3>
+                <div><div className="flex items-center gap-2 text-xs font-mono tracking-[.2em] text-[#C0A36A]"><BarChart3 size={15}/> VISITOR ANALYTICS STATION</div><h3 className="mt-2 font-editorial text-3xl sm:text-4xl text-[#E4D5B4]">Visitor Intelligence</h3></div>
                 <div className="flex flex-wrap gap-2 items-center">
                   <select aria-label="Analytics reporting range" value={analyticsRange}
                     onChange={(event) => setAnalyticsRange(event.target.value as typeof analyticsRange)}
-                    className="bg-[#08090B] text-[#E5E5E5] border border-[#9B8050]/45 rounded-sm px-3 min-h-[40px] text-xs">
+                    className="bg-[#101214] text-[#E5E5E5] border border-[#9B8050]/35 rounded-md px-3 min-h-[44px] text-sm">
                     <option value="24h">Last 24 hours</option>
                     <option value="7d">Last 7 days</option>
                     <option value="30d">Last 30 days</option>
@@ -806,7 +804,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   </select>
                   <button type="button" onClick={() => setAnalyticsRefresh((n) => n + 1)}
                     disabled={analyticsLoading}
-                    className="px-3 min-h-[40px] border border-[#9B8050]/45 text-[#D8C7A3] text-xs disabled:opacity-50">
+                    className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-md border border-[#9B8050]/40 px-3 py-2 text-sm text-[#E8D9B9] hover:bg-[#9B8050]/15 disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#D8C7A3]">
                     {analyticsLoading ? 'Loading…' : 'Refresh'}
                   </button>
                 </div>
@@ -833,9 +831,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 ['Published Dossiers', cases.length.toLocaleString()],
                 ['Municipalities', municipalities.toLocaleString()],
               ].map(([label, val]) => (
-                <div key={String(label)} className="p-4 bg-[#15171B] border border-[#9B8050]/20 rounded-sm">
-                  <p className="text-[10px] font-mono uppercase tracking-wider text-[#9B8050]">{label}</p>
-                  <p className="text-xl sm:text-2xl font-editorial text-[#E5E5E5] mt-1 tabular-nums">{val}</p>
+                <div key={String(label)} className="p-4 bg-[#15171B] border border-[#9B8050]/30 rounded-lg">
+                  <p className="text-xs uppercase tracking-wider text-[#B7A27B]">{label}</p>
+                  <p className="mt-1 text-2xl sm:text-3xl font-mono text-[#F0E4CC] break-words tabular-nums">{val}</p>
                 </div>
               ))}
             </div>
@@ -843,15 +841,15 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             <AdvancedVisitorIntelligence platformReport={installPlatformReport} user={user} range={analyticsRange} refresh={analyticsRefresh} cases={cases} />
             {analytics && (
               <>
-                <div className="p-5 bg-[#15171B] border border-[#9B8050]/25 rounded-sm space-y-3">
-                  <h4 className="text-lg font-editorial text-[#D8C7A3]">Page View Trend</h4>
+                <div className="p-5 bg-[#15171B] border border-[#9B8050]/30 rounded-lg space-y-3">
+                  <h4 className="text-xl font-editorial text-[#D8C7A3]">Page View Trend</h4>
                   {points.length ? (
                     <div className="space-y-3">
                       <div className="flex justify-between text-[10px] font-mono text-[#E5E5E5]/60">
                         <span>Views per {trend?.granularity === 'hour' ? 'hour' : 'day'}</span>
                         <span>Peak: {maxViews === 1 && points.every((p: any) => !p.pageViews) ? 0 : maxViews} views</span>
                       </div>
-                      <div className="overflow-x-auto pb-2" aria-label="Page views over time">
+                      <div className="overflow-x-auto rounded-md bg-[#101214] p-3" aria-label="Page views over time">
                         <div className="flex items-end gap-2 h-44 min-w-full" style={{ width: `max(100%, ${points.length * 48}px)` }}>
                           {points.map((p: any, index: number) => {
                             const count = typeof p.pageViews === 'number' ? p.pageViews : null;
@@ -861,7 +859,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                 title={`${p.timestamp}: ${count === null ? 'Unavailable' : count} page views`}>
                                 <span className="text-[10px] font-mono text-[#D8C7A3]">{count === null ? '—' : count}</span>
                                 <div className="w-full flex items-end justify-center h-28 border-b border-[#9B8050]/35">
-                                  <div className="w-3/5 max-w-[28px] bg-[#9B8050] rounded-t-sm group-hover:bg-[#D8C7A3] transition-colors"
+                                  <div className="w-3/5 max-w-[28px] bg-gradient-to-t from-[#75603C] to-[#C0A36A] rounded-t-sm group-hover:bg-[#D8C7A3] transition-colors"
                                     style={{ height: `${height}%`, opacity: count === 0 ? 0.35 : 0.9 }} />
                                 </div>
                                 <span className="text-[9px] text-[#E5E5E5]/65 whitespace-nowrap">{formatTrendDate(p.timestamp)}</span>
@@ -890,12 +888,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               </>
             )}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-              <div className="p-5 bg-[#15171B] border border-[#9B8050]/25 rounded-sm space-y-2">
-                <h4 className="text-lg font-editorial text-[#D8C7A3]">Archive Inventory</h4>
+              <div className="p-5 bg-[#15171B] border border-[#9B8050]/30 rounded-lg space-y-2">
+                <h4 className="text-xl font-editorial text-[#D8C7A3]">Archive Inventory</h4>
                 <p className="text-xs text-[#E5E5E5]/70">{totalSources} cited sources · {tiktokVideos.length} linked TikTok clips</p>
               </div>
-              <div className="p-5 bg-[#15171B] border border-[#9B8050]/25 rounded-sm space-y-2">
-                <h4 className="text-lg font-editorial text-[#D8C7A3]">Google Search Console</h4>
+              <div className="p-5 bg-[#15171B] border border-[#9B8050]/30 rounded-lg space-y-2">
+                <h4 className="text-xl font-editorial text-[#D8C7A3]">Google Search Console</h4>
                 {googleLoading && <p className="text-xs text-[#E5E5E5]/70">Loading Google Search Console reporting…</p>}
                 {googleError && <p role="alert" className="text-xs text-red-300">{googleError}</p>}
                 {googleData?.connected === false && (
@@ -911,7 +909,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         ['CTR', typeof googleData.totals?.ctr === 'number' ? (googleData.totals.ctr * 100).toFixed(1) + '%' : '—'],
                         ['Avg. Position', typeof googleData.totals?.position === 'number' ? googleData.totals.position.toFixed(1) : '—']
                       ].map(([label, value]) => (
-                        <div key={label} className="border border-[#9B8050]/20 rounded-sm p-2">
+                        <div key={label} className="border border-[#9B8050]/30 rounded-lg p-2">
                           <p className="text-[10px] text-[#E5E5E5]/60">{label}</p>
                           <p className="text-xl text-[#D8C7A3] font-mono">{value}</p>
                         </div>
@@ -936,10 +934,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 )}
                 <div className="flex flex-wrap gap-3">
                   {googleData?.connected !== true && (
-                    <button type="button" onClick={() => void connectGoogleSearch()} className="text-xs text-[#D8C7A3] underline">Connect Google Search Console</button>
+                    <button type="button" onClick={() => void connectGoogleSearch()} className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-md border border-[#9B8050]/40 px-3 py-2 text-sm text-[#E8D9B9] hover:bg-[#9B8050]/15 disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#D8C7A3]">Connect Google Search Console</button>
                   )}
-                  <button type="button" onClick={() => setGoogleRefresh(v => v + 1)} className="text-xs text-[#D8C7A3] underline">Refresh Google Data</button>
-                  <a href="https://search.google.com/search-console" target="_blank" rel="noopener noreferrer" className="text-xs text-[#D8C7A3] underline">Open Search Console</a>
+                  <button type="button" onClick={() => setGoogleRefresh(v => v + 1)} className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-md border border-[#9B8050]/40 px-3 py-2 text-sm text-[#E8D9B9] hover:bg-[#9B8050]/15 disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#D8C7A3]">Refresh Google Data</button>
+                  <a href="https://search.google.com/search-console" target="_blank" rel="noopener noreferrer" className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-md border border-[#9B8050]/40 px-3 py-2 text-sm text-[#E8D9B9] hover:bg-[#9B8050]/15 disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#D8C7A3]">Open Search Console</a>
                 </div>
               </div>
             </div>
