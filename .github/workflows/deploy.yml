@@ -58,6 +58,9 @@ jobs:
       - name: Test daily archive rotation and Eastern midnight rollover
         run: node scripts/test-daily-case.mjs
 
+      - name: Verify community feature code splitting
+        run: node scripts/test-route-splitting.mjs
+
       - name: Validate TypeScript
         run: npm run lint
 
