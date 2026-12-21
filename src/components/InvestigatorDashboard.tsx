@@ -1,4 +1,5 @@
 import React,{useEffect,useMemo,useState} from 'react';
+import {countReferrals,referralBadges,referralUrl} from '../lib/referrals';
 import type {User} from 'firebase/auth';
 import type {CaseFile} from '../types';
 import {Award,Bell,BookOpen,Bookmark,Calendar,ClipboardList,Compass,Eye,Inbox,RefreshCw,Clock} from 'lucide-react';
@@ -19,7 +20,9 @@ export function InvestigatorDashboard(props:Props){
 function SignedDashboard({user,cases,accountCollections,community,onOpenCase,onSection,onNotifications,onCommunity,onArchive,onRefreshCommunity}:Props&{user:User}){
  const uid=user.uid;
  const [shareStatus,setShareStatus]=useState('');
- const inviteUrl='https://zillasdavinci.github.io/Chestco-After-Dark/?utm_source=investigator&utm_medium=referral&utm_campaign=archive_invite';
+ const [referralCount,setReferralCount]=useState<number|null>(null);
+ useEffect(()=>{let live=true;countReferrals(uid).then(n=>{if(live)setReferralCount(n);}).catch(()=>{if(live)setReferralCount(null);});return()=>{live=false;};},[uid]);
+ const inviteUrl=referralUrl(uid);
  const copyInvite=async()=>{try{await navigator.clipboard.writeText(inviteUrl);setShareStatus('Archive link copied.');}catch{setShareStatus('Select and copy the link above.');}};
  const shareInvite=async()=>{if(typeof navigator.share!=='function'){await copyInvite();return;}try{await navigator.share({title:'ChestCo. After Dark',text:'Explore Chester County history, hauntings and folklore.',url:inviteUrl});setShareStatus('Share completed.');}catch(e){if(!(e instanceof Error&&e.name==='AbortError'))setShareStatus('Sharing unavailable. Copy the link instead.');}};
 
@@ -60,6 +63,8 @@ function SignedDashboard({user,cases,accountCollections,community,onOpenCase,onS
    <label className="block text-xs text-[#D8C7A3]">Share link<input readOnly value={inviteUrl} onFocus={e=>e.currentTarget.select()} className="mt-1 block w-full rounded border border-[#9B8050]/40 bg-[#0D0F12] p-3 text-sm text-[#E5E5E5]"/></label>
    <div className="flex flex-wrap gap-2"><button type="button" className={button} onClick={()=>void copyInvite()}>Copy link</button><button type="button" className={button} onClick={()=>void shareInvite()}>Share archive</button></div>
    <p role="status" className="text-xs text-[#E5E5E5]/70">{shareStatus}</p>
+   <p className={muted}>Verified referral signups: {referralCount===null?'Unavailable':referralCount}</p>
+   <div className="flex flex-wrap gap-2">{referralBadges(referralCount??0).map(b=><span key={b.title} className="rounded border border-[#9B8050]/35 px-2 py-1 text-xs text-[#D8C7A3]">{b.earned?'★ ':'○ '}{b.title} ({b.threshold})</span>)}</div>
    <p className="text-xs text-[#E5E5E5]/65">This public campaign link contains no account identifier. Referral rewards and individual referral attribution are not enabled.</p>
   </section>
   <section className={shell} aria-label="Getting started">
