@@ -93,7 +93,9 @@ const dailyArchiveCase = (cases: CaseFile[], day: number): CaseFile | undefined 
     const j = Math.floor(random() * (i + 1));
     [indices[i], indices[j]] = [indices[j], indices[i]];
   }
-  const cycleShift = size > 2 ? ((cycle % size) + size) % size : 0;
+  // Shift by size - 2 each cycle: unlike a one-position shift, this
+  // guarantees the last case of one cycle differs from the next cycle's first.
+  const cycleShift = size > 2 ? (((cycle * (size - 2)) % size) + size) % size : 0;
   return ordered[indices[(offset + cycleShift) % size]];
 };
 
