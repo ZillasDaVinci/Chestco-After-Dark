@@ -1,0 +1,11 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+const app = fs.readFileSync('src/App.tsx', 'utf8');
+assert.match(app, /aria-label="Primary navigation"/, 'Bottom navigation must be labelled');
+assert.match(app, /aria-current=\{active \? "page" : undefined\}/, 'Current tab must be announced');
+assert.match(app, /pb-\[env\(safe-area-inset-bottom,0px\)\]/, 'Mobile navigation must respect gesture safe area');
+assert.match(app, /aria-label="Close archive search"/, 'Search needs a labelled close control');
+assert.match(app, /role="dialog" aria-modal="true" aria-label="Search archive"/, 'Search overlay must be identified');
+assert.match(app, /if \(event.key === 'Escape'\) setSearchOpen\(false\)/, 'Escape must dismiss search');
+assert.match(app, /aria-expanded=\{quickMenuOpen\}/, 'Quick menu must expose its state');
+console.log('Mobile navigation accessibility checks passed.');
