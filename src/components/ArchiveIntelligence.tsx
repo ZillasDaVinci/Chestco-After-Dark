@@ -1,0 +1,19 @@
+import React,{useEffect,useState} from 'react';
+import {CaseFile} from '../types';
+import {collection,getDocs} from 'firebase/firestore';
+import {db} from '../lib/firebase';
+type Notice={id:string;title:string;kind:string;date:string;description:string};
+export function ArchiveIntelligence({cases,onOpenCase}:{cases:CaseFile[];onOpenCase:(c:CaseFile)=>void}){
+ const [tab,setTab]=useState('heat'),[decade,setDecade]=useState('all'),[notices,setNotices]=useState<Notice[]>([]),[message,setMessage]=useState('');
+ const cls='rounded border border-[#9B8050]/40 bg-[#101214] p-3 text-[#D8C7A3]';
+ const groups=Object.entries(cases.reduce<Record<string,number>>((a,c)=>{a[c.municipality]=(a[c.municipality]||0)+c.reportedActivity.length;return a;},{})).sort((a,b)=>b[1]-a[1]);
+ const max=Math.max(1,...groups.map(g=>g[1]));
+ const timeline=cases.flatMap(c=>c.timeline.map(t=>({...t,caseFile:c,number:Number(t.year.match(/\b\d{4}\b/)?.[0])}))).filter(t=>Number.isFinite(t.number)).sort((a,b)=>a.number-b.number);
+ const decades=Array.from(new Set(timeline.map(t=>Math.floor(t.number/10)*10)));
+ useEffect(()=>{let active=true;getDocs(collection(db,'communityPublished')).then(s=>{if(active)setNotices(s.docs.map(d=>({id:d.id,...d.data()} as Notice)));}).catch(()=>{if(active)setMessage('Community updates unavailable.');});return()=>{active=false;};},[]);
+ return <section className="space-y-4 rounded-lg border border-[#9B8050]/40 bg-[#15171B] p-4"><h2 className="text-xl text-[#D8C7A3]">Archive Intelligence</h2><nav className="flex flex-wrap gap-2">{([['heat','Activity heatmap'],['time','Historical time machine'],['notices','Notification center'],['rank','Investigator leaderboard']] as const).map(([id,label])=><button key={id} className={cls} aria-pressed={tab===id} onClick={()=>setTab(id)}>{label}</button>)}</nav>
+ {tab==='heat'&&<><p>Reported accounts by municipality, not verified paranormal activity or risk. Counts reflect archive coverage.</p><div className="grid grid-cols-2 sm:grid-cols-3 gap-2">{groups.map(([name,count])=><button key={name} className="rounded border border-[#9B8050]/40 p-3 text-left text-white" style={{backgroundColor:'rgba(179,38,50,'+(0.08+0.7*count/max)+')'}} onClick={()=>{const c=cases.find(c=>c.municipality===name);if(c)onOpenCase(c);}}>{name}<strong className="block text-xl">{count}</strong></button>)}</div></>}
+ {tab==='time'&&<><label>Explore decade <select className={cls} value={decade} onChange={e=>setDecade(e.target.value)}><option value="all">All decades</option>{decades.map(d=><option key={d} value={d}>{d}s</option>)}</select></label>{timeline.filter(t=>decade==='all'||Math.floor(t.number/10)*10===Number(decade)).map((t,i)=><article key={i} className="border-t border-white/10 py-3"><p className="text-[#C0A36A]">{t.year} · {t.type}</p><strong>{t.title}</strong><p>{t.description}</p><button className={cls} onClick={()=>onOpenCase(t.caseFile)}>{t.caseFile.title}</button></article>)}</>}
+ {tab==='notices'&&<><p>Recent archive additions and published community updates.</p>{cases.slice().sort((a,b)=>b.dateAdded.localeCompare(a.dateAdded)).slice(0,10).map(c=><button key={c.id} className={cls+' block w-full text-left'} onClick={()=>onOpenCase(c)}>{c.dateAdded} · {c.title}</button>)}{notices.filter(n=>n.kind!=='ranking').sort((a,b)=>b.date.localeCompare(a.date)).slice(0,20).map(n=><article key={n.id} className="border-t border-white/10 py-2"><strong>{n.title}</strong><p>{n.kind} · {n.date}</p></article>)}</>}
+ {tab==='rank'&&<><p>Administrator-published, opt-in recognition for verified contributions. Private account records are not exposed.</p>{notices.filter(n=>n.kind==='ranking').sort((a,b)=>Number(b.description)-Number(a.description)).map((n,i)=><div key={n.id} className="border-t border-white/10 py-3">#{i+1} · {n.title} · {n.description} points</div>)}{!notices.some(n=>n.kind==='ranking')&&<p>No rankings published yet.</p>}</>}<p role="status">{message}</p></section>;
+}
