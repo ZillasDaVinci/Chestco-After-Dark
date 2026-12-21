@@ -301,5 +301,41 @@ service cloud.firestore {
         && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'videoUrl', 'caseId', 'caseNumber', 'caption', 'publishedDate']);
       allow delete: if isAdmin() && isValidId(videoId);
     }
+    match /newsletterSubscribers/{uid} {
+      allow get: if isOwner(uid) || isAdmin();
+      allow list: if isAdmin();
+      allow create, update: if isOwner(uid)
+        && incoming().keys().hasOnly(['email','consent','updatedAt'])
+        && incoming().email == request.auth.token.email
+        && incoming().email is string && incoming().email.size() <= 254
+        && incoming().consent == true && incoming().updatedAt == request.time;
+      allow delete: if isOwner(uid) || isAdmin();
+    }
+    match /communityEntries/{id} {
+      allow read: if isAdmin() || (isVerifiedUser() && existing().uid == request.auth.uid);
+      allow create: if isVerifiedUser()
+        && incoming().keys().hasOnly(['kind','title','description','reference','date','uid','status','createdAt'])
+        && incoming().uid == request.auth.uid
+        && incoming().kind in ['event','investigation']
+        && incoming().title is string && incoming().title.size() > 0 && incoming().title.size() <= 200
+        && incoming().description is string && incoming().description.size() <= 5000
+        && incoming().reference is string && incoming().reference.size() <= 500
+        && incoming().date is string && incoming().date.size() <= 40
+        && incoming().status == 'Pending' && incoming().createdAt == request.time;
+      allow update: if isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['status'])
+        && incoming().status in ['Pending','Rejected','Approved','Awaiting Payment','Paid'];
+      allow delete: if isAdmin();
+    }
+    match /communityPublished/{id} {
+      allow read: if true;
+      allow create, update: if isAdmin()
+        && incoming().keys().hasOnly(['kind','title','description','reference','date'])
+        && incoming().kind in ['event','challenge','newsletter']
+        && incoming().title is string && incoming().title.size() <= 200
+        && incoming().description is string && incoming().description.size() <= 12000
+        && incoming().reference is string && incoming().reference.size() <= 500
+        && incoming().date is string && incoming().date.size() <= 40;
+      allow delete: if isAdmin();
+    }
   }
 }
