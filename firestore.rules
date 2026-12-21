@@ -45,6 +45,20 @@ service cloud.firestore {
       return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
     }
 
+    // Public broadcast availability; only verified administrators may change it.
+    match /broadcastControl/public {
+      allow get: if true;
+      allow create, update: if isAdmin()
+        && incoming().keys().hasAll(['blackout', 'disabled', 'updatedAt'])
+        && incoming().keys().hasOnly(['blackout', 'disabled', 'updatedAt'])
+        && incoming().blackout is bool
+        && incoming().disabled is list
+        && incoming().disabled.size() <= 15
+        && incoming().disabled.hasOnly(['CAM-01', 'CAM-02', 'CAM-03', 'CAM-04', 'CAM-05', 'CAM-06', 'CAM-07', 'CAM-08', 'CAM-09', 'CAM-10', 'CAM-11', 'CAM-12', 'CAM-13', 'CAM-14', 'CAM-15'])
+        && incoming().updatedAt == request.time;
+      allow list, delete: if false;
+    }
+
     // Startup connection check document (single read-only sentinel)
     match /test/{docId} {
       allow get: if docId == 'connection';
