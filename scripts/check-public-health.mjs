@@ -31,6 +31,14 @@ export function validateEndpoint(endpoint, body, expectedRelease = '') {
       assert(release.iconRevision && release.label, 'Incomplete release metadata');
       return;
     }
+    case 'operations': {
+      const report=JSON.parse(body);
+      assert.match(report.release,/^[a-f0-9]{40}$/);
+      if(expectedRelease)assert.equal(report.release,expectedRelease,'Operations metadata release mismatch');
+      assert.equal(report.buildGates,'automated-build-gates-passed');
+      assert(Number.isFinite(report.uncompressedBytes)&&report.uncompressedBytes>0,'Missing build payload evidence');
+      return;
+    }
     case 'manifest': {
       const manifest = JSON.parse(body);
       assert(manifest.name && manifest.start_url && manifest.icons?.length, 'Incomplete PWA manifest');
@@ -77,14 +85,16 @@ export function validateEndpoint(endpoint, body, expectedRelease = '') {
 export async function checkPublicHealth(expectedRelease = process.env.EXPECTED_RELEASE || '') {
   if (expectedRelease) assert.match(expectedRelease, /^[0-9a-f]{40}$/);
   let failed = false;
-  for (const endpoint of endpoints) {
+  const checks=expectedRelease?[...endpoints,{name:'Operations build evidence',path:'operations-release.json',type:'operations'}]:endpoints;
+  for (const endpoint of checks) {
     let ok = false;
     // Pages/CDN propagation can lag after a successful deploy. Give release identity a bounded retry window.
-    const attempts = endpoint.type === 'release' && expectedRelease ? 10 : 3;
+    const identity=['release','operations'].includes(endpoint.type)&&expectedRelease;
+    const attempts = identity ? 10 : 3;
     for (let attempt = 1; attempt <= attempts; attempt++) {
       try {
         const url = new URL(endpoint.path, base);
-        if (endpoint.type === 'release' && expectedRelease) url.searchParams.set('release', expectedRelease);
+        if (identity) url.searchParams.set('release', expectedRelease);
         const response = await fetch(url, {
           redirect: 'follow',
           cache: 'no-store',
@@ -98,7 +108,7 @@ export async function checkPublicHealth(expectedRelease = process.env.EXPECTED_R
         break;
       } catch (error) {
         console.warn('Attempt ' + attempt + ' failed for ' + endpoint.name + ': ' + error.message);
-        if (attempt < attempts) await new Promise(resolve => setTimeout(resolve, endpoint.type === 'release' ? 5000 : 2000 * attempt));
+        if (attempt < attempts) await new Promise(resolve => setTimeout(resolve, identity ? 5000 : 2000 * attempt));
       }
     }
     if (!ok) {

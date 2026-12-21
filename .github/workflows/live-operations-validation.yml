@@ -1,0 +1,33 @@
+name: Live operations validation
+on:
+  push:
+    branches: [batch21-live-operations, main]
+    paths:
+      - 'src/components/PlatformHealth.tsx'
+      - 'scripts/live-operations-monitor.mjs'
+      - 'scripts/test-live-operations.mjs'
+      - 'scripts/check-public-health.mjs'
+      - 'scripts/generate-operations-release.mjs'
+      - '.github/workflows/live-operations-validation.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+      - run: node scripts/test-live-operations.mjs
+      - run: node scripts/test-release-certification.mjs
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run build
+        env:
+          VITE_BASE_PATH: /

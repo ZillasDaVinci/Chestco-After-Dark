@@ -97,6 +97,9 @@ jobs:
       - name: Verify capacity management model and safe message cooldown
         run: node --experimental-strip-types scripts/test-capacity-management.mjs
 
+      - name: Validate live operations reports
+        run: node scripts/test-live-operations.mjs
+
       - name: Validate TypeScript
         run: npm run lint
 
@@ -202,6 +205,9 @@ jobs:
 
       - name: Certify exact production build and dependency evidence
         run: node scripts/certify-release.mjs
+
+      - name: Publish safe exact-release operations metadata
+        run: node scripts/generate-operations-release.mjs
 
       - name: Upload production validation report
         if: always()
