@@ -483,7 +483,7 @@ export const ArchivistPanel: React.FC<ArchivistPanelProps> = ({ cases, onOpenCas
         })}
 
         {loading && (
-          <div className="flex items-start gap-3">
+          <div role="status" aria-live="polite" className="flex items-start gap-3">
             <img
               src={ARCHIVE_CONSTANTS.logoPath}
               alt="The Archivist thinking"
@@ -491,9 +491,9 @@ export const ArchivistPanel: React.FC<ArchivistPanelProps> = ({ cases, onOpenCas
             />
             <div className="pt-1.5 flex items-center gap-2.5 text-sm text-[#D8C7A3]/80">
               <div className="flex items-center gap-1" aria-hidden="true">
-                <span className="w-1.5 h-1.5 rounded-full bg-[#B32632] animate-bounce [animation-delay:-0.25s]" />
-                <span className="w-1.5 h-1.5 rounded-full bg-[#D8C7A3] animate-bounce [animation-delay:-0.1s]" />
-                <span className="w-1.5 h-1.5 rounded-full bg-[#9B8050] animate-bounce" />
+                <span className="w-1.5 h-1.5 rounded-full bg-[#B32632] motion-safe:animate-bounce [animation-delay:-0.25s]" />
+                <span className="w-1.5 h-1.5 rounded-full bg-[#D8C7A3] motion-safe:animate-bounce [animation-delay:-0.1s]" />
+                <span className="w-1.5 h-1.5 rounded-full bg-[#9B8050] motion-safe:animate-bounce" />
               </div>
               <span className="text-xs text-[#E5E5E5]/60">
                 Searching archive{allowWeb ? ' and web citations' : ''}...
@@ -503,7 +503,7 @@ export const ArchivistPanel: React.FC<ArchivistPanelProps> = ({ cases, onOpenCas
         )}
 
         {error && (
-          <div className="p-3.5 bg-[#8B0000]/15 border border-[#B32632]/45 rounded-2xl flex flex-wrap items-center justify-between gap-3">
+          <div role="alert" className="p-3.5 bg-[#8B0000]/15 border border-[#B32632]/45 rounded-2xl flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-start gap-2.5 text-sm text-[#E5E5E5]">
               <AlertTriangle className="w-4 h-4 text-[#B32632] shrink-0 mt-0.5" />
               <span>{error}</span>
@@ -512,7 +512,7 @@ export const ArchivistPanel: React.FC<ArchivistPanelProps> = ({ cases, onOpenCas
               <button
                 type="button"
                 onClick={() => void askArchivist(lastFailedQuery, true)}
-                className="min-h-[36px] px-3 text-xs font-medium bg-[#08090B] hover:bg-[#1D2026] border border-[#9B8050]/45 text-[#D8C7A3] rounded-xl inline-flex items-center gap-1.5 cursor-pointer"
+                className="min-h-[44px] px-3 text-xs font-medium bg-[#08090B] hover:bg-[#1D2026] border border-[#9B8050]/45 text-[#D8C7A3] rounded-xl inline-flex items-center gap-1.5 cursor-pointer"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
                 Retry
