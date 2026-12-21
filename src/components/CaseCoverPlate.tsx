@@ -54,7 +54,7 @@ export const CaseCoverPlate: React.FC<CaseCoverPlateProps> = ({
           alt={`${caseFile.title} — illustrative archival artwork`}
           referrerPolicy="no-referrer"
           loading={captionInside ? 'eager' : 'lazy'}
-          className="w-full h-full object-cover opacity-85"
+          className="w-full h-full object-cover opacity-85 scale-[1.035]"
         />
         <div className="absolute inset-0 bg-gradient-to-t from-[#15171B] via-transparent to-transparent" />
         {showBadge && (
