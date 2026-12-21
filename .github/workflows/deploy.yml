@@ -67,6 +67,9 @@ jobs:
       - name: Verify mobile chat controls and accessibility
         run: node scripts/test-mobile-chat.mjs
 
+      - name: Check accessible error recovery and chat feedback
+        run: node scripts/test-accessibility.mjs
+
       - name: Validate TypeScript
         run: npm run lint
 
