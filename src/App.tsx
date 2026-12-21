@@ -90,7 +90,7 @@ const TikTokPage = React.lazy(() =>
 
 function ViewFallback() {
   return (
-    <div className="py-16 text-center text-xs font-mono text-[#9B8050] uppercase tracking-widest">
+    <div role="status" aria-live="polite" className="py-16 text-center text-xs font-mono text-[#D8C7A3] uppercase tracking-widest">
       Loading archive dossier...
     </div>
   );
@@ -446,7 +446,10 @@ function AppInner() {
   const featuredCase = allCases.find((c) => c.featured) || allCases[0];
   const [dailyClock, setDailyClock] = useState(()=>Date.now());
   useEffect(()=>{const timer=window.setInterval(()=>setDailyClock(Date.now()),30000);return ()=>window.clearInterval(timer);},[]);
-  const dailyCase = allCases.length ? [...allCases].sort((a,b)=>a.caseNumber.localeCompare(b.caseNumber))[Math.floor(dailyClock/86400000)%allCases.length] : undefined;
+  const easternDay = new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(dailyClock);
+  const dayPart = (type:string)=>Number(easternDay.find(p=>p.type===type)?.value);
+  const dailyIndex = Math.floor(Date.UTC(dayPart('year'),dayPart('month')-1,dayPart('day'))/86400000);
+  const dailyCase = allCases.length ? [...allCases].sort((a,b)=>a.caseNumber.localeCompare(b.caseNumber))[dailyIndex%allCases.length] : undefined;
 
   const filteredCases = useMemo(() => {
     return allCases.filter((c) => {
