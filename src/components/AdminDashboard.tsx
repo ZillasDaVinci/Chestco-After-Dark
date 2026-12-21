@@ -18,6 +18,7 @@ import { AdvancedVisitorIntelligence } from './AdvancedVisitorIntelligence';
 import { PlatformHealth } from './PlatformHealth';
 import { ResearchOperations } from './ResearchOperations';
 import { IntelligenceOverview } from './IntelligenceOverview';
+import { GrowthIntelligence } from './GrowthIntelligence';
 import { BroadcastCommandCenter } from './BroadcastCommandCenter';
 import { AdminActivity } from './AdminActivity';
 import { recordAdminActivity } from '../lib/adminActivity';
@@ -497,6 +498,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         ))}
       </div>
 
+      {tab === 'growth' && <GrowthIntelligence />}
       {(tab === 'command' || tab === 'growth') && <IntelligenceOverview
         mode={tab}
         user={user}
