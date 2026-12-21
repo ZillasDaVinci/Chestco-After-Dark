@@ -5,6 +5,25 @@ const origin='https://chestcoafterdark.com';
 const bundle=await build({stdin:{contents:"export {INITIAL_CASE_FILES} from './src/data/caseFiles'; export {CHESTER_COUNTY_MUNICIPALITIES} from './src/data/municipalities';",resolveDir:process.cwd()},bundle:true,platform:'node',format:'esm',write:false,define:{'import.meta.env.BASE_URL':'"/"','import.meta.env.VITE_API_BASE_URL':'""','import.meta.env.VITE_AUDIO_BASE_URL':'""'}});
 const {INITIAL_CASE_FILES,CHESTER_COUNTY_MUNICIPALITIES}=await import('data:text/javascript;base64,'+Buffer.from(bundle.outputFiles[0].text).toString('base64'));
 const cases=INITIAL_CASE_FILES.filter(c=>c.workflowStage==='Published');
+const seenIds=new Set(), seenNumbers=new Set(), seenTitles=new Map(), archiveWarnings=[];
+for(const c of cases){
+ const id=String(c.id??'').trim().toLowerCase(), number=String(c.caseNumber??'').trim().toLowerCase();
+ if(!id||!number||seenIds.has(id)||seenNumbers.has(number)) throw Error('Missing or duplicate published case identifier: '+id+' / '+number);
+ seenIds.add(id);seenNumbers.add(number);
+ const title=String(c.title??'').trim().toLowerCase().replace(/\s+/g,' ');
+ if(!title||!String(c.summary??'').trim()) archiveWarnings.push(id+': missing title or summary');
+ if(seenTitles.has(title)) archiveWarnings.push(id+': possible duplicate title with '+seenTitles.get(title));
+ seenTitles.set(title,id);
+ if(!Array.isArray(c.sources)||!c.sources.length) archiveWarnings.push(id+': no citations');
+ else for(const source of c.sources){
+  if(!String(source.title??'').trim()) archiveWarnings.push(id+': citation missing title');
+  if(!String(source.publisher??'').trim()) archiveWarnings.push(id+': citation missing publisher');
+  if(source.url){try{const u=new URL(source.url);if(!['http:','https:'].includes(u.protocol)) throw Error();}catch{archiveWarnings.push(id+': malformed citation URL');}}
+ }
+}
+fs.writeFileSync('archive-integrity.json',JSON.stringify({publishedCases:cases.length,uniqueIds:seenIds.size,uniqueCaseNumbers:seenNumbers.size,warnings:archiveWarnings},null,2));
+for(const warning of archiveWarnings) console.warn('Archive integrity: '+warning);
+
 const esc=v=>String(v??'').replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]));
 const safe=v=>{try{const u=new URL(v,origin);return u.protocol==='https:'?u.href:''}catch{return ''}};
 const root='dist/cases';fs.mkdirSync(root,{recursive:true});
