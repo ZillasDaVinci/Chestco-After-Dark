@@ -845,19 +845,19 @@
   },
   {
     "id": "CAM-01",
-    "slugHash": "phoenixville",
-    "place": "Phoenixville",
-    "name": "NS Harrisburg Line",
-    "region": "Chester County, PA",
-    "desc": "Public railfan stream monitoring the Norfolk Southern Harrisburg Line corridor through Phoenixville. External embed player — frame-level motion analysis is restricted by cross-origin policy.",
-    "key": "6100",
-    "ctSlug": "phoenixville-pennsylvania-ns-harrisburg-line",
-    "direct": "https://www.youtube.com/watch?v=F1lNwIEAXJU",
+    "slugHash": "jim-thorpe",
+    "legacySlugHash": "phoenixville",
+    "place": "Jim Thorpe",
+    "name": "Historic Railroad Station",
+    "region": "Carbon County, PA",
+    "direct": "https://www.poconomountains.com/listing/jim-thorpe-visitors-center/11009/",
+    "embedUrl": "https://api.wetmet.net/widgets/stream/frame.php?uid=332cbf7de134369d6f773f3af9f7b365",
+    "provider": "Pocono Mountains Visitors Bureau / WMVision",
+    "desc": "Official live camera overlooking Jim Thorpe's historic railroad station and downtown. Nighttime playback verified; visibility depends on lighting and weather.",
     "status": "live",
-    "statusLabel": "Public Embed",
-    "authLabel": "Third-party public embed",
-    "provider": "CouchTourist / YouTube",
-    "trackingText": "Restricted — cross-origin iframe prevents browser-side pixel analysis. Open the official source if playback stalls."
+    "statusLabel": "Provider live player",
+    "authLabel": "Official public embed",
+    "trackingText": "Restricted — cross-origin player prevents browser-side pixel analysis."
   },
   {
     "id": "CAM-02",
@@ -932,18 +932,19 @@
   },
   {
     "id": "CAM-07",
-    "slugHash": "north-huntingdon",
-    "place": "North Huntingdon",
-    "name": "Wooded Valley & Sky",
-    "region": "Westmoreland County, PA",
-    "desc": "Wide sky and wooded ridgelines across the North Huntingdon valley.",
-    "key": "81705",
-    "ctSlug": "north-huntingdon-valley-pa",
+    "slugHash": "honesdale",
+    "legacySlugHash": "north-huntingdon",
+    "place": "Honesdale",
+    "name": "Historic Hillside & Town Panorama",
+    "region": "Wayne County, PA",
+    "direct": "https://www.poconomountains.com/plan-your-vacation/explore-our-area/honesdale/",
+    "embedUrl": "https://api.wetmet.net/widgets/stream/frame.php?uid=38ff18533a334ea42efef3bc9eddf574",
+    "provider": "Pocono Mountains Visitors Bureau / WMVision",
+    "desc": "Official live scenic panorama over historic Honesdale and the surrounding hillside. Nighttime playback verified; visibility depends on lighting and weather.",
     "status": "live",
-    "statusLabel": "Public Embed",
-    "authLabel": "Third-party public embed",
-    "provider": "CouchTourist",
-    "trackingText": "Restricted — cross-origin iframe prevents browser-side pixel analysis."
+    "statusLabel": "Provider live player",
+    "authLabel": "Official public embed",
+    "trackingText": "Restricted — cross-origin player prevents browser-side pixel analysis."
   },
   {
     "id": "CAM-08",
@@ -1267,7 +1268,7 @@
 
       // Hash routing support
       const hash = location.hash.replace('#', '').toLowerCase();
-      const matched = cams.findIndex((c) => c.slugHash === hash);
+      const matched = cams.findIndex((c) => c.slugHash === hash || c.legacySlugHash === hash);
       show(matched >= 0 ? matched : 0);
       // The permanent opaque cover sits OUTSIDE the replaceable player. Reloading,
       // selecting a camera, and refreshing a third-party iframe cannot remove it.
