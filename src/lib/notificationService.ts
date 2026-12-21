@@ -16,25 +16,25 @@ export async function fetchNotifications(user:User,prefs:Preferences):Promise<Re
  const tasks:Promise<void>[]=[];
  if(prefs.moderation||prefs.achievements)tasks.push(attempt('Investigation approvals',async()=>{
   const snap=await getDocsFromServer(query(collection(db,'communityEntries'),where('uid','==',uid),limit(SUBMISSION_LIMIT)));
-  const rows=snap.docs.map(d=>({...d.data(),id:d.id}));
+  const rows=snap.docs.map(d=>{const row=d.data();return {id:d.id,kind:row.kind,status:row.status,title:row.title,reference:row.reference};});
   result.community=summarizeCommunity(rows);result.approvals=approvalNotices(rows);result.limited||=snap.size===SUBMISSION_LIMIT;
  }));
  if(prefs.announcements)tasks.push(attempt('Administrator announcements',async()=>{
   const snap=await getDocsFromServer(query(collection(db,'communityPublished'),where('reference','==',ANNOUNCEMENT_REFERENCE),limit(PUBLIC_LIMIT)));
-  result.announcements=announcementNotices(snap.docs.map(d=>({...d.data(),id:d.id})));result.limited||=snap.size===PUBLIC_LIMIT;
+  result.announcements=announcementNotices(snap.docs.map(d=>{const row=d.data();return {id:d.id,kind:row.kind,reference:row.reference,title:row.title,description:row.description};}));result.limited||=snap.size===PUBLIC_LIMIT;
  }));
  if(prefs.events)tasks.push(attempt('Community events',async()=>{
   const snap=await getDocsFromServer(query(collection(db,'communityPublished'),where('kind','==','event'),limit(PUBLIC_LIMIT)));
   const parts=new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());
   const today=['year','month','day'].map(p=>parts.find(part=>part.type===p)?.value).join('-');
-  result.events=eventNotices(snap.docs.map(d=>({...d.data(),id:d.id})),today);result.limited||=snap.size===PUBLIC_LIMIT;
+  result.events=eventNotices(snap.docs.map(d=>{const row=d.data();return {id:d.id,kind:row.kind,date:row.date,title:row.title};}),today);result.limited||=snap.size===PUBLIC_LIMIT;
  }));
  if(prefs.messages)tasks.push(attempt('Private message alerts (messaging may not be enabled)',async()=>{
   const directory=await getDocFromServer(doc(db,'dmDirectory',uid));
   if(!directory.exists())throw Error('Messaging profile unavailable.');
   assertAccount(user);
   const snap=await getDocsFromServer(query(collection(db,'dmAccounts',uid,'mail'),orderBy('createdAt','desc'),limit(MAIL_LIMIT)));
-  result.messages=mailNotices(snap.docs.map(d=>({...d.data(),id:d.id})));result.limited||=snap.size===MAIL_LIMIT;
+  result.messages=mailNotices(snap.docs.map(d=>{const row=d.data();return {id:d.id,direction:row.direction,folder:row.folder,read:row.read};}));result.limited||=snap.size===MAIL_LIMIT;
  }));
  await Promise.all(tasks);assertAccount(user);return result;
 }
