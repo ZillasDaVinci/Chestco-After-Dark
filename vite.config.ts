@@ -18,10 +18,10 @@ export default defineConfig(({command}) => {
       VitePWA({
         registerType: 'autoUpdate',
         includeAssets: [
-          'apple-touch-icon.png',
-          'pwa-192x192.png',
-          'pwa-512x512.png',
-          'pwa-maskable-512x512.png',
+          'apple-touch-icon-v4.png',
+          'pwa-192x192-v4.png',
+          'pwa-512x512-v4.png',
+          'pwa-maskable-512x512-v4.png',
           'assets/aistudio/927085F8-C40B-473C-93A2-3A8828E09501_b20f1b65.png',
         ],
         manifest: {
@@ -37,19 +37,19 @@ export default defineConfig(({command}) => {
           scope: base,
           icons: [
             {
-              src: `${base}pwa-192x192.png?v=3`,
+              src: `${base}pwa-192x192-v4.png`,
               sizes: '192x192',
               type: 'image/png',
               purpose: 'any',
             },
             {
-              src: `${base}pwa-512x512.png?v=3`,
+              src: `${base}pwa-512x512-v4.png`,
               sizes: '512x512',
               type: 'image/png',
               purpose: 'any',
             },
             {
-              src: `${base}pwa-maskable-512x512.png?v=3`,
+              src: `${base}pwa-maskable-512x512-v4.png`,
               sizes: '512x512',
               type: 'image/png',
               purpose: 'maskable',
