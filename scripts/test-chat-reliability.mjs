@@ -9,4 +9,8 @@ assert.match(chat, /connectionState!=='connected'/, 'Send button must disable du
 assert.match(chat, /if \(busy\) return/, 'Prevent overlapping chat operations');
 assert.match(chat, /return \(\) => \{\s*unsubMessages\(\);\s*unsubRoom\(\);\s*unsubMute\(\);/m, 'Room listeners must unsubscribe');
 assert.match(chat, /setBody\(\(current\) => current === trimmed \? '' : current\)/, 'Sending must preserve drafts typed during network latency');
+assert.match(chat, /setModerationReady\(false\)/, 'Room changes must reset moderation readiness');
+assert.match(chat, /messagesReady && roomReady && muteReady/, 'Connection requires message, room, and mute subscriptions');
+assert.match(chat, /connectionState !== 'connected' \|\| !moderationReady\) return/, 'Sending must wait for moderation permissions');
+assert.match(chat, /\!moderationReady\|\|connectionState!==\x27connected\x27/, 'Send button must wait for moderation status');
 console.log('Live chat reliability regression checks passed.');
