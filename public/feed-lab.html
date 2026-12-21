@@ -349,6 +349,16 @@
       background: currentColor;
     }
 
+    .broadcast-viewport { position: relative; isolation: isolate; }
+    #broadcast-overlay {
+      position: absolute; inset: 0; z-index: 10;
+      display: flex; align-items: center; justify-content: center;
+      background: #000; color: #b9a477;
+      font: 600 clamp(12px, 2.5vw, 16px) system-ui, sans-serif;
+      letter-spacing: .12em; text-align: center; padding: 16px;
+      pointer-events: auto;
+    }
+    #broadcast-overlay[hidden] { display: none; }
     .screen-frame {
       position: relative;
       width: 100%;
@@ -697,11 +707,14 @@
           <span class="status-pill" id="monitor-status"><span class="status-dot"></span><span id="monitor-status-text">Loading</span></span>
         </div>
 
-        <div class="screen-frame" id="screen">
-          <span class="corner tl" aria-hidden="true"></span>
-          <span class="corner tr" aria-hidden="true"></span>
-          <span class="corner bl" aria-hidden="true"></span>
-          <span class="corner br" aria-hidden="true"></span>
+        <div class="broadcast-viewport">
+          <div class="screen-frame" id="screen" inert aria-hidden="true">
+            <span class="corner tl" aria-hidden="true"></span>
+            <span class="corner tr" aria-hidden="true"></span>
+            <span class="corner bl" aria-hidden="true"></span>
+            <span class="corner br" aria-hidden="true"></span>
+          </div>
+          <div id="broadcast-overlay" role="status">CHECKING BROADCAST STATUS</div>
         </div>
 
         <div class="monitor-controls">
@@ -994,6 +1007,20 @@
 
       const el = (id) => document.getElementById(id);
       let activeIndex = 0;
+      let broadcastState = null;
+      let broadcastCheck = 'loading';
+      function applyBlackout(){
+        const screen=el('screen');
+        const overlay=el('broadcast-overlay');
+        const blocked=!broadcastState || broadcastState.blackout || broadcastState.disabled.includes(cams[activeIndex]?.id);
+        overlay.hidden=!blocked;
+        overlay.textContent=broadcastCheck==='loading'?'CHECKING BROADCAST STATUS':'BROADCAST SUSPENDED';
+        screen.inert=blocked;
+        if(blocked){
+          screen.setAttribute('aria-hidden','true');
+          if(document.fullscreenElement && screen.contains(document.fullscreenElement))void document.exitFullscreen?.().catch(()=>{});
+        }else screen.removeAttribute('aria-hidden');
+      }
       const REFRESH_INTERVAL_MS = 5 * 60 * 1000;
       let refreshTimer = null;
       let refreshTimeout = null;
@@ -1185,6 +1212,7 @@
               : 'Permission Required';
           renderPlaceholder(heading, cam.desc);
         }
+        applyBlackout();
       }
 
       // Render camera directory cards
@@ -1241,29 +1269,39 @@
       const hash = location.hash.replace('#', '').toLowerCase();
       const matched = cams.findIndex((c) => c.slugHash === hash);
       show(matched >= 0 ? matched : 0);
-      // Visual-only blackout: never issue commands to third-party stream providers.
-      let broadcastState = null;
-      const display = el('screen');
-      const overlay = document.createElement('div');
-      overlay.setAttribute('role','status');
-      overlay.style.cssText='position:absolute;inset:0;background:#000;color:#b9a477;z-index:2147483647;display:none;align-items:center;justify-content:center;text-align:center;pointer-events:auto;font:600 16px system-ui;letter-spacing:.12em';
-      overlay.textContent='CHESTCO. AFTER DARK — BROADCAST SUSPENDED';
-      if(getComputedStyle(display).position==='static')display.style.position='relative';
-      function applyBlackout(){
-        if(overlay.parentNode!==display)display.appendChild(overlay);
-        const blocked=broadcastState && (broadcastState.blackout===true || broadcastState.disabled?.includes(cams[activeIndex]?.id));
-        overlay.style.display=blocked?'flex':'none';
+      // The permanent opaque cover sits OUTSIDE the replaceable player. Reloading,
+      // selecting a camera, and refreshing a third-party iframe cannot remove it.
+      // Fail covered until the shared public setting is verified.
+      const broadcastEndpoint='https://chestco-ai-archivist.zillaswheelsndeals.workers.dev/api/visitor-intelligence?broadcast=1';
+      let broadcastTimer, broadcastFetching=false;
+      async function checkBroadcast(){
+        clearTimeout(broadcastTimer);
+        if(document.hidden||broadcastFetching)return;
+        broadcastFetching=true;
+        const controller=new AbortController();
+        const timeout=setTimeout(()=>controller.abort(),7000);
+        try{
+          const response=await fetch(broadcastEndpoint,{cache:'no-store',credentials:'omit',signal:controller.signal});
+          if(!response.ok)throw Error('Broadcast state unavailable');
+          const state=await response.json();
+          if(typeof state.blackout!=='boolean'||!Array.isArray(state.disabled)||!state.disabled.every(id=>typeof id==='string'&&/^CAM-(0[1-9]|1[0-5])$/.test(id)))throw Error('Invalid broadcast state');
+          broadcastState=state;broadcastCheck='ready';
+        }catch{
+          broadcastState=null;broadcastCheck='unavailable';
+        }finally{
+          clearTimeout(timeout);broadcastFetching=false;applyBlackout();
+          if(!document.hidden)broadcastTimer=setTimeout(checkBroadcast,15000);
+        }
       }
-      new MutationObserver(applyBlackout).observe(display,{childList:true});
-      applyBlackout();
-      (async()=>{try{
-        const {initializeApp}=await import('https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js');
-        const {getFirestore,doc,onSnapshot}=await import('https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js');
-        const config={"projectId":"gen-lang-client-0735057000","appId":"1:871868872790:web:2729e2d9d04aeedb0663f7","apiKey":"AIzaSyB5oSf_KZ2n75ihi04K7AeM0QqGD4T_eCA","authDomain":"gen-lang-client-0735057000.firebaseapp.com","firestoreDatabaseId":"ai-studio-327a0026-420f-42e1-8c40-13614d09d280","storageBucket":"gen-lang-client-0735057000.firebasestorage.app","messagingSenderId":"871868872790","measurementId":"","oAuthClientId":"871868872790-dhgecmtsucu935fgvr1pd9ok4c2bamqt.apps.googleusercontent.com","recaptchaSiteKey":""};
-        const app=initializeApp(config,'broadcast-display');
-        const db=config.firestoreDatabaseId?getFirestore(app,config.firestoreDatabaseId):getFirestore(app);
-        onSnapshot(doc(db,'broadcastControl','public'),snap=>{broadcastState=snap.data()||{blackout:false,disabled:[]};applyBlackout();},err=>console.warn('Broadcast overlay authorization unavailable',err.code));
-      }catch(err){console.warn('Broadcast overlay connection unavailable',err);}})();
+      document.addEventListener('visibilitychange',()=>{
+        if(document.hidden)clearTimeout(broadcastTimer);
+        else {broadcastState=null;broadcastCheck='loading';applyBlackout();void checkBroadcast();}
+      });
+      window.addEventListener('pageshow',()=>{if(!broadcastFetching)void checkBroadcast();});
+      window.addEventListener('pagehide',()=>clearTimeout(broadcastTimer));
+      window.addEventListener('online',()=>void checkBroadcast());
+      window.addEventListener('offline',()=>{broadcastState=null;broadcastCheck='unavailable';applyBlackout();});
+      void checkBroadcast();
     })();
   </script>
   <!-- Cloudflare Web Analytics -->

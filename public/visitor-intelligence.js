@@ -38,9 +38,10 @@
   function push(metric) {
     const now=Date.now();
     if(now-windowStart>=3600000){count=0;windowStart=now;}
-    if(count>=100)return;
+    if(count>=100)return false;
     count++;queue.push(metric);
     if(queue.length>=12)flush();else if(!timer)timer=setTimeout(flush,12000);
+    return true;
   }
   function session() {
     const now=Date.now();
@@ -51,9 +52,20 @@
     stored=now;try{sessionStorage.setItem('chestco-visitor-last',String(now));}catch{}
   }
   function record(event, dimension, value) {
-    if(!enabled||document.visibilityState==='hidden')return;
+    if(!enabled||document.visibilityState==='hidden')return false;
     session();
-    push({event,...(dimension===undefined?{}:{dimension}),...(value===undefined?{}:{value})});
+    return push({event,...(dimension===undefined?{}:{dimension}),...(value===undefined?{}:{value})});
+  }
+  function archivistBrowserDetection() {
+    // Only the existing privacy-respecting collector sets anonymous, local flags.
+    // Versioned because the previous server rejected the new event names.
+    try {
+      const first='chestco:archivist:visitor:v2';
+      const daily='chestco:archivist:active-day:v2';
+      const today=new Date().toISOString().slice(0,10);
+      if(!localStorage.getItem(first)&&record('archivist_visitor'))localStorage.setItem(first,'1');
+      if(localStorage.getItem(daily)!==today&&record('archivist_active_browser_day'))localStorage.setItem(daily,today);
+    } catch { /* No reliable local storage: omit browser estimates, keep question counts. */ }
   }
   window.addEventListener('chestco:visitor-metric', ({detail:d}) => {
     if(!d)return;
@@ -62,7 +74,8 @@
     if(d.event==='page_view'){if(lastPage===d.dimension)return;lastPage=d.dimension;}
     if(d.event==='dossier_view'){if(lastCase===d.dimension)return;lastCase=d.dimension;}
     else if(d.event==='page_view'&&d.dimension!=='case-detail')lastCase='';
-    record(d.event,d.dimension,d.value);
+    const recorded=record(d.event,d.dimension,d.value);
+    if(recorded&&d.event==='archivist_question')archivistBrowserDetection();
   });
   document.addEventListener('click',e=>{
     if(!enabled)return;

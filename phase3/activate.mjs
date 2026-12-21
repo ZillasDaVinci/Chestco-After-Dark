@@ -5,6 +5,7 @@ import {join} from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import {handleInstallAnalytics} from '../install-analytics/handler.mjs';
+import {handleVisitorIntelligence} from '../visitor-intelligence/handler.mjs';
 const ACCOUNT = '5c98fbf5992bdff038ac5ec44e1d1c8f';
 const WORKER = 'chestco-ai-archivist';
 const ORIGIN = 'https://chestcoafterdark.com';
@@ -21,6 +22,7 @@ const visitorModuleName = 'chestco-visitor-handler.mjs';
 
 const originalHash = createHash('sha256').update(readFileSync(new URL('../install-analytics/handler.mjs',import.meta.url))).digest('hex');
 const originalVisitorHash = createHash('sha256').update(readFileSync(new URL('../visitor-intelligence/handler-baseline.mjs',import.meta.url))).digest('hex');
+const priorVisitorHash = 'c7cd6716639314266a3e5c11c95168d751c6bf61c3281931d66b224625d94b5a';
 const sha = buffer=>createHash('sha256').update(buffer).digest('hex');
 const moduleName='chestco-install-handler.mjs';
 const log = s => console.log(s);
@@ -95,6 +97,31 @@ async function actualReportTest(databaseId) {
   assert(data.platforms.every(p=>p.returning<=p.active&&p.active<=p.lifetime&&p.detected<=p.lifetime),'Impossible platform count');
   log('PASS: candidate summary computed against existing production D1 data; all operating-system totals reconcile (no records changed)');
 }
+async function actualVisitorReportTest(databaseId) {
+  const adapter={prepare(query){
+    assert(/^SELECT\b/i.test(query),'Non-read-only visitor test query');
+    const bound=(params)=>({all:async()=>({results:await sql(databaseId,query,params)}),first:async()=>(await sql(databaseId,query,params))[0]??null});
+    return {...bound([]),bind:(...params)=>bound(params)};
+  }};
+  const env={INSTALL_DB:adapter,VISITOR_RATE_LIMITER:{limit:async()=>({success:true})}};
+  for(const range of ['today','7d','30d','90d','all']){
+    const r=await handleVisitorIntelligence(new Request(LIVE+'/api/visitor-intelligence/summary?archivist=1&range='+range,{headers:{Origin:ORIGIN}}),env,async()=>true);
+    assert(r.status===200,'Candidate AI report could not read production D1');
+    const data=await r.json();
+    assert(data.range===range&&['archivist_visitor','archivist_active_browser_day','archivist_conversation','archivist_question','archivist_response'].every(k=>Number.isInteger(data.counts?.[k])&&data.counts[k]>=0),'AI reporting aggregate shape invalid');
+  }
+  const r=await handleVisitorIntelligence(new Request(LIVE+'/api/visitor-intelligence?broadcast=1',{headers:{Origin:ORIGIN}}),env,async()=>false);
+  const state=await r.json();assert(r.status===200&&typeof state.blackout==='boolean'&&Array.isArray(state.disabled),'Production blackout settings not readable');
+  log('PASS: candidate reads existing production D1; all five AI reporting ranges and shared blackout state validated (no visitor data written or displayed)');
+}
+async function liveVisitorTest(){
+  const state=await probe('/api/visitor-intelligence?broadcast=1');
+  assert(state.status===200&&typeof state.data?.blackout==='boolean'&&Array.isArray(state.data.disabled)&&state.cors===ORIGIN,'Public broadcast state unavailable');
+  assert((await probe('/api/visitor-intelligence?broadcast=1&admin=1')).status===403,'Broadcast admin status not protected');
+  assert((await probe('/api/visitor-intelligence?broadcast=1',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'restore-all'})})).status===403,'Anonymous broadcast write not blocked');
+  assert((await probe('/api/visitor-intelligence/summary?archivist=1&range=today')).status===403,'AI reporting not protected');
+  log('PASS: live public blackout state, CORS, anonymous mutation denial, private AI reporting');
+}
 async function main(){
   const oldId=await active(), old=await getVersion(oldId,true);
   assert(old?.id===oldId&&Array.isArray(old.bindings)&&Array.isArray(old.modules)&&old.main_module&&old.compatibility_date,'Could not verify active Worker version');
@@ -109,7 +136,7 @@ async function main(){
   const current=sha(Buffer.from(install.content_base64,'base64')), desired=sha(Buffer.from(handler));
   const visitorCurrent=sha(Buffer.from(visitor.content_base64,'base64')), visitorDesired=sha(Buffer.from(visitorHandler));
   assert(current===originalHash&&current===desired,'Live installation module differs from the reviewed Phase 2 baseline; refusing overwrite');
-  assert(visitorCurrent===originalVisitorHash||visitorCurrent===visitorDesired,'Live visitor module differs from the reviewed baseline; refusing overwrite');
+  assert(visitorCurrent===originalVisitorHash||visitorCurrent===priorVisitorHash||visitorCurrent===visitorDesired,'Live visitor module differs from the reviewed baseline; refusing overwrite');
   const syntax=mkdtempSync(join(tmpdir(),'chestco-platform-'));try{
     for(const [name,content] of [['handler.mjs',handler],['visitor.mjs',visitorHandler]]){
       const file=join(syntax,name);writeFileSync(file,content,{mode:0o600});
@@ -125,7 +152,8 @@ async function main(){
   const tables=await sql(db,"SELECT name FROM sqlite_master WHERE type='table' AND name='admin_activity'");
   assert(tables.length===1,'Admin activity journal table not available');
   await actualReportTest(db);
-  if(visitorCurrent===visitorDesired){log('SUCCESS: Phase 3 activity journal already active; existing live route checks passed');return;}
+  await actualVisitorReportTest(db);
+  if(visitorCurrent===visitorDesired){await liveVisitorTest();log('SUCCESS: broadcast and AI reporting already active; existing live route checks passed');return;}
   const generated=old.modules.map(m=>({name:m.name,content_type:m.content_type,content_base64:
     m.name===visitorModuleName?Buffer.from(visitorHandler).toString('base64'):m.content_base64}));
   const payload={main_module:old.main_module,modules:generated,compatibility_date:old.compatibility_date,compatibility_flags:old.compatibility_flags||[],bindings:old.bindings.map(b=>({type:'inherit',name:b.name,version_id:oldId}))};
@@ -150,12 +178,14 @@ async function main(){
     const invalid=await probe('/api/installations',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:'bad'})});
     assert(invalid.status===400,'Invalid install event not rejected');
     await actualReportTest(db);
+    await actualVisitorReportTest(db);
+    await liveVisitorTest();
     log('PASS: live deployment, summary authorization, CORS, invalid-event rejection and existing Worker routes verified');
     const journal=await probe('/api/visitor-intelligence/summary?activity=1');
     assert(journal.status===403,'Admin activity journal did not enforce authorization or route was not registered');
     const journalCors=await probe('/api/visitor-intelligence?activity=1',{method:'OPTIONS',headers:{'Access-Control-Request-Method':'POST','Access-Control-Request-Headers':'Authorization,Content-Type'}});
     assert(journalCors.status===204&&journalCors.cors===ORIGIN,'Activity journal CORS failed');
-    log('SUCCESS: Phase 3 admin activity journal active, authorized, and isolated; existing Worker routes preserved');
+    log('SUCCESS: broadcast controls and AI reporting active; admin journal and existing Worker routes preserved');
   }catch(e){
     try{if(attempted&&await active()===candidate.id){await deploy(oldId);log('Rolled back to original Worker version after failure');}}catch{log('WARNING: automatic rollback could not be confirmed');}
     throw e;

@@ -147,6 +147,7 @@ jobs:
       - name: Integrate and test visitor intelligence
         run: |
           node visitor-intelligence/test.mjs
+          node scripts/test-broadcast.mjs
           node scripts/inject-visitor-intelligence.mjs
 
       - name: Validate deployment assets and scan for secrets

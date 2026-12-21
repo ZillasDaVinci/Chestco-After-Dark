@@ -200,13 +200,6 @@ export const ArchivistPanel: React.FC<ArchivistPanelProps> = ({ cases, onOpenCas
         conversationCounted.current = true;
         trackVisitor('archivist_conversation');
       }
-      try {
-        const key = 'chestco:archivist:visitor';
-        if (!localStorage.getItem(key)) {
-          localStorage.setItem(key, '1');
-          trackVisitor('archivist_visitor');
-        }
-      } catch { /* Storage unavailable: do not inflate unique visitor estimates. */ }
     }
 
     setError('');

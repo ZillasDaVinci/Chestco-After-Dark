@@ -4,6 +4,7 @@ import {readFileSync} from 'node:fs';
 import {handleVisitorIntelligence as handle} from './handler.mjs';
 const sql=new DatabaseSync(':memory:');
 sql.exec(readFileSync(new URL('./schema.sql',import.meta.url),'utf8'));
+sql.exec(readFileSync(new URL('../phase3/schema.sql',import.meta.url),'utf8'));
 sql.exec('CREATE TABLE app_installations (first_seen INTEGER); INSERT INTO app_installations VALUES ('+Date.now()+')');
 const prepare=(q,params=[])=>({bind:(...p)=>prepare(q,p),first:async()=>sql.prepare(q).get(...params),run:async()=>sql.prepare(q).run(...params),all:async()=>({results:sql.prepare(q).all(...params)}),q,params});
 const db={prepare,batch:async statements=>{sql.exec('BEGIN');try{const result=statements.map(({q,params})=>q.startsWith('SELECT')?{results:sql.prepare(q).all(...params)}:sql.prepare(q).run(...params));sql.exec('COMMIT');return result;}catch(e){sql.exec('ROLLBACK');throw e;}}};
@@ -36,6 +37,46 @@ const lookup=(event,dimension='all')=>summary.rows.find(r=>r.event===event&&r.di
 assert.equal(lookup('region','PA').count,1);assert.equal(lookup('source','tiktok').count,1);assert.equal(lookup('campaign','archive').count,1);assert.equal(lookup('search').count,1);assert.equal(lookup('dossier_view','CADA-0001').count,2);
 assert.equal(lookup('engaged_seconds').total,30);assert.equal(lookup('navigation_ms').total,1000);assert.equal(lookup('lcp_ms').total,2200);assert.equal(summary.detected,1);assert.equal(summary.trend[0].count,1);
 assert.equal(lookup('podcast_complete').count,1);assert.equal(lookup('investigation_game').count,1);
+// Separate simulated public and verified administrator requests, using the actual D1 SQL.
+const bc=(action,cameraId,auth=admin)=>handle(req('?broadcast=1','POST',{action,...(cameraId?{cameraId}:{})}),env,auth);
+const getBroadcast=async()=>{const r=await handle(req('?broadcast=1'),env,anon);assert.equal(r.status,200);return r.json();};
+assert.deepEqual(await getBroadcast(),{blackout:false,disabled:[],updated:0});
+assert.equal((await handle(req('?broadcast=1&admin=1'),env,anon)).status,403);
+assert.equal((await handle(req('?broadcast=1&admin=1'),env,admin)).status,200);
+assert.equal((await bc('suspend-all',undefined,anon)).status,403);
+assert.equal((await bc('suspend-camera','CAM-16')).status,400);
+assert.equal((await bc('suspend-camera','invalid')).status,400);
+assert.equal((await bc('invalid')).status,400);
+assert.equal((await handle(req('?broadcast=1','POST',{action:'suspend-all'},{Origin:'https://other.example'}),env,admin)).status,403);
+for(let i=1;i<=15;i++)assert.equal((await bc('suspend-camera','CAM-'+String(i).padStart(2,'0'))).status,200);
+assert.equal((await getBroadcast()).disabled.length,15);
+assert.equal((await bc('suspend-all')).status,200);
+assert.equal((await getBroadcast()).blackout,true);
+assert.equal((await bc('restore-camera','CAM-15')).status,200);
+assert.equal((await getBroadcast()).blackout,true);
+assert.equal((await getBroadcast()).disabled.length,14);
+assert.equal((await bc('restore-all')).status,200);
+assert.deepEqual((await getBroadcast()).disabled,[]);
+assert.equal((await getBroadcast()).blackout,false);
+assert.equal((await bc('suspend-camera','CAM-02')).status,200);
+assert.deepEqual((await getBroadcast()).disabled,['CAM-02']);
+assert.equal((await bc('restore-camera','CAM-02')).status,200);
+assert.deepEqual((await getBroadcast()).disabled,[]);
+console.log('PASS: public state, admin-only control, all 15 camera IDs, master precedence, individual restore and restore all');
+const aiNames=['archivist_visitor','archivist_active_browser_day','archivist_conversation','archivist_question','archivist_response'];
+assert.equal((await post(aiNames.map(event=>({event})))).status,200);
+assert.equal((await post([{event:'archivist_question',question:'private'}])).status,400);
+assert.equal((await post([{event:'archivist_response',dimension:'private'}])).status,400);
+const aiReport=async(range)=>{const r=await handle(req('/summary?archivist=1&range='+range),env,admin);assert.equal(r.status,200);return r.json();};
+assert.equal((await handle(req('/summary?archivist=1'),env,anon)).status,403);
+assert.equal((await handle(req('/summary?archivist=1&range=invalid'),env,admin)).status,400);
+const today=Math.floor(Date.now()/86400000)*86400000;
+for (const days of [1,8,35,90,92])sql.prepare("INSERT INTO visitor_metrics_hourly(hour,event,dimension,count,total) VALUES(?,'archivist_response','all',1,0)").run(today-days*86400000);
+for(const [range,expected] of [['today',1],['7d',2],['30d',3],['90d',4],['all',5]]){
+  const report=await aiReport(range);assert.equal(report.range,range);assert.equal(report.counts.archivist_response,expected);
+  for(const key of aiNames)if(key!=='archivist_response')assert.equal(report.counts[key],key==='archivist_question'?2:1);
+}
+console.log('PASS: five anonymous AI events, input privacy, authorization and precise reporting periods');
 sql.exec('UPDATE visitor_metric_budget SET units=6000');assert.equal((await post([{event:'search'}])).status,429);
 assert.equal(sql.prepare("SELECT count FROM visitor_metrics_hourly WHERE event='search'").get().count,1);
 const blocked={...env,VISITOR_RATE_LIMITER:{limit:async()=>({success:false})}};assert.equal((await handle(req('','POST',[{event:'search'}]),blocked,anon)).status,429);
@@ -46,18 +87,26 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {spawnSync} from 'node:child_process';
 const browserCode=readFileSync(new URL('../public/visitor-intelligence.js',import.meta.url),'utf8');
-function browser({optOut=false,staticPage,referrer='https://www.tiktok.com/',search='?utm_campaign=archive'}={}){
+function browser({optOut=false,staticPage,referrer='https://www.tiktok.com/',search='?utm_campaign=archive',local=new Map()}={}){
   const wl=new Map(),dl=new Map(),batches=[];const session=new Map();
   const add=(map,n,fn)=>{if(!map.has(n))map.set(n,[]);map.get(n).push(fn);};
   const window={addEventListener:(n,fn)=>add(wl,n,fn)};
   const document={currentScript:{dataset:{page:staticPage,case:staticPage==='case-detail'?'CADA-0001':undefined}},visibilityState:'visible',referrer,addEventListener:(n,fn)=>add(dl,n,fn)};
   class HTMLAudioElement{};class Element{};
-  vm.runInNewContext(browserCode,{window,document,navigator:{globalPrivacyControl:optOut},location:{search},sessionStorage:{getItem:k=>session.get(k),setItem:(k,v)=>session.set(k,v)},URL,URLSearchParams,Date,Math,WeakSet,Element,HTMLAudioElement,fetch:(_url,opts)=>{batches.push(JSON.parse(opts.body));return Promise.resolve({});},setTimeout:()=>1,clearTimeout:()=>{},setInterval:()=>{},performance:{getEntriesByType:()=>[]}});
+  vm.runInNewContext(browserCode,{window,document,navigator:{globalPrivacyControl:optOut},location:{search},sessionStorage:{getItem:k=>session.get(k),setItem:(k,v)=>session.set(k,v)},localStorage:{getItem:k=>local.get(k),setItem:(k,v)=>local.set(k,v)},URL,URLSearchParams,Date,Math,WeakSet,Element,HTMLAudioElement,fetch:(_url,opts)=>{batches.push(JSON.parse(opts.body));return Promise.resolve({});},setTimeout:()=>1,clearTimeout:()=>{},setInterval:()=>{},performance:{getEntriesByType:()=>[]}});
   const fire=(map,n,e)=>{for(const fn of map.get(n)||[])fn(e);};return {batches,metric:(event,dimension)=>fire(wl,'chestco:visitor-metric',{detail:{event,dimension}}),pagehide:()=>fire(wl,'pagehide'),audio:()=>new HTMLAudioElement,doc:(n,e)=>fire(dl,n,e)};
 }
 const b=browser();b.metric('page_view','home');b.metric('page_view','home');b.metric('dossier_view','CADA-0001');b.metric('pause');b.metric('search');b.pagehide();assert.equal(b.batches.flat().filter(e=>e.event==='page_view').length,1);assert.equal(b.batches.flat().filter(e=>e.event==='search').length,0);assert.equal(b.batches.flat()[0].source,'tiktok');assert.equal(b.batches.flat()[0].campaign,'archive');
 const privateBrowser=browser({optOut:true});privateBrowser.metric('page_view','home');privateBrowser.pagehide();assert.equal(privateBrowser.batches.length,0);
 const podcast=browser({staticPage:'podcast'});const audio=podcast.audio();podcast.doc('play',{target:audio});podcast.doc('play',{target:audio});podcast.doc('ended',{target:audio});podcast.pagehide();assert.equal(podcast.batches.flat().filter(e=>e.event==='podcast_start').length,1);assert.equal(podcast.batches.flat().filter(e=>e.event==='podcast_complete').length,1);
+const local=new Map();
+const ai=browser({local});ai.metric('archivist_question');ai.metric('archivist_conversation');ai.metric('archivist_response');ai.metric('archivist_question');ai.pagehide();
+const sameBrowser=browser({local});sameBrowser.metric('archivist_question');sameBrowser.pagehide();
+const aiEvents=[...ai.batches.flat(),...sameBrowser.batches.flat()];
+for(const name of ['archivist_visitor','archivist_active_browser_day','archivist_conversation','archivist_response'])assert.equal(aiEvents.filter(e=>e.event===name).length,1);
+assert.equal(aiEvents.filter(e=>e.event==='archivist_question').length,3);
+const privateAi=browser({optOut:true,local:new Map()});privateAi.metric('archivist_question');privateAi.pagehide();assert.equal(privateAi.batches.length,0);
+console.log('PASS: first and daily browser detection, reload deduplication, event collection and opt-out');
 const tmp=mkdtempSync(join(tmpdir(),'visitor-static-'));try{
   for(const file of ['index.html','cases/cada-0001/index.html','podcast/index.html','privacy/index.html','feed-lab.html','paranormal-watch-lab.html','404.html']){
     const full=join(tmp,'dist',file);mkdirSync(join(full,'..'),{recursive:true});writeFileSync(full,'<!doctype html><html><body>test</body></html>');

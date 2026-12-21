@@ -2,7 +2,7 @@ const origins = new Set(['https://chestcoafterdark.com','https://www.chestcoafte
 const names = new Set(['home','archive','map','submit','profile','case-detail','archivist','newspapers','gallery','municipalities','tiktok','cases','podcast','timeline','statistics','sources','discoveries','discover','support','roadmap','status','live-cameras','investigation-game','other']);
 const sources = new Set(['direct','tiktok','google','bing','facebook','instagram','youtube','reddit','other']);
 const campaigns = new Set(['archive','haunted-history','podcast','app','live-cameras','investigation','other','none']);
-const single = new Set(['install_click','install_prompt','install_accepted','install_dismissed','install_manual_guide','citation_click','map_interaction','share_click','search','podcast_start','podcast_complete','archivist_question','live_cameras','investigation_game','game_banner_click','game_camera_granted','game_camera_denied','game_complete','game_abandon','game_quick_scan','search_has_results','search_no_results','game_return_visit']);
+const single = new Set(['install_click','install_prompt','install_accepted','install_dismissed','install_manual_guide','citation_click','map_interaction','share_click','search','podcast_start','podcast_complete','archivist_question','archivist_visitor','archivist_conversation','archivist_response','archivist_active_browser_day','live_cameras','investigation_game','game_banner_click','game_camera_granted','game_camera_denied','game_complete','game_abandon','game_quick_scan','search_has_results','search_no_results','game_return_visit']);
 const states = new Set('AL AK AZ AR CA CO CT DE DC FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY PR GU VI AS MP'.split(' '));
 const HOUR=3600000, DAY=24*HOUR, MAX_DAILY=6000;
 const casePattern=/^CADA-\d{4}$/;
@@ -45,6 +45,44 @@ export async function handleVisitorIntelligence(request,env,authorizeAdmin) {
   if(!db||!limiter)return json({error:'Reporting not configured'},503);
   try {
     const now=Date.now(),hour=Math.floor(now/HOUR)*HOUR,day=Math.floor(now/DAY)*DAY;
+    // Shared website-only cover state. Never interacts with a stream or provider.
+    // Public reads expose only the overlay state; every write uses existing verified admin auth.
+    if(url.pathname==='/api/visitor-intelligence' && url.searchParams.get('broadcast')==='1') {
+      if(!['GET','POST'].includes(request.method))return json({error:'Method not allowed'},405);
+      const admin=request.method==='POST'||url.searchParams.get('admin')==='1';
+      if(admin&&await authorizeAdmin(request,env)!==true)return json({error:'Administrator access required'},403);
+      const mask=32767;
+      const publicState=row=>({
+        blackout:row?.blackout===1,
+        disabled:Array.from({length:15},(_,i)=>i).filter(i=>(Number(row?.disabled_mask||0)&(1<<i))!==0).map(i=>'CAM-'+String(i+1).padStart(2,'0')),
+        updated:Number(row?.updated||0)
+      });
+      if(request.method==='GET'){
+        const row=await db.prepare('SELECT blackout,disabled_mask,updated FROM broadcast_control WHERE id=1').first();
+        return json(publicState(row));
+      }
+      if(!origins.has(origin))return json({error:'Origin required'},403);
+      if(!(await limiter.limit({key:'broadcast-admin:'+(request.headers.get('CF-Connecting-IP')||'unknown')})).success)return json({error:'Rate limit; wait a minute and retry'},429);
+      if(Number(request.headers.get('Content-Length')||0)>512)return json({error:'Invalid broadcast action'},400);
+      const reader=request.body?.getReader();if(!reader)return json({error:'Invalid broadcast action'},400);
+      const decoder=new TextDecoder();let size=0,raw='';
+      while(true){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>512){await reader.cancel();return json({error:'Invalid broadcast action'},400);}raw+=decoder.decode(value,{stream:true});}
+      raw+=decoder.decode();
+      let change;try{change=JSON.parse(raw);}catch{return json({error:'Invalid JSON'},400);}
+      if(!change||typeof change!=='object'||Array.isArray(change)||Object.keys(change).some(k=>!['action','cameraId'].includes(k)))return json({error:'Invalid broadcast action'},400);
+      const {action,cameraId}=change;
+      let initialMaster=0,initialMask=0,master='broadcast_control.blackout',disabled='broadcast_control.disabled_mask',extra=[];
+      if(action==='suspend-all'&&cameraId===undefined){initialMaster=1;master='1';}
+      else if(action==='restore-all'&&cameraId===undefined){master='0';disabled='0';}
+      else if(['suspend-camera','restore-camera'].includes(action)&&typeof cameraId==='string'&&/^CAM-(0[1-9]|1[0-5])$/.test(cameraId)){
+        const bit=1<<(Number(cameraId.slice(4))-1);
+        if(action==='suspend-camera'){initialMask=bit;disabled='broadcast_control.disabled_mask | excluded.disabled_mask';}
+        else {disabled='broadcast_control.disabled_mask & ?';extra=[mask^bit];}
+      }else return json({error:'Invalid broadcast action'},400);
+      // Atomic per-action updates prevent one admin tab from overwriting another camera's setting.
+      const row=await db.prepare('INSERT INTO broadcast_control(id,blackout,disabled_mask,updated) VALUES(1,?,?,?) ON CONFLICT(id) DO UPDATE SET blackout='+master+',disabled_mask='+disabled+',updated=excluded.updated RETURNING blackout,disabled_mask,updated').bind(initialMaster,initialMask,now,...extra).first();
+      return json(publicState(row));
+    }
     if(url.searchParams.get('activity')==='1' && ['/api/visitor-intelligence','/api/visitor-intelligence/summary'].includes(url.pathname)) {
       // Verified Firebase administrator token required for both reads and writes.
       // Only the verified JWT subject is retained. No IP, email, note text or case content.
@@ -90,6 +128,17 @@ export async function handleVisitorIntelligence(request,env,authorizeAdmin) {
     if(url.pathname.endsWith('/summary')) {
       if(request.method!=='GET')return json({error:'Method not allowed'},405);
       if(await authorizeAdmin(request,env)!==true)return json({error:'Unauthorized'},403);
+      if(url.searchParams.get('archivist')==='1') {
+        if(!(await limiter.limit({key:'archivist-summary:'+(request.headers.get('CF-Connecting-IP')||'unknown')})).success)return json({error:'Rate limit'},429);
+        const range=url.searchParams.get('range')||'7d';
+        const windows=new Map([['today',day],['7d',hour-(7*24-1)*HOUR],['30d',hour-(30*24-1)*HOUR],['90d',hour-(90*24-1)*HOUR],['all',day-91*DAY]]);
+        if(!windows.has(range))return json({error:'Invalid Archivist reporting range'},400);
+        const since=windows.get(range);
+        const report=await db.prepare("SELECT event, SUM(count) AS count FROM visitor_metrics_hourly WHERE hour>=? AND dimension='all' AND event IN ('archivist_visitor','archivist_conversation','archivist_question','archivist_response','archivist_active_browser_day') GROUP BY event").bind(since).all();
+        const counts=Object.fromEntries(['archivist_visitor','archivist_conversation','archivist_question','archivist_response','archivist_active_browser_day'].map(event=>[event,0]));
+        for(const row of report.results||[])if(Object.hasOwn(counts,row.event))counts[row.event]=Number(row.count)||0;
+        return json({range,since,updated:now,retainedDays:91,counts});
+      }
       if(!(await limiter.limit({key:'summary:'+ (request.headers.get('CF-Connecting-IP')||'unknown')})).success)return json({error:'Rate limit'},429);
       const days=new Map([['24h',1],['7d',7],['30d',30],['90d',90]]).get(url.searchParams.get('range'))??7;
       const since=hour-(days*24-1)*HOUR;

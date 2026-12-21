@@ -9,3 +9,10 @@ CREATE TABLE IF NOT EXISTS admin_activity (
   next_status TEXT NOT NULL DEFAULT ''
 );
 CREATE INDEX IF NOT EXISTS admin_activity_recent ON admin_activity(at DESC);
+
+CREATE TABLE IF NOT EXISTS broadcast_control (
+  id INTEGER PRIMARY KEY CHECK(id=1),
+  blackout INTEGER NOT NULL CHECK(blackout IN (0,1)),
+  disabled_mask INTEGER NOT NULL CHECK(disabled_mask BETWEEN 0 AND 32767),
+  updated INTEGER NOT NULL
+);

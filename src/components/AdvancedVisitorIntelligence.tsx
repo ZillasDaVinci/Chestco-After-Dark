@@ -22,6 +22,51 @@ function MetricList({title,rows,names}:{title:string;rows:Metric[];names?:Map<st
       <div className="h-1 mt-1 bg-[#9B8050]/10"><div className="h-1 bg-[#9B8050]" style={{width:(100*r.count/max)+'%'}}/></div>
     </div>)}</div>}</div>;
 }
+type AiRange='today'|'7d'|'30d'|'90d'|'all';
+type AiSummary={range:AiRange;since:number;updated:number;retainedDays:number;counts:Record<string,number>};
+const aiMetrics=[
+  ['archivist_visitor','New AI browser detections'],
+  ['archivist_active_browser_day','Active browser-days (estimated)'],
+  ['archivist_conversation','Conversations started'],
+  ['archivist_question','Questions submitted'],
+  ['archivist_response','Successful responses'],
+] as const;
+function ArchivistIntelligence({user,refresh}:{user:User;refresh:number}) {
+  const [range,setRange]=useState<AiRange>('7d');
+  const [data,setData]=useState<AiSummary|null>(null);
+  const [error,setError]=useState('');
+  const [loading,setLoading]=useState(true);
+  useEffect(()=>{
+    const controller=new AbortController();setLoading(true);setData(null);setError('');
+    void (async()=>{
+      try{
+        const token=await user.getIdToken();
+        const response=await fetch(apiUrl('/api/visitor-intelligence/summary?archivist=1&range='+range),{headers:{Authorization:'Bearer '+token},cache:'no-store',signal:controller.signal});
+        if(!response.ok)throw Error(response.status===403?'Administrator access is required.':response.status===429?'Refresh limit reached. Wait a minute and try again.':'AI reporting is temporarily unavailable.');
+        const payload=await response.json() as AiSummary;
+        if(payload.range!==range||!payload.counts||!aiMetrics.every(([key])=>Number.isInteger(payload.counts[key])&&payload.counts[key]>=0))throw Error('AI reporting is not yet active.');
+        if(!controller.signal.aborted)setData(payload);
+      }catch(e){if(!controller.signal.aborted)setError(e instanceof Error?e.message:'AI reporting unavailable.');}
+      finally{if(!controller.signal.aborted)setLoading(false);}
+    })();
+    return ()=>controller.abort();
+  },[user,range,refresh]);
+  return <div>
+    <div className="flex flex-wrap justify-between items-center gap-2 mb-2">
+      <h4 className="text-sm font-medium text-[#D8C7A3]">AI Archivist Intelligence</h4>
+      <select aria-label="AI Archivist reporting period" value={range} onChange={e=>setRange(e.target.value as AiRange)} className="min-h-[40px] bg-[#08090B] border border-[#9B8050]/35 text-xs text-[#E5E5E5] px-2">
+        <option value="today">Today (UTC)</option><option value="7d">Last 7 days</option><option value="30d">Last 30 days</option><option value="90d">Last 90 days</option><option value="all">All retained history</option>
+      </select>
+    </div>
+    {loading&&<p role="status" className="text-xs text-[#D8C7A3] mb-2">Loading AI reporting…</p>}
+    {error&&<p role="alert" className="text-xs text-amber-200 mb-2">{error}</p>}
+    <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
+      {aiMetrics.map(([key,title])=><Stat key={key} title={title} value={data?format(data.counts[key]):'—'}/>)}
+    </div>
+    <p className="text-xs text-[#E5E5E5]/55 mt-2">New AI browser detections are first detected uses since the corrected reporting started, not unique active visitors. Active browser-days count a browser at most once per UTC date; a returning browser can count on multiple dates. Multiple browsers/devices, cleared storage, opt-outs and blocked events affect estimates. Conversations start on the first question of a chat; retries are not extra questions. Only aggregate events are stored; no questions, replies, transcripts or personal identifiers enter analytics.</p>
+    {data&&<p className="text-xs text-[#E5E5E5]/55 mt-1">All retained history is limited to the existing approximately {data.retainedDays}-day retention window, not lifetime usage. UTC reporting. Updated {new Date(data.updated).toLocaleString()}.</p>}
+  </div>;
+}
 export function AdvancedVisitorIntelligence({user,range,refresh,cases,platformReport}:{user:User;range:string;refresh:number;cases:{caseNumber:string;title:string}[];platformReport?:PlatformReport|null}) {
   const [data,setData]=useState<Summary|null>(null);
   const [loading,setLoading]=useState(true);
@@ -80,12 +125,7 @@ export function AdvancedVisitorIntelligence({user,range,refresh,cases,platformRe
         <Stat title="Live camera page opens" value={count('live_cameras')}/><Stat title="Investigation game opens" value={count('investigation_game')}/>
       </div><p className="text-xs text-[#E5E5E5]/55 mt-2">Completion ratio is aggregate, not a matched listener cohort. Feature opens do not indicate camera permission or game completion.</p></div>
 
-      <div><h4 className="text-sm font-medium text-[#D8C7A3] mb-2">AI Archivist Intelligence</h4><div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <Stat title="New AI browsers (estimated)" value={rows('archivist_visitor').length?count('archivist_visitor'):'—'}/>
-        <Stat title="Conversations started" value={rows('archivist_conversation').length?count('archivist_conversation'):'—'}/>
-        <Stat title="Questions submitted" value={count('archivist_question')}/>
-        <Stat title="Successful responses" value={rows('archivist_response').length?count('archivist_response'):'—'}/>
-      </div><p className="text-xs text-[#E5E5E5]/55 mt-2">New browsers are counted once using a local yes/no flag, not a personal identifier. Counts are aggregate; no chat text is included. A dash indicates no reported metric yet.</p></div>
+      <ArchivistIntelligence user={user} refresh={refresh}/>
       <div><h4 className="text-sm font-medium text-[#D8C7A3] mb-2">Ghost Hunt · Game Intelligence</h4>
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
           <Stat title="Homepage banner clicks" value={count('game_banner_click')}/>
