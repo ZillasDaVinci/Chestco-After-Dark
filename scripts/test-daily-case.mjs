@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 
 const source = fs.readFileSync('src/App.tsx', 'utf8');
 const start = source.indexOf('const easternCalendarDay =');
-const end = source.indexOf('const ProfileCard =', start);
+const end = source.indexOf('\n};', source.indexOf('const dailyArchiveCase =', start)) + '\n};'.length;
 assert(start >= 0 && end > start, 'Daily case helpers not found');
 const snippet = source.slice(start, end) + '\nexport { easternCalendarDay, dailyArchiveCase };';
 const js = ts.transpileModule(snippet, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
@@ -19,7 +19,7 @@ assert.equal(easternCalendarDay(Date.parse('2026-12-21T05:00:00Z')), easternCale
 assert.equal(easternCalendarDay(Date.parse('2026-07-01T03:59:59Z')), easternCalendarDay(Date.parse('2026-06-30T12:00:00Z')), 'Must respect Eastern daylight time');
 assert.equal(easternCalendarDay(Date.parse('2026-07-01T04:00:00Z')), easternCalendarDay(Date.parse('2026-07-01T12:00:00Z')), 'Must roll over at midnight EDT');
 
-for (const size of [0, 1, 2, 3, 4, 46, 47, 100]) {
+for (const size of [0, 1, 2, 3, 4, 5, 46, 47, 100]) {
   const cases = Array.from({ length: size }, (_, i) => ({ caseNumber: 'CADA-' + String(i + 1).padStart(4, '0') }));
   if (!size) { assert.equal(dailyArchiveCase(cases, 20000), undefined); continue; }
   for (let day = 20000; day < 20000 + size * 4; day++) {
