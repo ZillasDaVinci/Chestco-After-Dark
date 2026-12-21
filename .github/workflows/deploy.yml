@@ -61,6 +61,9 @@ jobs:
       - name: Verify community feature code splitting
         run: node scripts/test-route-splitting.mjs
 
+      - name: Verify mobile chat controls and accessibility
+        run: node scripts/test-mobile-chat.mjs
+
       - name: Validate TypeScript
         run: npm run lint
 
