@@ -3,7 +3,8 @@ import { Building2, Eye, Flame, Footprints, Ghost, Landmark, MapPin, ShieldQuest
 import { ArchiveCategory, CaseFile } from '../types';
 
 interface CaseCoverPlateProps {
-  caseFile: CaseFile;
+  caseFile: Pick<CaseFile, 'category' | 'coverImage' | 'title' | 'coverCaption' |
+    'caseNumber' | 'municipality' | 'subcategory'>;
   className?: string;
   showBadge?: boolean;
   captionInside?: boolean;

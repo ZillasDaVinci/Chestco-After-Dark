@@ -4,6 +4,7 @@ import fs from 'fs';
 import {execFileSync} from 'node:child_process';
 import path from 'path';
 import {defineConfig} from 'vite';
+import {build as bundle} from 'esbuild';
 import {VitePWA} from 'vite-plugin-pwa';
 
 export default defineConfig(({command}) => {
@@ -17,6 +18,36 @@ export default defineConfig(({command}) => {
     define: { __CHESTCO_BUILD__: JSON.stringify(release) },
     plugins: [
       react(),
+      {
+        name: 'chestco-case-catalog',
+        enforce: 'pre',
+        apply: 'build',
+        async load(id) {
+          if (!id.endsWith('/src/data/caseCatalog.ts')) return;
+          // Use the same source and asset base as the full dossier module.
+          // During development the TS module runs normally, including HMR.
+          const result = await bundle({
+            entryPoints: [id], bundle: true, write: false, platform: 'node', format: 'esm',
+            define: {
+              'import.meta.env.BASE_URL': JSON.stringify(base),
+              'import.meta.env.VITE_API_BASE_URL': '""',
+              'import.meta.env.VITE_AUDIO_BASE_URL': '""',
+            },
+          });
+          const {catalog} = await import('data:text/javascript;base64,' +
+            Buffer.from(result.outputFiles[0].contents).toString('base64'));
+          if (!catalog.cases.length || new Set(catalog.cases.map(c => c.id)).size !== catalog.cases.length)
+            throw Error('Invalid archive index');
+          return 'export const catalog = ' + JSON.stringify(catalog) + ';';
+        },
+        generateBundle(_options, files) {
+          for (const chunk of Object.values(files)) {
+            if (chunk.type !== 'chunk' || !chunk.isEntry) continue;
+            if (Object.keys(chunk.modules).some(id => /\/data\/(additionalCaseFiles|caseFiles)\.ts$/.test(id)))
+              throw Error('Full case records must stay out of the startup bundle');
+          }
+        },
+      },
       { name: 'chestco-release', apply: 'build', generateBundle() {
         this.emitFile({type:'asset',fileName:'app-release.json',source:JSON.stringify({version:release,iconRevision:'5',label:'ChestCo. After Dark application update'})});
       } },

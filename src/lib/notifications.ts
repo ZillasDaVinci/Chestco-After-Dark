@@ -72,7 +72,7 @@ export function mailNotices(rows:readonly SourceRow[]):Notice[]{
  // Never persist or display private subject, body, participant, or conversation contents.
  return rows.filter(r=>r.direction==='inbox'&&r.folder==='active'&&r.read===false).map(r=>({id:'mail:'+r.id,category:'messages',title:'Unread direct message',description:'Open the profile messaging center to view your inbox.',action:'profile'}));
 }
-export function watchNotices(workspace:Workspace,cases:readonly CaseFile[],revision:(c:CaseFile)=>string):Notice[]{
+export function watchNotices<T extends Pick<CaseFile,'id'|'title'>>(workspace:Workspace,cases:readonly T[],revision:(c:T)=>string):Notice[]{
  const result:Notice[]=[];
  for(const record of workspace.records){
   const current=cases.find(c=>c.id===record.caseId);

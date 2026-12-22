@@ -3,15 +3,15 @@ import React,{useCallback,useEffect,useMemo,useRef,useState} from 'react';
 import type {User} from 'firebase/auth';
 import {Bell,Archive,Check,RefreshCw,Settings,Shield,X} from 'lucide-react';
 import {auth,isVerifiedAdminEmail} from '../lib/firebase';
-import type {CaseFile} from '../types';
-import {caseRevision,keyFor,loadWorkspace,type Workspace} from '../lib/investigatorWorkspace';
+import type {CaseCard} from '../data/caseCatalog';
+import {keyFor,loadWorkspace,type Workspace} from '../lib/investigatorWorkspace';
 import {deriveProgression,summarizeWorkspace,WORKSPACE_CHANGE,type AccountCollections} from '../lib/investigatorProgression';
 import {NOTICE_CATEGORIES,DM_UNREAD_EVENT,MAX_RECEIPTS,REFRESH_INTERVAL_MS,noticeKey,parseNoticeState,emptyNoticeState,observeNotices,changeDisposition,changePreference,displayRows,unreadNotices,achievementNotices,watchNotices,mailNotices,combineNotices,type Notice,type NoticeState,type Category,type Disposition} from '../lib/notifications';
 import {emptyRemote,fetchNotifications,publishAnnouncement,retractAnnouncement} from '../lib/notificationService';
 
 import type {DashboardCommunity} from '../lib/investigatorDashboard';
 
-type Props={dashboardRequest?:number;onDashboardSummary?:(summary:DashboardCommunity)=>void;user:User|null;cases:CaseFile[];accountCollections:AccountCollections|null;open:boolean;onOpen:()=>void;onClose:()=>void;onNavigate:(action:Notice['action'],caseId?:string,category?:Category)=>void};
+type Props={dashboardRequest?:number;onDashboardSummary?:(summary:DashboardCommunity)=>void;user:User|null;cases:CaseCard[];accountCollections:AccountCollections|null;open:boolean;onOpen:()=>void;onClose:()=>void;onNavigate:(action:Notice['action'],caseId?:string,category?:Category)=>void};
 const button='min-h-[44px] rounded border border-[#9B8050]/45 px-3 py-2 text-sm text-[#D8C7A3] hover:bg-[#9B8050]/15 disabled:opacity-50 focus-visible:outline focus-visible:outline-2';
 const input='w-full rounded border border-[#9B8050]/45 bg-[#08090B] p-3 text-sm text-[#E5E5E5]';
 const bellStyle='relative shrink-0 w-10 h-11 flex items-center justify-center text-[#D8C7A3] hover:text-white focus-visible:outline focus-visible:outline-2';
@@ -53,7 +53,7 @@ function SignedNotificationCenter({user,cases,accountCollections,open,onOpen,onC
  const invite=React.useContext(InviteContext);
  const referrals=invite?.uid===uid?invite.count:null;
  const progression=useMemo(()=>deriveProgression(accountCollections?.cached?null:accountCollections,remote.community,workspace?summarizeWorkspace(workspace):null,referrals),[accountCollections,remote.community,workspace,referrals]);
- const notices=useMemo(()=>combineNotices(remote.approvals,remote.announcements,remote.events,remote.messages,workspace?watchNotices(workspace,cases,caseRevision):[],achievementNotices(progression)),[remote,workspace,cases,progression]);
+ const notices=useMemo(()=>combineNotices(remote.approvals,remote.announcements,remote.events,remote.messages,workspace?watchNotices(workspace,cases,c=>c.revision):[],achievementNotices(progression)),[remote,workspace,cases,progression]);
  const unread=unreadNotices(state,notices);
  const rows=displayRows(state,notices,box);
  const updateState=useCallback((mutate:(before:NoticeState)=>NoticeState)=>{

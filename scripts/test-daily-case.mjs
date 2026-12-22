@@ -37,3 +37,35 @@ for (const size of [0, 1, 2, 3, 4, 5, 46, 47, 100]) {
 assert(source.includes("document.addEventListener('visibilitychange', refreshDay)"), 'Missing PWA wake-up refresh');
 assert(source.includes("window.addEventListener('pageshow', refreshDay)"), 'Missing PWA page-show refresh');
 console.log('Daily case rotation regression tests passed (EST/EDT, determinism, full cycles, no repeats, PWA wake).');
+
+// Exercise the same TypeScript projection that the build embeds in the app.
+// In particular watchlist revisions must agree with the full dossier view.
+const {build}=await import('esbuild');
+const {outputFiles}=await build({
+  stdin:{resolveDir:process.cwd(),contents:[
+    "export {catalog} from './src/data/caseCatalog';",
+    "export {INITIAL_CASE_FILES, INITIAL_RESEARCH_QUEUE, CATEGORY_LIST} from './src/data/caseFiles';",
+    "export {caseRevision} from './src/lib/investigatorWorkspace';",
+  ].join('\n')},
+  bundle:true,platform:'node',format:'esm',write:false,define:{
+    'import.meta.env.BASE_URL':'"/Chestco-After-Dark/"',
+    'import.meta.env.VITE_API_BASE_URL':'""','import.meta.env.VITE_AUDIO_BASE_URL':'""',
+  },
+});
+const archive=await import('data:text/javascript;base64,'+Buffer.from(outputFiles[0].contents).toString('base64'));
+const catalog=JSON.parse(JSON.stringify(archive.catalog));
+assert.equal(catalog.cases.length,archive.INITIAL_CASE_FILES.length);
+assert.deepEqual(catalog.categories,archive.CATEGORY_LIST);
+assert.equal(catalog.pendingQueue,archive.INITIAL_RESEARCH_QUEUE.length);
+for(const [index,card] of catalog.cases.entries()){
+  const file=archive.INITIAL_CASE_FILES[index];
+  for(const field of ['id','title','summary','caseNumber','municipality','category','subcategory','accessStatus','classifications','dateLastReviewed','coverImage','coverCaption','featured']){
+    assert.deepEqual(card[field],file[field],file.id+' '+field);
+  }
+  assert.equal(card.sourceCount,file.sources.length);
+  assert.equal(card.mediaCount,file.media.length);
+  assert.equal(card.activityCount,file.reportedActivity.length);
+  assert.equal(card.revision,archive.caseRevision(file));
+  assert(!('historicalRecord' in card || 'sources' in card || 'timeline' in card));
+}
+console.log('PASS: compact index matches all '+catalog.cases.length+' dossiers, artwork, archive statistics and watchlist revisions');

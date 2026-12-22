@@ -77,7 +77,7 @@ export function ListenerLocations({ locations, loading, error }: Props) {
         )}
       <p className="text-[11px] leading-relaxed text-[#E5E5E5]/60">
         Approximate network locations only. Counts start at launch and include the camera and Ghost Hunt players.
-        Totals can differ from the latest 500 app sessions. A VPN may change the reported area.
+        Locations count milestones reached during this period. The app report counts sessions by start time. VPNs can change the reported area.
       </p>
     </section>
   );

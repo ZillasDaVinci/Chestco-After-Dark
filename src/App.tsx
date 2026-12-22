@@ -40,7 +40,7 @@ import {
   TikTokVideoItem,
   UserProfileData,
 } from './types';
-import { CATEGORY_LIST, INITIAL_CASE_FILES, INITIAL_RESEARCH_QUEUE } from './data/caseFiles';
+import { catalog, type CaseCard } from './data/caseCatalog';
 import { CHESTER_COUNTY_MUNICIPALITIES } from './data/municipalities';
 import { ARCHIVE_CONSTANTS, INITIAL_TIKTOK_VIDEOS, NEWSPAPER_ARCHIVE } from './data/archiveMedia';
 import {
@@ -69,6 +69,17 @@ import {
   PWAInstallNavTab,
 } from './components/PWAControls';
 
+const { cases: allCases, categories: CATEGORY_LIST } = catalog;
+type CaseLink = Pick<CaseFile, 'id' | 'title' | 'caseNumber' | 'municipality'>;
+
+// Keep search, artwork, counts and the featured case available immediately.
+// Every full-record view shares one lazy module, precached for offline use.
+const FullArchive = React.lazy(async () => {
+  const { INITIAL_CASE_FILES } = await import('./data/caseFiles');
+  return { default: ({ children }: { children: (files: CaseFile[]) => React.ReactElement }) =>
+    children(INITIAL_CASE_FILES) };
+});
+
 // One shared Eastern-calendar date for all visitors, regardless of device time zone.
 const easternCalendarDay = (timestamp: number): number => {
   const parts = new Intl.DateTimeFormat('en-US', {
@@ -80,7 +91,7 @@ const easternCalendarDay = (timestamp: number): number => {
 
 // Deterministically shuffle each full archive cycle. Every case appears once per cycle,
 // and the last case in a cycle cannot match the first case of the following cycle.
-const dailyArchiveCase = (cases: CaseFile[], day: number): CaseFile | undefined => {
+const dailyArchiveCase = (cases: CaseCard[], day: number): CaseCard | undefined => {
   if (!cases.length) return undefined;
   const ordered = [...cases].sort((a, b) => a.caseNumber.localeCompare(b.caseNumber));
   if (ordered.length === 1) return ordered[0];
@@ -173,7 +184,7 @@ function restoreCurrentView(): SavedView | null {
     if (!RESTORABLE_TABS.includes(view.tab as NavTab)) return null;
     if (!RESTORABLE_VIEWS.includes(view.subView ?? null)) return null;
     if (view.subView === 'case-detail' &&
-        !INITIAL_CASE_FILES.some((c) => c.id === view.caseId)) return null;
+        !allCases.some((c) => c.id === view.caseId)) return null;
     return {
       tab: view.tab as NavTab,
       subView: view.subView ?? null,
@@ -246,9 +257,9 @@ function AppInner() {
   const [workspaceCaseId,setWorkspaceCaseId]=useState<string|undefined>();
   const [activeTab, setActiveTab] = useState<NavTab>(restoredView?.tab ?? 'home');
   const [subView, setSubView] = useState<SubView>(restoredView?.subView ?? null);
-  const [selectedCase, setSelectedCase] = useState<CaseFile | null>(
+  const [selectedCase, setSelectedCase] = useState<CaseLink | null>(
     () => restoredView?.subView === 'case-detail'
-      ? INITIAL_CASE_FILES.find((c) => c.id === restoredView.caseId) ?? null
+      ? allCases.find((c) => c.id === restoredView.caseId) ?? null
       : null
   );
 
@@ -331,7 +342,6 @@ function AppInner() {
   const [toast, setToast] = useState<string>('');
   const toastTimerRef = useRef<number | null>(null);
 
-  const allCases = INITIAL_CASE_FILES;
   const isAdmin = isVerifiedAdminEmail(user?.email, user?.emailVerified);
 
   useEffect(() => {
@@ -526,9 +536,9 @@ function AppInner() {
   // Live statistics computed strictly from real published archive data
   const stats = useMemo(() => {
     const representedMunicipalities = new Set(allCases.map((c) => c.municipality));
-    const totalSources = allCases.reduce((acc, c) => acc + c.sources.length, 0);
-    const totalMediaRecords = allCases.reduce((acc, c) => acc + c.media.length, 0);
-    const totalReports = allCases.reduce((acc, c) => acc + c.reportedActivity.length, 0);
+    const totalSources = allCases.reduce((acc, c) => acc + c.sourceCount, 0);
+    const totalMediaRecords = allCases.reduce((acc, c) => acc + c.mediaCount, 0);
+    const totalReports = allCases.reduce((acc, c) => acc + c.activityCount, 0);
     return {
       publishedCases: allCases.length,
       municipalitiesRepresented: representedMunicipalities.size,
@@ -536,7 +546,7 @@ function AppInner() {
       totalSources,
       totalMediaRecords,
       totalReports,
-      pendingQueue: INITIAL_RESEARCH_QUEUE.length,
+      pendingQueue: catalog.pendingQueue,
     };
   }, [allCases]);
 
@@ -606,7 +616,7 @@ function AppInner() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const openCaseFile = async (cf: CaseFile) => {
+  const openCaseFile = async (cf: CaseLink) => {
     if (searchQuery.trim()) trackVisitor('search_result_open', cf.caseNumber);
     setSelectedCase(cf);
     setSubView('case-detail');
@@ -853,37 +863,43 @@ function AppInner() {
         {/* Sub-views take priority over tabs */}
         <Suspense fallback={<ViewFallback />}>
         {subView === 'case-detail' && selectedCase ? (
-          <CaseFileDetail
-            caseFile={selectedCase}
-            allCases={allCases}
-            isSaved={savedCases.some((s) => s.caseId === selectedCase.id)}
-            onToggleSave={handleToggleSave}
-            onOpenWorkspace={(c)=>{navigateTab('profile');setWorkspaceCaseId(c.id);}}
-            onBack={() => {
-              setSubView(null);
-              setSelectedCase(null);
-            }}
-            onOpenCase={openCaseFile}
-            user={user}
-            onRequireSignIn={handleSignIn}
-          />
+          <FullArchive>{files => (
+            <CaseFileDetail
+              caseFile={files.find(c => c.id === selectedCase.id)!}
+              allCases={files}
+              isSaved={savedCases.some((s) => s.caseId === selectedCase.id)}
+              onToggleSave={handleToggleSave}
+              onOpenWorkspace={(c)=>{navigateTab('profile');setWorkspaceCaseId(c.id);}}
+              onBack={() => {
+                setSubView(null);
+                setSelectedCase(null);
+              }}
+              onOpenCase={openCaseFile}
+              user={user}
+              onRequireSignIn={handleSignIn}
+            />
+          )}</FullArchive>
         ) : subView === 'archivist' ? (
-          <ArchivistPanel
-            cases={allCases}
-            onOpenCase={openCaseFile}
-            userAvatar={userProfile.avatarUrl || user?.photoURL || undefined}
-          />
+          <FullArchive>{files => (
+            <ArchivistPanel
+              cases={files}
+              onOpenCase={openCaseFile}
+              userAvatar={userProfile.avatarUrl || user?.photoURL || undefined}
+            />
+          )}</FullArchive>
         ) : subView === 'newspapers' ? (
-          <NewspaperArchiveView cases={allCases} onOpenCase={openCaseFile} />
+          <FullArchive>{files => <NewspaperArchiveView cases={files} onOpenCase={openCaseFile} />}</FullArchive>
         ) : subView === 'gallery' ? (
-          <PhotoGalleryView cases={allCases} onOpenCase={openCaseFile} />
+          <FullArchive>{files => <PhotoGalleryView cases={files} onOpenCase={openCaseFile} />}</FullArchive>
         ) : subView === 'admin' && isAdmin && user ? (
-          <AdminDashboard
-            user={user}
-            cases={allCases}
-            tiktokVideos={tiktokVideos}
-            onRefreshArchive={loadTikToks}
-          />
+          <FullArchive>{files => (
+            <AdminDashboard
+              user={user}
+              cases={files}
+              tiktokVideos={tiktokVideos}
+              onRefreshArchive={loadTikToks}
+            />
+          )}</FullArchive>
         ) : subView === 'municipalities' ? (
           <div className="space-y-6 pb-10">
             <div className="border-b border-[#9B8050]/25 pb-5 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
@@ -935,16 +951,18 @@ function AppInner() {
         ) : subView === 'chat' ? (
           <LiveChat />
         ) : subView === 'community' ? (
-          <><CommunityHub accountCollections={collectionScope} /><ArchiveIntelligence cases={allCases} onOpenCase={openCaseFile}/></>
+          <><CommunityHub accountCollections={collectionScope} /><FullArchive>{files => <ArchiveIntelligence cases={files} onOpenCase={openCaseFile}/>}</FullArchive></>
         ) : subView === 'tiktok' ? (
-          <TikTokPage
-            videos={tiktokVideos}
-            cases={allCases}
-            onOpenCase={openCaseFile}
-            isAdmin={isAdmin}
-            user={user}
-            onRefresh={loadTikToks}
-          />
+          <FullArchive>{files => (
+            <TikTokPage
+              videos={tiktokVideos}
+              cases={files}
+              onOpenCase={openCaseFile}
+              isAdmin={isAdmin}
+              user={user}
+              onRefresh={loadTikToks}
+            />
+          )}</FullArchive>
         ) : activeTab === 'home' ? (
           /* ================= HOME SCREEN ================= */
           <div className="space-y-12">
@@ -1112,7 +1130,7 @@ function AppInner() {
                         </p>
                       </div>
                       <p className="text-xs text-[#9B8050] pt-3 border-t border-white/10 tabular-nums">
-                        {c.sources.length} source{c.sources.length === 1 ? '' : 's'} · Reviewed {c.dateLastReviewed}
+                        {c.sourceCount} source{c.sourceCount === 1 ? '' : 's'} · Reviewed {c.dateLastReviewed}
                       </p>
                     </div>
                   </button>
@@ -1332,7 +1350,7 @@ function AppInner() {
             )}
           </div>
         ) : activeTab === 'map' ? (
-          <InteractiveMap cases={allCases} onOpenCase={openCaseFile} />
+          <FullArchive>{files => <InteractiveMap cases={files} onOpenCase={openCaseFile} />}</FullArchive>
         ) : activeTab === 'submit' ? (
           <SubmitSightingView user={user} onRequireSignIn={handleSignIn} />
         ) : (
@@ -1377,13 +1395,13 @@ function AppInner() {
 
             <AppUpdatePanel />
 
-            <InvestigatorDashboard user={user} cases={allCases} accountCollections={collectionScope} community={dashboardScope} onOpenCase={openCaseFile} onSection={openDashboardSection} onNotifications={()=>setNotificationOpen(true)} onCommunity={()=>openSubView('community')} onArchive={()=>navigateTab('archive')} onRefreshCommunity={()=>setDashboardRequest(r=>r+1)} />
+            <FullArchive>{files => <InvestigatorDashboard user={user} cases={files} accountCollections={collectionScope} community={dashboardScope} onOpenCase={openCaseFile} onSection={openDashboardSection} onNotifications={()=>setNotificationOpen(true)} onCommunity={()=>openSubView('community')} onArchive={()=>navigateTab('archive')} onRefreshCommunity={()=>setDashboardRequest(r=>r+1)} />}</FullArchive>
 
             {(!user?.emailVerified||user.isAnonymous)&&<section className="rounded-lg border border-[#9B8050]/30 bg-[#15171B] p-5 flex flex-wrap gap-3 items-center justify-between"><div><h3 className="text-xl font-editorial text-[#D8C7A3]">Notifications</h3><p className="mt-1 text-sm text-[#E5E5E5]/70">Research updates, achievements and community announcements.</p></div><button type="button" className="min-h-[44px] px-4 py-2 border border-[#9B8050]/40 text-[#D8C7A3] rounded-md hover:bg-[#9B8050]/15" onClick={()=>setNotificationOpen(true)}>Open notifications</button></section>}
 
             <div id="profile-progression" tabIndex={-1} className="scroll-mt-24"><InvestigatorProgression user={user} accountCollections={collectionScope} openRequest={sectionRequests.progression} sharedCommunity={dashboardScope?.community??null} sharedLoading={dashboardScope?.loading} sharedError={dashboardScope?.error} onRefreshCommunity={()=>setDashboardRequest(r=>r+1)} /></div>
 
-            <div id="profile-workspace" tabIndex={-1} className="scroll-mt-24"><InvestigatorWorkspace key={'workspace:'+ (user?.uid || 'guest')} user={user} cases={allCases} requestedCaseId={workspaceCaseId} onOpenCase={openCaseFile} openRequest={sectionRequests.workspace} /></div>
+            <div id="profile-workspace" tabIndex={-1} className="scroll-mt-24"><FullArchive>{files => <InvestigatorWorkspace key={'workspace:'+ (user?.uid || 'guest')} user={user} cases={files} requestedCaseId={workspaceCaseId} onOpenCase={openCaseFile} openRequest={sectionRequests.workspace} />}</FullArchive></div>
 
             {/* Saved Collections */}
             <section id="profile-saved" tabIndex={-1} className="space-y-3 scroll-mt-24">

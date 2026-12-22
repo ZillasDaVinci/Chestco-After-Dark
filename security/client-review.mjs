@@ -5,11 +5,12 @@ import assert from 'node:assert/strict';
 import {mkdtemp,rm,writeFile} from 'node:fs/promises';
 import {pathToFileURL} from 'node:url';
 import {join} from 'node:path';
-import {doc,getDoc,serverTimestamp} from 'firebase/firestore';
+import {doc,getDoc,serverTimestamp,Timestamp,writeBatch} from 'firebase/firestore';
 
 export async function reviewClient(env,admin){
   assert(process.env.FIRESTORE_EMULATOR_HOST,'The client review requires the local emulator');
   const result=await build({stdin:{resolveDir:process.cwd(),contents:[
+    "export { createAmbienceReader } from './src/lib/ambienceReport';",
     "export * from './src/lib/directMessages';",
     "export * from './src/lib/referrals';",
     "export * from './src/lib/community';",
@@ -71,6 +72,7 @@ export async function reviewClient(env,admin){
     await api.updateMail(two.uid,id,{read:true,folder:'archived'});
     assert.equal((await first(api.watchMail,two.uid)).rows[0].folder,'archived');
     await assert.rejects(api.loadGrowth(two,7));
+    await assert.rejects(api.createAmbienceReader()('7d'),e=>e.code==='permission-denied');
     const lead={uid:'test-owner',emailVerified:true,isAnonymous:false,email:'admin@example.invalid'};
     api.select(admin,lead);
     const growth=await api.loadGrowth(lead,7);
@@ -78,6 +80,31 @@ export async function reviewClient(env,admin){
     assert.equal(growth.stats.referrals,11);
     assert.equal(growth.stats.source.counts.get('tiktok'),1);
     assert.equal(growth.subscribers,0);
+    // Emulator only. More than two pages share one timestamp so a timestamp
+    // cursor alone would drop real sessions. Also cover a prior-day session.
+    const now=Date.now();
+    await env.withSecurityRulesDisabled(async context=>{
+      const local=context.firestore();
+      for(let start=0;start<1002;start+=400){
+        const batch=writeBatch(local);
+        for(let i=start;i<Math.min(1002,start+400);i++){
+          const createdAt=Timestamp.fromMillis(now-(i===1001?26:1)*3600000);
+          batch.set(doc(local,'ambienceSessions','amb_'+String(i).padStart(24,'0')),{
+            createdAt,updatedAt:createdAt,day:createdAt.toDate().toISOString().slice(0,10),
+            hourEt:14,topPage:'archive',device:'desktop',audioStarted:true,listenSec:180,asmrDetected:true
+          });
+        }
+        await batch.commit();
+      }
+    });
+    const read=api.createAmbienceReader(), pages=[];
+    const day=await read('24h',{progress:n=>pages.push(n)});
+    assert.deepEqual(pages,[500,1000,1001]);
+    assert.equal(day.totalSessions,1001);
+    assert.equal(day.totalListenMinutes,3003);
+    assert.equal((await read('7d')).asmrSessions,1002);
+    assert.equal((await read('24h')).totalSessions,1001);
+    console.log('PASS actual Firestore client paged 1,002 emulator sessions, ties, time filters and member denial');
     console.log('PASS actual client registration, newsletter opt-in/out, discovery, draft, send, inbox delivery, read/archive, member denial and admin growth queries');
   }finally{await rm(dir,{recursive:true,force:true});}
 }

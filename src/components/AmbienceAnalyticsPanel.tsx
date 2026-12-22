@@ -16,7 +16,7 @@ import {
   VolumeX,
   Wind,
 } from 'lucide-react';
-import { fetchAmbienceSummary, type AmbienceSummary } from '../lib/ambienceTelemetry';
+import { createAmbienceReader, type AmbienceSummary } from '../lib/ambienceReport';
 import type { SoundChannelKey } from '../lib/nightAmbience';
 import { ListenerLocations } from './ListenerLocations';
 import { listenerLocations, listenerLocationCsv, type ListenerMetric } from '../lib/ambienceGeo';
@@ -153,31 +153,34 @@ function StatCard({
 
 type AmbienceProps = {
   range: string;
-  refresh: number;
   geoRows?: ListenerMetric[];
   geoLoading: boolean;
   geoError: string;
 };
 
 export const AmbienceAnalyticsPanel: React.FC<AmbienceProps> = ({
-  range, refresh, geoRows, geoLoading, geoError,
+  range, geoRows, geoLoading, geoError,
 }) => {
   const locations = Array.isArray(geoRows) ? listenerLocations(geoRows) : null;
+  const [read] = useState(createAmbienceReader);
+  const [scanned, setScanned] = useState(0);
   const [data, setData] = useState<AmbienceSummary | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
   useEffect(() => {
-    let active = true;
+    const controller = new AbortController();
+    const { signal } = controller;
+    setScanned(0);
     setLoading(true);
     setData(null);
     setError('');
-    void fetchAmbienceSummary(range)
+    void read(range, { signal, progress: setScanned })
       .then((res) => {
-        if (active) setData(res);
+        if (!signal.aborted) setData(res);
       })
       .catch((err) => {
-        if (active) {
+        if (!signal.aborted) {
           setError(
             err instanceof Error
               ? err.message
@@ -186,12 +189,12 @@ export const AmbienceAnalyticsPanel: React.FC<AmbienceProps> = ({
         }
       })
       .finally(() => {
-        if (active) setLoading(false);
+        if (!signal.aborted) setLoading(false);
       });
     return () => {
-      active = false;
+      controller.abort();
     };
-  }, [range, refresh]);
+  }, [range, read]);
 
   const maxPageMinutes = data?.topPages.length
     ? Math.max(0.1, ...data.topPages.map((p) => p.totalMinutes))
@@ -268,7 +271,7 @@ export const AmbienceAnalyticsPanel: React.FC<AmbienceProps> = ({
         </div>
         <div className="flex items-center gap-2">
           <span className="text-[11px] font-mono uppercase tracking-wider text-[#C0A36A] bg-[#0F1115] border border-[#9B8050]/30 px-2.5 py-1 rounded-sm">
-            Listener report · {range}
+            {data ? data.totalSessions.toLocaleString() + ' app sessions' : 'Listener report'} · {range}
           </span>
           {!loading && !geoLoading && ((data?.totalSessions ?? 0) > 0 || !!locations?.countries.length) && (
             <button
@@ -277,7 +280,7 @@ export const AmbienceAnalyticsPanel: React.FC<AmbienceProps> = ({
               className="inline-flex min-h-[36px] items-center gap-1.5 rounded-sm border border-[#9B8050]/40 px-2.5 py-1 text-xs text-[#E8D9B9] hover:bg-[#9B8050]/15 cursor-pointer transition-colors"
             >
               <Download className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Export CSV</span>
+              <span>{!data ? 'Export locations CSV' : !locations ? 'Export app CSV' : 'Export CSV'}</span>
             </button>
           )}
         </div>
@@ -287,7 +290,7 @@ export const AmbienceAnalyticsPanel: React.FC<AmbienceProps> = ({
 
       {loading ? (
         <p role="status" className="text-xs text-[#D8C7A3]">
-          Loading night ambience &amp; ASMR sessions…
+          {scanned ? 'Counting listening sessions… ' + scanned.toLocaleString() + ' processed' : 'Loading night ambience and ASMR sessions…'}
         </p>
       ) : error ? (
         <p role="alert" className="text-xs text-amber-200">
@@ -628,7 +631,7 @@ export const AmbienceAnalyticsPanel: React.FC<AmbienceProps> = ({
 
           <p className="text-[11px] text-[#E5E5E5]/50">
             App sessions exclude time on the admin dashboard and honor Do Not Track and Global Privacy Control.
-            {data.recentSampleLimitHit && ' Showing latest 500 sessions.'}
+            {' '}Includes all app sessions started in the selected period. Refresh to update the counts.
           </p>
         </div>
       )}
