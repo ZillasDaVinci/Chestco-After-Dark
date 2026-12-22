@@ -281,4 +281,97 @@
   }
 }
 
+/* Splash screen atmospheric flying bats (strictly between mist bg and dark veil) */
+@keyframes chestco-bat-glide-ltr {
+  0% {
+    transform: translate3d(-14vw, 0vh, 0) scale(var(--bat-scale, 1));
+  }
+  25% {
+    transform: translate3d(20vw, -2.6vh, 0) scale(var(--bat-scale, 1));
+  }
+  50% {
+    transform: translate3d(52vw, 1.8vh, 0) scale(var(--bat-scale, 1));
+  }
+  75% {
+    transform: translate3d(84vw, -2.2vh, 0) scale(var(--bat-scale, 1));
+  }
+  100% {
+    transform: translate3d(118vw, 0.8vh, 0) scale(var(--bat-scale, 1));
+  }
+}
+
+@keyframes chestco-bat-glide-rtl {
+  0% {
+    transform: translate3d(118vw, 0vh, 0) scaleX(calc(var(--bat-scale, 1) * -1)) scaleY(var(--bat-scale, 1));
+  }
+  28% {
+    transform: translate3d(82vw, 2.4vh, 0) scaleX(calc(var(--bat-scale, 1) * -1)) scaleY(var(--bat-scale, 1));
+  }
+  55% {
+    transform: translate3d(48vw, -2.1vh, 0) scaleX(calc(var(--bat-scale, 1) * -1)) scaleY(var(--bat-scale, 1));
+  }
+  80% {
+    transform: translate3d(16vw, 1.9vh, 0) scaleX(calc(var(--bat-scale, 1) * -1)) scaleY(var(--bat-scale, 1));
+  }
+  100% {
+    transform: translate3d(-16vw, -0.6vh, 0) scaleX(calc(var(--bat-scale, 1) * -1)) scaleY(var(--bat-scale, 1));
+  }
+}
+
+@keyframes chestco-bat-flap-left {
+  0%, 100% {
+    transform: rotate(22deg) scaleY(1);
+  }
+  48% {
+    transform: rotate(-30deg) scaleY(0.52);
+  }
+}
+
+@keyframes chestco-bat-flap-right {
+  0%, 100% {
+    transform: rotate(-22deg) scaleY(1);
+  }
+  48% {
+    transform: rotate(30deg) scaleY(0.52);
+  }
+}
+
+.chestco-bat {
+  position: absolute;
+  left: 0;
+  will-change: transform;
+  pointer-events: none;
+}
+
+.chestco-bat-ltr {
+  animation: chestco-bat-glide-ltr var(--bat-duration, 18s) linear var(--bat-delay, 0s) infinite;
+}
+
+.chestco-bat-rtl {
+  animation: chestco-bat-glide-rtl var(--bat-duration, 21s) linear var(--bat-delay, 0s) infinite;
+}
+
+.chestco-bat-wing-l {
+  transform-box: view-box;
+  transform-origin: 46px 24px;
+  animation: chestco-bat-flap-left var(--bat-flap, 0.46s) ease-in-out var(--bat-flap-delay, 0s) infinite;
+}
+
+.chestco-bat-wing-r {
+  transform-box: view-box;
+  transform-origin: 54px 24px;
+  animation: chestco-bat-flap-right var(--bat-flap, 0.46s) ease-in-out var(--bat-flap-delay, 0s) infinite;
+}
+
+.reduced-motion .chestco-bats-layer {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chestco-bats-layer {
+    display: none;
+  }
+}
+
+
 

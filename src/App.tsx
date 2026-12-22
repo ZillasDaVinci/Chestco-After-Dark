@@ -58,6 +58,7 @@ import { AudioNarrationProvider } from './lib/narration';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { CaseCoverPlate } from './components/CaseCoverPlate';
 import { SplashScreen } from './components/SplashScreen';
+import { MoonPhaseBadge } from './components/MoonPhaseBadge';
 import { AppUpdateProvider, AppUpdateNotice, AppUpdatePanel, AppRefreshMenuItem } from './components/AppUpdateControls';
 import {
   OfflineIndicator,
@@ -766,8 +767,9 @@ function AppInner() {
           <PWAInstallNavTab />
         </nav>
 
-        {/* Zone 3: Live feeds, TikTok videos and Archivist */}
+        {/* Zone 3: Moon phase, Notifications, Live feeds, TikTok videos and Archivist */}
         <div className="flex items-center gap-0.5 sm:gap-2 shrink-0">
+          <MoonPhaseBadge variant="header" />
           {(user?.emailVerified&&!user.isAnonymous||notificationOpen)&&<Suspense fallback={null}><NotificationCenter user={user} cases={allCases} accountCollections={collectionScope} dashboardRequest={dashboardRequest} onDashboardSummary={setDashboardCommunity} open={notificationOpen} onOpen={()=>{setQuickMenuOpen(false);setNotificationOpen(true);}} onClose={()=>setNotificationOpen(false)} onNavigate={(action,caseId,category)=>{if(category==='messages')openDashboardSection('messaging');else if(action==='community')openSubView('community');else if(action==='case'){const target=allCases.find(c=>c.id===caseId);if(target)void openCaseFile(target);}else navigateTab('profile');}}/></Suspense>}
           <a
             href="./feed-lab.html"

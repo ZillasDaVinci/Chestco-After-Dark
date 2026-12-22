@@ -1,6 +1,8 @@
-import React from 'react';
-import { ArrowRight } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { ArrowRight, Volume2, VolumeX } from 'lucide-react';
 import { ARCHIVE_CONSTANTS } from '../data/archiveMedia';
+import { NightAmbienceEngine } from '../lib/nightAmbience';
+import { MoonPhaseBadge } from './MoonPhaseBadge';
 
 interface SplashScreenProps {
   onEnter: () => void;
@@ -9,19 +11,69 @@ interface SplashScreenProps {
   caseCount?: number;
 }
 
+const SPLASH_BATS = [
+  { id: 'b1', top: '10%', scale: 0.95, dir: 'ltr', dur: '17s', delay: '-4s', flap: '0.47s', flapDelay: '-0.1s', opacity: 0.9, w: 64 },
+  { id: 'b2', top: '16%', scale: 0.62, dir: 'rtl', dur: '24s', delay: '-14s', flap: '0.38s', flapDelay: '-0.25s', opacity: 0.72, w: 44 },
+  { id: 'b3', top: '22%', scale: 1.08, dir: 'ltr', dur: '15.5s', delay: '-9s', flap: '0.5s', flapDelay: '-0.05s', opacity: 0.92, w: 68 },
+  { id: 'b4', top: '28%', scale: 0.56, dir: 'rtl', dur: '27s', delay: '-18s', flap: '0.35s', flapDelay: '-0.18s', opacity: 0.65, w: 40 },
+  { id: 'b5', top: '34%', scale: 0.84, dir: 'rtl', dur: '19s', delay: '-7s', flap: '0.44s', flapDelay: '-0.3s', opacity: 0.84, w: 56 },
+  { id: 'b6', top: '40%', scale: 0.72, dir: 'ltr', dur: '21s', delay: '-19s', flap: '0.42s', flapDelay: '-0.12s', opacity: 0.78, w: 48 },
+  { id: 'b7', top: '46%', scale: 0.52, dir: 'rtl', dur: '28s', delay: '-11s', flap: '0.35s', flapDelay: '-0.08s', opacity: 0.62, w: 38 },
+  { id: 'b8', top: '52%', scale: 1.14, dir: 'ltr', dur: '16s', delay: '-10.5s', flap: '0.52s', flapDelay: '-0.22s', opacity: 0.9, w: 72 },
+  { id: 'b9', top: '58%', scale: 0.66, dir: 'ltr', dur: '23s', delay: '-2s', flap: '0.41s', flapDelay: '-0.15s', opacity: 0.72, w: 46 },
+  { id: 'b10', top: '65%', scale: 0.78, dir: 'rtl', dur: '20s', delay: '-15.5s', flap: '0.45s', flapDelay: '-0.04s', opacity: 0.8, w: 52 },
+  { id: 'b11', top: '14%', scale: 0.48, dir: 'ltr', dur: '29s', delay: '-22s', flap: '0.34s', flapDelay: '-0.2s', opacity: 0.58, w: 36 },
+  { id: 'b12', top: '25%', scale: 0.9, dir: 'ltr', dur: '18.5s', delay: '-1.5s', flap: '0.46s', flapDelay: '-0.28s', opacity: 0.86, w: 60 },
+  { id: 'b13', top: '37%', scale: 0.6, dir: 'ltr', dur: '25s', delay: '-13s', flap: '0.39s', flapDelay: '-0.09s', opacity: 0.68, w: 42 },
+  { id: 'b14', top: '49%', scale: 0.88, dir: 'rtl', dur: '18s', delay: '-5.5s', flap: '0.46s', flapDelay: '-0.17s', opacity: 0.85, w: 58 },
+  { id: 'b15', top: '61%', scale: 0.54, dir: 'rtl', dur: '26.5s', delay: '-20s', flap: '0.37s', flapDelay: '-0.24s', opacity: 0.64, w: 39 },
+  { id: 'b16', top: '72%', scale: 0.76, dir: 'ltr', dur: '22s', delay: '-8s', flap: '0.43s', flapDelay: '-0.11s', opacity: 0.76, w: 50 },
+] as const;
+
 export const SplashScreen: React.FC<SplashScreenProps> = ({
   onEnter,
   reducedMotion,
   onToggleReducedMotion,
   caseCount = 28,
 }) => {
+  const [ambienceOn, setAmbienceOn] = useState(false);
+  const ambienceRef = useRef<NightAmbienceEngine | null>(null);
+
+  useEffect(() => {
+    return () => {
+      ambienceRef.current?.dispose();
+      ambienceRef.current = null;
+    };
+  }, []);
+
+  const toggleAmbience = () => {
+    if (ambienceOn) {
+      ambienceRef.current?.stop();
+      setAmbienceOn(false);
+      return;
+    }
+    if (!ambienceRef.current) {
+      ambienceRef.current = new NightAmbienceEngine();
+    }
+    const started = ambienceRef.current.start();
+    setAmbienceOn(started);
+  };
+
+  const handleEnter = () => {
+    if (ambienceOn) {
+      ambienceRef.current?.stop();
+      setAmbienceOn(false);
+    }
+    onEnter();
+  };
+
   return (
     <div
       className="fixed inset-0 z-50 flex flex-col items-center justify-start sm:justify-center bg-[#08090B] text-[#E5E5E5] overflow-y-auto px-6 py-6"
       role="dialog"
       aria-label="ChestCo. After Dark title screen"
     >
-      {/* Atmospheric fog backdrop + centered Chester County map outline */}
+      {/* Atmospheric fog backdrop + flying bats (between bg & dark overlay) + centered Chester County map outline */}
       <div className="fixed inset-0 overflow-hidden pointer-events-none" aria-hidden="true">
         <img
           src={ARCHIVE_CONSTANTS.heroMistBg}
@@ -29,6 +81,61 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({
           referrerPolicy="no-referrer"
           className={`absolute inset-0 h-full w-full object-cover opacity-40 ${reducedMotion ? '' : 'fog-layer'}`}
         />
+
+        {!reducedMotion && (
+          <div className="chestco-bats-layer absolute inset-0 overflow-hidden pointer-events-none" aria-hidden="true">
+            {SPLASH_BATS.map((bat) => (
+              <div
+                key={bat.id}
+                className={`chestco-bat ${bat.dir === 'ltr' ? 'chestco-bat-ltr' : 'chestco-bat-rtl'}`}
+                style={
+                  {
+                    top: bat.top,
+                    opacity: bat.opacity,
+                    '--bat-scale': bat.scale,
+                    '--bat-duration': bat.dur,
+                    '--bat-delay': bat.delay,
+                    '--bat-flap': bat.flap,
+                    '--bat-flap-delay': bat.flapDelay,
+                  } as React.CSSProperties
+                }
+              >
+                <svg
+                  width={bat.w}
+                  height={Math.round(bat.w * 0.48)}
+                  viewBox="0 0 100 48"
+                  fill="none"
+                  className="overflow-visible drop-shadow-[0_0_5px_rgba(216,199,163,0.18)]"
+                >
+                  <g className="chestco-bat-wing-l">
+                    <path
+                      d="M47 22 C40 13, 30 9, 20 8 C13 10, 7 15, 2 20 C8 19, 13 21, 16 26 C21 23, 27 24, 30 30 C35 26, 41 27, 46 31 Z"
+                      fill="#040507"
+                      stroke="rgba(216, 199, 163, 0.22)"
+                      strokeWidth="0.7"
+                    />
+                  </g>
+                  <g className="chestco-bat-wing-r">
+                    <path
+                      d="M53 22 C60 13, 70 9, 80 8 C87 10, 93 15, 98 20 C92 19, 87 21, 84 26 C79 23, 73 24, 70 30 C65 26, 59 27, 54 31 Z"
+                      fill="#040507"
+                      stroke="rgba(216, 199, 163, 0.22)"
+                      strokeWidth="0.7"
+                    />
+                  </g>
+                  {/* Body + pointed ears */}
+                  <path
+                    d="M46.5 19 L45.5 13 L48.8 17.2 L51.2 17.2 L54.5 13 L53.5 19 C54.8 22, 54.6 28, 52.8 32.5 L50 36.5 L47.2 32.5 C45.4 28, 45.2 22, 46.5 19 Z"
+                    fill="#040507"
+                    stroke="rgba(216, 199, 163, 0.22)"
+                    strokeWidth="0.6"
+                  />
+                </svg>
+              </div>
+            ))}
+          </div>
+        )}
+
         <div className="absolute inset-0 bg-gradient-to-b from-[#08090B]/90 via-[#08090B]/60 to-[#08090B]" />
         <div className="absolute inset-0 archive-grain" />
 
@@ -53,7 +160,7 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({
 
       <div className="relative z-10 flex flex-col items-center text-center max-w-md w-full shrink-0 my-auto">
         {/* Official badge logo */}
-        <div className="w-36 h-36 sm:w-44 sm:h-44 rounded-[26%] overflow-hidden shadow-2xl shadow-black/95 mb-7 bg-[#08090B]">
+        <div className="w-36 h-36 sm:w-44 sm:h-44 rounded-[26%] overflow-hidden shadow-2xl shadow-black/95 mb-6 bg-[#08090B]">
           <img
             src={`${import.meta.env.BASE_URL}assets/aistudio/ChatGPT_Image_Dec_21__2026__05_30_47_AM_cfc23a95.jpg`}
             alt="ChestCo. After Dark official emblem"
@@ -77,15 +184,18 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({
           {caseCount} Documented Case Files · 73 Municipalities · @chestcoafterdark
         </p>
 
+        {/* Live Chester County Moon Phase Badge */}
+        <MoonPhaseBadge variant="splash" />
+
         {/* Hairline accent divider */}
-        <div className="mt-7 w-48 h-px bg-[#E5E5E5]/15 overflow-hidden">
+        <div className="mt-6 w-48 h-px bg-[#E5E5E5]/15 overflow-hidden">
           <div className={`h-full bg-[#B32632] ${reducedMotion ? 'w-full' : 'unlock-bar'}`} />
         </div>
 
-        <div className="mt-8 flex flex-col items-center gap-3.5 w-full">
+        <div className="mt-7 flex flex-col items-center gap-3.5 w-full">
           <button
             type="button"
-            onClick={onEnter}
+            onClick={handleEnter}
             className="w-full max-w-[260px] min-h-[50px] px-8 py-3 bg-[#8B0000] hover:bg-[#B32632] active:scale-[0.99] text-[#E5E5E5] text-sm font-medium tracking-wider uppercase rounded-sm transition-all duration-150 cursor-pointer border border-[#B32632]/70 shadow-xl shadow-black/60 inline-flex items-center justify-center gap-2.5"
           >
             <span>Enter the Archives</span>
@@ -111,19 +221,36 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({
             <ArrowRight className="w-4 h-4 shrink-0 text-[#D8C7A3]" />
           </a>
 
-          <button
-            type="button"
-            onClick={onToggleReducedMotion}
-            className="text-xs text-[#D8C7A3]/65 hover:text-[#D8C7A3] transition-colors cursor-pointer py-2"
-          >
-            {reducedMotion ? 'Animations reduced (tap to enable)' : 'Reduce animations'}
-          </button>
+          <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 pt-0.5">
+            <button
+              type="button"
+              onClick={toggleAmbience}
+              aria-pressed={ambienceOn}
+              className={`inline-flex items-center gap-1.5 text-xs transition-colors cursor-pointer py-2 ${
+                ambienceOn ? 'text-[#E4D5B4]' : 'text-[#D8C7A3]/65 hover:text-[#D8C7A3]'
+              }`}
+            >
+              {ambienceOn ? <Volume2 className="w-3.5 h-3.5 text-[#C0A36A]" /> : <VolumeX className="w-3.5 h-3.5" />}
+              <span>{ambienceOn ? 'Night ambience: On' : 'Night ambience: Off'}</span>
+            </button>
+
+            <span className="text-[#9B8050]/35" aria-hidden="true">·</span>
+
+            <button
+              type="button"
+              onClick={onToggleReducedMotion}
+              className="text-xs text-[#D8C7A3]/65 hover:text-[#D8C7A3] transition-colors cursor-pointer py-2"
+            >
+              {reducedMotion ? 'Animations reduced (tap to enable)' : 'Reduce animations'}
+            </button>
+          </div>
         </div>
 
-        <p className="mt-8 text-[11px] text-[#E5E5E5]/40 max-w-xs leading-relaxed">
+        <p className="mt-7 text-[11px] text-[#E5E5E5]/40 max-w-xs leading-relaxed">
           Real history. Documented legends. Unanswered questions. Independent archive — not affiliated with or endorsed by any historical institution.
         </p>
       </div>
     </div>
   );
 };
+

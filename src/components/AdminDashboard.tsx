@@ -404,30 +404,37 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       researchQueue: INITIAL_RESEARCH_QUEUE,
       tiktokVideos,
     };
-    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' }));
     const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
+    a.href = url;
     a.download = `chestco-after-dark-backup-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+
+  const csvCell = (val: string | number) => {
+    const raw = typeof val === 'string' && /^[\s]*[=+@\-]/.test(val) ? `'${val}` : String(val);
+    return `"${raw.replace(/"/g, '""')}"`;
   };
 
   const exportCsv = () => {
     const headers = ['CaseNumber', 'Title', 'Municipality', 'Category', 'AccessStatus', 'Period', 'SourcesCount'];
     const rows = cases.map((c) => [
-      c.caseNumber,
-      `"${c.title.replace(/"/g, '""')}"`,
-      `"${c.municipality}"`,
-      `"${c.category}"`,
-      c.accessStatus,
-      `"${c.historicalPeriod}"`,
-      c.sources.length,
+      csvCell(c.caseNumber),
+      csvCell(c.title),
+      csvCell(c.municipality),
+      csvCell(c.category),
+      csvCell(c.accessStatus),
+      csvCell(c.historicalPeriod),
+      csvCell(c.sources.length),
     ]);
     const csv = [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
-    const blob = new Blob([csv], { type: 'text/csv' });
+    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
     const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
+    a.href = url;
     a.download = `chestco-after-dark-index-${new Date().toISOString().slice(0, 10)}.csv`;
     a.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
   return (
@@ -531,6 +538,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         mode={tab}
         user={user}
         cases={cases}
+        tiktokVideosCount={tiktokVideos.length}
         drafts={drafts}
         corrections={corrections}
         submissions={submissions}

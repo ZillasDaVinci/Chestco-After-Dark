@@ -22,17 +22,25 @@ type MemberTracker = {
   chatTotalUsers: number | null;
   chatActivePeriod: number | null;
   chatActive24h: number | null;
+  newsletterSubscribers: number | null;
+  communityEntriesTotal: number | null;
+  communityEntriesPending: number | null;
+  communityPublishedTotal: number | null;
+  communityVotesTotal: number | null;
 };
 const emptyTracker = (): MemberTracker => ({
   profilesTotal: null, profilesPeriod: null, profiles24h: null,
   dmEnrolled: null, dmTotalUsers: null, dmActivePeriod: null, dmActive24h: null,
   chatTotalUsers: null, chatActivePeriod: null, chatActive24h: null,
+  newsletterSubscribers: null,
+  communityEntriesTotal: null, communityEntriesPending: null,
+  communityPublishedTotal: null, communityVotesTotal: null,
 });
 
 type Platform={name:string;lifetime:number;detected:number;active:number;returning:number};
 type Installs={lifetime:number;detected:number;active:number;returning:number;platforms:Platform[];platformTrend:{name:string;counts:Record<string,number>}[];retention:{days:number;eligible:number;returned:number}[]};
 type Analytics={totals?:{visits?:number;visitsAvailable?:boolean;pageViews?:number;pageViewsAvailable?:boolean};timeSeries?:{items?:{date?:string;datetime?:string;pageViews?:number}[]};updatedAt?:string};
-type Props={mode:'command'|'growth';user:User;cases:CaseFile[];drafts:ResearchDraft[];corrections:CorrectionReport[];submissions:CommunitySubmission[];queueError:string;queueBusy:boolean;onRefreshQueues:()=>void;onNavigate:(tab:'analytics'|'health'|'operations'|'activity'|'capacity'|'broadcast')=>void};
+type Props={mode:'command'|'growth';user:User;cases:CaseFile[];tiktokVideosCount?:number;drafts:ResearchDraft[];corrections:CorrectionReport[];submissions:CommunitySubmission[];queueError:string;queueBusy:boolean;onRefreshQueues:()=>void;onNavigate:(tab:'analytics'|'health'|'operations'|'activity'|'capacity'|'broadcast'|'communications'|'tiktok')=>void};
 const num=(v:number|undefined)=>typeof v==='number'&&Number.isFinite(v)?v.toLocaleString():'—';
 const pct=(n:number,d:number)=>d>0?(100*n/d).toFixed(1)+'%':'—';
 const change=(n:number,old:number)=>old>0?((n-old)*100/old).toFixed(1)+'%':old===0&&n===0?'0%':'—';
@@ -41,7 +49,7 @@ async function fetchJSON(url:string,token:string,signal:AbortSignal) {
   if(!response.ok)throw Error('HTTP '+response.status);
   return response.json();
 }
-export const IntelligenceOverview:React.FC<Props>=({mode,user,cases,drafts,corrections,submissions,queueError,queueBusy,onRefreshQueues,onNavigate})=>{
+export const IntelligenceOverview:React.FC<Props>=({mode,user,cases,tiktokVideosCount=0,drafts,corrections,submissions,queueError,queueBusy,onRefreshQueues,onNavigate})=>{
   const queuesAvailable=!queueBusy&&!queueError;
   const [range,setRange]=useState<'7d'|'30d'|'90d'>('30d');
   const [refresh,setRefresh]=useState(0);
@@ -90,6 +98,11 @@ export const IntelligenceOverview:React.FC<Props>=({mode,user,cases,drafts,corre
           countOf(query(collection(db,'chatRate'))),
           countOf(query(collection(db,'chatRate'),where('lastAt','>=',periodTs))),
           countOf(query(collection(db,'chatRate'),where('lastAt','>=',dayTs))),
+          countOf(query(collection(db,'newsletterSubscribers'))),
+          countOf(query(collection(db,'communityEntries'))),
+          countOf(query(collection(db,'communityEntries'),where('status','==','Pending'))),
+          countOf(query(collection(db,'communityPublished'))),
+          countOf(query(collection(db,'communityVotes'))),
         ]):null;
         const [results,trackerResults]=await Promise.all([
           Promise.allSettled(jobs.map(j=>j[1])),
@@ -119,10 +132,13 @@ export const IntelligenceOverview:React.FC<Props>=({mode,user,cases,drafts,corre
             profilesTotal:val(0),profilesPeriod:val(1),profiles24h:val(2),
             dmEnrolled:val(3),dmTotalUsers:val(4),dmActivePeriod:val(5),dmActive24h:val(6),
             chatTotalUsers:val(7),chatActivePeriod:val(8),chatActive24h:val(9),
+            newsletterSubscribers:val(10),
+            communityEntriesTotal:val(11),communityEntriesPending:val(12),
+            communityPublishedTotal:val(13),communityVotesTotal:val(14),
           };
           setTracker(nextTracker);
           const missed=trackerResults.filter(r=>r.status==='rejected').length;
-          if(missed>0)warnings.push(`Member/DM/Chat counts (${missed} unavailable)`);
+          if(missed>0)warnings.push(`Live Firestore trackers (${missed} unavailable)`);
         }
         setErrors(warnings);setUpdated(new Date().toLocaleString());
       }catch(e){if(!ctrl.signal.aborted)setErrors([e instanceof Error?e.message:'Authentication unavailable']);}
@@ -158,6 +174,17 @@ export const IntelligenceOverview:React.FC<Props>=({mode,user,cases,drafts,corre
   const openCorrections=corrections.filter(c=>c.status==='Open').length;
   const pendingSubmissions=submissions.filter(s=>s.status==='Pending'||s.status==='Needs Info').length;
   const sources=cases.reduce((n,c)=>n+c.sources.length,0);
+  const archiveStats=useMemo(()=>{
+    const total=cases.length;
+    const mapped=cases.filter(c=>c.coordinates&&Number.isFinite(c.coordinates.lat)&&Number.isFinite(c.coordinates.lng)).length;
+    const artwork=cases.filter(c=>Boolean(c.coverImage)).length;
+    const featured=cases.filter(c=>Boolean(c.featured)).length;
+    const municipalities=new Set(cases.map(c=>c.municipality)).size;
+    const categories=new Map<string,number>();
+    for(const c of cases)categories.set(c.category,(categories.get(c.category)||0)+1);
+    const categoryRows=[...categories.entries()].sort((a,b)=>b[1]-a[1]);
+    return {total,mapped,artwork,featured,municipalities,avgSources:total>0?(sources/total).toFixed(1):'—',categoryRows};
+  },[cases,sources]);
   const names=new Map(cases.map(c=>[c.caseNumber,c.title]));
   const csv=()=>{
     const rows:(string|number)[][]=[['section','metric','dimension','value','period']];
@@ -175,7 +202,7 @@ export const IntelligenceOverview:React.FC<Props>=({mode,user,cases,drafts,corre
   const commandPanel='rounded-sm border border-[#9B8050]/25 bg-[#15171B] p-4 sm:p-5';
   const commandButton='inline-flex min-h-[42px] items-center justify-center gap-2 rounded-sm border border-[#9B8050]/35 px-3.5 py-2 text-xs font-medium text-[#E8D9B9] hover:bg-[#9B8050]/15 disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#D8C7A3] transition-colors';
   const metric=(label:string,value:string,detail?:string)=><div key={label} className="bg-[#0F1115] border-l-2 border-[#9B8050]/45 p-4 min-w-0"><p className="text-[11px] uppercase tracking-wider text-[#B7A27B]">{label}</p><p className="mt-1 text-2xl sm:text-3xl font-mono text-[#F0E4CC] break-words tabular-nums">{value}</p>{detail&&<p className="mt-1 text-xs text-white/55">{detail}</p>}</div>;
-  const nav=(tab:'analytics'|'health'|'operations'|'activity'|'capacity'|'broadcast',label:string)=><button key={tab} type="button" onClick={()=>onNavigate(tab)}
+  const nav=(tab:'analytics'|'health'|'operations'|'activity'|'capacity'|'broadcast'|'communications'|'tiktok',label:string)=><button key={tab} type="button" onClick={()=>onNavigate(tab)}
     className={command?commandButton:"text-xs border border-[#9B8050]/35 px-3 py-2 rounded-sm text-[#D8C7A3] hover:bg-[#9B8050]/10"}>{label} →</button>;
   return <section className="space-y-5" aria-label={mode==='command'?'Administrator Command Center':'Growth and Performance Reporting'}>
     <div className={commandPanel+" bg-gradient-to-br from-[#25241F] via-[#17191D] to-[#101214] flex flex-wrap items-start justify-between gap-4"}>
@@ -227,7 +254,7 @@ export const IntelligenceOverview:React.FC<Props>=({mode,user,cases,drafts,corre
             <p className="text-xs text-[#E5E5E5]/60 font-mono tabular-nums">All-time senders: <span className="text-[#E4D5B4]">{tracker.dmTotalUsers!==null?num(tracker.dmTotalUsers):'—'}</span> · Last 24h: <span className="text-[#E4D5B4]">{tracker.dmActive24h!==null?num(tracker.dmActive24h):'—'}</span></p>
           </div>
           <div className="space-y-2.5">
-            <p className="text-[11px] font-mono uppercase tracking-widest text-[#C0A36A]">Live Chat Room</p>
+            <p className="text-[11px] font-mono uppercase tracking-widest text-[#C0A36A]">LIVE! Chat</p>
             <div className="grid grid-cols-2 gap-2.5">
               {metric('Ever posted',tracker.chatTotalUsers!==null?num(tracker.chatTotalUsers):'—','Unique chatters')}
               {metric('Active ('+range+')',tracker.chatActivePeriod!==null?num(tracker.chatActivePeriod):'—','Posted in period')}
@@ -265,14 +292,64 @@ export const IntelligenceOverview:React.FC<Props>=({mode,user,cases,drafts,corre
           </div>
         </div>
       </div>
-      <div className={commandPanel+' space-y-3'}>
-        <h4 className="font-editorial text-xl text-[#D8C7A3]">Archive & audience pulse</h4>
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-          {metric('Published dossiers',num(cases.length))}
-          {metric('Source references',num(sources))}
-          {metric('Active installed devices',installs?num(installs.active):'—')}
-          {metric('Returning active devices',installs?num(installs.returning):'—')}
+      <div className={commandPanel+' space-y-4'} aria-label="Community, Newsletter and Poll Tracker">
+        <div className="flex flex-wrap items-end justify-between gap-2 border-b border-[#9B8050]/15 pb-3">
+          <div>
+            <h4 className="font-editorial text-xl text-[#D8C7A3]">Community, Newsletter &amp; Polls Tracker</h4>
+            <p className="text-xs text-[#E5E5E5]/60 mt-0.5">Live counts from Firestore for subscriber reach, community board submissions, published updates, and poll participation.</p>
+          </div>
+          <span className="text-[11px] font-mono uppercase tracking-wider text-[#9B8050]">All-time live</span>
         </div>
+        <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
+          {metric('Newsletter subscribers',tracker.newsletterSubscribers!==null?num(tracker.newsletterSubscribers):'—','Verified opt-ins')}
+          {metric('Community entries',tracker.communityEntriesTotal!==null?num(tracker.communityEntriesTotal):'—','Submitted items')}
+          {metric('Pending review',tracker.communityEntriesPending!==null?num(tracker.communityEntriesPending):'—','Awaiting approval')}
+          {metric('Published posts',tracker.communityPublishedTotal!==null?num(tracker.communityPublishedTotal):'—','Events, polls & notices')}
+          {metric('Poll votes cast',tracker.communityVotesTotal!==null?num(tracker.communityVotesTotal):'—','Community ballots')}
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {nav('communications','Communications Oversight')}
+          {nav('tiktok','TikTok & Scripts')}
+        </div>
+      </div>
+      <div className={commandPanel+' space-y-4'} aria-label="Archive Coverage and Readiness Tracker">
+        <div className="flex flex-wrap items-end justify-between gap-2 border-b border-[#9B8050]/15 pb-3">
+          <div>
+            <h4 className="font-editorial text-xl text-[#D8C7A3]">Archive Coverage &amp; Readiness Tracker</h4>
+            <p className="text-xs text-[#E5E5E5]/60 mt-0.5">Live inventory metrics computed directly from published case files and linked episodes.</p>
+          </div>
+          <span className="text-[11px] font-mono uppercase tracking-wider text-[#9B8050]">{archiveStats.municipalities} / 73 municipalities</span>
+        </div>
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          {metric('Published dossiers',num(archiveStats.total),archiveStats.featured+' featured')}
+          {metric('Mapped coordinates',archiveStats.mapped+' / '+archiveStats.total,pct(archiveStats.mapped,archiveStats.total)+' pinned on map')}
+          {metric('Cover artwork',archiveStats.artwork+' / '+archiveStats.total,pct(archiveStats.artwork,archiveStats.total)+' illustrated')}
+          {metric('Source references',num(sources),archiveStats.avgSources+' avg per dossier')}
+        </div>
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          {metric('Municipalities covered',num(archiveStats.municipalities),pct(archiveStats.municipalities,73)+' of Chester County')}
+          {metric('Linked TikTok videos',num(tiktokVideosCount),'Associated episodes')}
+          {metric('Active installed devices',installs?num(installs.active):'—','Selected period')}
+          {metric('Returning active devices',installs?num(installs.returning):'—','Selected period')}
+        </div>
+        {archiveStats.categoryRows.length>0&&(
+          <div className="pt-2 space-y-2 border-t border-white/5">
+            <p className="text-[11px] font-mono uppercase tracking-widest text-[#C0A36A]">Category Distribution</p>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2">
+              {archiveStats.categoryRows.map(([cat,count])=>(
+                <div key={cat} className="space-y-1">
+                  <div className="flex items-center justify-between text-xs gap-2">
+                    <span className="text-[#E5E5E5]/85 truncate">{cat}</span>
+                    <span className="font-mono text-[#D8C7A3] shrink-0 tabular-nums">{count} · {pct(count,archiveStats.total)}</span>
+                  </div>
+                  <div className="h-1.5 rounded-full bg-[#0A0B0D] overflow-hidden border border-white/5">
+                    <div className="h-full bg-gradient-to-r from-[#75603C] to-[#D8C7A3]" style={{width:pct(count,archiveStats.total)}}/>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
         <div className="flex flex-wrap gap-2">{nav('analytics','Detailed Visitor Intelligence')}{nav('activity','Administrator Activity Journal')}</div>
       </div>
     </>:<>

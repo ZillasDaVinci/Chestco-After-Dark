@@ -192,3 +192,38 @@ export function watchDmReadReceipt(uid:string,peerUid:string,next:(ms:number)=>v
     next(ts&&typeof ts.toMillis==='function'?ts.toMillis():0);
   },()=>{/* Read receipts are optional UI feedback. */});
 }
+export function dmThreadKey(uid:string,peerUid:string) {
+  return uid<peerUid?uid+'_'+peerUid:peerUid+'_'+uid;
+}
+export type DmReactionItem={id:string;messageId:string;uid:string;emoji:string};
+export function watchDmReactions(uid:string,peerUid:string,next:(rows:DmReactionItem[])=>void) {
+  const key=dmThreadKey(uid,peerUid);
+  return onSnapshot(query(collection(db,'dmThreads',key,'reactions'),limit(100)),s=>{
+    next(s.docs.map(d=>({id:d.id,messageId:String(d.data().messageId||''),uid:String(d.data().uid||''),emoji:String(d.data().emoji||'')})));
+  },()=>{/* Reactions are optional UI feedback. */});
+}
+export async function toggleDmReaction(uid:string,peerUid:string,messageId:string,emoji:string,currentMine:string|null) {
+  if(!uid||!peerUid||!messageId)return;
+  const key=dmThreadKey(uid,peerUid);
+  const ref=doc(db,'dmThreads',key,'reactions',messageId+'_'+uid);
+  if(currentMine===emoji){
+    await deleteDoc(ref);
+  }else{
+    await setDoc(ref,{messageId,uid,emoji,updatedAt:serverTimestamp()});
+  }
+}
+export async function setDmTyping(uid:string,peerUid:string) {
+  if(!uid||!peerUid||uid===peerUid)return;
+  await setDoc(doc(db,'dmTyping',uid+'_'+peerUid),{senderUid:uid,peerUid,typingAt:serverTimestamp()});
+}
+export async function clearDmTyping(uid:string,peerUid:string) {
+  if(!uid||!peerUid||uid===peerUid)return;
+  await deleteDoc(doc(db,'dmTyping',uid+'_'+peerUid));
+}
+export function watchDmTyping(uid:string,peerUid:string,next:(ms:number)=>void) {
+  return onSnapshot(doc(db,'dmTyping',peerUid+'_'+uid),s=>{
+    const ts=s.exists()?(s.data().typingAt as Timestamp|undefined):undefined;
+    next(ts&&typeof ts.toMillis==='function'?ts.toMillis():0);
+  },()=>{/* Typing indicators are optional UI feedback. */});
+}
+

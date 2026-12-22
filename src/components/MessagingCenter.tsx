@@ -9,11 +9,20 @@ import {
   DM_NOTICE, PAGE_SIZE, dmError, formatDmDate, watchDirectory, enableDirectory, disableDirectory,
   getDirectory, findInvestigators, watchMail, refreshMail, olderMail, watchDrafts, watchBlocks, saveDraft,
   deleteDraft, sendMessage, getMessage, updateMail, blockPeer, unblockPeer, reportMessage,
-  markDmRead, watchDmReadReceipt,
+  markDmRead, watchDmReadReceipt, watchDmReactions, toggleDmReaction,
+  setDmTyping, clearDmTyping, watchDmTyping,
   type DirectoryEntry, type MailItem, type Draft, type DirectMessage, type Block, type Cursor,
 } from '../lib/directMessages';
 import {DM_UNREAD_EVENT} from '../lib/notifications';
-import {ChatMediaBar, MessageContent, previewMessageBody} from './ChatMediaControls';
+import {
+  ChatMediaBar,
+  MessageContent,
+  MessageReactions,
+  TypingIndicator,
+  previewMessageBody,
+  type ReactionEmoji,
+  type ReactionRecord,
+} from './ChatMediaControls';
 
 type Filter = 'chats'|'unread'|'archived'|'trash'|'drafts'|'blocked';
 type Conversation = {
@@ -122,15 +131,20 @@ export const MessagingCenter: React.FC<{user: User | null; profile: UserProfileD
   const [reason, setReason] = useState('');
   const [activeMsgActions, setActiveMsgActions] = useState('');
   const [peerLastReadMs, setPeerLastReadMs] = useState(0);
+  const [threadReactions, setThreadReactions] = useState<ReactionRecord[]>([]);
+  const [peerTypingMs, setPeerTypingMs] = useState(0);
+  const [typingNow, setTypingNow] = useState(Date.now());
 
   const syncKey = useRef('');
   const requestLock = useRef(false);
-  const bottomRef = useRef<HTMLDivElement>(null);
+  const threadRef = useRef<HTMLDivElement>(null);
   const prevThreadKey = useRef('');
   const prevThreadLen = useRef(0);
   const fetchedSet = useRef<Set<string>>(new Set());
   const markedReadSet = useRef<Set<string>>(new Set());
   const receiptWriteMs = useRef<Record<string, number>>({});
+  const lastDmTypingWriteMs = useRef(0);
+  const dmTypingClearTimer = useRef<number | null>(null);
 
   const cooldownSecs = Math.max(0, Math.ceil((cooldownUntil - clock) / 1000));
 
@@ -368,12 +382,40 @@ export const MessagingCenter: React.FC<{user: User | null; profile: UserProfileD
     };
   }, [open, selectedPeerUid, visibleMessages, bodyCache]);
 
-  // Subscribe to the peer's read receipt for the active open conversation.
+  // Subscribe to the peer's read receipt, reactions, and typing state for the active open conversation.
   useEffect(() => {
     setPeerLastReadMs(0);
+    setThreadReactions([]);
+    setPeerTypingMs(0);
     if (!open || !verified || !uid || !selectedPeerUid || uid === selectedPeerUid) return;
-    return watchDmReadReceipt(uid, selectedPeerUid, setPeerLastReadMs);
+    const stopRead = watchDmReadReceipt(uid, selectedPeerUid, setPeerLastReadMs);
+    const stopReactions = watchDmReactions(uid, selectedPeerUid, setThreadReactions);
+    const stopTyping = watchDmTyping(uid, selectedPeerUid, (ms) => {
+      setPeerTypingMs(ms);
+      setTypingNow(Date.now());
+    });
+    return () => {
+      stopRead();
+      stopReactions();
+      stopTyping();
+      if (dmTypingClearTimer.current !== null) {
+        window.clearTimeout(dmTypingClearTimer.current);
+        dmTypingClearTimer.current = null;
+      }
+      if (lastDmTypingWriteMs.current > 0) {
+        lastDmTypingWriteMs.current = 0;
+        void clearDmTyping(uid, selectedPeerUid).catch(() => {
+          /* Best-effort typing cleanup. */
+        });
+      }
+    };
   }, [open, verified, uid, selectedPeerUid]);
+
+  useEffect(() => {
+    if (peerTypingMs <= 0) return;
+    const t = window.setInterval(() => setTypingNow(Date.now()), 2000);
+    return () => window.clearInterval(t);
+  }, [peerTypingMs]);
 
   // Mark unread incoming texts in the active open thread as read automatically
   // and publish a single timestamp-only read receipt for the sender's double-check indicator.
@@ -400,7 +442,7 @@ export const MessagingCenter: React.FC<{user: User | null; profile: UserProfileD
     });
   }, [open, selectedPeerUid, uid, visibleMessages]);
 
-  // Auto-scroll to bottom when opening a conversation or receiving/sending a new text.
+  // Scroll only inside the message list container (never scroll the outer page).
   useEffect(() => {
     if (!selectedPeerUid) {
       prevThreadKey.current = '';
@@ -408,8 +450,9 @@ export const MessagingCenter: React.FC<{user: User | null; profile: UserProfileD
       return;
     }
     const len = visibleMessages.length;
-    if (prevThreadKey.current !== selectedPeerUid || len > prevThreadLen.current) {
-      bottomRef.current?.scrollIntoView({behavior: prevThreadKey.current === selectedPeerUid ? 'smooth' : 'auto'});
+    const el = threadRef.current;
+    if (el && (prevThreadKey.current !== selectedPeerUid || len > prevThreadLen.current)) {
+      el.scrollTop = el.scrollHeight;
     }
     prevThreadKey.current = selectedPeerUid;
     prevThreadLen.current = len;
@@ -483,6 +526,45 @@ export const MessagingCenter: React.FC<{user: User | null; profile: UserProfileD
       setSearched(true);
     });
 
+  const clearCurrentDmTyping = () => {
+    if (dmTypingClearTimer.current !== null) {
+      window.clearTimeout(dmTypingClearTimer.current);
+      dmTypingClearTimer.current = null;
+    }
+    if (!uid || !selectedPeerUid || lastDmTypingWriteMs.current === 0) return;
+    lastDmTypingWriteMs.current = 0;
+    void clearDmTyping(uid, selectedPeerUid).catch(() => {
+      /* Non-blocking typing cleanup. */
+    });
+  };
+
+  const handleTextChange = (nextValue: string) => {
+    setText(nextValue);
+    if (!uid || !selectedPeerUid || !directory || peerBlocked) return;
+    if (!nextValue.trim()) {
+      clearCurrentDmTyping();
+      return;
+    }
+    const now = Date.now();
+    if (now - lastDmTypingWriteMs.current >= 3500) {
+      lastDmTypingWriteMs.current = now;
+      void setDmTyping(uid, selectedPeerUid).catch(() => {
+        /* Non-blocking typing indicator. */
+      });
+    }
+    if (dmTypingClearTimer.current !== null) window.clearTimeout(dmTypingClearTimer.current);
+    dmTypingClearTimer.current = window.setTimeout(() => {
+      clearCurrentDmTyping();
+    }, 4500);
+  };
+
+  const handleToggleDmReaction = (messageId: string, emoji: ReactionEmoji, currentMine: string | null) => {
+    if (!uid || !selectedPeerUid) return;
+    void toggleDmReaction(uid, selectedPeerUid, messageId, emoji, currentMine).catch(() => {
+      /* Reaction toggle is non-blocking UI feedback. */
+    });
+  };
+
   const sendText = (overrideBody?: string) =>
     void run(async () => {
       if (!user || !selectedPeerUid) return;
@@ -492,6 +574,7 @@ export const MessagingCenter: React.FC<{user: User | null; profile: UserProfileD
       if (cooldownUntil > Date.now()) {
         throw Error('Please wait a moment before sending another message.');
       }
+      clearCurrentDmTyping();
       await sendMessage(user, selectedPeerUid, '', trimmed, isOverride ? undefined : draftId);
       if (!isOverride) {
         setText('');
@@ -1118,6 +1201,7 @@ export const MessagingCenter: React.FC<{user: User | null; profile: UserProfileD
 
                   {/* Texting Bubbles Area (matches LiveChat.tsx!) */}
                   <div
+                    ref={threadRef}
                     className="flex-1 h-[min(56dvh,460px)] min-h-[260px] overflow-y-auto overscroll-contain bg-[radial-gradient(ellipse_at_top,#202129_0%,#101217_58%,#0C0E12_100%)] px-3 py-5 sm:px-5"
                     role="log"
                     aria-live="polite"
@@ -1256,6 +1340,14 @@ export const MessagingCenter: React.FC<{user: User | null; profile: UserProfileD
                                     </div>
                                   </button>
 
+                                  <MessageReactions
+                                    reactions={threadReactions.filter((r) => r.messageId === m.id)}
+                                    currentUid={uid}
+                                    align={mine ? 'right' : 'left'}
+                                    disabled={peerBlocked}
+                                    onToggle={(emoji, currentMine) => handleToggleDmReaction(m.id, emoji, currentMine)}
+                                  />
+
                                   {showTools && (
                                     <div className="mt-1 flex flex-wrap items-center gap-1 px-1">
                                       <button
@@ -1296,7 +1388,6 @@ export const MessagingCenter: React.FC<{user: User | null; profile: UserProfileD
                         })}
                       </div>
                     )}
-                    <div ref={bottomRef} />
                   </div>
 
                   {/* Report Sheet (when reporting a specific message) */}
@@ -1339,6 +1430,14 @@ export const MessagingCenter: React.FC<{user: User | null; profile: UserProfileD
                     </div>
                   )}
 
+                  <TypingIndicator
+                    names={
+                      peerTypingMs > 0 && typingNow - peerTypingMs < 7000
+                        ? [activeConversation?.peerName || selectedPeerName]
+                        : []
+                    }
+                  />
+
                   {/* Bottom Texting Composer (EXACT match to LiveChat.tsx!) */}
                   <form
                     className="flex items-end gap-2 border-t border-white/10 bg-[#1B1D23] p-3 sm:p-3.5"
@@ -1349,10 +1448,7 @@ export const MessagingCenter: React.FC<{user: User | null; profile: UserProfileD
                   >
                     <ChatMediaBar
                       disabled={busy || !directory || peerBlocked}
-                      maxLength={2000}
-                      cooldownSecs={cooldownSecs}
-                      onInsertEmoji={(emoji) => setText((prev) => (prev + emoji).slice(0, 2000))}
-                      onSendGif={(encoded) => sendText(encoded)}
+                      onInsertEmoji={(emoji) => handleTextChange((text + emoji).slice(0, 2000))}
                     />
                     <label className="min-w-0 flex-1">
                       <span className="sr-only">Message @{activeConversation?.peerName || selectedPeerName}</span>
@@ -1363,7 +1459,8 @@ export const MessagingCenter: React.FC<{user: User | null; profile: UserProfileD
                         autoComplete="off"
                         enterKeyHint="send"
                         value={text}
-                        onChange={(e) => setText(e.target.value)}
+                        onChange={(e) => handleTextChange(e.target.value)}
+                        onBlur={clearCurrentDmTyping}
                         placeholder={
                           !directory
                             ? 'Enable messaging to reply…'
@@ -1398,7 +1495,7 @@ export const MessagingCenter: React.FC<{user: User | null; profile: UserProfileD
                           <FilePenLine size={11} /> Save draft
                         </button>
                       )}
-                      <span>Emojis &amp; GIFs supported · 2,000 chars max · 3s cooldown</span>
+                      <span>Emojis &amp; reactions · 2,000 chars max · 3s cooldown</span>
                     </div>
                   </div>
                 </>

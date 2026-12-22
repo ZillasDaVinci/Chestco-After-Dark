@@ -686,5 +686,96 @@ service cloud.firestore {
         && incoming().lastReadAt == request.time;
       allow list, delete: if false;
     }
+
+    // Emoji reactions & typing indicators (LIVE! Chat & Direct Messages)
+    function isValidReactionEmoji(emoji) {
+      return emoji is string && emoji in ['👻', '🔥', '😱', '❤️', '👍', '😂', '🕯️'];
+    }
+
+    function isValidChatReaction(data, reactionId) {
+      return data.keys().hasAll(['messageId', 'uid', 'emoji', 'updatedAt'])
+        && data.keys().hasOnly(['messageId', 'uid', 'emoji', 'updatedAt'])
+        && data.messageId is string && isValidId(data.messageId)
+        && data.uid is string && data.uid == request.auth.uid
+        && reactionId == data.messageId + '_' + request.auth.uid
+        && isValidReactionEmoji(data.emoji)
+        && data.updatedAt == request.time;
+    }
+
+    function isValidChatTyping(data) {
+      return data.keys().hasAll(['uid', 'username', 'typingAt'])
+        && data.keys().hasOnly(['uid', 'username', 'typingAt'])
+        && data.uid is string && data.uid == request.auth.uid
+        && data.username is string && data.username == chatProfile().username
+        && data.typingAt == request.time;
+    }
+
+    function isDmThreadMember(threadKey) {
+      return isVerifiedUser() && isValidId(threadKey) && (
+        threadKey.matches('^' + request.auth.uid + '_[a-zA-Z0-9_\\-]+$') ||
+        threadKey.matches('^[a-zA-Z0-9_\\-]+_' + request.auth.uid + '$')
+      );
+    }
+
+    function dmMessageBelongsToThread(messageId, threadKey) {
+      let m = get(/databases/$(database)/documents/directMessages/$(messageId)).data;
+      return dmParticipant(m) && (
+        threadKey == m.fromUid + '_' + m.toUid ||
+        threadKey == m.toUid + '_' + m.fromUid
+      );
+    }
+
+    match /chatRooms/{room}/reactions/{reactionId} {
+      allow get: if isValidId(room) && isValidId(reactionId) && chatMember();
+      allow list: if isValidId(room) && chatMember() && request.query.limit <= 200;
+      allow create, update: if isValidId(room) && isValidId(reactionId)
+        && room in ['general','hauntings','investigations','evidence','research']
+        && chatMember()
+        && !exists(/databases/$(database)/documents/chatMutes/$(request.auth.uid))
+        && isValidChatReaction(incoming(), reactionId)
+        && exists(/databases/$(database)/documents/chatRooms/$(room)/messages/$(incoming().messageId));
+      allow delete: if isValidId(room) && isValidId(reactionId) && isVerifiedUser()
+        && existing().uid == request.auth.uid;
+    }
+
+    match /chatTyping/{room}/users/{uid} {
+      allow get: if isValidId(room) && isValidId(uid) && chatMember();
+      allow list: if isValidId(room) && chatMember() && request.query.limit <= 30;
+      allow create, update: if isValidId(room) && isValidId(uid)
+        && room in ['general','hauntings','investigations','evidence','research']
+        && isOwner(uid) && chatMember()
+        && !exists(/databases/$(database)/documents/chatMutes/$(request.auth.uid))
+        && isValidChatTyping(incoming());
+      allow delete: if isValidId(room) && isValidId(uid) && isOwner(uid);
+    }
+
+    match /dmTyping/{typingId} {
+      allow get: if isValidId(typingId) && isVerifiedUser()
+        && (
+          typingId.matches('^' + request.auth.uid + '_[a-zA-Z0-9_\\-]+$') ||
+          typingId.matches('^[a-zA-Z0-9_\\-]+_' + request.auth.uid + '$')
+        );
+      allow create, update: if isValidId(typingId) && isVerifiedUser()
+        && incoming().keys().hasAll(['senderUid','peerUid','typingAt'])
+        && incoming().keys().hasOnly(['senderUid','peerUid','typingAt'])
+        && incoming().senderUid == request.auth.uid
+        && isValidId(incoming().peerUid)
+        && incoming().peerUid != request.auth.uid
+        && typingId == request.auth.uid + '_' + incoming().peerUid
+        && incoming().typingAt == request.time;
+      allow delete: if isValidId(typingId) && isVerifiedUser()
+        && typingId.matches('^' + request.auth.uid + '_[a-zA-Z0-9_\\-]+$');
+      allow list: if false;
+    }
+
+    match /dmThreads/{threadKey}/reactions/{reactionId} {
+      allow get: if isDmThreadMember(threadKey) && isValidId(reactionId);
+      allow list: if isDmThreadMember(threadKey) && request.query.limit <= 100;
+      allow create, update: if isDmThreadMember(threadKey) && isValidId(reactionId)
+        && isValidChatReaction(incoming(), reactionId)
+        && dmMessageBelongsToThread(incoming().messageId, threadKey);
+      allow delete: if isDmThreadMember(threadKey) && isValidId(reactionId)
+        && existing().uid == request.auth.uid;
+    }
   }
 }

@@ -1,5 +1,5 @@
-import React, { useMemo, useRef, useState } from 'react';
-import { ExternalLink, Image as ImageIcon, Search, Send, Smile, X } from 'lucide-react';
+import React, { useMemo, useState } from 'react';
+import { Image as ImageIcon, Search, Smile, X } from 'lucide-react';
 
 type EmojiItem = { char: string; name: string };
 type EmojiCategory = { id: string; label: string; items: EmojiItem[] };
@@ -195,8 +195,6 @@ export function normalizeGifUrl(raw: string): string | null {
 
   const host = parsed.hostname.toLowerCase();
 
-  // Auto-convert standard GIPHY share page links into direct animated GIF URLs
-  // e.g. https://giphy.com/gifs/spooky-ghost-abc123XYZ -> https://media.giphy.com/media/abc123XYZ/giphy.gif
   if (host === 'giphy.com' || host === 'www.giphy.com') {
     const match = parsed.pathname.match(/\/(?:gifs|clips|stickers)\/(?:[^/]+-)?([A-Za-z0-9]{6,32})\/?$/);
     if (match?.[1]) {
@@ -209,7 +207,6 @@ export function normalizeGifUrl(raw: string): string | null {
   const looksLikeGifPath = /\.(?:gif|webp)(?:$|\?)/i.test(parsed.pathname + parsed.search);
 
   if (isTrustedHost) {
-    // Require media/direct path for Tenor (page URLs aren't direct images)
     if (host === 'tenor.com' || host === 'www.tenor.com') {
       return null;
     }
@@ -223,16 +220,6 @@ export function normalizeGifUrl(raw: string): string | null {
   }
 
   return null;
-}
-
-export function encodeGifMessage(url: string, caption = '', maxLength = 500): string {
-  const safe = normalizeGifUrl(url);
-  if (!safe) return '';
-  const tag = `[[gif:${safe}]]`;
-  const cleanCaption = caption.trim();
-  if (!cleanCaption) return tag.length <= maxLength ? tag : '';
-  const combined = `${cleanCaption}\n${tag}`;
-  return combined.length <= maxLength ? combined : tag.length <= maxLength ? tag : '';
 }
 
 export function parseMessageMedia(body: string): { text: string; gifs: string[] } {
@@ -251,7 +238,6 @@ export function parseMessageMedia(body: string): { text: string; gifs: string[] 
     return '';
   });
 
-  // Also upgrade bare direct HTTPS .gif / .webp URLs pasted right into chat text
   remaining = remaining.replace(BARE_GIF_URL_REGEX, (url: string) => {
     const safe = normalizeGifUrl(url);
     if (safe) {
@@ -317,33 +303,17 @@ export const MessageContent: React.FC<{ body: string; className?: string }> = ({
 
 interface ChatMediaBarProps {
   disabled?: boolean;
-  maxLength: number;
-  cooldownSecs: number;
   onInsertEmoji: (emoji: string) => void;
-  onSendGif: (encodedMessage: string) => void;
 }
 
 export const ChatMediaBar: React.FC<ChatMediaBarProps> = ({
   disabled = false,
-  maxLength,
-  cooldownSecs,
   onInsertEmoji,
-  onSendGif,
 }) => {
-  const [panel, setPanel] = useState<'none' | 'emoji' | 'gif'>('none');
+  const [open, setOpen] = useState(false);
   const [category, setCategory] = useState<string>('spooky');
   const [search, setSearch] = useState('');
   const [recent, setRecent] = useState<string[]>([]);
-  const [gifUrl, setGifUrl] = useState('');
-  const [gifCaption, setGifCaption] = useState('');
-  const [previewFailed, setPreviewFailed] = useState(false);
-  const inputRef = useRef<HTMLInputElement>(null);
-
-  const normalizedGif = useMemo(() => normalizeGifUrl(gifUrl), [gifUrl]);
-  const gifPayload = useMemo(
-    () => (normalizedGif ? encodeGifMessage(normalizedGif, gifCaption, maxLength) : ''),
-    [normalizedGif, gifCaption, maxLength]
-  );
 
   const visibleEmojis = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -366,13 +336,13 @@ export const ChatMediaBar: React.FC<ChatMediaBarProps> = ({
     return EMOJI_CATEGORIES.find((c) => c.id === category)?.items || EMOJI_CATEGORIES[0].items;
   }, [search, category, recent]);
 
-  const toggle = (next: 'emoji' | 'gif') => {
-    setPanel((cur) => (cur === next ? 'none' : next));
+  const keepFocusStill = (e: React.MouseEvent<HTMLButtonElement>) => {
+    e.preventDefault();
+  };
+
+  const toggle = () => {
+    setOpen((cur) => !cur);
     setSearch('');
-    setPreviewFailed(false);
-    if (next === 'gif') {
-      window.setTimeout(() => inputRef.current?.focus(), 40);
-    }
   };
 
   const pickEmoji = (char: string) => {
@@ -380,219 +350,96 @@ export const ChatMediaBar: React.FC<ChatMediaBarProps> = ({
     setRecent((prev) => [char, ...prev.filter((c) => c !== char)].slice(0, 24));
   };
 
-  const submitGif = () => {
-    if (!gifPayload || disabled || cooldownSecs > 0) return;
-    onSendGif(gifPayload);
-    setGifUrl('');
-    setGifCaption('');
-    setPreviewFailed(false);
-    setPanel('none');
-  };
-
   return (
-    <div className="relative flex items-center gap-1 shrink-0">
-      {panel !== 'none' && (
+    <div className="relative flex items-center shrink-0">
+      {open && (
         <div
           role="dialog"
-          aria-label={panel === 'emoji' ? 'Emoji picker' : 'GIF picker'}
+          aria-label="Emoji picker"
           className="absolute bottom-full left-0 mb-2.5 z-40 w-[min(320px,calc(100vw-2rem))] overflow-hidden rounded-2xl border border-[#9B8050]/45 bg-[#12141A] shadow-[0_18px_48px_rgba(0,0,0,0.72)]"
         >
-          {/* Tray header */}
           <div className="flex items-center justify-between gap-2 border-b border-white/10 bg-[#1B1D23] px-3 py-2">
-            <div className="flex items-center gap-1">
-              <button
-                type="button"
-                aria-pressed={panel === 'emoji'}
-                onClick={() => setPanel('emoji')}
-                className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium cursor-pointer transition-colors ${
-                  panel === 'emoji'
-                    ? 'bg-[#9B8050]/30 text-[#F1E6D1]'
-                    : 'text-white/60 hover:text-white'
-                }`}
-              >
-                <Smile size={13} /> Emojis
-              </button>
-              <button
-                type="button"
-                aria-pressed={panel === 'gif'}
-                onClick={() => setPanel('gif')}
-                className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium cursor-pointer transition-colors ${
-                  panel === 'gif'
-                    ? 'bg-[#9B8050]/30 text-[#F1E6D1]'
-                    : 'text-white/60 hover:text-white'
-                }`}
-              >
-                <ImageIcon size={13} /> GIF
-              </button>
-            </div>
+            <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#F1E6D1]">
+              <Smile size={14} className="text-[#C0A36A]" /> Emojis
+            </span>
             <button
               type="button"
-              aria-label="Close picker"
-              onClick={() => setPanel('none')}
+              aria-label="Close emoji picker"
+              onMouseDown={keepFocusStill}
+              onClick={() => setOpen(false)}
               className="grid h-7 w-7 place-items-center rounded-full text-white/55 hover:bg-white/10 hover:text-white cursor-pointer"
             >
               <X size={14} />
             </button>
           </div>
 
-          {panel === 'emoji' ? (
-            <div className="p-2.5 space-y-2">
-              <div className="relative">
-                <Search size={13} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-white/40" />
-                <input
-                  type="search"
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  placeholder="Search emojis (ghost, fire, laugh)…"
-                  className="w-full rounded-lg border border-white/10 bg-[#0A0C10] pl-8 pr-2.5 py-1.5 text-xs text-[#E5E5E5] placeholder:text-white/35 focus:outline-none focus:border-[#C4A56F]"
-                />
-              </div>
+          <div className="p-2.5 space-y-2">
+            <div className="relative">
+              <Search size={13} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-white/40" />
+              <input
+                type="search"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search emojis (ghost, fire, laugh)…"
+                className="w-full rounded-lg border border-white/10 bg-[#0A0C10] pl-8 pr-2.5 py-1.5 text-sm text-[#E5E5E5] placeholder:text-white/35 focus:outline-none focus:border-[#C4A56F]"
+              />
+            </div>
 
-              {!search.trim() && (
-                <div className="flex gap-1 overflow-x-auto pb-1 [scrollbar-width:none]">
-                  {recent.length > 0 && (
-                    <button
-                      type="button"
-                      onClick={() => setCategory('recent')}
-                      className={`shrink-0 rounded-md px-2 py-1 text-[10px] font-mono uppercase tracking-wider cursor-pointer ${
-                        category === 'recent'
-                          ? 'bg-[#9B8050]/30 text-[#F1E6D1]'
-                          : 'text-white/55 hover:bg-white/5 hover:text-white'
-                      }`}
-                    >
-                      Recent
-                    </button>
-                  )}
-                  {EMOJI_CATEGORIES.map((cat) => (
-                    <button
-                      key={cat.id}
-                      type="button"
-                      onClick={() => setCategory(cat.id)}
-                      className={`shrink-0 rounded-md px-2 py-1 text-[10px] font-mono uppercase tracking-wider cursor-pointer ${
-                        category === cat.id
-                          ? 'bg-[#9B8050]/30 text-[#F1E6D1]'
-                          : 'text-white/55 hover:bg-white/5 hover:text-white'
-                      }`}
-                    >
-                      {cat.label}
-                    </button>
-                  ))}
-                </div>
-              )}
-
-              <div className="grid grid-cols-7 gap-1 max-h-[210px] overflow-y-auto overscroll-contain pr-0.5">
-                {visibleEmojis.length === 0 ? (
-                  <p className="col-span-7 py-6 text-center text-xs text-white/45">
-                    No matching emojis.
-                  </p>
-                ) : (
-                  visibleEmojis.map((item) => (
-                    <button
-                      key={`${category}-${item.char}`}
-                      type="button"
-                      title={item.name}
-                      onClick={() => pickEmoji(item.char)}
-                      className="grid h-9 w-9 place-items-center rounded-lg text-xl hover:bg-[#9B8050]/25 active:scale-95 transition cursor-pointer"
-                    >
-                      {item.char}
-                    </button>
-                  ))
+            {!search.trim() && (
+              <div className="flex gap-1 overflow-x-auto pb-1 [scrollbar-width:none]">
+                {recent.length > 0 && (
+                  <button
+                    type="button"
+                    onMouseDown={keepFocusStill}
+                    onClick={() => setCategory('recent')}
+                    className={`shrink-0 rounded-md px-2 py-1 text-[10px] font-mono uppercase tracking-wider cursor-pointer ${
+                      category === 'recent'
+                        ? 'bg-[#9B8050]/30 text-[#F1E6D1]'
+                        : 'text-white/55 hover:bg-white/5 hover:text-white'
+                    }`}
+                  >
+                    Recent
+                  </button>
                 )}
+                {EMOJI_CATEGORIES.map((cat) => (
+                  <button
+                    key={cat.id}
+                    type="button"
+                    onMouseDown={keepFocusStill}
+                    onClick={() => setCategory(cat.id)}
+                    className={`shrink-0 rounded-md px-2 py-1 text-[10px] font-mono uppercase tracking-wider cursor-pointer ${
+                      category === cat.id
+                        ? 'bg-[#9B8050]/30 text-[#F1E6D1]'
+                        : 'text-white/55 hover:bg-white/5 hover:text-white'
+                    }`}
+                  >
+                    {cat.label}
+                  </button>
+                ))}
               </div>
-            </div>
-          ) : (
-            <div className="p-3 space-y-2.5">
-              <p className="text-[11px] leading-relaxed text-white/65">
-                Paste a link from <strong className="text-[#E4D5B4]">GIPHY</strong>, <strong className="text-[#E4D5B4]">Tenor</strong>, <strong className="text-[#E4D5B4]">Imgur</strong>, or any direct <span className="font-mono">.gif</span> link.
-              </p>
+            )}
 
-              <div className="flex gap-2">
-                <a
-                  href="https://giphy.com/explore/reaction"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 rounded-md border border-[#9B8050]/35 bg-[#0A0C10] px-2.5 py-1 text-[11px] text-[#D8C7A3] hover:border-[#C0A36A] hover:text-[#F1E6D1]"
-                >
-                  Browse GIPHY <ExternalLink size={11} />
-                </a>
-                <a
-                  href="https://tenor.com/explore"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 rounded-md border border-[#9B8050]/35 bg-[#0A0C10] px-2.5 py-1 text-[11px] text-[#D8C7A3] hover:border-[#C0A36A] hover:text-[#F1E6D1]"
-                >
-                  Browse Tenor <ExternalLink size={11} />
-                </a>
-              </div>
-
-              <input
-                ref={inputRef}
-                type="url"
-                value={gifUrl}
-                onChange={(e) => {
-                  setGifUrl(e.target.value);
-                  setPreviewFailed(false);
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    e.preventDefault();
-                    submitGif();
-                  }
-                }}
-                placeholder="https://media.giphy.com/media/…/giphy.gif"
-                className="w-full rounded-lg border border-white/15 bg-[#0A0C10] px-3 py-2 text-xs text-[#E5E5E5] placeholder:text-white/35 focus:outline-none focus:border-[#C4A56F]"
-              />
-
-              {gifUrl.trim() && !normalizedGif && (
-                <p className="text-[11px] text-[#F2A6AC]">
-                  Use a direct HTTPS .gif/.webp image URL or a GIPHY share link.
+            <div className="grid grid-cols-7 gap-1 max-h-[210px] overflow-y-auto overscroll-contain pr-0.5">
+              {visibleEmojis.length === 0 ? (
+                <p className="col-span-7 py-6 text-center text-xs text-white/45">
+                  No matching emojis.
                 </p>
+              ) : (
+                visibleEmojis.map((item) => (
+                  <button
+                    key={`${category}-${item.char}`}
+                    type="button"
+                    title={item.name}
+                    onMouseDown={keepFocusStill}
+                    onClick={() => pickEmoji(item.char)}
+                    className="grid h-9 w-9 place-items-center rounded-lg text-xl hover:bg-[#9B8050]/25 active:scale-95 transition cursor-pointer"
+                  >
+                    {item.char}
+                  </button>
+                ))
               )}
-
-              {normalizedGif && (
-                <div className="overflow-hidden rounded-xl border border-[#9B8050]/30 bg-black/50">
-                  {previewFailed ? (
-                    <p className="p-4 text-center text-xs text-[#F2A6AC]">
-                      Couldn&apos;t load preview. Copy the direct GIF image address instead.
-                    </p>
-                  ) : (
-                    <img
-                      src={normalizedGif}
-                      alt="GIF preview"
-                      referrerPolicy="no-referrer"
-                      onError={() => setPreviewFailed(true)}
-                      className="block max-h-[160px] w-full object-contain bg-black/40"
-                    />
-                  )}
-                </div>
-              )}
-
-              <input
-                type="text"
-                value={gifCaption}
-                maxLength={Math.max(40, maxLength - 80)}
-                onChange={(e) => setGifCaption(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    e.preventDefault();
-                    submitGif();
-                  }
-                }}
-                placeholder="Optional caption…"
-                className="w-full rounded-lg border border-white/10 bg-[#0A0C10] px-3 py-1.5 text-xs text-[#E5E5E5] placeholder:text-white/35 focus:outline-none focus:border-[#C4A56F]"
-              />
-
-              <button
-                type="button"
-                disabled={!gifPayload || previewFailed || disabled || cooldownSecs > 0}
-                onClick={submitGif}
-                className="w-full inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#B79A68] hover:bg-[#E4C58B] px-3 py-2 text-xs font-semibold text-[#141414] disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
-              >
-                <Send size={13} />
-                {cooldownSecs > 0 ? `Wait ${cooldownSecs}s` : 'Send GIF'}
-              </button>
             </div>
-          )}
+          </div>
         </div>
       )}
 
@@ -600,33 +447,174 @@ export const ChatMediaBar: React.FC<ChatMediaBarProps> = ({
         type="button"
         disabled={disabled}
         aria-label="Insert emoji"
-        aria-expanded={panel === 'emoji'}
+        aria-expanded={open}
         title="Emojis"
-        onClick={() => toggle('emoji')}
+        onMouseDown={keepFocusStill}
+        onClick={toggle}
         className={`grid h-10 w-10 place-items-center rounded-full border transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
-          panel === 'emoji'
+          open
             ? 'border-[#C4A56F] bg-[#9B8050]/25 text-[#F1E6D1]'
             : 'border-white/10 bg-[#0E1015] text-[#D8C7A3]/80 hover:border-[#9B8050]/45 hover:text-[#F1E6D1]'
         }`}
       >
         <Smile size={18} />
       </button>
-
-      <button
-        type="button"
-        disabled={disabled}
-        aria-label="Send GIF"
-        aria-expanded={panel === 'gif'}
-        title="Send GIF"
-        onClick={() => toggle('gif')}
-        className={`grid h-10 px-2.5 place-items-center rounded-full border font-mono text-[10px] font-bold tracking-wider transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
-          panel === 'gif'
-            ? 'border-[#C4A56F] bg-[#9B8050]/25 text-[#F1E6D1]'
-            : 'border-white/10 bg-[#0E1015] text-[#D8C7A3]/80 hover:border-[#9B8050]/45 hover:text-[#F1E6D1]'
-        }`}
-      >
-        GIF
-      </button>
     </div>
   );
 };
+
+export const REACTION_EMOJIS = ['👻', '🔥', '😱', '❤️', '👍', '😂', '🕯️'] as const;
+export type ReactionEmoji = (typeof REACTION_EMOJIS)[number];
+
+export interface ReactionRecord {
+  id: string;
+  messageId: string;
+  uid: string;
+  emoji: string;
+}
+
+interface MessageReactionsProps {
+  reactions: ReactionRecord[];
+  currentUid: string | null;
+  align: 'left' | 'right';
+  disabled?: boolean;
+  onToggle: (emoji: ReactionEmoji, currentMine: string | null) => void;
+}
+
+export const MessageReactions: React.FC<MessageReactionsProps> = ({
+  reactions,
+  currentUid,
+  align,
+  disabled = false,
+  onToggle,
+}) => {
+  const [trayOpen, setTrayOpen] = useState(false);
+
+  const grouped = useMemo(() => {
+    const counts = new Map<string, { emoji: string; count: number; mine: boolean }>();
+    let myEmoji: string | null = null;
+    for (const r of reactions) {
+      if (!r.emoji) continue;
+      const isMine = Boolean(currentUid && r.uid === currentUid);
+      if (isMine) myEmoji = r.emoji;
+      const entry = counts.get(r.emoji);
+      if (entry) {
+        entry.count += 1;
+        if (isMine) entry.mine = true;
+      } else {
+        counts.set(r.emoji, { emoji: r.emoji, count: 1, mine: isMine });
+      }
+    }
+    return { list: [...counts.values()], myEmoji };
+  }, [reactions, currentUid]);
+
+  const keepFocusStill = (e: React.MouseEvent<HTMLButtonElement>) => e.preventDefault();
+
+  return (
+    <div className={`relative mt-1 flex flex-wrap items-center gap-1 px-0.5 ${align === 'right' ? 'justify-end' : 'justify-start'}`}>
+      {grouped.list.map((g) => (
+        <button
+          key={g.emoji}
+          type="button"
+          disabled={disabled}
+          onMouseDown={keepFocusStill}
+          onClick={() => {
+            if ((REACTION_EMOJIS as readonly string[]).includes(g.emoji)) {
+              onToggle(g.emoji as ReactionEmoji, grouped.myEmoji);
+            }
+          }}
+          aria-pressed={g.mine}
+          title={g.mine ? 'Remove reaction' : `React with ${g.emoji}`}
+          className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs transition-colors cursor-pointer disabled:opacity-50 ${
+            g.mine
+              ? 'border-[#D2A34B]/70 bg-[#51402B]/80 text-[#FFF2D9]'
+              : 'border-white/10 bg-[#1B1E26]/90 text-white/80 hover:border-[#9B8050]/50'
+          }`}
+        >
+          <span className="leading-none">{g.emoji}</span>
+          <span className="font-mono text-[10px] tabular-nums">{g.count}</span>
+        </button>
+      ))}
+
+      {!disabled && (
+        <div className="relative">
+          <button
+            type="button"
+            onMouseDown={keepFocusStill}
+            onClick={() => setTrayOpen((v) => !v)}
+            aria-label="React to message"
+            aria-expanded={trayOpen}
+            title="React"
+            className={`inline-flex h-6 items-center gap-0.5 rounded-full border px-1.5 text-[11px] transition-colors cursor-pointer ${
+              trayOpen
+                ? 'border-[#C4A56F]/65 bg-[#9B8050]/25 text-[#F1E6D1]'
+                : 'border-white/10 bg-[#151820]/70 text-white/45 hover:border-[#9B8050]/45 hover:text-[#D8C7A3]'
+            }`}
+          >
+            <Smile size={12} />
+            <span className="text-[10px] leading-none">+</span>
+          </button>
+
+          {trayOpen && (
+            <div
+              role="menu"
+              aria-label="Quick emoji reactions"
+              className={`absolute bottom-full mb-1.5 z-30 flex items-center gap-0.5 rounded-full border border-[#9B8050]/50 bg-[#14161D] px-1.5 py-1 shadow-[0_10px_28px_rgba(0,0,0,0.75)] ${
+                align === 'right' ? 'right-0' : 'left-0'
+              }`}
+            >
+              {REACTION_EMOJIS.map((emoji) => {
+                const active = grouped.myEmoji === emoji;
+                return (
+                  <button
+                    key={emoji}
+                    type="button"
+                    role="menuitem"
+                    onMouseDown={keepFocusStill}
+                    onClick={() => {
+                      onToggle(emoji, grouped.myEmoji);
+                      setTrayOpen(false);
+                    }}
+                    className={`grid h-7 w-7 place-items-center rounded-full text-base transition-transform hover:scale-125 cursor-pointer ${
+                      active ? 'bg-[#9B8050]/35 ring-1 ring-[#D8C7A3]/60' : 'hover:bg-white/10'
+                    }`}
+                    aria-label={`React with ${emoji}`}
+                  >
+                    {emoji}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+};
+
+export const TypingIndicator: React.FC<{ names: string[] }> = ({ names }) => {
+  if (names.length === 0) return null;
+  const label =
+    names.length === 1
+      ? `@${names[0]} is typing…`
+      : names.length === 2
+      ? `@${names[0]} and @${names[1]} are typing…`
+      : `@${names[0]}, @${names[1]} and ${names.length - 2} other${names.length - 2 === 1 ? '' : 's'} are typing…`;
+
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      className="flex items-center gap-2 border-t border-white/5 bg-[#151820] px-4 py-1.5 text-[11px] text-[#D8C7A3]/85"
+    >
+      <span className="inline-flex items-center gap-0.5" aria-hidden="true">
+        <span className="h-1.5 w-1.5 rounded-full bg-[#C0A36A] animate-bounce [animation-delay:0ms]" />
+        <span className="h-1.5 w-1.5 rounded-full bg-[#C0A36A] animate-bounce [animation-delay:150ms]" />
+        <span className="h-1.5 w-1.5 rounded-full bg-[#C0A36A] animate-bounce [animation-delay:300ms]" />
+      </span>
+      <span className="truncate">{label}</span>
+    </div>
+  );
+};
+
+

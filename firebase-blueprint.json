@@ -170,6 +170,52 @@
         "muted": { "type": "boolean" }
       },
       "required": ["muted"]
+    },
+    "ChatTyping": {
+      "title": "ChatTyping",
+      "description": "Ephemeral typing presence indicator for a verified user inside a LIVE! Chat room.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "username": { "type": "string", "maxLength": 32, "pattern": "^[a-zA-Z0-9_.-]{2,32}$" },
+        "typingAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "username", "typingAt"]
+    },
+    "ChatReaction": {
+      "title": "ChatReaction",
+      "description": "A single emoji reaction from a verified member on a LIVE! Chat message.",
+      "type": "object",
+      "properties": {
+        "messageId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "uid": { "type": "string", "maxLength": 128 },
+        "emoji": { "type": "string", "enum": ["👻", "🔥", "😱", "❤️", "👍", "😂", "🕯️"] },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["messageId", "uid", "emoji", "updatedAt"]
+    },
+    "DmTyping": {
+      "title": "DmTyping",
+      "description": "Ephemeral typing presence indicator between two direct message participants.",
+      "type": "object",
+      "properties": {
+        "senderUid": { "type": "string", "maxLength": 128 },
+        "peerUid": { "type": "string", "maxLength": 128 },
+        "typingAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["senderUid", "peerUid", "typingAt"]
+    },
+    "DmReaction": {
+      "title": "DmReaction",
+      "description": "A single emoji reaction from a participant on a direct message.",
+      "type": "object",
+      "properties": {
+        "messageId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "uid": { "type": "string", "maxLength": 128 },
+        "emoji": { "type": "string", "enum": ["👻", "🔥", "😱", "❤️", "👍", "😂", "🕯️"] },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["messageId", "uid", "emoji", "updatedAt"]
     }
   },
   "firestore": {
@@ -217,6 +263,14 @@
       "schema": { "$ref": "#/entities/ChatMessage" },
       "description": "Messages posted inside each live chat room."
     },
+    "/chatRooms/{room}/reactions/{reactionId}": {
+      "schema": { "$ref": "#/entities/ChatReaction" },
+      "description": "Emoji reactions on LIVE! Chat messages (one per member per message)."
+    },
+    "/chatTyping/{room}/users/{uid}": {
+      "schema": { "$ref": "#/entities/ChatTyping" },
+      "description": "Ephemeral typing indicators for LIVE! Chat rooms."
+    },
     "/chatRate/{uid}": {
       "schema": { "$ref": "#/entities/ChatRate" },
       "description": "Per-user live chat send cooldown record."
@@ -224,6 +278,14 @@
     "/chatMutes/{uid}": {
       "schema": { "$ref": "#/entities/ChatMute" },
       "description": "Moderation mute flags for live chat."
+    },
+    "/dmTyping/{typingId}": {
+      "schema": { "$ref": "#/entities/DmTyping" },
+      "description": "Ephemeral direct message typing indicators scoped to sender_peer pairs."
+    },
+    "/dmThreads/{threadKey}/reactions/{reactionId}": {
+      "schema": { "$ref": "#/entities/DmReaction" },
+      "description": "Emoji reactions on direct messages scoped strictly to thread participants."
     }
   }
 }

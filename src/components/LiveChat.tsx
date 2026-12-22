@@ -26,7 +26,14 @@ import {
   OperationType,
 } from '../lib/firebase';
 import { Shield, Send, Trash2, Lock, VolumeX, MessageCircle, Wifi, Check, CheckCheck } from 'lucide-react';
-import { ChatMediaBar, MessageContent } from './ChatMediaControls';
+import {
+  ChatMediaBar,
+  MessageContent,
+  MessageReactions,
+  TypingIndicator,
+  type ReactionEmoji,
+  type ReactionRecord,
+} from './ChatMediaControls';
 
 const rooms = ['general', 'hauntings', 'investigations', 'evidence', 'research'] as const;
 type Room = (typeof rooms)[number];
@@ -103,7 +110,12 @@ export function LiveChat() {
   const [clock, setClock] = useState(Date.now());
   const [cooldownUntil, setCooldownUntil] = useState(0);
   const [readers, setReaders] = useState<Array<{ uid: string; lastReadMs: number }>>([]);
+  const [reactions, setReactions] = useState<ReactionRecord[]>([]);
+  const [typers, setTypers] = useState<Array<{ uid: string; username: string; typingMs: number }>>([]);
+  const [typingNow, setTypingNow] = useState(Date.now());
   const lastRoomReadSent = useRef<Record<string, number>>({});
+  const lastTypingWriteMs = useRef(0);
+  const typingClearTimer = useRef<number | null>(null);
   const bottom = useRef<HTMLDivElement>(null);
   const thread = useRef<HTMLDivElement>(null);
 
@@ -286,6 +298,74 @@ export function LiveChat() {
     }
   }, [uid, hasValidUsername, room, connectionState, messages]);
 
+  // Listen to emoji reactions for messages in the active room.
+  useEffect(() => {
+    setReactions([]);
+    if (!uid || !hasValidUsername) return;
+    const unsubReactions = onSnapshot(
+      query(collection(db, 'chatRooms', room, 'reactions'), limit(200)),
+      (snap) => {
+        setReactions(
+          snap.docs.map((d) => ({
+            id: d.id,
+            messageId: String(d.data().messageId || ''),
+            uid: String(d.data().uid || ''),
+            emoji: String(d.data().emoji || ''),
+          }))
+        );
+      },
+      () => {
+        /* Reactions are optional UI feedback. */
+      }
+    );
+    return () => unsubReactions();
+  }, [uid, hasValidUsername, room]);
+
+  // Listen to active typing indicators in the room.
+  useEffect(() => {
+    setTypers([]);
+    if (!uid || !hasValidUsername) return;
+    const unsubTypers = onSnapshot(
+      query(collection(db, 'chatTyping', room, 'users'), limit(30)),
+      (snap) => {
+        setTypers(
+          snap.docs.map((d) => {
+            const ts = d.data().typingAt as Timestamp | undefined;
+            return {
+              uid: d.id,
+              username: String(d.data().username || ''),
+              typingMs: ts && typeof ts.toMillis === 'function' ? ts.toMillis() : 0,
+            };
+          })
+        );
+        setTypingNow(Date.now());
+      },
+      () => {
+        /* Typing indicators are optional UI feedback. */
+      }
+    );
+    return () => {
+      unsubTypers();
+      if (typingClearTimer.current !== null) {
+        window.clearTimeout(typingClearTimer.current);
+        typingClearTimer.current = null;
+      }
+      if (lastTypingWriteMs.current > 0) {
+        lastTypingWriteMs.current = 0;
+        void deleteDoc(doc(db, 'chatTyping', room, 'users', uid)).catch(() => {
+          /* Best-effort cleanup on room switch/unmount. */
+        });
+      }
+    };
+  }, [uid, hasValidUsername, room]);
+
+  // Expire stale typing indicators locally every 2s while anyone is listed.
+  useEffect(() => {
+    if (typers.length === 0) return;
+    const t = window.setInterval(() => setTypingNow(Date.now()), 2000);
+    return () => window.clearInterval(t);
+  }, [typers.length]);
+
   useEffect(() => {
     const element = thread.current;
     if (!element) return;
@@ -362,6 +442,61 @@ export function LiveChat() {
     }
   }
 
+  function clearRoomTyping() {
+    if (typingClearTimer.current !== null) {
+      window.clearTimeout(typingClearTimer.current);
+      typingClearTimer.current = null;
+    }
+    if (!uid || lastTypingWriteMs.current === 0) return;
+    lastTypingWriteMs.current = 0;
+    void deleteDoc(doc(db, 'chatTyping', room, 'users', uid)).catch(() => {
+      /* Non-blocking typing cleanup. */
+    });
+  }
+
+  function handleBodyChange(nextValue: string) {
+    setBody(nextValue);
+    if (!uid || !hasValidUsername || locked || muted || connectionState !== 'connected') return;
+    if (!nextValue.trim()) {
+      clearRoomTyping();
+      return;
+    }
+    const now = Date.now();
+    if (now - lastTypingWriteMs.current >= 3500) {
+      lastTypingWriteMs.current = now;
+      void setDoc(doc(db, 'chatTyping', room, 'users', uid), {
+        uid,
+        username: rawUsername,
+        typingAt: serverTimestamp(),
+      }).catch(() => {
+        /* Non-blocking typing indicator. */
+      });
+    }
+    if (typingClearTimer.current !== null) window.clearTimeout(typingClearTimer.current);
+    typingClearTimer.current = window.setTimeout(() => {
+      clearRoomTyping();
+    }, 4500);
+  }
+
+  async function toggleReaction(messageId: string, emoji: ReactionEmoji, currentMine: string | null) {
+    if (!uid || !hasValidUsername || muted || connectionState !== 'connected') return;
+    const ref = doc(db, 'chatRooms', room, 'reactions', `${messageId}_${uid}`);
+    try {
+      if (currentMine === emoji) {
+        await deleteDoc(ref);
+      } else {
+        await setDoc(ref, {
+          messageId,
+          uid,
+          emoji,
+          updatedAt: serverTimestamp(),
+        });
+      }
+    } catch {
+      /* Reaction toggle is non-blocking UI feedback. */
+    }
+  }
+
   async function send(overrideBody?: string) {
     const isOverride = typeof overrideBody === 'string';
     const trimmed = (isOverride ? overrideBody : body).trim();
@@ -370,6 +505,7 @@ export function LiveChat() {
       setError(`Please wait ${Math.ceil((cooldownUntil - Date.now()) / 1000)}s before sending another message.`);
       return;
     }
+    clearRoomTyping();
     const avatarUrl = typeof profile?.avatarUrl === 'string' ? profile.avatarUrl : '';
     const batch = writeBatch(db);
     batch.set(doc(collection(db, 'chatRooms', room, 'messages')), {
@@ -403,6 +539,9 @@ export function LiveChat() {
   const visibleMessages = messages.filter(
     (m) => !m.createdAt || m.createdAt.toMillis() > clock - 86400000
   );
+  const activeTypers = typers
+    .filter((t) => t.uid !== uid && t.username && t.typingMs > 0 && typingNow - t.typingMs < 7000)
+    .map((t) => t.username);
 
   return (
     <section className="space-y-4 pb-6">
@@ -579,6 +718,13 @@ export function LiveChat() {
                               })()}
                             </div>
                           </div>
+                          <MessageReactions
+                            reactions={reactions.filter((r) => r.messageId === m.id)}
+                            currentUid={uid}
+                            align={mine ? 'right' : 'left'}
+                            disabled={muted || connectionState !== 'connected'}
+                            onToggle={(emoji, currentMine) => void toggleReaction(m.id, emoji, currentMine)}
+                          />
                           {!grouped && !!m.badges?.length && <p className="mt-1 max-w-full break-words px-1 text-[10px] text-[#C0A36A]">{m.badges.join(' · ')}</p>}
                           {lead && <div className={'mt-1 flex flex-wrap items-center gap-3 px-1 '+(mine?'justify-end':'justify-start')}>
                             <button type="button" aria-label="Delete message" disabled={busy} className="grid min-h-9 min-w-9 place-items-center rounded-full text-white/55 hover:bg-white/10 hover:text-red-400 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#E6BD63] disabled:opacity-40" onClick={()=>run(()=>deleteDoc(doc(db,'chatRooms',room,'messages',m.id)),OperationType.DELETE,`chatRooms/${room}/messages/${m.id}`)}><Trash2 size={14}/></button>
@@ -593,21 +739,19 @@ export function LiveChat() {
               <div ref={bottom}/>
             </div>
             {(locked || muted) && <p className="flex items-center gap-2 border-t border-white/10 px-4 pt-3 text-xs text-[#E6BD63]">{locked?<Lock size={14}/>:<VolumeX size={14}/>} {locked?'This room is locked by an administrator.':'Your account is muted in live chat.'}</p>}
+            <TypingIndicator names={activeTypers} />
             <form className="flex items-end gap-2 border-t border-white/10 bg-[#1B1D23] p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:p-4" onSubmit={e=>{e.preventDefault();void run(()=>send(),OperationType.CREATE,`chatRooms/${room}/messages`);}}>
               <ChatMediaBar
                 disabled={busy||locked||muted||!moderationReady||connectionState!=='connected'}
-                maxLength={500}
-                cooldownSecs={cooldownSecs}
-                onInsertEmoji={(emoji)=>setBody((prev)=>(prev+emoji).slice(0,500))}
-                onSendGif={(encoded)=>{void run(()=>send(encoded),OperationType.CREATE,`chatRooms/${room}/messages`);}}
+                onInsertEmoji={(emoji)=>handleBodyChange((body+emoji).slice(0,500))}
               />
               <label className="min-w-0 flex-1">
                 <span className="sr-only">Message #{room}</span>
-                <input type="text" className="min-h-[48px] w-full rounded-3xl border border-white/15 bg-[#0E1015] px-4 py-3 text-base text-[#F0EDE7] outline-none placeholder:text-white/35 focus:border-[#C4A56F] disabled:opacity-50" maxLength={500} autoComplete="off" enterKeyHint="send" value={body} onChange={e=>setBody(e.target.value)} placeholder={locked?'Room locked':muted?'Chat access muted':`Message #${room}…`} disabled={locked||muted} />
+                <input type="text" className="min-h-[48px] w-full rounded-3xl border border-white/15 bg-[#0E1015] px-4 py-3 text-base text-[#F0EDE7] outline-none placeholder:text-white/35 focus:border-[#C4A56F] disabled:opacity-50" maxLength={500} autoComplete="off" enterKeyHint="send" value={body} onChange={e=>handleBodyChange(e.target.value)} onBlur={clearRoomTyping} placeholder={locked?'Room locked':muted?'Chat access muted':`Message #${room}…`} disabled={locked||muted} />
               </label>
               <button type="submit" className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-[#B79A68] text-[#141414] transition hover:bg-[#E4C58B] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E6BD63] disabled:cursor-not-allowed disabled:opacity-40" disabled={busy||locked||muted||!moderationReady||connectionState!=='connected'||!body.trim()||cooldownSecs>0} aria-label="Send message" aria-busy={busy} title={cooldownSecs>0?`Wait ${cooldownSecs}s`:'Send message'}>{cooldownSecs>0?<span className="font-mono text-xs">{cooldownSecs}s</span>:<Send size={19}/>}</button>
             </form>
-            <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 border-t border-white/5 bg-[#1B1D23] px-4 pb-3 text-[11px] text-white/55"><span>Posting as @{rawUsername}</span><span>Emojis &amp; GIFs supported · 500 chars max · 3s cooldown</span></div>
+            <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 border-t border-white/5 bg-[#1B1D23] px-4 pb-3 text-[11px] text-white/55"><span>Posting as @{rawUsername}</span><span>Emojis &amp; reactions · 500 chars max · 3s cooldown</span></div>
           </div>
         </>
       )}
