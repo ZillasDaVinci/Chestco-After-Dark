@@ -1,6 +1,9 @@
-import React, {useEffect, useRef, useState} from 'react';
+import React, {useEffect, useMemo, useRef, useState} from 'react';
 import type {User} from 'firebase/auth';
-import {Archive, ArrowLeft, Bell, Inbox, Mail, MailPlus, RefreshCw, Send, Star, Trash2, FilePenLine, Shield, Ban, Search, UserRound, X} from 'lucide-react';
+import {
+  Archive, ArrowLeft, Ban, Bell, FilePenLine, Mail, MailPlus, MessageCircle,
+  RefreshCw, RotateCcw, Search, Send, Shield, Star, Trash2, UserRound, X,
+} from 'lucide-react';
 import type {UserProfileData} from '../types';
 import {
   DM_NOTICE, PAGE_SIZE, dmError, formatDmDate, watchDirectory, enableDirectory, disableDirectory,
@@ -10,248 +13,1353 @@ import {
 } from '../lib/directMessages';
 import {DM_UNREAD_EVENT} from '../lib/notifications';
 
-type Box = 'inbox'|'sent'|'drafts'|'archived'|'starred'|'trash'|'blocked';
-const boxes = [
-  {id:'inbox',label:'Inbox',Icon:Inbox},{id:'sent',label:'Sent',Icon:Send},{id:'drafts',label:'Drafts',Icon:FilePenLine},
-  {id:'archived',label:'Archive',Icon:Archive},{id:'starred',label:'Starred',Icon:Star},{id:'trash',label:'Trash',Icon:Trash2},{id:'blocked',label:'Blocked',Icon:Ban},
-] as const;
-const button='min-h-[42px] px-3 py-2 rounded-sm border border-[#9B8050]/35 text-xs font-medium text-[#D8C7A3] hover:bg-[#9B8050]/15 disabled:opacity-45 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#D8C7A3]';
-const primary='min-h-[42px] px-4 py-2 rounded-sm bg-[#8B0000] hover:bg-[#B32632] text-sm font-medium text-white disabled:opacity-45 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#D8C7A3]';
-const field='w-full min-w-0 rounded-sm border border-[#9B8050]/35 bg-[#08090B] px-3 py-2.5 text-sm text-[#E5E5E5] focus:outline-none focus:ring-1 focus:ring-[#D8C7A3]';
-const blank={toUid:'',toName:'',subject:'',body:''};
-function Avatar({entry}:{entry?:DirectoryEntry|null}){
-  return entry?.avatarUrl && /^(https:\/\/|data:image\/(?:jpeg|png|webp);base64,)/.test(entry.avatarUrl)
-    ? <img src={entry.avatarUrl} alt="" referrerPolicy="no-referrer" className="h-9 w-9 rounded-full object-cover border border-[#9B8050]/40"/>
-    : <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-[#9B8050]/40 text-[#9B8050]"><UserRound size={17}/></span>;
-}
-function Identity({entry,name}:{entry?:DirectoryEntry|null;name:string}){
-  return <div className="flex min-w-0 items-center gap-2"><Avatar entry={entry}/><div className="min-w-0">
-    <p className="text-sm text-[#E5E5E5] font-medium break-all">@{entry?.username||name}</p>
-    {entry && <p className="text-[10px] text-[#C0A36A]">{entry.lead?'Lead Investigator · Administrator':'Verified Investigator'}{entry.badges?.length?' · '+entry.badges.join(' · '):''}</p>}
-  </div></div>;
-}
-export const MessagingCenter:React.FC<{user:User|null;profile:UserProfileData;openRequest?:number}>=({user,profile,openRequest=0})=>{
-  const uid=user?.uid||'';
-  const verified=Boolean(user?.emailVerified&&!user?.isAnonymous);
-  const [directory,setDirectory]=useState<DirectoryEntry|null>(null);
-  const [ready,setReady]=useState(false);
-  const [connected,setConnected]=useState(false);
-  const [retry,setRetry]=useState(0);
-  const [connectionError,setConnectionError]=useState('');
-  const [delayed,setDelayed]=useState(false);
-  const [open,setOpen]=useState(false);
-  const [box,setBox]=useState<Box>('inbox');
-  const [recent,setRecent]=useState<MailItem[]>([]);
-  const [older,setOlder]=useState<MailItem[]>([]);
-  const [latestCursor,setLatestCursor]=useState<Cursor|null>(null);
-  const [olderCursor,setOlderCursor]=useState<Cursor|null>(null);
-  const [moreRecent,setMoreRecent]=useState(false);
-  const [moreOlder,setMoreOlder]=useState(false);
-  const [drafts,setDrafts]=useState<Draft[]>([]);
-  const [blocks,setBlocks]=useState<Block[]>([]);
-  const [busy,setBusy]=useState(false);
-  const [refreshing,setRefreshing]=useState(false);
-  const [lastRefreshed,setLastRefreshed]=useState('');
-  const [error,setError]=useState('');
-  const [status,setStatus]=useState('');
-  const [view,setView]=useState<DirectMessage|null>(null);
-  const [peer,setPeer]=useState<DirectoryEntry|null>(null);
-  const [viewId,setViewId]=useState('');
-  const [compose,setCompose]=useState(false);
-  const [draftId,setDraftId]=useState<string|undefined>();
-  const [form,setForm]=useState(blank);
-  const [lookup,setLookup]=useState('');
-  const [results,setResults]=useState<DirectoryEntry[]>([]);
-  const [searched,setSearched]=useState(false);
-  const [reporting,setReporting]=useState(false);
-  const [reason,setReason]=useState('');
-  const [consent,setConsent]=useState(false);
-  const seq=useRef(0),syncKey=useRef('');
-  const request=useRef(false);
+type Filter = 'chats'|'unread'|'archived'|'trash'|'drafts'|'blocked';
+type Conversation = {
+  peerUid: string;
+  peerName: string;
+  items: MailItem[]; // sorted chronologically oldest -> newest
+  latest: MailItem;
+  unreadCount: number;
+  hasStarred: boolean;
+};
 
-  useEffect(()=>{
-    setReady(false);setDirectory(null);setRecent([]);setOlder([]);setDrafts([]);setBlocks([]);setView(null);
-    setViewId('');setCompose(false);setForm(blank);setDraftId(undefined);setError('');setStatus('');setConsent(false);
-    setLatestCursor(null);setOlderCursor(null);setMoreOlder(false);setMoreRecent(false);setOpen(false);
-    syncKey.current='';seq.current++;
-    if(!verified||!uid)return;
-  },[uid,verified]);
+const SAFE_AVATAR = /^(https:\/\/|data:image\/(?:jpeg|png|webp);base64,)/;
+const THREAD_LIMIT = 25;
+const RATE_LIMIT_MS = 3000;
 
-  // Keep an unsent form intact across reconnects. Account changes reset it above.
-  useEffect(()=>{
-    if(!verified||!uid)return;
-    setConnectionError('');setDelayed(false);setConnected(false);setReady(false);
-    let current=true,hasDirectory=false,hasMail=false;
-    const timer=window.setTimeout(()=>{if(current)setDelayed(true);},12000);
-    const check=()=>{
-      if(hasDirectory&&hasMail){window.clearTimeout(timer);setDelayed(false);setReady(true);setConnected(true);}
-    };
-    const fail=(e:unknown)=>{
-      if(!current)return;
-      current=false;window.clearTimeout(timer);setConnected(false);
-      setConnectionError((e as {code?:string})?.code==='permission-denied'
-        ? 'Firebase denied inbox access. Check that messaging is enabled for this database.'
-        : dmError(e));
-    };
-    const stopDirectory=watchDirectory(uid,entry=>{
-      if(!current)return;
-      setDirectory(entry);hasDirectory=true;check();
-    },fail);
-    const stopMail=watchMail(uid,p=>{
-      if(!current)return;
-      setRecent(p.rows);setLatestCursor(p.cursor);setMoreRecent(p.more);hasMail=true;check();
-    },fail);
-    return ()=>{current=false;window.clearTimeout(timer);stopDirectory();stopMail();};
-  },[uid,verified,retry]);
-  useEffect(()=>{
-    if(!verified||!user||!directory||!profile.username)return;
-    if(directory.username===profile.username&&directory.avatarUrl===(profile.avatarUrl||''))return;
-    const key=uid+'|'+profile.username+'|'+(profile.avatarUrl||'');
-    if(syncKey.current===key)return;
-    syncKey.current=key;
-    void enableDirectory(user).catch(()=>setError('Your messaging profile could not be synchronized. Save your profile and use Sync identity.'));
-  },[directory,user,uid,verified,profile.username,profile.avatarUrl]);
-  useEffect(()=>{
-    if(!open||!ready||!connected||!verified||!uid)return;
-    const one=watchDrafts(uid,setDrafts,e=>setError(dmError(e)));
-    const two=watchBlocks(uid,setBlocks,e=>setError(dmError(e)));
-    return ()=>{one();two();};
-  },[open,uid,verified,ready,connected]);
-  useEffect(()=>{if(openRequest>0&&verified&&ready)setOpen(true);},[openRequest,verified,ready]);
-  // Broadcast strictly anonymous mail status (no subject, body, or sender) so Notification Center stays live.
-  useEffect(()=>{
-    if(!verified||!uid||!ready)return;
-    const rows=recent.map(m=>({id:m.id,direction:m.direction,folder:m.folder,read:m.read}));
-    window.dispatchEvent(new CustomEvent(DM_UNREAD_EVENT,{detail:{uid,rows}}));
-  },[recent,uid,verified,ready]);
-  const all=[...recent,...older.filter(x=>!recent.some(r=>r.id===x.id))];
-  const unread=all.filter(m=>m.direction==='inbox'&&m.folder==='active'&&!m.read).length;
-  const rows=all.filter(m=>box==='inbox'||box==='sent'?m.folder==='active'&&m.direction===box:box==='starred'?m.starred&&m.folder!=='trash':m.folder===box);
-  const current=all.find(x=>x.id===viewId);
-  async function run(fn:()=>Promise<void>) {
-    if(request.current)return;
-    request.current=true;setBusy(true);setError('');setStatus('');
-    try{await fn();}catch(e){setError(dmError(e));}finally{request.current=false;setBusy(false);}
+const btnCls =
+  'inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-sm border border-[#9B8050]/35 px-3 py-1.5 text-xs font-medium text-[#D8C7A3] hover:bg-[#9B8050]/15 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer';
+const primaryCls =
+  'inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-sm bg-[#8B0000] hover:bg-[#B32632] px-4 py-2 text-xs font-medium text-white disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer';
+const inputCls =
+  'w-full min-w-0 rounded-sm border border-[#9B8050]/35 bg-[#08090B] px-3 py-2 text-sm text-[#E5E5E5] placeholder:text-white/35 focus:outline-none focus:border-[#D8C7A3]';
+
+function Avatar({entry, name, size = 'md'}: {entry?: DirectoryEntry | null; name: string; size?: 'sm'|'md'}) {
+  const dim = size === 'sm' ? 'h-8 w-8 text-xs' : 'h-10 w-10 text-sm';
+  if (entry?.avatarUrl && SAFE_AVATAR.test(entry.avatarUrl)) {
+    return (
+      <img
+        src={entry.avatarUrl}
+        alt=""
+        referrerPolicy="no-referrer"
+        className={`${dim} shrink-0 rounded-full border border-white/15 object-cover`}
+      />
+    );
   }
-  const leaveView=()=>{seq.current++;setView(null);setViewId('');setPeer(null);setReporting(false);setReason('');};
-  const goBox=(next:Box)=>{leaveView();setCompose(false);setBox(next);};
-  const startCompose=(target?:{uid:string;name:string;subject?:string})=>{
-    leaveView();setCompose(true);setDraftId(undefined);setForm(target?{...blank,toUid:target.uid,toName:target.name,subject:target.subject||''}:blank);
-    setLookup('');setResults([]);setSearched(false);
-  };
-  const openMail=(item:MailItem)=>void run(async()=>{
-    const n=++seq.current;setCompose(false);setView(null);setViewId(item.id);setPeer(null);setReporting(false);setReason('');
-    const m=await getMessage(item.id);if(n!==seq.current)return;
-    setView(m);
-    if(!item.read){await updateMail(uid,item.id,{read:true});setOlder(o=>o.map(x=>x.id===item.id?{...x,read:true}:x));}
-    try{if(directory){const person=await getDirectory(item.peerUid);if(n===seq.current)setPeer(person);}}catch{/* an opted-out investigator remains a valid historical correspondent */}
-  });
-  const editDraft=(d:Draft)=>{leaveView();setCompose(true);setDraftId(d.id);setForm({toUid:d.toUid,toName:d.toName,subject:d.subject,body:d.body});setLookup('');setResults([]);setSearched(false);};
-  const changeMail=(item:MailItem,changes:Partial<Pick<MailItem,'folder'|'read'|'starred'>>)=>void run(async()=>{
-    await updateMail(uid,item.id,changes);
-    setOlder(o=>o.map(x=>x.id===item.id?{...x,...changes}:x));
-    if(changes.folder){leaveView();setStatus(changes.folder==='active'?'Message restored.':changes.folder==='archived'?'Message archived.':'Message moved to your Trash.');}
-  });
-  const loadMore=()=>void run(async()=>{
-    const cursor=olderCursor||latestCursor;if(!cursor)return;
-    const p=await olderMail(uid,cursor);
-    setOlder(o=>[...o,...p.rows.filter(x=>!o.some(i=>i.id===x.id))]);setOlderCursor(p.cursor);setMoreOlder(p.more);
-  });
-  const search=()=>void run(async()=>{setResults([]);setSearched(false);const r=await findInvestigators(lookup,uid);setResults(r);setSearched(true);});
-  const save=()=>void run(async()=>{const id=await saveDraft(uid,form,draftId);setDraftId(id);setStatus('Draft saved privately to your account.');goBox('drafts');});
-  const send=()=>void run(async()=>{if(!user)return;await sendMessage(user,form.toUid,form.subject,form.body,draftId);setForm(blank);setDraftId(undefined);goBox('sent');setStatus('Message sent.');});
-  const refreshInbox=async()=>{
-    if(!verified||!uid||refreshing)return;
-    setRefreshing(true);setError('');setStatus('');
-    try{
-      const [dir,p]=await Promise.all([getDirectory(uid),refreshMail(uid)]);
-      setDirectory(dir);setRecent(p.rows);setLatestCursor(p.cursor);setMoreRecent(p.more);
-      const stamp=new Date().toLocaleTimeString();setLastRefreshed(stamp);
-      setStatus('Inbox refreshed at '+stamp+'.');
-    }catch(e){
+  return (
+    <span className={`grid ${dim} shrink-0 place-items-center rounded-full border border-[#9B8050]/40 bg-[#30291D] font-semibold text-[#D8C7A3]`}>
+      {(entry?.username || name || '?').slice(0, 1).toUpperCase()}
+    </span>
+  );
+}
+
+function shortTime(item?: MailItem) {
+  const d = item?.createdAt?.toDate?.();
+  if (!d) return 'Pending';
+  const sameDay = d.toDateString() === new Date().toDateString();
+  return sameDay
+    ? d.toLocaleTimeString([], {hour: 'numeric', minute: '2-digit'})
+    : d.toLocaleDateString([], {month: 'short', day: 'numeric'});
+}
+
+function millis(item: MailItem) {
+  return item.createdAt?.toMillis?.() ?? 0;
+}
+
+export const MessagingCenter: React.FC<{user: User | null; profile: UserProfileData; openRequest?: number}> = ({
+  user,
+  profile,
+  openRequest = 0,
+}) => {
+  const uid = user?.uid || '';
+  const verified = Boolean(user?.emailVerified && !user?.isAnonymous);
+
+  const [directory, setDirectory] = useState<DirectoryEntry | null>(null);
+  const [ready, setReady] = useState(false);
+  const [connected, setConnected] = useState(false);
+  const [retry, setRetry] = useState(0);
+  const [connectionError, setConnectionError] = useState('');
+  const [delayed, setDelayed] = useState(false);
+  const [open, setOpen] = useState(false);
+
+  const [filter, setFilter] = useState<Filter>('chats');
+  const [recent, setRecent] = useState<MailItem[]>([]);
+  const [older, setOlder] = useState<MailItem[]>([]);
+  const [latestCursor, setLatestCursor] = useState<Cursor | null>(null);
+  const [olderCursor, setOlderCursor] = useState<Cursor | null>(null);
+  const [moreRecent, setMoreRecent] = useState(false);
+  const [moreOlder, setMoreOlder] = useState(false);
+  const [drafts, setDrafts] = useState<Draft[]>([]);
+  const [blocks, setBlocks] = useState<Block[]>([]);
+
+  const [selectedPeerUid, setSelectedPeerUid] = useState('');
+  const [selectedPeerName, setSelectedPeerName] = useState('');
+  const [peerEntry, setPeerEntry] = useState<DirectoryEntry | null>(null);
+  const [bodyCache, setBodyCache] = useState<Record<string, DirectMessage>>({});
+  const [loadingIds, setLoadingIds] = useState<Record<string, boolean>>({});
+  const [threadCap, setThreadCap] = useState(THREAD_LIMIT);
+  const [newChatOpen, setNewChatOpen] = useState(false);
+  const [lookup, setLookup] = useState('');
+  const [results, setResults] = useState<DirectoryEntry[]>([]);
+  const [searched, setSearched] = useState(false);
+
+  const [text, setText] = useState('');
+  const [draftId, setDraftId] = useState<string | undefined>();
+  const [cooldownUntil, setCooldownUntil] = useState(0);
+  const [clock, setClock] = useState(Date.now());
+
+  const [busy, setBusy] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+  const [lastRefreshed, setLastRefreshed] = useState('');
+  const [error, setError] = useState('');
+  const [status, setStatus] = useState('');
+  const [consent, setConsent] = useState(false);
+  const [showNotice, setShowNotice] = useState(false);
+
+  const [reportingMsg, setReportingMsg] = useState<MailItem | null>(null);
+  const [reason, setReason] = useState('');
+  const [activeMsgActions, setActiveMsgActions] = useState('');
+
+  const syncKey = useRef('');
+  const requestLock = useRef(false);
+  const bottomRef = useRef<HTMLDivElement>(null);
+  const prevThreadKey = useRef('');
+  const prevThreadLen = useRef(0);
+  const fetchedSet = useRef<Set<string>>(new Set());
+  const markedReadSet = useRef<Set<string>>(new Set());
+
+  const cooldownSecs = Math.max(0, Math.ceil((cooldownUntil - clock) / 1000));
+
+  // Reset state cleanly on account switch.
+  useEffect(() => {
+    setReady(false);
+    setDirectory(null);
+    setRecent([]);
+    setOlder([]);
+    setDrafts([]);
+    setBlocks([]);
+    setSelectedPeerUid('');
+    setSelectedPeerName('');
+    setPeerEntry(null);
+    setBodyCache({});
+    setLoadingIds({});
+    setNewChatOpen(false);
+    setLookup('');
+    setResults([]);
+    setSearched(false);
+    setText('');
+    setDraftId(undefined);
+    setError('');
+    setStatus('');
+    setConsent(false);
+    setLatestCursor(null);
+    setOlderCursor(null);
+    setMoreOlder(false);
+    setMoreRecent(false);
+    setReportingMsg(null);
+    setReason('');
+    setOpen(false);
+    syncKey.current = '';
+    fetchedSet.current.clear();
+    markedReadSet.current.clear();
+  }, [uid, verified]);
+
+  // Cooldown tick for 3-second texting rate limit.
+  useEffect(() => {
+    if (cooldownUntil <= Date.now()) return;
+    const t = window.setInterval(() => setClock(Date.now()), 300);
+    return () => window.clearInterval(t);
+  }, [cooldownUntil]);
+
+  // Live Firestore subscriptions for directory & mail.
+  useEffect(() => {
+    if (!verified || !uid) return;
+    setConnectionError('');
+    setDelayed(false);
+    setConnected(false);
+    setReady(false);
+    let current = true;
+    let hasDirectory = false;
+    let hasMail = false;
+    const timer = window.setTimeout(() => {
+      if (current) setDelayed(true);
+    }, 12000);
+    const check = () => {
+      if (hasDirectory && hasMail) {
+        window.clearTimeout(timer);
+        setDelayed(false);
+        setReady(true);
+        setConnected(true);
+      }
+    };
+    const fail = (e: unknown) => {
+      if (!current) return;
+      current = false;
+      window.clearTimeout(timer);
+      setConnected(false);
+      setConnectionError(
+        (e as {code?: string})?.code === 'permission-denied'
+          ? 'Firebase denied inbox access. Check that messaging is enabled for this database.'
+          : dmError(e)
+      );
+    };
+    const stopDirectory = watchDirectory(uid, (entry) => {
+      if (!current) return;
+      setDirectory(entry);
+      hasDirectory = true;
+      check();
+    }, fail);
+    const stopMail = watchMail(uid, (p) => {
+      if (!current) return;
+      setRecent(p.rows);
+      setLatestCursor(p.cursor);
+      setMoreRecent(p.more);
+      hasMail = true;
+      check();
+    }, fail);
+    return () => {
+      current = false;
+      window.clearTimeout(timer);
+      stopDirectory();
+      stopMail();
+    };
+  }, [uid, verified, retry]);
+
+  // Auto-sync username/avatar changes with directory entry.
+  useEffect(() => {
+    if (!verified || !user || !directory || !profile.username) return;
+    if (directory.username === profile.username && directory.avatarUrl === (profile.avatarUrl || '')) return;
+    const key = uid + '|' + profile.username + '|' + (profile.avatarUrl || '');
+    if (syncKey.current === key) return;
+    syncKey.current = key;
+    void enableDirectory(user).catch(() =>
+      setError('Your messaging profile could not be synchronized. Save your profile and use Sync identity.')
+    );
+  }, [directory, user, uid, verified, profile.username, profile.avatarUrl]);
+
+  useEffect(() => {
+    if (!open || !ready || !connected || !verified || !uid) return;
+    const one = watchDrafts(uid, setDrafts, (e) => setError(dmError(e)));
+    const two = watchBlocks(uid, setBlocks, (e) => setError(dmError(e)));
+    return () => {
+      one();
+      two();
+    };
+  }, [open, uid, verified, ready, connected]);
+
+  useEffect(() => {
+    if (openRequest > 0 && verified && ready) setOpen(true);
+  }, [openRequest, verified, ready]);
+
+  // Broadcast strictly anonymous mail status (no subject, body, or sender) to Notification Center.
+  useEffect(() => {
+    if (!verified || !uid || !ready) return;
+    const rows = recent.map((m) => ({id: m.id, direction: m.direction, folder: m.folder, read: m.read}));
+    window.dispatchEvent(new CustomEvent(DM_UNREAD_EVENT, {detail: {uid, rows}}));
+  }, [recent, uid, verified, ready]);
+
+  const all = useMemo(
+    () => [...recent, ...older.filter((x) => !recent.some((r) => r.id === x.id))],
+    [recent, older]
+  );
+  const unreadTotal = useMemo(
+    () => all.filter((m) => m.direction === 'inbox' && m.folder === 'active' && !m.read).length,
+    [all]
+  );
+
+  // Build peer-grouped texting conversations.
+  const conversations = useMemo<Conversation[]>(() => {
+    const relevant = all.filter((m) => {
+      if (filter === 'archived') return m.folder === 'archived';
+      if (filter === 'trash') return m.folder === 'trash';
+      return m.folder === 'active';
+    });
+    const map = new Map<string, MailItem[]>();
+    for (const item of relevant) {
+      const list = map.get(item.peerUid) || [];
+      list.push(item);
+      map.set(item.peerUid, list);
+    }
+    const list: Conversation[] = [];
+    for (const [peerUid, items] of map.entries()) {
+      const sorted = [...items].sort((a, b) => millis(a) - millis(b));
+      const latest = sorted[sorted.length - 1];
+      const unreadCount = sorted.filter((m) => m.direction === 'inbox' && m.folder === 'active' && !m.read).length;
+      if (filter === 'unread' && unreadCount === 0) continue;
+      list.push({
+        peerUid,
+        peerName: latest.peerName,
+        items: sorted,
+        latest,
+        unreadCount,
+        hasStarred: sorted.some((m) => m.starred),
+      });
+    }
+    return list.sort((a, b) => millis(b.latest) - millis(a.latest));
+  }, [all, filter]);
+
+  const activeConversation = useMemo(
+    () => conversations.find((c) => c.peerUid === selectedPeerUid) || null,
+    [conversations, selectedPeerUid]
+  );
+
+  const visibleMessages = useMemo(() => {
+    if (!activeConversation) return [];
+    const items = activeConversation.items;
+    return items.length > threadCap ? items.slice(items.length - threadCap) : items;
+  }, [activeConversation, threadCap]);
+
+  // Load peer directory entry when opening a conversation.
+  useEffect(() => {
+    setPeerEntry(null);
+    if (!selectedPeerUid || !directory) return;
+    let alive = true;
+    void getDirectory(selectedPeerUid)
+      .then((entry) => {
+        if (alive) setPeerEntry(entry);
+      })
+      .catch(() => {
+        /* opted-out peer remains readable historically */
+      });
+    return () => {
+      alive = false;
+    };
+  }, [selectedPeerUid, directory]);
+
+  // Automatically fetch message bodies for the visible texts in the active conversation.
+  useEffect(() => {
+    if (!open || !selectedPeerUid || visibleMessages.length === 0) return;
+    const toFetch = visibleMessages.filter((m) => !bodyCache[m.id] && !fetchedSet.current.has(m.id));
+    if (toFetch.length === 0) return;
+
+    toFetch.forEach((m) => fetchedSet.current.add(m.id));
+    setLoadingIds((prev) => {
+      const next = {...prev};
+      toFetch.forEach((m) => (next[m.id] = true));
+      return next;
+    });
+
+    let alive = true;
+    void Promise.allSettled(
+      toFetch.map(async (m) => ({id: m.id, doc: await getMessage(m.id)}))
+    ).then((settled) => {
+      if (!alive) return;
+      const added: Record<string, DirectMessage> = {};
+      settled.forEach((r) => {
+        if (r.status === 'fulfilled') added[r.value.id] = r.value.doc;
+      });
+      if (Object.keys(added).length > 0) {
+        setBodyCache((prev) => ({...prev, ...added}));
+      }
+      setLoadingIds((prev) => {
+        const next = {...prev};
+        toFetch.forEach((m) => delete next[m.id]);
+        return next;
+      });
+    });
+    return () => {
+      alive = false;
+    };
+  }, [open, selectedPeerUid, visibleMessages, bodyCache]);
+
+  // Mark unread incoming texts in the active open thread as read automatically.
+  useEffect(() => {
+    if (!open || !selectedPeerUid || !uid) return;
+    const unreadHere = visibleMessages.filter(
+      (m) => m.direction === 'inbox' && m.folder === 'active' && !m.read && !markedReadSet.current.has(m.id)
+    );
+    if (unreadHere.length === 0) return;
+    unreadHere.forEach((m) => markedReadSet.current.add(m.id));
+    void Promise.allSettled(unreadHere.map((m) => updateMail(uid, m.id, {read: true}))).then(() => {
+      setOlder((prev) =>
+        prev.map((x) => (unreadHere.some((u) => u.id === x.id) ? {...x, read: true} : x))
+      );
+    });
+  }, [open, selectedPeerUid, uid, visibleMessages]);
+
+  // Auto-scroll to bottom when opening a conversation or receiving/sending a new text.
+  useEffect(() => {
+    if (!selectedPeerUid) {
+      prevThreadKey.current = '';
+      prevThreadLen.current = 0;
+      return;
+    }
+    const len = visibleMessages.length;
+    if (prevThreadKey.current !== selectedPeerUid || len > prevThreadLen.current) {
+      bottomRef.current?.scrollIntoView({behavior: prevThreadKey.current === selectedPeerUid ? 'smooth' : 'auto'});
+    }
+    prevThreadKey.current = selectedPeerUid;
+    prevThreadLen.current = len;
+  }, [selectedPeerUid, visibleMessages.length]);
+
+  async function run(fn: () => Promise<void>) {
+    if (requestLock.current) return;
+    requestLock.current = true;
+    setBusy(true);
+    setError('');
+    setStatus('');
+    try {
+      await fn();
+    } catch (e) {
       setError(dmError(e));
-    }finally{
+    } finally {
+      requestLock.current = false;
+      setBusy(false);
+    }
+  }
+
+  const openChat = (peerUid: string, peerName: string) => {
+    setSelectedPeerUid(peerUid);
+    setSelectedPeerName(peerName);
+    setThreadCap(THREAD_LIMIT);
+    setNewChatOpen(false);
+    setReportingMsg(null);
+    setReason('');
+    setActiveMsgActions('');
+    setError('');
+    setStatus('');
+  };
+
+  const refreshInbox = async () => {
+    if (!verified || !uid || refreshing) return;
+    setRefreshing(true);
+    setError('');
+    setStatus('');
+    try {
+      const [dir, p] = await Promise.all([getDirectory(uid), refreshMail(uid)]);
+      setDirectory(dir);
+      setRecent(p.rows);
+      setLatestCursor(p.cursor);
+      setMoreRecent(p.more);
+      const stamp = new Date().toLocaleTimeString([], {hour: 'numeric', minute: '2-digit'});
+      setLastRefreshed(stamp);
+      setStatus('Messages updated at ' + stamp + '.');
+    } catch (e) {
+      setError(dmError(e));
+    } finally {
       setRefreshing(false);
     }
   };
-  const toggleDirectory=(enabled:boolean)=>void run(async()=>{
-    if(!user)return;
-    if(enabled){if(!consent&&!directory)throw Error('Acknowledge the messaging privacy notice first.');await enableDirectory(user);setStatus('Messaging enabled.');}
-    else{await disableDirectory(uid);setCompose(false);setStatus('Messaging disabled. Your existing messages remain accessible.');}
-  });
 
-  return <section className="rounded-lg border border-[#9B8050]/25 bg-[#15171B] overflow-hidden" aria-label="Investigator Messenger">
-    <div className="p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3 border-b border-[#9B8050]/15">
-      <div className="flex gap-3 items-center min-w-0"><span className="grid h-10 w-10 place-items-center shrink-0 rounded-md bg-[#8B0000]/25 border border-[#B32632]/35 text-[#E4D5B4]"><Mail size={20}/></span>
-        <div><h3 className="font-editorial text-2xl text-[#E4D5B4]">Investigator Messenger</h3>
-          <p className="text-xs text-white/65 mt-0.5">{verified&&user?.email?`Inbox for ${directory?`@${directory.username} · `:''}${user.email}`:'Direct messages between verified investigators'}</p></div></div>
-      {verified&&ready&&connected&& <div className="flex flex-wrap items-center gap-2">
-        <button type="button" className={button+' inline-flex items-center gap-1.5'} disabled={refreshing} onClick={()=>void refreshInbox()} title={lastRefreshed?'Last refreshed '+lastRefreshed:'Refresh inbox from server'}>
-          <RefreshCw size={14} className={refreshing?'animate-spin':''}/>{refreshing?'Refreshing…':'Refresh'}
-        </button>
-        <button type="button" className={primary} aria-expanded={open} onClick={()=>setOpen(v=>!v)}>
-          {open?'Close inbox':'Open inbox'} {unread>0&&<span aria-label={unread+' unread messages'} className="ml-2 inline-flex items-center gap-1 border-l border-white/25 pl-2 text-xs font-mono tabular-nums text-[#F0E4CC]"><Bell className="inline h-3 w-3"/>{unread}{all.length>=PAGE_SIZE?'+':''}</span>}
-        </button>
-      </div>}
-    </div>
-    {!verified&&<p className="p-4 text-sm text-[#D8C7A3]/85">Sign in with a verified ChestCo. profile to access your private inbox.</p>}
-    {verified&&!connected&&<div className="p-4 text-sm text-[#D8C7A3]/85 space-y-2">
-      <p role="status">{connectionError||(delayed?'Waiting for Firebase. Check your connection and retry.':'Connecting to your inbox…')}</p>
-      {(connectionError||delayed)&&<button type="button" className={button} onClick={()=>setRetry(n=>n+1)}>Reconnect inbox</button>}
-    </div>}
-    {verified&&ready&&connected&&open&&<div className="p-4 sm:p-5 space-y-4">
-      <div className="rounded-sm bg-[#08090B]/55 border border-[#9B8050]/20 p-3 flex gap-2"><Shield size={17} className="shrink-0 text-[#C0A36A] mt-0.5"/><p className="text-xs leading-relaxed text-white/75">{DM_NOTICE}</p></div>
-      {!directory ? <div className="rounded-sm border border-[#9B8050]/35 p-4 space-y-3">
-        <h4 className="font-medium text-[#E4D5B4]">Enable direct messaging</h4>
-        <p className="text-xs leading-relaxed text-white/70">Your username and avatar will be discoverable by other enabled, verified members. Your email address is never included in the directory. Disable messaging at any time to stop receiving new messages.</p>
-        {!profile.username&&<p className="text-sm text-amber-200">Save a username in your profile above before enabling messaging.</p>}
-        <label className="flex items-start gap-2 text-sm text-white/80"><input className="mt-1" type="checkbox" checked={consent} onChange={e=>setConsent(e.target.checked)}/>I understand the privacy and moderation notice.</label>
-        <button type="button" className={primary} disabled={busy||!consent} onClick={()=>toggleDirectory(true)}>Enable messaging</button>
-      </div> : <div className="flex flex-wrap items-center gap-2"><span className="text-xs text-[#D8C7A3] flex-1">Messaging enabled · @{directory.username}</span>
-        <button type="button" className={button} disabled={busy} onClick={()=>toggleDirectory(true)}>Sync identity</button>
-        <button type="button" className={button} disabled={busy} onClick={()=>toggleDirectory(false)}>Disable messaging</button></div>}
-      {error&&<p role="alert" className="rounded-sm border border-[#B32632]/45 bg-[#8B0000]/15 p-3 text-sm text-[#F2A6AC]">{error}</p>}
-      {status&&<p role="status" className="text-sm text-[#E4D5B4]">{status}</p>}
-      <div className="flex flex-wrap gap-2 items-center"><button type="button" className={primary} disabled={!directory||busy} onClick={()=>startCompose()}><MailPlus className="inline h-4 w-4 mr-1"/>New message</button>
-        <button type="button" className={button+' inline-flex items-center gap-1.5'} disabled={refreshing||busy} onClick={()=>void refreshInbox()}><RefreshCw className={'h-3.5 w-3.5 '+(refreshing?'animate-spin':'')}/>Refresh</button>
-        {boxes.map(({id,label,Icon})=><button key={id} type="button" className={button+' '+(box===id&&!compose?'bg-[#9B8050]/20 text-white':'')} aria-pressed={box===id&&!compose} onClick={()=>goBox(id)}><Icon className="inline h-3.5 w-3.5 mr-1"/>{label}{id==='inbox'&&unread?' ('+unread+')':''}</button>)}
-        {lastRefreshed&&<span className="ml-auto text-[11px] font-mono text-white/45">Updated {lastRefreshed}</span>}</div>
-      {compose ? <form className="space-y-3 rounded-sm border border-[#9B8050]/30 p-3 sm:p-4" onSubmit={e=>{e.preventDefault();send();}}>
-        <div className="flex items-center justify-between"><h4 className="font-editorial text-xl text-[#E4D5B4]">New direct message</h4><button className={button} type="button" onClick={()=>{setCompose(false);setForm(blank);}}>Close <X className="inline h-3 w-3"/></button></div>
-        {form.toUid?<div className="flex items-center justify-between gap-2"><p className="text-sm text-[#D8C7A3]">To: @{form.toName}</p><button className={button} type="button" onClick={()=>setForm(f=>({...f,toUid:'',toName:''}))}>Change</button></div>:
-          <div className="space-y-2"><label className="block text-xs text-white/75" htmlFor="dm-search">Find an investigator</label><div className="flex gap-2"><input id="dm-search" className={field} type="search" placeholder="Search username (min 2 chars)" value={lookup} maxLength={32} onChange={e=>setLookup(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();if(!busy&&directory)search();}}}/><button type="button" className={button} onClick={search} disabled={busy||!directory}><Search size={16}/><span className="sr-only">Search investigators</span></button></div>
-            {searched&&!results.length&&<p className="text-xs text-white/65">No matching enabled investigators found.</p>}
-            {results.map(r=><button type="button" className="w-full p-2 border border-[#9B8050]/20 rounded-sm text-left hover:bg-[#9B8050]/10" key={r.uid} onClick={()=>{setForm(f=>({...f,toUid:r.uid,toName:r.username}));setResults([]);}}><Identity entry={r} name={r.username}/></button>)}</div>}
-        <label className="block text-xs text-white/75">Subject (optional)<input className={field+' mt-1'} value={form.subject} maxLength={100} onChange={e=>setForm(f=>({...f,subject:e.target.value}))}/></label>
-        <label className="block text-xs text-white/75">Message<textarea className={field+' mt-1 min-h-[145px] resize-y'} value={form.body} maxLength={2000} onChange={e=>setForm(f=>({...f,body:e.target.value}))}/></label>
-        <div className="flex justify-between items-center flex-wrap gap-2"><span className="text-xs text-white/55">{form.body.length}/2000 characters</span><div className="flex flex-wrap gap-2">
-          <button type="button" className={button} disabled={busy||(!form.body&&!form.subject&&!form.toUid)} onClick={save}>Save draft</button>
-          <button type="submit" className={primary} disabled={busy||!directory||!form.toUid||!form.body.trim()}><Send className="inline h-4 w-4 mr-1"/>Send message</button></div></div>
-      </form> : viewId ? <div className="rounded-sm border border-[#9B8050]/30 p-4 space-y-4">
-        <button className={button} type="button" onClick={leaveView}><ArrowLeft className="inline h-4 w-4 mr-1"/>Back to {box}</button>
-        {view&&current?<><Identity entry={peer} name={current.peerName}/><h4 className="font-editorial text-xl text-[#E4D5B4] break-words">{view.subject||'(No subject)'}</h4>
-          <p className="text-xs text-white/55">{current.direction==='inbox'?'Received':'Sent'} · {formatDmDate(view.createdAt)}</p>
-          <p className="text-sm whitespace-pre-wrap break-words text-[#E5E5E5]">{view.body}</p>
-          <div className="flex flex-wrap gap-2">
-            <button type="button" className={primary} disabled={!directory||busy} onClick={()=>startCompose({uid:current.peerUid,name:current.peerName,subject:(view.subject.startsWith('Re: ')?view.subject:'Re: '+view.subject).slice(0,100)})}>Reply</button>
-            <button type="button" className={button} disabled={busy} onClick={()=>changeMail(current,{starred:!current.starred})}>{current.starred?'Unstar':'Star'}</button>
-            <button type="button" className={button} disabled={busy} onClick={()=>changeMail(current,{folder:current.folder==='archived'?'active':'archived'})}>{current.folder==='archived'?'Restore':'Archive'}</button>
-            <button type="button" className={button} disabled={busy} onClick={()=>changeMail(current,{folder:current.folder==='trash'?'active':'trash'})}>{current.folder==='trash'?'Restore from Trash':'Move to Trash'}</button>
-            {current.direction==='inbox'&&<button type="button" className={button} disabled={busy} onClick={()=>changeMail(current,{read:false})}>Mark unread</button>}
-            <button type="button" className={button} disabled={busy||blocks.some(x=>x.id===current.peerUid)} onClick={()=>void run(async()=>{await blockPeer(uid,current.peerUid,current.peerName);setStatus('Investigator blocked.');})}>Block investigator</button>
-            <button type="button" className={button} onClick={()=>setReporting(v=>!v)}>Report message</button></div>
-          {reporting&&<div className="space-y-2"><label className="text-xs text-white/75 block">Reason for report<textarea className={field+' mt-1'} maxLength={500} value={reason} onChange={e=>setReason(e.target.value)}/></label><button type="button" className={primary} disabled={busy||reason.trim().length<5} onClick={()=>void run(async()=>{if(!user)return;await reportMessage(user,view.id,reason);setReporting(false);setReason('');setStatus('Report sent for administrator review.');})}>Submit report</button></div>}
-        </>:<p role="status" className="text-sm text-white/70">Loading message…</p>}
-      </div> : box==='drafts' ? <div className="divide-y divide-[#9B8050]/15">
-        {!drafts.length&&<p className="p-3 text-sm text-white/65">No saved drafts.</p>}
-        {drafts.map(d=><div className="flex gap-2 items-center py-2" key={d.id}><button className="flex-1 min-w-0 text-left p-2 hover:bg-[#9B8050]/10" type="button" onClick={()=>editDraft(d)}><div className="text-sm text-white break-words">{d.subject||'(No subject)'}</div><p className="text-xs text-white/55">To: {d.toName?'@'+d.toName:'Not selected'} · {formatDmDate(d.updatedAt)}</p></button><button className={button} type="button" onClick={()=>void run(async()=>{await deleteDraft(uid,d.id);setStatus('Draft deleted.');})}>Delete draft</button></div>)}
-      </div> : box==='blocked' ? <div className="space-y-2">{!blocks.length&&<p className="p-3 text-sm text-white/65">No blocked investigators.</p>}
-        {blocks.map(b=><div className="flex justify-between items-center gap-2 p-2 border border-[#9B8050]/15" key={b.id}><span className="text-sm text-white break-all">@{b.peerName}</span><button className={button} type="button" onClick={()=>void run(async()=>{await unblockPeer(uid,b.id);setStatus('Investigator unblocked.');})}>Unblock</button></div>)}</div>
-      : <div className="space-y-2"><h4 className="font-editorial text-xl text-[#E4D5B4]">{boxes.find(b=>b.id===box)?.label}</h4>{!rows.length&&<p className="p-3 text-sm text-white/65">No messages in this folder among the loaded records.</p>}
-        {rows.map(m=><button key={m.id} type="button" className={'w-full text-left rounded-sm p-3 border border-[#9B8050]/20 hover:border-[#9B8050]/65 '+(!m.read&&m.direction==='inbox'?'bg-[#8B0000]/15':'bg-[#08090B]/40')} onClick={()=>openMail(m)}>
-          <div className="flex flex-wrap justify-between gap-2"><span className="text-sm text-[#E4D5B4] font-medium break-all">{m.direction==='sent'?'To: ':'From: '}@{m.peerName}</span><span className="text-[10px] text-white/55">{formatDmDate(m.createdAt)}</span></div>
-          <p className="text-sm text-white/80 break-words">{m.starred&&<Star className="inline h-3.5 w-3.5 mr-1 text-[#C0A36A]"/>}{m.subject||'(No subject)'} {!m.read&&m.direction==='inbox'&&<span className="text-xs text-[#D8C7A3]"> · Unread</span>}</p></button>)}
-        {(olderCursor?moreOlder:moreRecent)&&<button type="button" className={button} disabled={busy} onClick={loadMore}>Load older messages</button>}</div>}
-    </div>}
-  </section>;
+  const loadMoreHistory = () =>
+    void run(async () => {
+      const cursor = olderCursor || latestCursor;
+      if (!cursor) return;
+      const p = await olderMail(uid, cursor);
+      setOlder((o) => [...o, ...p.rows.filter((x) => !o.some((i) => i.id === x.id))]);
+      setOlderCursor(p.cursor);
+      setMoreOlder(p.more);
+    });
+
+  const search = () =>
+    void run(async () => {
+      setResults([]);
+      setSearched(false);
+      const r = await findInvestigators(lookup, uid);
+      setResults(r);
+      setSearched(true);
+    });
+
+  const sendText = () =>
+    void run(async () => {
+      if (!user || !selectedPeerUid) return;
+      const trimmed = text.trim();
+      if (!trimmed) return;
+      if (cooldownUntil > Date.now()) {
+        throw Error('Please wait a moment before sending another message.');
+      }
+      await sendMessage(user, selectedPeerUid, '', trimmed, draftId);
+      setText('');
+      setDraftId(undefined);
+      setCooldownUntil(Date.now() + RATE_LIMIT_MS);
+      setClock(Date.now());
+    });
+
+  const saveCurrentDraft = () =>
+    void run(async () => {
+      if (!text.trim() && !selectedPeerUid) return;
+      const id = await saveDraft(
+        uid,
+        {toUid: selectedPeerUid, toName: selectedPeerName, subject: '', body: text},
+        draftId
+      );
+      setDraftId(id);
+      setStatus('Draft saved privately to your account.');
+    });
+
+  const openDraftItem = (d: Draft) => {
+    setFilter('chats');
+    if (d.toUid) openChat(d.toUid, d.toName || 'Investigator');
+    else setNewChatOpen(true);
+    setText(d.body);
+    setDraftId(d.id);
+  };
+
+  const changeMail = (item: MailItem, changes: Partial<Pick<MailItem, 'folder'|'read'|'starred'>>) =>
+    void run(async () => {
+      await updateMail(uid, item.id, changes);
+      setOlder((o) => o.map((x) => (x.id === item.id ? {...x, ...changes} : x)));
+      setRecent((r) => r.map((x) => (x.id === item.id ? {...x, ...changes} : x)));
+      setActiveMsgActions('');
+      if (changes.folder === 'archived') setStatus('Message archived.');
+      else if (changes.folder === 'trash') setStatus('Message moved to Trash.');
+      else if (changes.folder === 'active') setStatus('Message restored.');
+    });
+
+  const changeThreadFolder = (folder: 'active'|'archived'|'trash') => {
+    if (!activeConversation) return;
+    const targets = activeConversation.items;
+    void run(async () => {
+      await Promise.all(targets.map((m) => updateMail(uid, m.id, {folder})));
+      const ids = new Set(targets.map((m) => m.id));
+      setOlder((o) => o.map((x) => (ids.has(x.id) ? {...x, folder} : x)));
+      setRecent((r) => r.map((x) => (ids.has(x.id) ? {...x, folder} : x)));
+      if (folder !== 'active' && filter === 'chats') {
+        setSelectedPeerUid('');
+        setSelectedPeerName('');
+      }
+      setStatus(
+        folder === 'archived'
+          ? 'Conversation archived.'
+          : folder === 'trash'
+          ? 'Conversation moved to Trash.'
+          : 'Conversation restored.'
+      );
+    });
+  };
+
+  const toggleDirectory = (enabled: boolean) =>
+    void run(async () => {
+      if (!user) return;
+      if (enabled) {
+        if (!consent && !directory) throw Error('Acknowledge the messaging privacy notice first.');
+        await enableDirectory(user);
+        setStatus('Messaging enabled.');
+      } else {
+        await disableDirectory(uid);
+        setNewChatOpen(false);
+        setStatus('Messaging disabled. Your existing messages remain accessible.');
+      }
+    });
+
+  const peerBlocked = selectedPeerUid ? blocks.some((b) => b.id === selectedPeerUid) : false;
+
+  return (
+    <section
+      className="rounded-lg border border-[#9B8050]/25 bg-[#15171B] overflow-hidden"
+      aria-label="Investigator Messenger"
+    >
+      {/* Top Banner Header */}
+      <div className="p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3 border-b border-[#9B8050]/15">
+        <div className="flex gap-3 items-center min-w-0">
+          <span className="grid h-10 w-10 place-items-center shrink-0 rounded-md bg-[#8B0000]/25 border border-[#B32632]/35 text-[#E4D5B4]">
+            <Mail size={20} />
+          </span>
+          <div className="min-w-0">
+            <h3 className="font-editorial text-2xl text-[#E4D5B4]">Investigator Messenger</h3>
+            <p className="text-xs text-white/65 mt-0.5 truncate">
+              {verified && user?.email
+                ? `Messages for ${directory ? `@${directory.username} · ` : ''}${user.email}`
+                : 'Direct messages between verified investigators'}
+            </p>
+          </div>
+        </div>
+        {verified && ready && connected && (
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              className={btnCls}
+              disabled={refreshing}
+              onClick={() => void refreshInbox()}
+              title={lastRefreshed ? 'Last refreshed ' + lastRefreshed : 'Refresh messages from server'}
+            >
+              <RefreshCw size={14} className={refreshing ? 'animate-spin' : ''} />
+              {refreshing ? 'Refreshing…' : 'Refresh'}
+            </button>
+            <button
+              type="button"
+              className={primaryCls}
+              aria-expanded={open}
+              onClick={() => setOpen((v) => !v)}
+            >
+              {open ? 'Close messages' : 'Open messages'}
+              {unreadTotal > 0 && (
+                <span
+                  aria-label={unreadTotal + ' unread messages'}
+                  className="ml-1.5 inline-flex items-center gap-1 border-l border-white/25 pl-2 text-xs font-mono tabular-nums text-[#F0E4CC]"
+                >
+                  <Bell className="inline h-3 w-3" />
+                  {unreadTotal}
+                  {all.length >= PAGE_SIZE ? '+' : ''}
+                </span>
+              )}
+            </button>
+          </div>
+        )}
+      </div>
+
+      {!verified && (
+        <p className="p-4 text-sm text-[#D8C7A3]/85">
+          Sign in with a verified ChestCo. profile to access your private inbox.
+        </p>
+      )}
+
+      {verified && !connected && (
+        <div className="p-4 text-sm text-[#D8C7A3]/85 space-y-2">
+          <p role="status">
+            {connectionError || (delayed ? 'Waiting for Firebase. Check your connection and retry.' : 'Connecting to your messages…')}
+          </p>
+          {(connectionError || delayed) && (
+            <button type="button" className={btnCls} onClick={() => setRetry((n) => n + 1)}>
+              Reconnect
+            </button>
+          )}
+        </div>
+      )}
+
+      {verified && ready && connected && open && (
+        <div className="p-3 sm:p-5 space-y-3">
+          {/* Enable Messaging Gate */}
+          {!directory ? (
+            <div className="rounded-sm border border-[#9B8050]/35 bg-[#08090B]/60 p-4 space-y-3">
+              <div className="flex gap-2">
+                <Shield size={17} className="shrink-0 text-[#C0A36A] mt-0.5" />
+                <p className="text-xs leading-relaxed text-white/75">{DM_NOTICE}</p>
+              </div>
+              <h4 className="font-editorial text-xl text-[#E4D5B4]">Enable direct messaging</h4>
+              <p className="text-xs leading-relaxed text-white/70">
+                Your username and avatar will be discoverable by other enabled, verified members. Your email address is never included in the directory.
+              </p>
+              {!profile.username && (
+                <p className="text-sm text-amber-200">
+                  Save a username in your profile above before enabling messaging.
+                </p>
+              )}
+              <label className="flex items-start gap-2 text-sm text-white/80">
+                <input
+                  className="mt-1 accent-[#9B8050]"
+                  type="checkbox"
+                  checked={consent}
+                  onChange={(e) => setConsent(e.target.checked)}
+                />
+                I understand the privacy and moderation notice.
+              </label>
+              <button
+                type="button"
+                className={primaryCls}
+                disabled={busy || !consent}
+                onClick={() => toggleDirectory(true)}
+              >
+                Enable messaging
+              </button>
+            </div>
+          ) : (
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <span className="text-[#D8C7A3] font-medium">@{directory.username}</span>
+              {lastRefreshed && <span className="font-mono text-white/40">· Updated {lastRefreshed}</span>}
+              <button
+                type="button"
+                className="text-white/55 hover:text-[#D8C7A3] underline underline-offset-2 ml-1 cursor-pointer"
+                onClick={() => setShowNotice((v) => !v)}
+              >
+                Privacy notice
+              </button>
+              <div className="ml-auto flex flex-wrap gap-1.5">
+                <button type="button" className={btnCls} disabled={busy} onClick={() => toggleDirectory(true)}>
+                  Sync identity
+                </button>
+                <button type="button" className={btnCls} disabled={busy} onClick={() => toggleDirectory(false)}>
+                  Disable
+                </button>
+              </div>
+            </div>
+          )}
+
+          {showNotice && directory && (
+            <div className="rounded-sm bg-[#08090B]/60 border border-[#9B8050]/20 p-3 flex gap-2">
+              <Shield size={15} className="shrink-0 text-[#C0A36A] mt-0.5" />
+              <p className="text-xs leading-relaxed text-white/75">{DM_NOTICE}</p>
+            </div>
+          )}
+
+          {error && (
+            <p role="alert" className="rounded-sm border border-[#B32632]/45 bg-[#8B0000]/15 px-3 py-2 text-xs text-[#F2A6AC]">
+              {error}
+            </p>
+          )}
+          {status && (
+            <p role="status" className="text-xs text-[#E4D5B4]">
+              {status}
+            </p>
+          )}
+
+          {/* Main Texting Container (matches LiveChat.tsx aesthetic) */}
+          <div className="overflow-hidden rounded-2xl border border-[#9B8050]/35 bg-[#0D1015] shadow-[0_20px_55px_rgba(0,0,0,.3)] grid grid-cols-1 md:grid-cols-[290px_1fr] min-h-[500px]">
+            {/* Left Pane: Conversations List */}
+            <aside
+              className={`border-b md:border-b-0 md:border-r border-white/10 bg-[#14171D] flex flex-col min-w-0 ${
+                selectedPeerUid || newChatOpen ? 'hidden md:flex' : 'flex'
+              }`}
+            >
+              <div className="p-3 border-b border-white/10 bg-[#1B1D23] flex items-center justify-between gap-2">
+                <span className="font-editorial text-xl text-[#F1E6D1]">Chats</span>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    aria-label="Refresh chats"
+                    className="grid h-9 w-9 place-items-center rounded-full border border-[#9B8050]/30 text-[#D8C7A3] hover:bg-[#9B8050]/15 disabled:opacity-40 cursor-pointer"
+                    disabled={refreshing}
+                    onClick={() => void refreshInbox()}
+                  >
+                    <RefreshCw size={14} className={refreshing ? 'animate-spin' : ''} />
+                  </button>
+                  <button
+                    type="button"
+                    className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#B79A68] hover:bg-[#E4C58B] px-3 text-xs font-semibold text-[#141414] disabled:opacity-40 cursor-pointer"
+                    disabled={!directory || busy}
+                    onClick={() => {
+                      setNewChatOpen(true);
+                      setSelectedPeerUid('');
+                      setSelectedPeerName('');
+                      setLookup('');
+                      setResults([]);
+                      setSearched(false);
+                    }}
+                  >
+                    <MailPlus size={14} /> New
+                  </button>
+                </div>
+              </div>
+
+              {/* Filter tabs */}
+              <div className="flex gap-1 overflow-x-auto px-2.5 py-2 border-b border-white/5 [scrollbar-width:none]">
+                {([
+                  ['chats', 'Chats'],
+                  ['unread', unreadTotal ? `Unread (${unreadTotal})` : 'Unread'],
+                  ['drafts', drafts.length ? `Drafts (${drafts.length})` : 'Drafts'],
+                  ['archived', 'Archived'],
+                  ['trash', 'Trash'],
+                  ['blocked', 'Blocked'],
+                ] as const).map(([id, label]) => (
+                  <button
+                    key={id}
+                    type="button"
+                    aria-pressed={filter === id}
+                    onClick={() => {
+                      setFilter(id);
+                      setNewChatOpen(false);
+                    }}
+                    className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-medium transition-colors cursor-pointer ${
+                      filter === id
+                        ? 'bg-[#9B8050]/25 text-[#F1E6D1]'
+                        : 'text-white/55 hover:text-white/85 hover:bg-white/5'
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+
+              {/* Conversation list body */}
+              <div className="flex-1 overflow-y-auto overscroll-contain max-h-[420px] md:max-h-[520px]">
+                {filter === 'drafts' ? (
+                  <div className="divide-y divide-white/5 p-2">
+                    {!drafts.length && (
+                      <p className="p-4 text-center text-xs text-white/50">No saved drafts.</p>
+                    )}
+                    {drafts.map((d) => (
+                      <div key={d.id} className="p-2.5 hover:bg-white/5 rounded-lg space-y-1.5">
+                        <button
+                          type="button"
+                          onClick={() => openDraftItem(d)}
+                          className="w-full text-left cursor-pointer"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-xs font-medium text-[#E4D5B4] truncate">
+                              {d.toName ? '@' + d.toName : 'Unsent draft'}
+                            </span>
+                            <span className="text-[10px] text-white/40">{formatDmDate(d.updatedAt)}</span>
+                          </div>
+                          <p className="text-xs text-white/65 line-clamp-2 mt-0.5">{d.body || '(Empty)'}</p>
+                        </button>
+                        <button
+                          type="button"
+                          className="text-[11px] text-[#D8707A] hover:underline cursor-pointer"
+                          onClick={() =>
+                            void run(async () => {
+                              await deleteDraft(uid, d.id);
+                              setStatus('Draft deleted.');
+                            })
+                          }
+                        >
+                          Delete draft
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                ) : filter === 'blocked' ? (
+                  <div className="divide-y divide-white/5 p-2">
+                    {!blocks.length && (
+                      <p className="p-4 text-center text-xs text-white/50">No blocked investigators.</p>
+                    )}
+                    {blocks.map((b) => (
+                      <div key={b.id} className="flex items-center justify-between gap-2 p-2.5">
+                        <span className="text-sm text-white truncate">@{b.peerName}</span>
+                        <button
+                          type="button"
+                          className={btnCls}
+                          onClick={() =>
+                            void run(async () => {
+                              await unblockPeer(uid, b.id);
+                              setStatus('Investigator unblocked.');
+                            })
+                          }
+                        >
+                          Unblock
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="divide-y divide-white/5">
+                    {!conversations.length && (
+                      <div className="p-6 text-center space-y-2">
+                        <MessageCircle size={26} className="mx-auto text-[#B7A27B]/45" />
+                        <p className="text-xs text-white/55">
+                          {filter === 'unread'
+                            ? 'No unread messages.'
+                            : filter === 'archived'
+                            ? 'No archived conversations.'
+                            : filter === 'trash'
+                            ? 'Trash is empty.'
+                            : 'No conversations yet. Tap New to text an investigator.'}
+                        </p>
+                      </div>
+                    )}
+                    {conversations.map((c) => {
+                      const active = c.peerUid === selectedPeerUid && !newChatOpen;
+                      const previewDoc = bodyCache[c.latest.id];
+                      const previewText = previewDoc
+                        ? (c.latest.direction === 'sent' ? 'You: ' : '') + previewDoc.body
+                        : c.latest.subject
+                        ? c.latest.subject
+                        : c.latest.direction === 'sent'
+                        ? 'You sent a message'
+                        : 'Sent you a message';
+                      return (
+                        <button
+                          key={c.peerUid}
+                          type="button"
+                          onClick={() => openChat(c.peerUid, c.peerName)}
+                          className={`w-full text-left flex items-center gap-3 px-3.5 py-3 transition-colors cursor-pointer ${
+                            active
+                              ? 'bg-[#9B8050]/20 border-l-2 border-[#C0A36A]'
+                              : c.unreadCount > 0
+                              ? 'bg-[#8B0000]/12 hover:bg-[#9B8050]/10'
+                              : 'hover:bg-white/5'
+                          }`}
+                        >
+                          <Avatar name={c.peerName} />
+                          <div className="flex-1 min-w-0">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className={`text-sm truncate ${c.unreadCount > 0 ? 'font-semibold text-[#FFF2D9]' : 'font-medium text-[#E4D5B4]'}`}>
+                                @{c.peerName}
+                              </span>
+                              <span className="text-[10px] font-mono text-white/45 shrink-0">
+                                {shortTime(c.latest)}
+                              </span>
+                            </div>
+                            <div className="flex items-center justify-between gap-2 mt-0.5">
+                              <span className="text-xs text-white/55 truncate">
+                                {c.hasStarred && <Star className="inline h-3 w-3 mr-1 text-[#C0A36A]" />}
+                                {previewText}
+                              </span>
+                              {c.unreadCount > 0 && (
+                                <span className="shrink-0 min-w-[18px] h-[18px] px-1 rounded-full bg-[#B32632] text-white text-[10px] font-mono font-semibold grid place-items-center tabular-nums">
+                                  {c.unreadCount}
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                        </button>
+                      );
+                    })}
+                    {(olderCursor ? moreOlder : moreRecent) && (
+                      <div className="p-2.5 text-center">
+                        <button type="button" className={btnCls + ' w-full'} disabled={busy} onClick={loadMoreHistory}>
+                          Load older messages
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            </aside>
+
+            {/* Right Pane: New Chat Picker OR Live Texting Thread */}
+            <div
+              className={`flex flex-col min-w-0 min-h-[460px] ${
+                !selectedPeerUid && !newChatOpen ? 'hidden md:flex' : 'flex'
+              }`}
+            >
+              {newChatOpen ? (
+                <div className="flex-1 flex flex-col bg-[radial-gradient(ellipse_at_top,#202129_0%,#101217_58%,#0C0E12_100%)]">
+                  <div className="flex items-center gap-3 border-b border-white/10 bg-[#1B1D23] px-4 py-3">
+                    <button
+                      type="button"
+                      className="md:hidden grid h-9 w-9 place-items-center rounded-full text-[#D8C7A3] hover:bg-white/10 cursor-pointer"
+                      aria-label="Back to chats"
+                      onClick={() => setNewChatOpen(false)}
+                    >
+                      <ArrowLeft size={18} />
+                    </button>
+                    <h4 className="font-editorial text-xl text-[#F1E6D1] flex-1">Start a new chat</h4>
+                    <button
+                      type="button"
+                      className="grid h-9 w-9 place-items-center rounded-full text-white/60 hover:text-white hover:bg-white/10 cursor-pointer"
+                      aria-label="Close new chat"
+                      onClick={() => setNewChatOpen(false)}
+                    >
+                      <X size={18} />
+                    </button>
+                  </div>
+                  <div className="p-4 sm:p-5 space-y-4">
+                    <label className="block text-xs text-white/75" htmlFor="dm-search">
+                      Find a verified investigator by username
+                    </label>
+                    <div className="flex gap-2">
+                      <input
+                        id="dm-search"
+                        className={inputCls}
+                        type="search"
+                        placeholder="Search username (min 2 chars)…"
+                        value={lookup}
+                        maxLength={32}
+                        onChange={(e) => setLookup(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            e.preventDefault();
+                            if (!busy && directory) search();
+                          }
+                        }}
+                      />
+                      <button type="button" className={primaryCls} onClick={search} disabled={busy || !directory}>
+                        <Search size={15} />
+                        <span className="sr-only sm:not-sr-only">Search</span>
+                      </button>
+                    </div>
+                    {searched && !results.length && (
+                      <p className="text-xs text-white/55">No matching enabled investigators found.</p>
+                    )}
+                    <div className="space-y-2">
+                      {results.map((r) => (
+                        <button
+                          key={r.uid}
+                          type="button"
+                          onClick={() => openChat(r.uid, r.username)}
+                          className="w-full flex items-center gap-3 p-3 rounded-xl border border-[#9B8050]/25 bg-[#15171B] hover:border-[#C0A36A]/60 text-left transition-colors cursor-pointer"
+                        >
+                          <Avatar entry={r} name={r.username} />
+                          <div className="min-w-0 flex-1">
+                            <p className="text-sm font-medium text-[#E4D5B4] truncate">@{r.username}</p>
+                            <p className="text-[11px] text-[#C0A36A]">
+                              {r.lead ? 'Lead Investigator · Administrator' : 'Verified Investigator'}
+                              {r.badges?.length ? ' · ' + r.badges.join(' · ') : ''}
+                            </p>
+                          </div>
+                          <span className="text-xs text-[#D8C7A3]">Message →</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              ) : !selectedPeerUid ? (
+                <div className="flex-1 grid place-items-center bg-[radial-gradient(ellipse_at_top,#202129_0%,#101217_58%,#0C0E12_100%)] p-8 text-center">
+                  <div className="space-y-3 max-w-xs">
+                    <MessageCircle size={36} className="mx-auto text-[#B7A27B]/55" />
+                    <h4 className="font-editorial text-2xl text-[#E4D5B4]">Your Messages</h4>
+                    <p className="text-xs text-white/55 leading-relaxed">
+                      Pick a conversation on the left or start a new chat to text with another verified investigator.
+                    </p>
+                    {directory && (
+                      <button
+                        type="button"
+                        className={primaryCls}
+                        onClick={() => {
+                          setNewChatOpen(true);
+                          setLookup('');
+                          setResults([]);
+                          setSearched(false);
+                        }}
+                      >
+                        <MailPlus size={14} /> Start new chat
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ) : (
+                <>
+                  {/* Thread Header (matches LiveChat.tsx) */}
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 bg-[#1B1D23] px-3 py-3 sm:px-4">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <button
+                        type="button"
+                        className="md:hidden grid h-9 w-9 place-items-center rounded-full text-[#D8C7A3] hover:bg-white/10 shrink-0 cursor-pointer"
+                        aria-label="Back to chats"
+                        onClick={() => {
+                          setSelectedPeerUid('');
+                          setSelectedPeerName('');
+                          setReportingMsg(null);
+                        }}
+                      >
+                        <ArrowLeft size={18} />
+                      </button>
+                      <Avatar entry={peerEntry} name={activeConversation?.peerName || selectedPeerName} size="sm" />
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <h4 className="truncate text-base font-semibold text-[#F1E6D1]">
+                            @{activeConversation?.peerName || selectedPeerName}
+                          </h4>
+                          {peerEntry?.lead && (
+                            <Shield size={13} className="text-[#F4CC79] shrink-0" aria-label="Lead Investigator" />
+                          )}
+                        </div>
+                        <p className="text-[11px] text-white/50 truncate">
+                          {peerEntry?.lead
+                            ? 'Lead Investigator · Administrator'
+                            : peerEntry
+                            ? 'Verified Investigator'
+                            : 'Private conversation'}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-1">
+                      {activeConversation && filter !== 'archived' && filter !== 'trash' && (
+                        <button
+                          type="button"
+                          title="Archive conversation"
+                          aria-label="Archive conversation"
+                          className="grid h-8 w-8 place-items-center rounded-full text-white/55 hover:bg-white/10 hover:text-[#D8C7A3] cursor-pointer"
+                          disabled={busy}
+                          onClick={() => changeThreadFolder('archived')}
+                        >
+                          <Archive size={15} />
+                        </button>
+                      )}
+                      {activeConversation && (filter === 'archived' || filter === 'trash') && (
+                        <button
+                          type="button"
+                          title="Restore conversation"
+                          aria-label="Restore conversation"
+                          className="grid h-8 w-8 place-items-center rounded-full text-white/55 hover:bg-white/10 hover:text-[#8FB996] cursor-pointer"
+                          disabled={busy}
+                          onClick={() => changeThreadFolder('active')}
+                        >
+                          <RotateCcw size={15} />
+                        </button>
+                      )}
+                      {activeConversation && filter !== 'trash' && (
+                        <button
+                          type="button"
+                          title="Move conversation to Trash"
+                          aria-label="Move conversation to Trash"
+                          className="grid h-8 w-8 place-items-center rounded-full text-white/55 hover:bg-white/10 hover:text-[#D8707A] cursor-pointer"
+                          disabled={busy}
+                          onClick={() => changeThreadFolder('trash')}
+                        >
+                          <Trash2 size={15} />
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        title={peerBlocked ? 'Investigator blocked' : 'Block investigator'}
+                        aria-label={peerBlocked ? 'Investigator blocked' : 'Block investigator'}
+                        className={`grid h-8 w-8 place-items-center rounded-full hover:bg-white/10 cursor-pointer ${
+                          peerBlocked ? 'text-[#D8707A]' : 'text-white/55 hover:text-[#D8707A]'
+                        }`}
+                        disabled={busy || peerBlocked}
+                        onClick={() =>
+                          void run(async () => {
+                            await blockPeer(uid, selectedPeerUid, activeConversation?.peerName || selectedPeerName);
+                            setStatus('Investigator blocked.');
+                          })
+                        }
+                      >
+                        <Ban size={15} />
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Texting Bubbles Area (matches LiveChat.tsx!) */}
+                  <div
+                    className="flex-1 h-[min(56dvh,460px)] min-h-[260px] overflow-y-auto overscroll-contain bg-[radial-gradient(ellipse_at_top,#202129_0%,#101217_58%,#0C0E12_100%)] px-3 py-5 sm:px-5"
+                    role="log"
+                    aria-live="polite"
+                    aria-label={`Conversation with @${activeConversation?.peerName || selectedPeerName}`}
+                  >
+                    {activeConversation && activeConversation.items.length > threadCap && (
+                      <div className="mb-4 text-center">
+                        <button
+                          type="button"
+                          className="rounded-full border border-[#9B8050]/35 bg-[#15171B] px-3 py-1 text-[11px] text-[#D8C7A3] hover:bg-[#9B8050]/15 cursor-pointer"
+                          onClick={() => setThreadCap((n) => n + THREAD_LIMIT)}
+                        >
+                          Show earlier messages ({activeConversation.items.length - threadCap} more)
+                        </button>
+                      </div>
+                    )}
+
+                    {visibleMessages.length === 0 ? (
+                      <div className="flex h-full flex-col items-center justify-center gap-3 text-center">
+                        <UserRound size={32} className="text-[#B7A27B]/55" />
+                        <p className="text-sm text-[#D8C7A3]/70">
+                          No messages with @{activeConversation?.peerName || selectedPeerName} yet.
+                          <br />
+                          Say hello below.
+                        </p>
+                      </div>
+                    ) : (
+                      <div className="space-y-3">
+                        {visibleMessages.map((m, index) => {
+                          const mine = m.direction === 'sent';
+                          const previous = visibleMessages[index - 1];
+                          const dateObj = m.createdAt?.toDate?.();
+                          const prevDateObj = previous?.createdAt?.toDate?.();
+                          const day = dateObj?.toDateString();
+                          const prevDay = prevDateObj?.toDateString();
+                          const newDay = day && day !== prevDay;
+                          const grouped = previous?.direction === m.direction && day === prevDay;
+                          const stamp = dateObj?.toLocaleTimeString([], {hour: 'numeric', minute: '2-digit'});
+                          const full = bodyCache[m.id];
+                          const loadingBody = loadingIds[m.id];
+                          const showTools = activeMsgActions === m.id;
+                          return (
+                            <React.Fragment key={m.id}>
+                              {newDay && (
+                                <div className="flex items-center gap-3 py-2" aria-label={day}>
+                                  <span className="h-px flex-1 bg-white/10" />
+                                  <span className="rounded-full bg-white/10 px-3 py-0.5 text-[11px] text-white/60">
+                                    {dateObj!.toLocaleDateString([], {
+                                      month: 'short',
+                                      day: 'numeric',
+                                      year: 'numeric',
+                                    })}
+                                  </span>
+                                  <span className="h-px flex-1 bg-white/10" />
+                                </div>
+                              )}
+                              <article
+                                className={
+                                  'group flex items-end gap-2.5 ' +
+                                  (mine ? 'flex-row-reverse' : 'flex-row') +
+                                  (grouped ? ' -mt-1.5' : '')
+                                }
+                              >
+                                {!grouped ? (
+                                  mine ? (
+                                    <Avatar
+                                      entry={directory}
+                                      name={directory?.username || profile.username || 'Me'}
+                                      size="sm"
+                                    />
+                                  ) : (
+                                    <Avatar entry={peerEntry} name={m.peerName} size="sm" />
+                                  )
+                                ) : (
+                                  <div className="w-8 shrink-0" />
+                                )}
+                                <div
+                                  className={
+                                    'flex max-w-[min(82%,500px)] min-w-0 flex-col ' +
+                                    (mine ? 'items-end' : 'items-start')
+                                  }
+                                >
+                                  {!grouped && (
+                                    <div
+                                      className={
+                                        'mb-1 flex items-center gap-1.5 px-1 text-xs ' +
+                                        (mine ? 'justify-end' : 'justify-start')
+                                      }
+                                    >
+                                      <strong className={mine ? 'text-[#E9C98E]' : 'text-[#D8C7A3]'}>
+                                        @{mine ? directory?.username || profile.username || 'you' : m.peerName}
+                                      </strong>
+                                    </div>
+                                  )}
+                                  <button
+                                    type="button"
+                                    onClick={() => setActiveMsgActions(showTools ? '' : m.id)}
+                                    className={
+                                      'text-left min-w-0 rounded-2xl px-3.5 py-2.5 shadow-md transition-opacity cursor-pointer ' +
+                                      (mine
+                                        ? 'rounded-br-sm border border-[#A58B59]/40 bg-[#51402B] text-[#FFF2D9]'
+                                        : 'rounded-bl-sm border border-white/10 bg-[#262A33] text-[#F0F0F2]')
+                                    }
+                                  >
+                                    {full?.subject && (
+                                      <p className="text-[11px] font-semibold uppercase tracking-wide text-[#D8C7A3] mb-1">
+                                        {full.subject}
+                                      </p>
+                                    )}
+                                    <p className="whitespace-pre-wrap break-words text-[15px] leading-relaxed">
+                                      {full ? full.body : loadingBody ? 'Loading…' : m.subject || 'Message unavailable'}
+                                    </p>
+                                    <div
+                                      className={
+                                        'mt-1 flex items-center gap-1.5 text-[10px] ' +
+                                        (mine ? 'justify-end text-[#E8D2A7]/70' : 'text-white/45')
+                                      }
+                                    >
+                                      {m.starred && <Star size={10} className="text-[#F4CC79] fill-[#F4CC79]" />}
+                                      <time>{stamp || 'Sending…'}</time>
+                                      {mine && <span aria-label="Sent">✓</span>}
+                                    </div>
+                                  </button>
+
+                                  {showTools && (
+                                    <div className="mt-1 flex flex-wrap items-center gap-1 px-1">
+                                      <button
+                                        type="button"
+                                        className="rounded px-2 py-0.5 text-[11px] text-[#D8C7A3] bg-white/5 hover:bg-white/10 cursor-pointer"
+                                        onClick={() => changeMail(m, {starred: !m.starred})}
+                                      >
+                                        {m.starred ? 'Unstar' : 'Star'}
+                                      </button>
+                                      <button
+                                        type="button"
+                                        className="rounded px-2 py-0.5 text-[11px] text-white/70 bg-white/5 hover:bg-white/10 cursor-pointer"
+                                        onClick={() =>
+                                          changeMail(m, {folder: m.folder === 'trash' ? 'active' : 'trash'})
+                                        }
+                                      >
+                                        {m.folder === 'trash' ? 'Restore' : 'Delete'}
+                                      </button>
+                                      {!mine && (
+                                        <button
+                                          type="button"
+                                          className="rounded px-2 py-0.5 text-[11px] text-[#D8707A] bg-white/5 hover:bg-white/10 cursor-pointer"
+                                          onClick={() => {
+                                            setReportingMsg(m);
+                                            setReason('');
+                                            setActiveMsgActions('');
+                                          }}
+                                        >
+                                          Report
+                                        </button>
+                                      )}
+                                    </div>
+                                  )}
+                                </div>
+                              </article>
+                            </React.Fragment>
+                          );
+                        })}
+                      </div>
+                    )}
+                    <div ref={bottomRef} />
+                  </div>
+
+                  {/* Report Sheet (when reporting a specific message) */}
+                  {reportingMsg && (
+                    <div className="border-t border-[#B32632]/40 bg-[#1B1316] p-3 space-y-2">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-medium text-[#F2A6AC]">Report message for review</span>
+                        <button
+                          type="button"
+                          className="text-white/60 hover:text-white cursor-pointer"
+                          onClick={() => setReportingMsg(null)}
+                        >
+                          <X size={15} />
+                        </button>
+                      </div>
+                      <textarea
+                        className={inputCls}
+                        rows={2}
+                        maxLength={500}
+                        placeholder="Describe why you are reporting this message (5–500 characters)…"
+                        value={reason}
+                        onChange={(e) => setReason(e.target.value)}
+                      />
+                      <button
+                        type="button"
+                        className={primaryCls}
+                        disabled={busy || reason.trim().length < 5}
+                        onClick={() =>
+                          void run(async () => {
+                            if (!user) return;
+                            await reportMessage(user, reportingMsg.id, reason);
+                            setReportingMsg(null);
+                            setReason('');
+                            setStatus('Report sent for administrator review.');
+                          })
+                        }
+                      >
+                        Submit report
+                      </button>
+                    </div>
+                  )}
+
+                  {/* Bottom Texting Composer (EXACT match to LiveChat.tsx!) */}
+                  <form
+                    className="flex items-end gap-2 border-t border-white/10 bg-[#1B1D23] p-3 sm:p-3.5"
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      sendText();
+                    }}
+                  >
+                    <label className="min-w-0 flex-1">
+                      <span className="sr-only">Message @{activeConversation?.peerName || selectedPeerName}</span>
+                      <input
+                        type="text"
+                        className="min-h-[46px] w-full rounded-3xl border border-white/15 bg-[#0E1015] px-4 py-2.5 text-base text-[#F0EDE7] outline-none placeholder:text-white/35 focus:border-[#C4A56F] disabled:opacity-50"
+                        maxLength={2000}
+                        autoComplete="off"
+                        enterKeyHint="send"
+                        value={text}
+                        onChange={(e) => setText(e.target.value)}
+                        placeholder={
+                          !directory
+                            ? 'Enable messaging to reply…'
+                            : peerBlocked
+                            ? 'Unblock investigator to send messages'
+                            : `Message @${activeConversation?.peerName || selectedPeerName}…`
+                        }
+                        disabled={!directory || peerBlocked}
+                      />
+                    </label>
+                    <button
+                      type="submit"
+                      disabled={busy || !directory || peerBlocked || !text.trim() || cooldownSecs > 0}
+                      aria-label="Send message"
+                      aria-busy={busy}
+                      title={cooldownSecs > 0 ? `Wait ${cooldownSecs}s` : 'Send message'}
+                      className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-[#B79A68] text-[#141414] transition hover:bg-[#E4C58B] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E6BD63] disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
+                    >
+                      {cooldownSecs > 0 ? <span className="font-mono text-xs">{cooldownSecs}s</span> : <Send size={18} />}
+                    </button>
+                  </form>
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/5 bg-[#1B1D23] px-4 pb-2.5 pt-1 text-[11px] text-white/50">
+                    <span>Texting as @{directory?.username || profile.username}</span>
+                    <div className="flex items-center gap-3">
+                      {text.trim() && (
+                        <button
+                          type="button"
+                          onClick={saveCurrentDraft}
+                          disabled={busy}
+                          className="inline-flex items-center gap-1 text-[#D8C7A3] hover:underline cursor-pointer"
+                        >
+                          <FilePenLine size={11} /> Save draft
+                        </button>
+                      )}
+                      <span>2,000 chars max · 3s between sends</span>
+                    </div>
+                  </div>
+                </>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+    </section>
+  );
 };
