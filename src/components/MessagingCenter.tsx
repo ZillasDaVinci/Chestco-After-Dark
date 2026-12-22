@@ -1,7 +1,7 @@
 import React, {useEffect, useMemo, useRef, useState} from 'react';
 import type {User} from 'firebase/auth';
 import {
-  Archive, ArrowLeft, Ban, Bell, FilePenLine, Mail, MailPlus, MessageCircle,
+  Archive, ArrowLeft, Ban, Bell, Check, CheckCheck, FilePenLine, Mail, MailPlus, MessageCircle,
   RefreshCw, RotateCcw, Search, Send, Shield, Star, Trash2, UserRound, X,
 } from 'lucide-react';
 import type {UserProfileData} from '../types';
@@ -9,9 +9,11 @@ import {
   DM_NOTICE, PAGE_SIZE, dmError, formatDmDate, watchDirectory, enableDirectory, disableDirectory,
   getDirectory, findInvestigators, watchMail, refreshMail, olderMail, watchDrafts, watchBlocks, saveDraft,
   deleteDraft, sendMessage, getMessage, updateMail, blockPeer, unblockPeer, reportMessage,
+  markDmRead, watchDmReadReceipt,
   type DirectoryEntry, type MailItem, type Draft, type DirectMessage, type Block, type Cursor,
 } from '../lib/directMessages';
 import {DM_UNREAD_EVENT} from '../lib/notifications';
+import {ChatMediaBar, MessageContent, previewMessageBody} from './ChatMediaControls';
 
 type Filter = 'chats'|'unread'|'archived'|'trash'|'drafts'|'blocked';
 type Conversation = {
@@ -119,6 +121,7 @@ export const MessagingCenter: React.FC<{user: User | null; profile: UserProfileD
   const [reportingMsg, setReportingMsg] = useState<MailItem | null>(null);
   const [reason, setReason] = useState('');
   const [activeMsgActions, setActiveMsgActions] = useState('');
+  const [peerLastReadMs, setPeerLastReadMs] = useState(0);
 
   const syncKey = useRef('');
   const requestLock = useRef(false);
@@ -127,6 +130,7 @@ export const MessagingCenter: React.FC<{user: User | null; profile: UserProfileD
   const prevThreadLen = useRef(0);
   const fetchedSet = useRef<Set<string>>(new Set());
   const markedReadSet = useRef<Set<string>>(new Set());
+  const receiptWriteMs = useRef<Record<string, number>>({});
 
   const cooldownSecs = Math.max(0, Math.ceil((cooldownUntil - clock) / 1000));
 
@@ -158,10 +162,12 @@ export const MessagingCenter: React.FC<{user: User | null; profile: UserProfileD
     setMoreRecent(false);
     setReportingMsg(null);
     setReason('');
+    setPeerLastReadMs(0);
     setOpen(false);
     syncKey.current = '';
     fetchedSet.current.clear();
     markedReadSet.current.clear();
+    receiptWriteMs.current = {};
   }, [uid, verified]);
 
   // Cooldown tick for 3-second texting rate limit.
@@ -362,9 +368,26 @@ export const MessagingCenter: React.FC<{user: User | null; profile: UserProfileD
     };
   }, [open, selectedPeerUid, visibleMessages, bodyCache]);
 
-  // Mark unread incoming texts in the active open thread as read automatically.
+  // Subscribe to the peer's read receipt for the active open conversation.
+  useEffect(() => {
+    setPeerLastReadMs(0);
+    if (!open || !verified || !uid || !selectedPeerUid || uid === selectedPeerUid) return;
+    return watchDmReadReceipt(uid, selectedPeerUid, setPeerLastReadMs);
+  }, [open, verified, uid, selectedPeerUid]);
+
+  // Mark unread incoming texts in the active open thread as read automatically
+  // and publish a single timestamp-only read receipt for the sender's double-check indicator.
   useEffect(() => {
     if (!open || !selectedPeerUid || !uid) return;
+    const latestIncomingMs = visibleMessages
+      .filter((m) => m.direction === 'inbox')
+      .reduce((max, m) => Math.max(max, millis(m)), 0);
+    if (latestIncomingMs > (receiptWriteMs.current[selectedPeerUid] || 0)) {
+      receiptWriteMs.current[selectedPeerUid] = latestIncomingMs;
+      void markDmRead(uid, selectedPeerUid).catch(() => {
+        /* Read receipt is non-blocking UI feedback. */
+      });
+    }
     const unreadHere = visibleMessages.filter(
       (m) => m.direction === 'inbox' && m.folder === 'active' && !m.read && !markedReadSet.current.has(m.id)
     );
@@ -460,17 +483,20 @@ export const MessagingCenter: React.FC<{user: User | null; profile: UserProfileD
       setSearched(true);
     });
 
-  const sendText = () =>
+  const sendText = (overrideBody?: string) =>
     void run(async () => {
       if (!user || !selectedPeerUid) return;
-      const trimmed = text.trim();
+      const isOverride = typeof overrideBody === 'string';
+      const trimmed = (isOverride ? overrideBody : text).trim();
       if (!trimmed) return;
       if (cooldownUntil > Date.now()) {
         throw Error('Please wait a moment before sending another message.');
       }
-      await sendMessage(user, selectedPeerUid, '', trimmed, draftId);
-      setText('');
-      setDraftId(undefined);
+      await sendMessage(user, selectedPeerUid, '', trimmed, isOverride ? undefined : draftId);
+      if (!isOverride) {
+        setText('');
+        setDraftId(undefined);
+      }
       setCooldownUntil(Date.now() + RATE_LIMIT_MS);
       setClock(Date.now());
     });
@@ -840,7 +866,7 @@ export const MessagingCenter: React.FC<{user: User | null; profile: UserProfileD
                       const active = c.peerUid === selectedPeerUid && !newChatOpen;
                       const previewDoc = bodyCache[c.latest.id];
                       const previewText = previewDoc
-                        ? (c.latest.direction === 'sent' ? 'You: ' : '') + previewDoc.body
+                        ? (c.latest.direction === 'sent' ? 'You: ' : '') + previewMessageBody(previewDoc.body)
                         : c.latest.subject
                         ? c.latest.subject
                         : c.latest.direction === 'sent'
@@ -1201,9 +1227,13 @@ export const MessagingCenter: React.FC<{user: User | null; profile: UserProfileD
                                         {full.subject}
                                       </p>
                                     )}
-                                    <p className="whitespace-pre-wrap break-words text-[15px] leading-relaxed">
-                                      {full ? full.body : loadingBody ? 'Loading…' : m.subject || 'Message unavailable'}
-                                    </p>
+                                    {full ? (
+                                      <MessageContent body={full.body} />
+                                    ) : (
+                                      <p className="whitespace-pre-wrap break-words text-[15px] leading-relaxed">
+                                        {loadingBody ? 'Loading…' : m.subject || 'Message unavailable'}
+                                      </p>
+                                    )}
                                     <div
                                       className={
                                         'mt-1 flex items-center gap-1.5 text-[10px] ' +
@@ -1212,7 +1242,17 @@ export const MessagingCenter: React.FC<{user: User | null; profile: UserProfileD
                                     >
                                       {m.starred && <Star size={10} className="text-[#F4CC79] fill-[#F4CC79]" />}
                                       <time>{stamp || 'Sending…'}</time>
-                                      {mine && <span aria-label="Sent">✓</span>}
+                                      {mine && (
+                                        millis(m) > 0 && peerLastReadMs >= millis(m) ? (
+                                          <span className="inline-flex items-center text-[#F4CC79]" title="Read" aria-label="Read">
+                                            <CheckCheck size={14} strokeWidth={2.2} />
+                                          </span>
+                                        ) : (
+                                          <span className="inline-flex items-center text-[#E8D2A7]/65" title="Sent" aria-label="Sent">
+                                            <Check size={13} strokeWidth={2.2} />
+                                          </span>
+                                        )
+                                      )}
                                     </div>
                                   </button>
 
@@ -1307,6 +1347,13 @@ export const MessagingCenter: React.FC<{user: User | null; profile: UserProfileD
                       sendText();
                     }}
                   >
+                    <ChatMediaBar
+                      disabled={busy || !directory || peerBlocked}
+                      maxLength={2000}
+                      cooldownSecs={cooldownSecs}
+                      onInsertEmoji={(emoji) => setText((prev) => (prev + emoji).slice(0, 2000))}
+                      onSendGif={(encoded) => sendText(encoded)}
+                    />
                     <label className="min-w-0 flex-1">
                       <span className="sr-only">Message @{activeConversation?.peerName || selectedPeerName}</span>
                       <input
@@ -1351,7 +1398,7 @@ export const MessagingCenter: React.FC<{user: User | null; profile: UserProfileD
                           <FilePenLine size={11} /> Save draft
                         </button>
                       )}
-                      <span>2,000 chars max · 3s between sends</span>
+                      <span>Emojis &amp; GIFs supported · 2,000 chars max · 3s cooldown</span>
                     </div>
                   </div>
                 </>

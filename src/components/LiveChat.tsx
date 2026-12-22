@@ -25,7 +25,8 @@ import {
   formatAuthError,
   OperationType,
 } from '../lib/firebase';
-import { Shield, Send, Trash2, Lock, VolumeX, MessageCircle, Wifi } from 'lucide-react';
+import { Shield, Send, Trash2, Lock, VolumeX, MessageCircle, Wifi, Check, CheckCheck } from 'lucide-react';
+import { ChatMediaBar, MessageContent } from './ChatMediaControls';
 
 const rooms = ['general', 'hauntings', 'investigations', 'evidence', 'research'] as const;
 type Room = (typeof rooms)[number];
@@ -101,6 +102,8 @@ export function LiveChat() {
   const [badges, setBadges] = useState<string[]>([]);
   const [clock, setClock] = useState(Date.now());
   const [cooldownUntil, setCooldownUntil] = useState(0);
+  const [readers, setReaders] = useState<Array<{ uid: string; lastReadMs: number }>>([]);
+  const lastRoomReadSent = useRef<Record<string, number>>({});
   const bottom = useRef<HTMLDivElement>(null);
   const thread = useRef<HTMLDivElement>(null);
 
@@ -242,6 +245,47 @@ export function LiveChat() {
     };
   }, [uid, hasValidUsername, room]);
 
+  // Listen to compact timestamp-only read receipts for the active room.
+  useEffect(() => {
+    setReaders([]);
+    if (!uid || !hasValidUsername) return;
+    const unsubReaders = onSnapshot(
+      query(collection(db, 'chatReadReceipts', room, 'readers'), limit(50)),
+      (snap) => {
+        setReaders(
+          snap.docs.map((d) => {
+            const ts = d.data().lastReadAt as Timestamp | undefined;
+            return {
+              uid: d.id,
+              lastReadMs: ts && typeof ts.toMillis === 'function' ? ts.toMillis() : 0,
+            };
+          })
+        );
+      },
+      () => {
+        /* Read receipts are optional UI feedback. */
+      }
+    );
+    return () => unsubReaders();
+  }, [uid, hasValidUsername, room]);
+
+  // Publish this user's read position once when viewing newer messages from others.
+  useEffect(() => {
+    if (!uid || !hasValidUsername || connectionState !== 'connected') return;
+    const latestOtherMs = messages
+      .filter((m) => m.uid !== uid && m.createdAt && typeof m.createdAt.toMillis === 'function')
+      .reduce((max, m) => Math.max(max, m.createdAt!.toMillis()), 0);
+    if (latestOtherMs > (lastRoomReadSent.current[room] || 0)) {
+      lastRoomReadSent.current[room] = latestOtherMs;
+      void setDoc(doc(db, 'chatReadReceipts', room, 'readers', uid), {
+        uid,
+        lastReadAt: serverTimestamp(),
+      }).catch(() => {
+        /* Read receipts are non-blocking UI feedback. */
+      });
+    }
+  }, [uid, hasValidUsername, room, connectionState, messages]);
+
   useEffect(() => {
     const element = thread.current;
     if (!element) return;
@@ -318,8 +362,9 @@ export function LiveChat() {
     }
   }
 
-  async function send() {
-    const trimmed = body.trim();
+  async function send(overrideBody?: string) {
+    const isOverride = typeof overrideBody === 'string';
+    const trimmed = (isOverride ? overrideBody : body).trim();
     if (!uid || !hasValidUsername || !trimmed || locked || muted || connectionState !== 'connected' || !moderationReady) return;
     if (Date.now() < cooldownUntil) {
       setError(`Please wait ${Math.ceil((cooldownUntil - Date.now()) / 1000)}s before sending another message.`);
@@ -338,7 +383,9 @@ export function LiveChat() {
     });
     batch.set(doc(db, 'chatRate', uid), { lastAt: serverTimestamp() });
     await withMessageQuotaGuard(async()=>{await batch.commit();});
-    setBody((current) => current === trimmed ? '' : current);
+    if (!isOverride) {
+      setBody((current) => current === trimmed ? '' : current);
+    }
     setCooldownUntil(Date.now() + RATE_LIMIT_MS);
     setClock(Date.now());
   }
@@ -506,8 +553,31 @@ export function LiveChat() {
                             {m.lead && <span className="inline-flex items-center gap-1 rounded-full border border-[#D2A34B]/40 bg-[#45331A]/70 px-1.5 py-0.5 text-[10px] text-[#F4CC79]"><Shield size={11}/> Lead Investigator · ADMIN</span>}
                           </div>}
                           <div className={'min-w-0 rounded-2xl px-3.5 py-2.5 shadow-md '+(mine?'rounded-br-sm border border-[#A58B59]/40 bg-[#51402B] text-[#FFF2D9]':'rounded-bl-sm border border-white/10 bg-[#262A33] text-[#F0F0F2]')}>
-                            <p className="whitespace-pre-wrap break-words text-[15px] leading-relaxed">{m.body}</p>
-                            <div className={'mt-1 flex items-center gap-1.5 text-[10px] '+(mine?'justify-end text-[#E8D2A7]/70':'text-white/45')}><time>{stamp||'Sending…'}</time>{mine&&<span aria-label="Your message">✓</span>}</div>
+                            <MessageContent body={m.body} />
+                            <div className={'mt-1 flex items-center gap-1.5 text-[10px] '+(mine?'justify-end text-[#E8D2A7]/70':'text-white/45')}>
+                              <time>{stamp||'Sending…'}</time>
+                              {mine && (() => {
+                                const msgMs = m.createdAt && typeof m.createdAt.toMillis === 'function' ? m.createdAt.toMillis() : 0;
+                                const readCount = msgMs > 0 ? readers.filter((r) => r.uid !== uid && r.lastReadMs >= msgMs).length : 0;
+                                return readCount > 0 ? (
+                                  <span
+                                    className="inline-flex items-center text-[#F4CC79]"
+                                    title={`Read by ${readCount}`}
+                                    aria-label={`Read by ${readCount}`}
+                                  >
+                                    <CheckCheck size={14} strokeWidth={2.2} />
+                                  </span>
+                                ) : (
+                                  <span
+                                    className="inline-flex items-center text-[#E8D2A7]/65"
+                                    title="Sent"
+                                    aria-label="Sent"
+                                  >
+                                    <Check size={13} strokeWidth={2.2} />
+                                  </span>
+                                );
+                              })()}
+                            </div>
                           </div>
                           {!grouped && !!m.badges?.length && <p className="mt-1 max-w-full break-words px-1 text-[10px] text-[#C0A36A]">{m.badges.join(' · ')}</p>}
                           {lead && <div className={'mt-1 flex flex-wrap items-center gap-3 px-1 '+(mine?'justify-end':'justify-start')}>
@@ -523,14 +593,21 @@ export function LiveChat() {
               <div ref={bottom}/>
             </div>
             {(locked || muted) && <p className="flex items-center gap-2 border-t border-white/10 px-4 pt-3 text-xs text-[#E6BD63]">{locked?<Lock size={14}/>:<VolumeX size={14}/>} {locked?'This room is locked by an administrator.':'Your account is muted in live chat.'}</p>}
-            <form className="flex items-end gap-2 border-t border-white/10 bg-[#1B1D23] p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:p-4" onSubmit={e=>{e.preventDefault();void run(send,OperationType.CREATE,`chatRooms/${room}/messages`);}}>
+            <form className="flex items-end gap-2 border-t border-white/10 bg-[#1B1D23] p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:p-4" onSubmit={e=>{e.preventDefault();void run(()=>send(),OperationType.CREATE,`chatRooms/${room}/messages`);}}>
+              <ChatMediaBar
+                disabled={busy||locked||muted||!moderationReady||connectionState!=='connected'}
+                maxLength={500}
+                cooldownSecs={cooldownSecs}
+                onInsertEmoji={(emoji)=>setBody((prev)=>(prev+emoji).slice(0,500))}
+                onSendGif={(encoded)=>{void run(()=>send(encoded),OperationType.CREATE,`chatRooms/${room}/messages`);}}
+              />
               <label className="min-w-0 flex-1">
                 <span className="sr-only">Message #{room}</span>
                 <input type="text" className="min-h-[48px] w-full rounded-3xl border border-white/15 bg-[#0E1015] px-4 py-3 text-base text-[#F0EDE7] outline-none placeholder:text-white/35 focus:border-[#C4A56F] disabled:opacity-50" maxLength={500} autoComplete="off" enterKeyHint="send" value={body} onChange={e=>setBody(e.target.value)} placeholder={locked?'Room locked':muted?'Chat access muted':`Message #${room}…`} disabled={locked||muted} />
               </label>
               <button type="submit" className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-[#B79A68] text-[#141414] transition hover:bg-[#E4C58B] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E6BD63] disabled:cursor-not-allowed disabled:opacity-40" disabled={busy||locked||muted||!moderationReady||connectionState!=='connected'||!body.trim()||cooldownSecs>0} aria-label="Send message" aria-busy={busy} title={cooldownSecs>0?`Wait ${cooldownSecs}s`:'Send message'}>{cooldownSecs>0?<span className="font-mono text-xs">{cooldownSecs}s</span>:<Send size={19}/>}</button>
             </form>
-            <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 border-t border-white/5 bg-[#1B1D23] px-4 pb-3 text-[11px] text-white/55"><span>Posting as @{rawUsername}</span><span>500 characters max · 3s between sends</span></div>
+            <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 border-t border-white/5 bg-[#1B1D23] px-4 pb-3 text-[11px] text-white/55"><span>Posting as @{rawUsername}</span><span>Emojis &amp; GIFs supported · 500 chars max · 3s cooldown</span></div>
           </div>
         </>
       )}

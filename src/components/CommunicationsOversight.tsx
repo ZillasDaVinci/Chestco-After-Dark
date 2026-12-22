@@ -8,8 +8,10 @@ import {
   type Cursor, type Page,
 } from '../lib/directMessages';
 
+import {MessageContent} from './ChatMediaControls';
+
 type Mode='direct'|'community'|'reports'|'audit';
-const modes=[['direct','Direct messages'],['community','Community chat'],['reports','Reports'],['audit','Oversight audit']] as const;
+const modes=[['direct','Direct messages'],['community','LIVE! Chat'],['reports','Reports'],['audit','Oversight audit']] as const;
 const rooms=['general','hauntings','investigations','evidence','research'];
 const button='min-h-[42px] px-3 py-2 rounded-sm border border-[#9B8050]/35 text-xs font-medium text-[#D8C7A3] hover:bg-[#9B8050]/15 disabled:opacity-45 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#D8C7A3]';
 const primary='min-h-[42px] px-4 py-2 rounded-sm bg-[#8B0000] hover:bg-[#B32632] text-sm font-medium text-white disabled:opacity-45';
@@ -121,16 +123,16 @@ export const CommunicationsOversight:React.FC<{user:User}>=({user})=>{
         <label className="block text-xs text-white/75">Reason<textarea className={field+' mt-1'} maxLength={500} value={moderationReason} onChange={e=>setModerationReason(e.target.value)}/></label>
         <div className="flex gap-2 flex-wrap"><button className={primary} type="button" disabled={busy||moderationReason.trim().length<5} onClick={()=>void run(finishModeration)}>Confirm & record action</button><button className={button} type="button" onClick={()=>setModeration(null)}>Cancel</button></div>
       </div>}
-      {selectedReport&&<div className="rounded-sm border border-[#9B8050]/35 p-4 space-y-2"><div className="flex justify-between items-center"><h4 className="text-[#E4D5B4]">Reported message</h4><button className={button} type="button" onClick={()=>setSelectedReport(null)}>Close</button></div><p className="text-xs text-white/65">@{selectedReport.fromName} → @{selectedReport.toName} · {formatDmDate(selectedReport.createdAt)}</p><p className="text-sm break-words whitespace-pre-wrap text-white/85">{selectedReport.body}</p><button className={button} type="button" onClick={()=>startModeration('suspend',selectedReport.fromUid,'@'+selectedReport.fromName)}>Suspend sender</button></div>}
+      {selectedReport&&<div className="rounded-sm border border-[#9B8050]/35 p-4 space-y-2"><div className="flex justify-between items-center"><h4 className="text-[#E4D5B4]">Reported message</h4><button className={button} type="button" onClick={()=>setSelectedReport(null)}>Close</button></div><p className="text-xs text-white/65">@{selectedReport.fromName} → @{selectedReport.toName} · {formatDmDate(selectedReport.createdAt)}</p><MessageContent body={selectedReport.body} className="text-sm break-words whitespace-pre-wrap text-white/85"/><button className={button} type="button" onClick={()=>startModeration('suspend',selectedReport.fromUid,'@'+selectedReport.fromName)}>Suspend sender</button></div>}
       <div className="space-y-2">
         {!filtered.length&&<p role="status" className="p-4 text-sm text-white/60">{busy?'Loading records…':'No matching records in the loaded page.'}</p>}
         {filtered.map(row=><article key={row.id} className="rounded-sm border border-[#9B8050]/20 bg-[#15171B] p-3 space-y-2 min-w-0">
           <div className="flex flex-wrap items-start justify-between gap-2"><span className="text-[10px] font-mono text-[#9B8050] break-all">{row.id}</span><time className="text-[10px] text-white/60">{formatDmDate(row.createdAt)}</time></div>
-          {'fromUid' in row?<><h4 className="text-sm text-[#E4D5B4] break-all">@{row.fromName} → @{row.toName}</h4><p className="text-[11px] text-white/50 break-all">{row.fromUid} → {row.toUid}</p><p className="text-sm font-medium text-white/80 break-words">{row.subject||'(No subject)'}</p><p className="text-sm whitespace-pre-wrap break-words text-white/80">{row.body}</p>
+          {'fromUid' in row?<><h4 className="text-sm text-[#E4D5B4] break-all">@{row.fromName} → @{row.toName}</h4><p className="text-[11px] text-white/50 break-all">{row.fromUid} → {row.toUid}</p><p className="text-sm font-medium text-white/80 break-words">{row.subject||'(No subject)'}</p><MessageContent body={row.body} className="text-sm whitespace-pre-wrap break-words text-white/80"/>
             <div className="flex flex-wrap gap-2">{row.fromUid!==user.uid&&<><button type="button" className={button} onClick={()=>startModeration('suspend',row.fromUid,'@'+row.fromName)}>Suspend sender</button><button type="button" className={button} onClick={()=>startModeration('restore',row.fromUid,'@'+row.fromName)}>Restore sender</button></>}</div></>
             :'reporterUid' in row?<><p className="text-sm text-[#E4D5B4]">Report · {row.status}</p><p className="text-xs text-white/65 break-all">Reporter: {row.reporterUid}</p><p className="text-sm text-white/80 break-words whitespace-pre-wrap">{row.reason}</p><div className="flex flex-wrap gap-2"><button className={button} type="button" disabled={busy} onClick={()=>void run(async()=>{const m=await getMessage(row.messageId);if(deadlineRef.current&&Date.now()<deadlineRef.current)setSelectedReport(m);})}>Review message</button>{row.status==='open'&&<button className={button} type="button" onClick={()=>startModeration('resolve',row.id,'report '+row.id)}>Resolve report</button>}</div></>
             :'actorUid' in row?<><p className="text-sm text-[#E4D5B4]">{row.action.replaceAll('_',' ')}</p><p className="text-xs text-white/60 break-all">Actor: {row.actorUid} · Target: {row.targetId}</p><p className="text-sm text-white/80 whitespace-pre-wrap break-words">{row.reason}</p></>
-            :<><p className="text-sm text-[#E4D5B4] flex items-center gap-1 break-all"><MessageSquare size={14}/>@{row.username}</p><p className="text-xs text-white/50 break-all">{row.uid}</p><p className="text-sm text-white/80 break-words whitespace-pre-wrap">{row.body}</p></>}
+            :<><p className="text-sm text-[#E4D5B4] flex items-center gap-1 break-all"><MessageSquare size={14}/>@{row.username}</p><p className="text-xs text-white/50 break-all">{row.uid}</p><MessageContent body={row.body} className="text-sm text-white/80 break-words whitespace-pre-wrap"/></>}
         </article>)}
       </div>
       {more&&<button type="button" className={button} disabled={busy} onClick={()=>void run(()=>load(mode,room,true,cursor))}>Load older records</button>}

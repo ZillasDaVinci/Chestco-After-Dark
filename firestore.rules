@@ -655,5 +655,36 @@ service cloud.firestore {
         && dmAuditMatches(incoming().auditId,'access',uid);
       allow delete: if chatLead() && isOwner(uid);
     }
+
+    // Minimal timestamp-only read receipts (no message content, email, or username).
+    match /chatReadReceipts/{room}/readers/{uid} {
+      allow get: if isValidId(room) && isValidId(uid) && chatMember();
+      allow list: if isValidId(room) && chatMember() && request.query.limit <= 50;
+      allow create, update: if isValidId(room) && isValidId(uid)
+        && room in ['general','hauntings','investigations','evidence','research']
+        && isOwner(uid) && chatMember()
+        && incoming().keys().hasAll(['uid','lastReadAt'])
+        && incoming().keys().hasOnly(['uid','lastReadAt'])
+        && incoming().uid == request.auth.uid
+        && incoming().lastReadAt == request.time;
+      allow delete: if false;
+    }
+
+    match /dmReadReceipts/{receiptId} {
+      allow get: if isValidId(receiptId) && isVerifiedUser()
+        && (
+          receiptId.matches('^' + request.auth.uid + '_[a-zA-Z0-9_\\-]+$') ||
+          receiptId.matches('^[a-zA-Z0-9_\\-]+_' + request.auth.uid + '$')
+        );
+      allow create, update: if isValidId(receiptId) && isVerifiedUser()
+        && incoming().keys().hasAll(['readerUid','peerUid','lastReadAt'])
+        && incoming().keys().hasOnly(['readerUid','peerUid','lastReadAt'])
+        && incoming().readerUid == request.auth.uid
+        && isValidId(incoming().peerUid)
+        && incoming().peerUid != request.auth.uid
+        && receiptId == request.auth.uid + '_' + incoming().peerUid
+        && incoming().lastReadAt == request.time;
+      allow list, delete: if false;
+    }
   }
 }

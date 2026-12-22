@@ -182,3 +182,13 @@ export async function resolveReport(user:User,reportId:string,reason:string) {
   batch.update(doc(db,'dmReports',reportId),{status:'resolved',auditId:audit.id,resolvedAt:serverTimestamp()});
   await batch.commit();
 }
+export async function markDmRead(uid:string,peerUid:string) {
+  if(!uid||!peerUid||uid===peerUid)return;
+  await setDoc(doc(db,'dmReadReceipts',uid+'_'+peerUid),{readerUid:uid,peerUid,lastReadAt:serverTimestamp()});
+}
+export function watchDmReadReceipt(uid:string,peerUid:string,next:(ms:number)=>void) {
+  return onSnapshot(doc(db,'dmReadReceipts',peerUid+'_'+uid),s=>{
+    const ts=s.exists()?(s.data().lastReadAt as Timestamp|undefined):undefined;
+    next(ts&&typeof ts.toMillis==='function'?ts.toMillis():0);
+  },()=>{/* Read receipts are optional UI feedback. */});
+}
