@@ -1,7 +1,6 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { ArrowRight, Volume2, VolumeX } from 'lucide-react';
+import React from 'react';
+import { ArrowRight } from 'lucide-react';
 import { ARCHIVE_CONSTANTS } from '../data/archiveMedia';
-import { NightAmbienceEngine } from '../lib/nightAmbience';
 import { MoonPhaseBadge } from './MoonPhaseBadge';
 
 interface SplashScreenProps {
@@ -36,37 +35,6 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({
   onToggleReducedMotion,
   caseCount = 28,
 }) => {
-  const [ambienceOn, setAmbienceOn] = useState(false);
-  const ambienceRef = useRef<NightAmbienceEngine | null>(null);
-
-  useEffect(() => {
-    return () => {
-      ambienceRef.current?.dispose();
-      ambienceRef.current = null;
-    };
-  }, []);
-
-  const toggleAmbience = () => {
-    if (ambienceOn) {
-      ambienceRef.current?.stop();
-      setAmbienceOn(false);
-      return;
-    }
-    if (!ambienceRef.current) {
-      ambienceRef.current = new NightAmbienceEngine();
-    }
-    const started = ambienceRef.current.start();
-    setAmbienceOn(started);
-  };
-
-  const handleEnter = () => {
-    if (ambienceOn) {
-      ambienceRef.current?.stop();
-      setAmbienceOn(false);
-    }
-    onEnter();
-  };
-
   return (
     <div
       className="fixed inset-0 z-50 flex flex-col items-center justify-start sm:justify-center bg-[#08090B] text-[#E5E5E5] overflow-y-auto px-6 py-6"
@@ -195,7 +163,7 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({
         <div className="mt-7 flex flex-col items-center gap-3.5 w-full">
           <button
             type="button"
-            onClick={handleEnter}
+            onClick={onEnter}
             className="w-full max-w-[260px] min-h-[50px] px-8 py-3 bg-[#8B0000] hover:bg-[#B32632] active:scale-[0.99] text-[#E5E5E5] text-sm font-medium tracking-wider uppercase rounded-sm transition-all duration-150 cursor-pointer border border-[#B32632]/70 shadow-xl shadow-black/60 inline-flex items-center justify-center gap-2.5"
           >
             <span>Enter the Archives</span>
@@ -221,29 +189,13 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({
             <ArrowRight className="w-4 h-4 shrink-0 text-[#D8C7A3]" />
           </a>
 
-          <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 pt-0.5">
-            <button
-              type="button"
-              onClick={toggleAmbience}
-              aria-pressed={ambienceOn}
-              className={`inline-flex items-center gap-1.5 text-xs transition-colors cursor-pointer py-2 ${
-                ambienceOn ? 'text-[#E4D5B4]' : 'text-[#D8C7A3]/65 hover:text-[#D8C7A3]'
-              }`}
-            >
-              {ambienceOn ? <Volume2 className="w-3.5 h-3.5 text-[#C0A36A]" /> : <VolumeX className="w-3.5 h-3.5" />}
-              <span>{ambienceOn ? 'Night ambience: On' : 'Night ambience: Off'}</span>
-            </button>
-
-            <span className="text-[#9B8050]/35" aria-hidden="true">·</span>
-
-            <button
-              type="button"
-              onClick={onToggleReducedMotion}
-              className="text-xs text-[#D8C7A3]/65 hover:text-[#D8C7A3] transition-colors cursor-pointer py-2"
-            >
-              {reducedMotion ? 'Animations reduced (tap to enable)' : 'Reduce animations'}
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={onToggleReducedMotion}
+            className="text-xs text-[#D8C7A3]/65 hover:text-[#D8C7A3] transition-colors cursor-pointer py-2"
+          >
+            {reducedMotion ? 'Animations reduced (tap to enable)' : 'Reduce animations'}
+          </button>
         </div>
 
         <p className="mt-7 text-[11px] text-[#E5E5E5]/40 max-w-xs leading-relaxed">

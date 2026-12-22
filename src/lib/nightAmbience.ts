@@ -8,10 +8,34 @@ export class NightAmbienceEngine {
   private windSource: AudioBufferSourceNode | null = null;
   private windLfo: OscillatorNode | null = null;
   private cricketTimer: number | null = null;
+  private disposeTimer: number | null = null;
   private running = false;
+  private ducked = false;
+
+  private static readonly NORMAL_GAIN = 0.24;
+  private static readonly DUCKED_GAIN = 0.055;
+
+  public isRunning(): boolean {
+    return this.running;
+  }
 
   public start(): boolean {
-    if (this.running) return true;
+    if (this.disposeTimer !== null) {
+      window.clearTimeout(this.disposeTimer);
+      this.disposeTimer = null;
+    }
+    if (this.running && this.ctx && this.ctx.state !== 'closed') {
+      if (this.ctx.state === 'suspended') {
+        void this.ctx.resume().catch(() => {
+          /* ignore resume errors */
+        });
+      }
+      return true;
+    }
+
+    // Ensure any previous closing context is fully cleaned up before creating a new one
+    this.dispose();
+
     const AudioCtx =
       window.AudioContext ||
       (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
@@ -21,13 +45,17 @@ export class NightAmbienceEngine {
       const ctx = new AudioCtx();
       this.ctx = ctx;
 
+      const targetGain = this.ducked
+        ? NightAmbienceEngine.DUCKED_GAIN
+        : NightAmbienceEngine.NORMAL_GAIN;
+
       const master = ctx.createGain();
       master.gain.setValueAtTime(0.0001, ctx.currentTime);
-      master.gain.exponentialRampToValueAtTime(0.24, ctx.currentTime + 1.4);
+      master.gain.exponentialRampToValueAtTime(targetGain, ctx.currentTime + 1.2);
       master.connect(ctx.destination);
       this.masterGain = master;
 
-      // 1) Soft midnight wind: brown-tinted noise buffer through a slowly drifting lowpass filter
+      // 1) Soft midnight wind: brown-tinted noise buffer through a slowly drifting bandpass filter
       const sampleRate = ctx.sampleRate;
       const bufferLen = sampleRate * 4;
       const noiseBuffer = ctx.createBuffer(1, bufferLen, sampleRate);
@@ -70,10 +98,18 @@ export class NightAmbienceEngine {
       this.windLfo = lfo;
       this.running = true;
 
+      if (ctx.state === 'suspended') {
+        void ctx.resume().catch(() => {
+          /* ignore resume errors */
+        });
+      }
+
       // 2) Subtle distant Chester County crickets on organic irregular pauses
       const scheduleCricket = () => {
         if (!this.running || !this.ctx || !this.masterGain) return;
-        this.playCricketPhrase(this.ctx, this.masterGain);
+        if (this.ctx.state === 'running') {
+          this.playCricketPhrase(this.ctx, this.masterGain);
+        }
         const nextMs = 1500 + Math.random() * 2600;
         this.cricketTimer = window.setTimeout(scheduleCricket, nextMs);
       };
@@ -82,6 +118,54 @@ export class NightAmbienceEngine {
     } catch {
       this.dispose();
       return false;
+    }
+  }
+
+  /**
+   * Unlocks a suspended AudioContext inside a user gesture and ensures gain is audible.
+   */
+  public resume(): boolean {
+    if (!this.running || !this.ctx || this.ctx.state === 'closed') {
+      return this.start();
+    }
+    if (this.ctx.state === 'suspended') {
+      const target = this.ducked
+        ? NightAmbienceEngine.DUCKED_GAIN
+        : NightAmbienceEngine.NORMAL_GAIN;
+      void this.ctx
+        .resume()
+        .then(() => {
+          if (!this.running || !this.ctx || !this.masterGain) return;
+          const now = this.ctx.currentTime;
+          this.masterGain.gain.cancelScheduledValues(now);
+          this.masterGain.gain.setValueAtTime(Math.max(0.0001, this.masterGain.gain.value), now);
+          this.masterGain.gain.exponentialRampToValueAtTime(target, now + 0.9);
+        })
+        .catch(() => {
+          /* ignore resume errors */
+        });
+    }
+    return true;
+  }
+
+  public isAudioUnlocked(): boolean {
+    return Boolean(this.running && this.ctx && this.ctx.state === 'running');
+  }
+
+  /**
+   * Gently lowers night ambience while voice narration is playing, and restores afterward.
+   */
+  public setDucked(ducked: boolean) {
+    this.ducked = ducked;
+    if (!this.running || !this.ctx || !this.masterGain) return;
+    const target = ducked ? NightAmbienceEngine.DUCKED_GAIN : NightAmbienceEngine.NORMAL_GAIN;
+    try {
+      const now = this.ctx.currentTime;
+      this.masterGain.gain.cancelScheduledValues(now);
+      this.masterGain.gain.setValueAtTime(Math.max(0.0001, this.masterGain.gain.value), now);
+      this.masterGain.gain.exponentialRampToValueAtTime(target, now + 0.5);
+    } catch {
+      // Ignore gain scheduling issues
     }
   }
 
@@ -117,6 +201,10 @@ export class NightAmbienceEngine {
       window.clearTimeout(this.cricketTimer);
       this.cricketTimer = null;
     }
+    if (this.disposeTimer !== null) {
+      window.clearTimeout(this.disposeTimer);
+      this.disposeTimer = null;
+    }
     const ctx = this.ctx;
     const master = this.masterGain;
     if (ctx && master) {
@@ -127,7 +215,10 @@ export class NightAmbienceEngine {
       } catch {
         // Ignore ramp errors on closing context
       }
-      window.setTimeout(() => this.dispose(), 380);
+      this.disposeTimer = window.setTimeout(() => {
+        this.disposeTimer = null;
+        this.dispose();
+      }, 380);
     } else {
       this.dispose();
     }
@@ -138,6 +229,10 @@ export class NightAmbienceEngine {
     if (this.cricketTimer !== null) {
       window.clearTimeout(this.cricketTimer);
       this.cricketTimer = null;
+    }
+    if (this.disposeTimer !== null) {
+      window.clearTimeout(this.disposeTimer);
+      this.disposeTimer = null;
     }
     try {
       this.windSource?.stop();

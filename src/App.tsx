@@ -59,6 +59,7 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import { CaseCoverPlate } from './components/CaseCoverPlate';
 import { SplashScreen } from './components/SplashScreen';
 import { MoonPhaseBadge } from './components/MoonPhaseBadge';
+import { FloatingAmbienceButton, NightAmbienceProvider } from './components/NightAmbienceProvider';
 import { AppUpdateProvider, AppUpdateNotice, AppUpdatePanel, AppRefreshMenuItem } from './components/AppUpdateControls';
 import {
   OfflineIndicator,
@@ -690,6 +691,7 @@ function AppInner() {
           onToggleReducedMotion={() => setReducedMotion((v) => !v)}
           caseCount={allCases.length}
         />
+        <FloatingAmbienceButton onSplash reducedMotion={reducedMotion} />
       </div>
     );
   }
@@ -1510,6 +1512,10 @@ function AppInner() {
         </div>
       )}
 
+      <FloatingAmbienceButton
+        avoidMobileBottomComposer={subView === 'archivist'}
+        reducedMotion={reducedMotion}
+      />
       <OfflineIndicator />
       <PWAInstallGuideModal />
     </div>
@@ -1521,7 +1527,9 @@ export default function App() {
   return (
     <ErrorBoundary>
       <AudioNarrationProvider>
-        <AppUpdateProvider><AppInner /></AppUpdateProvider>
+        <NightAmbienceProvider>
+          <AppUpdateProvider><AppInner /></AppUpdateProvider>
+        </NightAmbienceProvider>
       </AudioNarrationProvider>
     </ErrorBoundary>
   );

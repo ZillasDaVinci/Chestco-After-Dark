@@ -72,7 +72,7 @@ export const MoonPhaseBadge: React.FC<MoonPhaseBadgeProps> = ({ variant }) => {
 
   useEffect(() => {
     if (!open) return;
-    const onPointer = (e: MouseEvent) => {
+    const onPointer = (e: PointerEvent) => {
       if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) {
         setOpen(false);
       }
@@ -80,10 +80,10 @@ export const MoonPhaseBadge: React.FC<MoonPhaseBadgeProps> = ({ variant }) => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setOpen(false);
     };
-    window.addEventListener('mousedown', onPointer);
+    window.addEventListener('pointerdown', onPointer);
     window.addEventListener('keydown', onKey);
     return () => {
-      window.removeEventListener('mousedown', onPointer);
+      window.removeEventListener('pointerdown', onPointer);
       window.removeEventListener('keydown', onKey);
     };
   }, [open]);
@@ -130,7 +130,7 @@ export const MoonPhaseBadge: React.FC<MoonPhaseBadgeProps> = ({ variant }) => {
         <div
           role="dialog"
           aria-label="Chester County Field Lunar Conditions"
-          className="absolute right-0 top-full mt-2 z-50 w-72 rounded-md border border-[#9B8050]/45 bg-[#12141A] p-4 shadow-[0_18px_48px_rgba(0,0,0,0.8)] text-left space-y-3"
+          className="fixed left-1/2 -translate-x-1/2 top-[calc(62px+var(--header-top-pad))] w-[min(19rem,calc(100vw-2rem))] sm:absolute sm:left-auto sm:translate-x-0 sm:right-0 sm:top-full sm:mt-2 sm:w-72 z-50 rounded-md border border-[#9B8050]/45 bg-[#12141A] p-4 shadow-[0_18px_48px_rgba(0,0,0,0.8)] text-left space-y-3"
         >
           <div className="flex items-center gap-3 border-b border-white/10 pb-3">
             <MoonDiscSvg phaseFraction={moon.phaseFraction} size={36} />
