@@ -386,15 +386,35 @@ export const OfflineIndicator: React.FC = () => {
   const [isOnline, setIsOnline] = useState(
     typeof navigator !== 'undefined' ? navigator.onLine : true
   );
+  const [downloadedCount, setDownloadedCount] = useState(0);
 
   useEffect(() => {
+    const syncCount = () => {
+      try {
+        const raw = window.localStorage.getItem('chestco_offline_downloads_v1');
+        if (!raw) {
+          setDownloadedCount(0);
+          return;
+        }
+        const parsed = JSON.parse(raw) as Record<string, unknown>;
+        setDownloadedCount(parsed && typeof parsed === 'object' ? Object.keys(parsed).length : 0);
+      } catch {
+        setDownloadedCount(0);
+      }
+    };
+    syncCount();
     const onOnline = () => setIsOnline(true);
-    const onOffline = () => setIsOnline(false);
+    const onOffline = () => {
+      setIsOnline(false);
+      syncCount();
+    };
     window.addEventListener('online', onOnline);
     window.addEventListener('offline', onOffline);
+    window.addEventListener('chestco-offline-changed', syncCount);
     return () => {
       window.removeEventListener('online', onOnline);
       window.removeEventListener('offline', onOffline);
+      window.removeEventListener('chestco-offline-changed', syncCount);
     };
   }, []);
 
@@ -402,8 +422,11 @@ export const OfflineIndicator: React.FC = () => {
 
   return (
     <div className="fixed bottom-20 md:bottom-5 left-4 z-50 flex items-center gap-2 bg-[#15171B] border border-[#9B8050] px-3.5 py-2 text-xs text-[#D8C7A3] rounded-sm shadow-lg">
-      <WifiOff className="w-3.5 h-3.5 text-[#B32632]" />
-      Offline Mode — Saved archive records available
+      <WifiOff className="w-3.5 h-3.5 text-[#B32632] shrink-0" />
+      <span>
+        Offline Mode — Archive dossiers available
+        {downloadedCount > 0 ? ` · ${downloadedCount} media pack${downloadedCount === 1 ? '' : 's'} saved` : ''}
+      </span>
     </div>
   );
 };

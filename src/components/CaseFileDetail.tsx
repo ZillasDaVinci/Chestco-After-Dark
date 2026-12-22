@@ -1,21 +1,45 @@
 import {caseLink,sharePublic} from '../lib/publicSharing';
 import { trackVisitor } from '../lib/visitorIntelligence';
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
   Bookmark,
+  BookOpen,
+  CheckCircle2,
+  Download,
   FolderOpen,
   BookmarkCheck,
   ExternalLink,
   Flag,
+  Headphones,
+  Loader2,
+  Play,
+  RotateCcw,
   Share2,
   ShieldAlert,
+  Trash2,
   Video,
+  X,
 } from 'lucide-react';
 import { addDoc, collection, serverTimestamp } from 'firebase/firestore';
 import { CaseFile } from '../types';
 import { db, handleFirestoreError, OperationType } from '../lib/firebase';
-import { NarrateButton } from '../lib/narration';
+import { NarrateButton, useNarration } from '../lib/narration';
+import {
+  OFFLINE_CHANGE_EVENT,
+  PROGRESS_CHANGE_EVENT,
+  downloadCaseForOffline,
+  formatBytes,
+  formatPlaybackClock,
+  getOfflineCaseRecord,
+  getReadingProgressForCase,
+  removeOfflineCase,
+  saveReadingProgress,
+  type CaseDetailTab,
+  type OfflineCaseRecord,
+  type OfflineDownloadProgress,
+  type ReadingProgressEntry,
+} from '../lib/offlineArchive';
 import { CaseCoverPlate } from './CaseCoverPlate';
 import { User } from 'firebase/auth';
 
@@ -42,12 +66,168 @@ export const CaseFileDetail: React.FC<CaseFileDetailProps> = ({
   user,
   onRequireSignIn,
 }) => {
-  const [activeSection, setActiveSection] = useState<'overview' | 'fact' | 'timeline' | 'sources'>('overview');
+  const { voice, playText, getCaseResumeEntry, clearResumeEntry } = useNarration();
+
+  const [savedProgress] = useState<ReadingProgressEntry | null>(() =>
+    getReadingProgressForCase(caseFile.id)
+  );
+  const [activeSection, setActiveSection] = useState<CaseDetailTab>(
+    () => savedProgress?.tab ?? 'overview'
+  );
+  const [resumePrompt, setResumePrompt] = useState<ReadingProgressEntry | null>(() =>
+    savedProgress && (savedProgress.scrollY >= 180 || savedProgress.tab !== 'overview')
+      ? savedProgress
+      : null
+  );
+  const [caseResumeAudio, setCaseResumeAudio] = useState(() => getCaseResumeEntry(caseFile.id));
+  const [offlineRecord, setOfflineRecord] = useState<OfflineCaseRecord | null>(() =>
+    getOfflineCaseRecord(caseFile.id)
+  );
+  const [downloadingOffline, setDownloadingOffline] = useState(false);
+  const [downloadProgress, setDownloadProgress] = useState<OfflineDownloadProgress | null>(null);
+  const [offlineError, setOfflineError] = useState('');
   const [shareNote, setShareNote] = useState('');
   const [showCorrection, setShowCorrection] = useState(false);
   const [correctionMsg, setCorrectionMsg] = useState('');
   const [correctionRef, setCorrectionRef] = useState('');
   const [correctionState, setCorrectionState] = useState<'idle' | 'saving' | 'done' | 'error'>('idle');
+  const activeSectionRef = useRef<CaseDetailTab>(activeSection);
+
+  useEffect(() => {
+    activeSectionRef.current = activeSection;
+  }, [activeSection]);
+
+  // Sync offline status & resume listening entries when changed elsewhere
+  useEffect(() => {
+    const syncOffline = () => setOfflineRecord(getOfflineCaseRecord(caseFile.id));
+    const syncProgress = () => setCaseResumeAudio(getCaseResumeEntry(caseFile.id));
+    syncOffline();
+    syncProgress();
+    window.addEventListener(OFFLINE_CHANGE_EVENT, syncOffline);
+    window.addEventListener(PROGRESS_CHANGE_EVENT, syncProgress);
+    return () => {
+      window.removeEventListener(OFFLINE_CHANGE_EVENT, syncOffline);
+      window.removeEventListener(PROGRESS_CHANGE_EVENT, syncProgress);
+    };
+  }, [caseFile.id, getCaseResumeEntry]);
+
+  // Persist Continue Reading position (active tab + scroll depth) cleanly
+  useEffect(() => {
+    let timer: number | null = null;
+    const persistPosition = () => {
+      const scrollY = window.scrollY || 0;
+      const docHeight = Math.max(
+        1,
+        document.documentElement.scrollHeight - window.innerHeight
+      );
+      const scrollPct = Math.min(100, Math.max(0, Math.round((scrollY / docHeight) * 100)));
+      if (scrollY >= 80 || activeSectionRef.current !== 'overview') {
+        saveReadingProgress({
+          caseId: caseFile.id,
+          caseNumber: caseFile.caseNumber,
+          title: caseFile.title,
+          municipality: caseFile.municipality,
+          tab: activeSectionRef.current,
+          scrollY,
+          scrollPct,
+        });
+      }
+    };
+
+    const onScroll = () => {
+      if (timer !== null) window.clearTimeout(timer);
+      timer = window.setTimeout(() => {
+        timer = null;
+        persistPosition();
+      }, 450);
+    };
+
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => {
+      if (timer !== null) window.clearTimeout(timer);
+      persistPosition();
+      window.removeEventListener('scroll', onScroll);
+    };
+  }, [caseFile.id, caseFile.caseNumber, caseFile.title, caseFile.municipality]);
+
+  useEffect(() => {
+    if (activeSection !== 'overview') {
+      saveReadingProgress({
+        caseId: caseFile.id,
+        caseNumber: caseFile.caseNumber,
+        title: caseFile.title,
+        municipality: caseFile.municipality,
+        tab: activeSection,
+        scrollY: window.scrollY || 0,
+        scrollPct: 0,
+      });
+    }
+  }, [activeSection, caseFile.id, caseFile.caseNumber, caseFile.title, caseFile.municipality]);
+
+  const handleDownloadOffline = async () => {
+    if (downloadingOffline) return;
+    setOfflineError('');
+    setDownloadingOffline(true);
+    setDownloadProgress({ completed: 0, total: 1, pct: 5, bytes: 0, stage: 'preparing' });
+    try {
+      const mediaUrls = (caseFile.media || [])
+        .map((m) => m.imageUrl)
+        .filter((u): u is string => Boolean(u));
+      const rec = await downloadCaseForOffline(
+        {
+          id: caseFile.id,
+          caseNumber: caseFile.caseNumber,
+          title: caseFile.title,
+          municipality: caseFile.municipality,
+          coverImage: caseFile.coverImage,
+          mediaUrls,
+        },
+        {
+          narrators: [voice],
+          onProgress: (p) => setDownloadProgress(p),
+        }
+      );
+      setOfflineRecord(rec);
+    } catch (err) {
+      setOfflineError(err instanceof Error ? err.message : 'Unable to save case offline.');
+    } finally {
+      setDownloadingOffline(false);
+      setDownloadProgress(null);
+    }
+  };
+
+  const handleRemoveOffline = async () => {
+    setOfflineError('');
+    await removeOfflineCase(caseFile.id);
+    setOfflineRecord(null);
+  };
+
+  const handleResumeCaseAudio = (restart = false) => {
+    if (!caseResumeAudio) return;
+    const sec = caseResumeAudio.section;
+    if (sec === 'fact-vs-folklore') setActiveSection('fact');
+    else if (sec === 'timeline') setActiveSection('timeline');
+    else if (sec === 'sources') setActiveSection('sources');
+    else setActiveSection('overview');
+
+    void playText(caseResumeAudio.id, caseResumeAudio.title, caseFile.summary, {
+      caseId: caseFile.id,
+      section: sec,
+      narrator: caseResumeAudio.narrator,
+      startTimeSec: restart ? 0 : caseResumeAudio.currentTime,
+      restart,
+    });
+  };
+
+  const handleJumpToSavedReading = () => {
+    if (!resumePrompt) return;
+    setActiveSection(resumePrompt.tab);
+    const targetY = resumePrompt.scrollY;
+    setResumePrompt(null);
+    window.setTimeout(() => {
+      window.scrollTo({ top: targetY, behavior: 'smooth' });
+    }, 80);
+  };
 
   const relatedCases = (caseFile.relatedCaseIds || [])
     .map((id) => allCases.find((c) => c.id === id))
@@ -103,6 +283,42 @@ export const CaseFileDetail: React.FC<CaseFileDetailProps> = ({
         </button>
 
         <div className="flex flex-wrap items-center gap-2">
+          {offlineRecord ? (
+            <div className="inline-flex items-center rounded-sm border border-[#3D8B66]/55 bg-[#101C16] text-xs text-[#8AD9B0]">
+              <span className="min-h-[42px] px-3 py-2 flex items-center gap-1.5 whitespace-nowrap">
+                <CheckCircle2 className="w-4 h-4 shrink-0" />
+                Offline ({formatBytes(offlineRecord.bytes)})
+              </span>
+              <button
+                type="button"
+                onClick={() => void handleRemoveOffline()}
+                aria-label="Remove offline download for this case"
+                title="Remove offline download"
+                className="min-h-[42px] px-2.5 border-l border-[#3D8B66]/35 hover:bg-[#261114] hover:text-[#F2A6AC] cursor-pointer transition-colors"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              disabled={downloadingOffline}
+              onClick={() => void handleDownloadOffline()}
+              className="min-h-[42px] px-3.5 py-2 text-xs font-medium bg-[#15171B] hover:bg-[#1D2026] border border-[#9B8050]/40 rounded-sm text-[#D8C7A3] flex items-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap disabled:opacity-60"
+            >
+              {downloadingOffline ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  Saving {downloadProgress ? `${downloadProgress.pct}%` : '…'}
+                </>
+              ) : (
+                <>
+                  <Download className="w-4 h-4" />
+                  Save Offline
+                </>
+              )}
+            </button>
+          )}
           {onOpenWorkspace&&<button type="button" onClick={()=>onOpenWorkspace(caseFile)} className="min-h-[42px] px-3.5 py-2 text-xs font-medium bg-[#15171B] hover:bg-[#1D2026] border border-[#9B8050]/30 rounded-sm text-[#D8C7A3] flex items-center gap-1.5"><FolderOpen className="w-4 h-4"/>Research in workspace</button>}
           <button
             onClick={() => onToggleSave(caseFile)}
@@ -121,6 +337,101 @@ export const CaseFileDetail: React.FC<CaseFileDetailProps> = ({
           {shareUrl&&shareNote==='Copy link manually'&&<input className="w-full min-w-0 bg-black text-xs" aria-label="Public case link" readOnly value={shareUrl} onFocus={e=>e.currentTarget.select()}/>}
         </div>
       </div>
+
+      {offlineError && (
+        <div className="p-3 bg-[#261114] border border-[#B32632]/45 rounded-sm text-xs text-[#F2A6AC] flex items-center justify-between gap-2">
+          <span>{offlineError}</span>
+          <button
+            type="button"
+            onClick={() => setOfflineError('')}
+            aria-label="Dismiss offline error"
+            className="cursor-pointer"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
+
+      {/* Continue Reading & Resume Listening Quick Prompts */}
+      {(resumePrompt || caseResumeAudio) && (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          {resumePrompt && (
+            <div className="p-3.5 bg-[#15171B] border border-[#C0A36A]/40 rounded-sm flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <p className="text-[10px] font-mono uppercase tracking-[0.14em] text-[#C0A36A] flex items-center gap-1.5">
+                  <BookOpen className="w-3.5 h-3.5" />
+                  Continue Reading
+                </p>
+                <p className="text-xs text-[#E5E5E5]/85 truncate mt-0.5">
+                  Previous spot: {resumePrompt.tab === 'fact' ? 'Fact vs. Folklore' : resumePrompt.tab.charAt(0).toUpperCase() + resumePrompt.tab.slice(1)}
+                  {resumePrompt.scrollPct > 0 ? ` (${resumePrompt.scrollPct}%)` : ''}
+                </p>
+              </div>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={handleJumpToSavedReading}
+                  className="px-3 py-1.5 text-xs bg-[#8B0000] hover:bg-[#B32632] text-[#E5E5E5] rounded-sm cursor-pointer whitespace-nowrap"
+                >
+                  Jump Back
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setResumePrompt(null)}
+                  aria-label="Dismiss continue reading prompt"
+                  className="p-1 text-[#E5E5E5]/50 hover:text-white cursor-pointer"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </div>
+          )}
+
+          {caseResumeAudio && (
+            <div className="p-3.5 bg-[#15171B] border border-[#C0A36A]/40 rounded-sm flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <p className="text-[10px] font-mono uppercase tracking-[0.14em] text-[#C0A36A] flex items-center gap-1.5">
+                  <Headphones className="w-3.5 h-3.5" />
+                  Resume Listening · {formatPlaybackClock(caseResumeAudio.currentTime)}
+                </p>
+                <p className="text-xs text-[#E5E5E5]/85 truncate mt-0.5">
+                  {caseResumeAudio.title} ({caseResumeAudio.narrator === 'am_michael' ? 'Michael' : 'Heart'})
+                </p>
+              </div>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => handleResumeCaseAudio(false)}
+                  className="px-3 py-1.5 text-xs bg-[#1F1A12] hover:bg-[#2C2418] border border-[#C0A36A]/55 text-[#EFE3C8] rounded-sm flex items-center gap-1 cursor-pointer whitespace-nowrap"
+                >
+                  <Play className="w-3 h-3 fill-current" />
+                  Resume
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleResumeCaseAudio(true)}
+                  aria-label="Start narration over from beginning"
+                  title="Start over"
+                  className="p-1.5 border border-white/15 hover:border-[#9B8050] text-[#D8C7A3] rounded-sm cursor-pointer"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    clearResumeEntry(caseResumeAudio.id);
+                    setCaseResumeAudio(null);
+                  }}
+                  aria-label="Dismiss resume listening prompt"
+                  className="p-1 text-[#E5E5E5]/50 hover:text-white cursor-pointer"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Case Header / Accession Banner */}
       <header className="space-y-4">

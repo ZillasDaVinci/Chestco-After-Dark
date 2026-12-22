@@ -18,6 +18,7 @@ import type { PlatformReport } from '../lib/installIntelligence';
 import { AdvancedVisitorIntelligence } from './AdvancedVisitorIntelligence';
 import { PlatformHealth } from './PlatformHealth';
 import { ResearchOperations } from './ResearchOperations';
+import { CockpitDigitalReadout, CockpitLedBar, CockpitRadialGauge, CockpitSignalBars } from './CockpitGauges';
 import { IntelligenceOverview } from './IntelligenceOverview';
 import { BroadcastCommandCenter } from './BroadcastCommandCenter';
 import { AdminActivity } from './AdminActivity';
@@ -814,31 +815,57 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       {tab === 'analytics' && (() => {
         const municipalities = new Set(cases.map((c) => c.municipality)).size;
         const totalSources = cases.reduce((acc, c) => acc + c.sources.length, 0);
-        const section = (title: string, value: any, label: (item: any) => string) => (
-          <div className="p-5 bg-[#15171B] border border-[#9B8050]/30 rounded-lg space-y-3">
-            <h4 className="text-xl font-editorial text-[#D8C7A3]">{title}</h4>
-            {value?.available === true && Array.isArray(value.items) ? (
-              value.items.length ? (
-                <div className="space-y-2">
-                  {value.items.slice(0, 12).map((item: any, index: number) => (
-                    <div key={index} className="p-3 flex flex-wrap items-center justify-between gap-3 text-sm rounded-md border border-white/10 bg-[#101214]">
-                      <span className="text-[#E5E5E5]/85 break-all">{label(item)}</span>
-                      <span className="font-mono text-[#D8C7A3] text-right shrink-0">
-                        {typeof item.visits === 'number' ? `${item.visits.toLocaleString()} visits` : ''}
-                        {typeof item.pageViews === 'number' ? ` · ${item.pageViews.toLocaleString()} views` : ''}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              ) : <p className="text-xs text-[#E5E5E5]/65">No recorded activity in this period.</p>
-            ) : <p className="text-xs text-[#E5E5E5]/65">{value?.note || 'This metric is unavailable from Cloudflare.'}</p>}
-          </div>
-        );
+        const section = (title: string, value: any, label: (item: any) => string, tone: 'cyan' | 'emerald' | 'amber' = 'cyan') => {
+          const items = value?.available === true && Array.isArray(value.items) ? value.items.slice(0, 12) : [];
+          const maxMetric = Math.max(
+            1,
+            ...items.map((it: any) =>
+              typeof it.pageViews === 'number' ? it.pageViews : typeof it.visits === 'number' ? it.visits : 0
+            )
+          );
+          return (
+            <div className="p-4 sm:p-5 bg-[#060B10] border border-[#1B394B] rounded-sm space-y-3">
+              <h4 className="text-xs font-mono uppercase tracking-[0.16em] text-[#6EE7FF] border-b border-[#142D3C] pb-2">
+                {title}
+              </h4>
+              {value?.available === true && Array.isArray(value.items) ? (
+                items.length ? (
+                  <div className="space-y-2.5">
+                    {items.map((item: any, index: number) => {
+                      const valNum =
+                        typeof item.pageViews === 'number'
+                          ? item.pageViews
+                          : typeof item.visits === 'number'
+                          ? item.visits
+                          : 0;
+                      return (
+                        <div key={index} className="space-y-1">
+                          <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
+                            <span className="text-[#D4ECF7] break-all">{label(item)}</span>
+                            <span className="text-[#6BFFCA] text-right shrink-0 tabular-nums">
+                              {typeof item.visits === 'number' ? `${item.visits.toLocaleString()} vis` : ''}
+                              {typeof item.pageViews === 'number' ? ` · ${item.pageViews.toLocaleString()} vw` : ''}
+                            </span>
+                          </div>
+                          <CockpitLedBar ratio={valNum / maxMetric} segments={18} tone={tone} heightClass="h-1.5" />
+                        </div>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <p className="text-xs font-mono text-[#6E92A8]">No recorded activity in this period.</p>
+                )
+              ) : (
+                <p className="text-xs font-mono text-[#6E92A8]">{value?.note || 'This metric is unavailable from Cloudflare.'}</p>
+              )}
+            </div>
+          );
+        };
         const total = (available: boolean, value: number | null | undefined) =>
           available && typeof value === 'number' ? value.toLocaleString() : 'Unavailable';
         const trend = analytics?.timeSeries;
         const points = trend?.available && Array.isArray(trend.items) ? trend.items : [];
-        const maxViews = Math.max(1, ...points.map((p: any) => typeof p.pageViews === 'number' ? p.pageViews : 0));
+        const maxViews = Math.max(1, ...points.map((p: any) => (typeof p.pageViews === 'number' ? p.pageViews : 0)));
         const formatTrendDate = (value: string) => {
           const date = new Date(value);
           if (Number.isNaN(date.getTime())) return value;
@@ -848,154 +875,260 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         };
         return (
           <div className="space-y-6">
-            <div className="rounded-lg border border-[#9B8050]/30 bg-gradient-to-br from-[#25241F] via-[#17191D] to-[#101214] p-5 sm:p-7 space-y-3">
+            <div className="rounded-sm border border-[#1E3B4D] bg-gradient-to-br from-[#0D1A24] via-[#091118] to-[#05090E] p-5 sm:p-6 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <div><div className="flex items-center gap-2 text-xs font-mono tracking-[.2em] text-[#C0A36A]"><BarChart3 size={15}/> VISITOR ANALYTICS STATION</div><h3 className="mt-2 font-editorial text-3xl sm:text-4xl text-[#E4D5B4]">Visitor Intelligence</h3></div>
+                <div>
+                  <div className="flex items-center gap-2 text-[10px] font-mono tracking-[.22em] text-[#34D8F8]">
+                    <BarChart3 size={14} /> VISITOR TELEMETRY BRIDGE
+                  </div>
+                  <h3 className="mt-1.5 font-editorial text-2xl sm:text-4xl text-[#E5F4FA]">
+                    Visitor Intelligence
+                  </h3>
+                </div>
                 <div className="flex flex-wrap gap-2 items-center">
-                  <select aria-label="Analytics reporting range" value={analyticsRange}
+                  <select
+                    aria-label="Analytics reporting range"
+                    value={analyticsRange}
                     onChange={(event) => setAnalyticsRange(event.target.value as typeof analyticsRange)}
-                    className="bg-[#101214] text-[#E5E5E5] border border-[#9B8050]/35 rounded-md px-3 min-h-[44px] text-sm">
+                    className="bg-[#04080D] text-[#D4ECF7] font-mono border border-[#25546D] rounded-[2px] px-3 min-h-[40px] text-xs"
+                  >
                     <option value="24h">Last 24 hours</option>
                     <option value="7d">Last 7 days</option>
                     <option value="30d">Last 30 days</option>
                     <option value="90d">Last 90 days</option>
                   </select>
-                  <button type="button" onClick={() => setAnalyticsRefresh((n) => n + 1)}
+                  <button
+                    type="button"
+                    onClick={() => setAnalyticsRefresh((n) => n + 1)}
                     disabled={analyticsLoading}
-                    className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-md border border-[#9B8050]/40 px-3 py-2 text-sm text-[#E8D9B9] hover:bg-[#9B8050]/15 disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#D8C7A3]">
-                    {analyticsLoading ? 'Loading…' : 'Refresh'}
+                    className="inline-flex min-h-[40px] items-center justify-center gap-2 rounded-[2px] bg-[#04080D] border border-[#25546D] px-3 py-1.5 font-mono text-xs text-[#7CEBFF] hover:bg-[#34D8F8]/15 disabled:opacity-40 cursor-pointer"
+                  >
+                    {analyticsLoading ? 'SYNCING…' : 'REFRESH'}
                   </button>
                 </div>
               </div>
-              <p className="text-xs text-[#E5E5E5]/70">
-                Read-only aggregate statistics from Cloudflare Web Analytics. Age, gender and visitor identities are not tracked.
-                {analytics?.updatedAt ? ` Updated: ${new Date(analytics.updatedAt).toLocaleString()}.` : ''}
-                {analytics?.cached ? ' Cached result.' : ''}
+              <p className="text-xs font-mono text-[#8FB1C6]">
+                Read-only aggregate telemetry from Cloudflare Web Analytics.
+                {analytics?.updatedAt ? ` SYNC: ${new Date(analytics.updatedAt).toLocaleString()}.` : ''}
+                {analytics?.cached ? ' CACHED.' : ''}
               </p>
-              {analyticsError && <div role="alert" className="p-3 border border-[#B32632]/50 text-[#E5E5E5] text-sm">
-                <AlertTriangle className="w-4 h-4 inline mr-2" />{analyticsError}
-              </div>}
-              {analyticsLoading && <p role="status" className="text-sm text-[#D8C7A3]">Retrieving authenticated Cloudflare analytics…</p>}
+              {analyticsError && (
+                <div role="alert" className="p-3 border border-[#FF5263]/50 bg-[#12080A] text-[#FF8591] font-mono text-xs">
+                  <AlertTriangle className="w-4 h-4 inline mr-2" />
+                  {analyticsError}
+                </div>
+              )}
+              {analyticsLoading && (
+                <p role="status" className="text-xs font-mono text-[#6EE7FF]">
+                  ACQUIRING CLOUDFLARE TELEMETRY…
+                </p>
+              )}
               {analytics?.warnings?.length > 0 && (
-                <div className="text-xs text-[#D8C7A3] space-y-1">
-                  {analytics.warnings.map((warning: string, index: number) => <p key={index}>{warning}</p>)}
+                <div className="text-xs font-mono text-[#FFD479] space-y-1">
+                  {analytics.warnings.map((warning: string, index: number) => (
+                    <p key={index}>{warning}</p>
+                  ))}
                 </div>
               )}
             </div>
+
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-              {[
-                ['Visits', total(analytics?.totals?.visitsAvailable, analytics?.totals?.visits)],
-                ['Page Views', total(analytics?.totals?.pageViewsAvailable, analytics?.totals?.pageViews)],
-                ['Published Dossiers', cases.length.toLocaleString()],
-                ['Municipalities', municipalities.toLocaleString()],
-              ].map(([label, val]) => (
-                <div key={String(label)} className="p-4 bg-[#0F1115] border-l-2 border-[#9B8050]/45">
-                  <p className="text-[11px] uppercase tracking-wider text-[#B7A27B]">{label}</p>
-                  <p className="mt-1 text-2xl sm:text-3xl font-mono text-[#F0E4CC] break-words tabular-nums">{val}</p>
-                </div>
-              ))}
+              <CockpitDigitalReadout
+                label="Visits"
+                tag="CF"
+                value={total(analytics?.totals?.visitsAvailable, analytics?.totals?.visits)}
+                tone="cyan"
+              />
+              <CockpitDigitalReadout
+                label="Page Views"
+                tag="CF"
+                value={total(analytics?.totals?.pageViewsAvailable, analytics?.totals?.pageViews)}
+                tone="emerald"
+              />
+              <CockpitDigitalReadout
+                label="Published Dossiers"
+                tag="ARCH"
+                value={cases.length.toLocaleString()}
+                tone="amber"
+              />
+              <CockpitRadialGauge
+                label="Municipalities"
+                tag="MAP"
+                valueText={municipalities.toLocaleString()}
+                ratio={municipalities / 73}
+                tone="emerald"
+                minLabel="0"
+                maxLabel="73"
+                sub={`${Math.round((100 * municipalities) / 73)}% of Chester County`}
+              />
             </div>
-            <InstallIntelligence onPlatformReport={setInstallPlatformReport} user={user} range={analyticsRange} refresh={analyticsRefresh} visits={analytics?.totals?.visitsAvailable ? analytics.totals.visits : undefined} />
-            <AdvancedVisitorIntelligence platformReport={installPlatformReport} user={user} range={analyticsRange} refresh={analyticsRefresh} cases={cases} />
+
+            <InstallIntelligence
+              onPlatformReport={setInstallPlatformReport}
+              user={user}
+              range={analyticsRange}
+              refresh={analyticsRefresh}
+              visits={analytics?.totals?.visitsAvailable ? analytics.totals.visits : undefined}
+            />
+            <AdvancedVisitorIntelligence
+              platformReport={installPlatformReport}
+              user={user}
+              range={analyticsRange}
+              refresh={analyticsRefresh}
+              cases={cases}
+            />
+
             {analytics && (
               <>
-                <div className="p-5 bg-[#15171B] border border-[#9B8050]/30 rounded-lg space-y-3">
-                  <h4 className="text-xl font-editorial text-[#D8C7A3]">Page View Trend</h4>
+                <div className="p-4 sm:p-5 bg-[#0A1016] border border-[#1E3B4D] rounded-sm space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#173040] pb-2">
+                    <h4 className="text-xs font-mono uppercase tracking-[0.16em] text-[#6EE7FF]">
+                      Page View Oscilloscope · Per {trend?.granularity === 'hour' ? 'Hour' : 'Day'}
+                    </h4>
+                    <span className="text-[10px] font-mono text-[#FFD479] tabular-nums">
+                      PEAK: {maxViews === 1 && points.every((p: any) => !p.pageViews) ? 0 : maxViews} VIEWS
+                    </span>
+                  </div>
                   {points.length ? (
-                    <div className="space-y-3">
-                      <div className="flex justify-between text-[10px] font-mono text-[#E5E5E5]/60">
-                        <span>Views per {trend?.granularity === 'hour' ? 'hour' : 'day'}</span>
-                        <span>Peak: {maxViews === 1 && points.every((p: any) => !p.pageViews) ? 0 : maxViews} views</span>
+                    <div className="space-y-2">
+                      <CockpitSignalBars
+                        items={points.map((p: any, idx: number) => ({
+                          key: `${p.timestamp}-${idx}`,
+                          label: formatTrendDate(p.timestamp),
+                          value: typeof p.pageViews === 'number' ? p.pageViews : 0,
+                          title: `${p.timestamp}: ${typeof p.pageViews === 'number' ? p.pageViews : 'Unavailable'} page views`,
+                        }))}
+                        tone="cyan"
+                        ariaLabel="Page views over time"
+                        heightClass="h-40"
+                      />
+                      <div className="flex justify-between text-[10px] font-mono text-[#5F8BA3]">
+                        <span>{formatTrendDate(points[0]?.timestamp)}</span>
+                        <span>{formatTrendDate(points[points.length - 1]?.timestamp)}</span>
                       </div>
-                      <div className="overflow-x-auto rounded-md bg-[#101214] p-3" aria-label="Page views over time">
-                        <div className="flex items-end gap-2 h-44 min-w-full" style={{ width: `max(100%, ${points.length * 48}px)` }}>
-                          {points.map((p: any, index: number) => {
-                            const count = typeof p.pageViews === 'number' ? p.pageViews : null;
-                            const height = count === null ? 0 : count === 0 ? 2 : Math.max(6, count / maxViews * 100);
-                            return (
-                              <div key={`${p.timestamp}-${index}`} className="flex-1 min-w-[34px] h-full flex flex-col items-center justify-end gap-1 group"
-                                title={`${p.timestamp}: ${count === null ? 'Unavailable' : count} page views`}>
-                                <span className="text-[10px] font-mono text-[#D8C7A3]">{count === null ? '—' : count}</span>
-                                <div className="w-full flex items-end justify-center h-28 border-b border-[#9B8050]/35">
-                                  <div className="w-3/5 max-w-[28px] bg-gradient-to-t from-[#75603C] to-[#C0A36A] rounded-t-sm group-hover:bg-[#D8C7A3] transition-colors"
-                                    style={{ height: `${height}%`, opacity: count === 0 ? 0.35 : 0.9 }} />
-                                </div>
-                                <span className="text-[9px] text-[#E5E5E5]/65 whitespace-nowrap">{formatTrendDate(p.timestamp)}</span>
-                              </div>
-                            );
-                          })}
-                        </div>
-                      </div>
-                      <p className="text-[10px] text-[#E5E5E5]/55">Each bar represents one reporting interval. Scroll horizontally to see additional dates.</p>
                     </div>
-                  ) : <p className="text-xs text-[#E5E5E5]/65">{trend?.note || 'No time-series data available for this period.'}</p>}
+                  ) : (
+                    <p className="text-xs font-mono text-[#6E92A8]">
+                      {trend?.note || 'No time-series data available for this period.'}
+                    </p>
+                  )}
                 </div>
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-                  {section('Countries', analytics.geography?.countries, (x) => formatCountryName(x.code))}
-                  {section('Regions', analytics.geography?.regions, (x) => formatRegionName(x.name))}
-                  {section('Devices', analytics.devices, (x) => x.type || 'Unknown')}
-                  {section('Browsers', analytics.browsers, (x) => x.name || 'Unknown')}
-                  {section('Referrers', analytics.referrers, (x) => x.host || 'Direct / None')}
-                  {section('Popular Pages', analytics.popularPages, (x) => x.path || '/')}
+
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                  {section('Countries', analytics.geography?.countries, (x) => formatCountryName(x.code), 'cyan')}
+                  {section('Regions', analytics.geography?.regions, (x) => formatRegionName(x.name), 'emerald')}
+                  {section('Devices', analytics.devices, (x) => x.type || 'Unknown', 'amber')}
+                  {section('Browsers', analytics.browsers, (x) => x.name || 'Unknown', 'cyan')}
+                  {section('Referrers', analytics.referrers, (x) => x.host || 'Direct / None', 'emerald')}
+                  {section('Popular Pages', analytics.popularPages, (x) => x.path || '/', 'amber')}
                 </div>
-                <p className="text-xs text-[#E5E5E5]/65">
+                <p className="text-[11px] font-mono text-[#618296]">
                   Source: {analytics.source?.provider || 'Cloudflare Web Analytics'}.
-                  {analytics.source?.sampling?.available ? ' Sampling metadata provided.' : ' Sampling metadata unavailable.'}
                   {analytics.totals?.emptyPeriod ? ' No traffic recorded for this period.' : ''}
                 </p>
               </>
             )}
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-              <div className="p-5 bg-[#15171B] border border-[#9B8050]/30 rounded-lg space-y-2">
-                <h4 className="text-xl font-editorial text-[#D8C7A3]">Archive Inventory</h4>
-                <p className="text-xs text-[#E5E5E5]/70">{totalSources} cited sources · {tiktokVideos.length} linked TikTok clips</p>
+
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+              <div className="p-4 sm:p-5 bg-[#0A1016] border border-[#1E3B4D] rounded-sm space-y-3">
+                <h4 className="text-xs font-mono uppercase tracking-[0.16em] text-[#6EE7FF]">
+                  Archive Inventory Counters
+                </h4>
+                <div className="grid grid-cols-2 gap-3">
+                  <CockpitDigitalReadout label="Cited Sources" value={totalSources} tone="amber" />
+                  <CockpitDigitalReadout label="Linked TikTok Clips" value={tiktokVideos.length} tone="cyan" />
+                </div>
               </div>
-              <div className="p-5 bg-[#15171B] border border-[#9B8050]/30 rounded-lg space-y-2">
-                <h4 className="text-xl font-editorial text-[#D8C7A3]">Google Search Console</h4>
-                {googleLoading && <p className="text-xs text-[#E5E5E5]/70">Loading Google Search Console reporting…</p>}
-                {googleError && <p role="alert" className="text-xs text-red-300">{googleError}</p>}
+
+              <div className="p-4 sm:p-5 bg-[#0A1016] border border-[#1E3B4D] rounded-sm space-y-3">
+                <h4 className="text-xs font-mono uppercase tracking-[0.16em] text-[#6EE7FF]">
+                  Google Search Console Telemetry
+                </h4>
+                {googleLoading && <p className="text-xs font-mono text-[#6EE7FF]">POLLING SEARCH CONSOLE…</p>}
+                {googleError && <p role="alert" className="text-xs font-mono text-[#FF8591]">{googleError}</p>}
                 {googleData?.connected === false && (
-                  <p className="text-xs text-[#E5E5E5]/70">Google Search Console is ready for administrator authorization.</p>
+                  <p className="text-xs font-mono text-[#8FB1C6]">
+                    Google Search Console is ready for administrator authorization.
+                  </p>
                 )}
                 {googleData?.connected === true && (
                   <div className="space-y-3">
-                    <p className="text-xs text-[#E5E5E5]/65">Google Search · Last {googleData.days} days (reporting delayed)</p>
-                    <div className="grid grid-cols-2 gap-3">
-                      {[
-                        ['Clicks', googleData.totals?.clicks?.toLocaleString() ?? '—'],
-                        ['Impressions', googleData.totals?.impressions?.toLocaleString() ?? '—'],
-                        ['CTR', typeof googleData.totals?.ctr === 'number' ? (googleData.totals.ctr * 100).toFixed(1) + '%' : '—'],
-                        ['Avg. Position', typeof googleData.totals?.position === 'number' ? googleData.totals.position.toFixed(1) : '—']
-                      ].map(([label, value]) => (
-                        <div key={label} className="border border-[#9B8050]/30 rounded-lg p-2">
-                          <p className="text-[10px] text-[#E5E5E5]/60">{label}</p>
-                          <p className="text-xl text-[#D8C7A3] font-mono">{value}</p>
-                        </div>
-                      ))}
+                    <p className="text-[11px] font-mono text-[#6E92A8]">
+                      Google Search · Last {googleData.days} days (reporting delayed)
+                    </p>
+                    <div className="grid grid-cols-2 gap-2.5">
+                      <CockpitDigitalReadout label="Clicks" value={googleData.totals?.clicks?.toLocaleString() ?? '—'} tone="emerald" />
+                      <CockpitDigitalReadout label="Impressions" value={googleData.totals?.impressions?.toLocaleString() ?? '—'} tone="cyan" />
+                      <CockpitRadialGauge
+                        label="CTR"
+                        tag="GSC"
+                        valueText={typeof googleData.totals?.ctr === 'number' ? (googleData.totals.ctr * 100).toFixed(1) + '%' : '—'}
+                        ratio={typeof googleData.totals?.ctr === 'number' ? Math.min(1, googleData.totals.ctr * 4) : 0}
+                        tone="amber"
+                        minLabel="0%"
+                        maxLabel="25%"
+                      />
+                      <CockpitDigitalReadout
+                        label="Avg Position"
+                        value={typeof googleData.totals?.position === 'number' ? googleData.totals.position.toFixed(1) : '—'}
+                        tone="cyan"
+                      />
                     </div>
-                    {[
-                      ['Top Google Search Queries', googleData.queries],
-                      ['Top Pages in Google Search', googleData.pages]
-                    ].map(([title, rows]) => (
-                      <div key={title as string} className="space-y-1">
-                        <p className="text-xs font-semibold text-[#D8C7A3]">{title as string}</p>
-                        {(rows as any[] || []).length ? (rows as any[]).slice(0, 10).map((entry: any, index: number) => (
-                          <div key={index} className="flex justify-between gap-3 text-[11px] text-[#E5E5E5]/75 border-b border-[#9B8050]/10 py-1">
-                            <span className="truncate" title={entry.name}>{entry.name}</span>
-                            <span className="shrink-0 font-mono">{entry.clicks} clicks · {entry.impressions} impressions</span>
-                          </div>
-                        )) : <p className="text-xs text-[#E5E5E5]/50">No search data available yet.</p>}
+                    {(
+                      [
+                        ['Top Google Search Queries', googleData.queries],
+                        ['Top Pages in Google Search', googleData.pages],
+                      ] as const
+                    ).map(([title, rows]) => (
+                      <div key={title} className="space-y-1">
+                        <p className="text-[11px] font-mono uppercase tracking-wider text-[#6EE7FF]">{title}</p>
+                        {(rows as any[] || []).length ? (
+                          (rows as any[]).slice(0, 10).map((entry: any, index: number) => (
+                            <div
+                              key={index}
+                              className="flex justify-between gap-3 text-[11px] font-mono text-[#C8E9F7] border-b border-[#142D3C] py-1"
+                            >
+                              <span className="truncate" title={entry.name}>
+                                {entry.name}
+                              </span>
+                              <span className="shrink-0 text-[#6BFFCA] tabular-nums">
+                                {entry.clicks} clk · {entry.impressions} imp
+                              </span>
+                            </div>
+                          ))
+                        ) : (
+                          <p className="text-xs font-mono text-[#6E92A8]">No search data available yet.</p>
+                        )}
                       </div>
                     ))}
-                    <p className="text-[10px] text-[#E5E5E5]/55">{googleData.note}</p>
+                    <p className="text-[10px] font-mono text-[#5F8BA3]">{googleData.note}</p>
                   </div>
                 )}
-                <div className="flex flex-wrap gap-3">
+                <div className="flex flex-wrap gap-2">
                   {googleData?.connected !== true && (
-                    <button type="button" onClick={() => void connectGoogleSearch()} className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-md border border-[#9B8050]/40 px-3 py-2 text-sm text-[#E8D9B9] hover:bg-[#9B8050]/15 disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#D8C7A3]">Connect Google Search Console</button>
+                    <button
+                      type="button"
+                      onClick={() => void connectGoogleSearch()}
+                      className="inline-flex min-h-[38px] items-center justify-center gap-2 rounded-[2px] bg-[#04080D] border border-[#25546D] px-3 py-1.5 font-mono text-xs text-[#7CEBFF] hover:bg-[#34D8F8]/15 cursor-pointer"
+                    >
+                      CONNECT GSC
+                    </button>
                   )}
-                  <button type="button" onClick={() => setGoogleRefresh(v => v + 1)} className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-md border border-[#9B8050]/40 px-3 py-2 text-sm text-[#E8D9B9] hover:bg-[#9B8050]/15 disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#D8C7A3]">Refresh Google Data</button>
-                  <a href="https://search.google.com/search-console" target="_blank" rel="noopener noreferrer" className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-md border border-[#9B8050]/40 px-3 py-2 text-sm text-[#E8D9B9] hover:bg-[#9B8050]/15 disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#D8C7A3]">Open Search Console</a>
+                  <button
+                    type="button"
+                    onClick={() => setGoogleRefresh((v) => v + 1)}
+                    className="inline-flex min-h-[38px] items-center justify-center gap-2 rounded-[2px] bg-[#04080D] border border-[#25546D] px-3 py-1.5 font-mono text-xs text-[#7CEBFF] hover:bg-[#34D8F8]/15 cursor-pointer"
+                  >
+                    REFRESH GSC
+                  </button>
+                  <a
+                    href="https://search.google.com/search-console"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex min-h-[38px] items-center justify-center gap-2 rounded-[2px] bg-[#04080D] border border-[#25546D] px-3 py-1.5 font-mono text-xs text-[#7CEBFF] hover:bg-[#34D8F8]/15"
+                  >
+                    OPEN CONSOLE
+                  </a>
                 </div>
               </div>
             </div>

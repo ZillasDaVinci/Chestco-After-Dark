@@ -1,12 +1,16 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Bird,
+  BookmarkPlus,
+  Check,
   CloudLightning,
   CloudRain,
   Flame,
   Moon,
+  Share2,
   SlidersHorizontal,
   Timer,
+  Trash2,
   Trees,
   Volume2,
   VolumeX,
@@ -17,7 +21,10 @@ import {
   DEFAULT_SOUNDSCAPE_MIX,
   NightAmbienceEngine,
   SOUNDSCAPE_PRESETS,
+  buildShareableSoundscapeUrl,
   matchSoundscapePresetId,
+  readSharedSoundscapeFromLocation,
+  type CustomSoundscapePreset,
   type SoundChannelKey,
   type SoundscapeMix,
 } from '../lib/nightAmbience';
@@ -26,6 +33,8 @@ import { AmbienceSessionTracker, normalizeAmbiencePage } from '../lib/ambienceTe
 
 const SESSION_KEY = 'chestco_night_ambience';
 const MIX_STORAGE_KEY = 'chestco_soundscape_mix_v1';
+const CUSTOM_PRESETS_KEY = 'chestco_custom_asmr_presets_v1';
+const MAX_CUSTOM_PRESETS = 12;
 
 export type SleepTimerMinutes = 15 | 30 | 60;
 
@@ -35,12 +44,20 @@ interface NightAmbienceContextValue {
   /** True only when Web Audio is genuinely running and outputting sound (honest on iOS). */
   audioUnlocked: boolean;
   mix: SoundscapeMix;
+  customPresets: CustomSoundscapePreset[];
+  activeCustomPresetId: string | null;
+  sharedMixLabel: string | null;
   sleepMinutes: SleepTimerMinutes | null;
   sleepRemainingSec: number | null;
   toggleAmbience: () => void;
   setAmbienceOn: (enabled: boolean) => void;
   updateMix: (partial: Partial<SoundscapeMix>) => void;
   applyPreset: (presetId: string) => void;
+  saveCustomPreset: (label: string) => CustomSoundscapePreset | null;
+  applyCustomPreset: (presetId: string) => void;
+  deleteCustomPreset: (presetId: string) => void;
+  getShareMixUrl: (label?: string) => string;
+  dismissSharedMixLabel: () => void;
   setSleepTimer: (minutes: SleepTimerMinutes | null) => void;
   reportCurrentView: (view: string) => void;
 }
@@ -94,6 +111,56 @@ function writeStoredMix(mix: SoundscapeMix) {
   }
 }
 
+function readCustomPresets(): CustomSoundscapePreset[] {
+  try {
+    const raw = window.localStorage.getItem(CUSTOM_PRESETS_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    const pick = (v: unknown, fallback: number) =>
+      typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.min(1, v)) : fallback;
+    return parsed
+      .filter((item): item is CustomSoundscapePreset => Boolean(item && typeof item.id === 'string' && typeof item.label === 'string' && item.mix))
+      .slice(0, MAX_CUSTOM_PRESETS)
+      .map((item) => ({
+        id: item.id,
+        label: item.label.trim().slice(0, 40) || 'Saved Mix',
+        createdAt: typeof item.createdAt === 'number' ? item.createdAt : Date.now(),
+        mix: {
+          master: pick(item.mix.master, DEFAULT_SOUNDSCAPE_MIX.master),
+          wind: pick(item.mix.wind, 0),
+          crickets: pick(item.mix.crickets, 0),
+          rain: pick(item.mix.rain, 0),
+          thunder: pick(item.mix.thunder, 0),
+          fireplace: pick(item.mix.fireplace, 0),
+          woods: pick(item.mix.woods, 0),
+          owls: pick(item.mix.owls, 0),
+        },
+      }));
+  } catch {
+    return [];
+  }
+}
+
+function writeCustomPresets(presets: CustomSoundscapePreset[]) {
+  try {
+    window.localStorage.setItem(CUSTOM_PRESETS_KEY, JSON.stringify(presets.slice(0, MAX_CUSTOM_PRESETS)));
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+function readInitialMixAndShared(): { mix: SoundscapeMix; sharedLabel: string | null } {
+  if (typeof window !== 'undefined') {
+    const shared = readSharedSoundscapeFromLocation();
+    if (shared) {
+      writeStoredMix(shared.mix);
+      return { mix: shared.mix, sharedLabel: shared.label || 'Shared ASMR Mix' };
+    }
+  }
+  return { mix: readStoredMix(), sharedLabel: null };
+}
+
 function formatCountdown(seconds: number): string {
   const safe = Math.max(0, Math.floor(seconds));
   const mins = Math.floor(safe / 60);
@@ -102,9 +169,13 @@ function formatCountdown(seconds: number): string {
 }
 
 export const NightAmbienceProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const [initialMixState] = useState(readInitialMixAndShared);
   const [ambienceOn, setAmbienceOnState] = useState<boolean>(readDefaultEnabled);
   const [audioUnlocked, setAudioUnlocked] = useState<boolean>(false);
-  const [mix, setMixState] = useState<SoundscapeMix>(readStoredMix);
+  const [mix, setMixState] = useState<SoundscapeMix>(initialMixState.mix);
+  const [customPresets, setCustomPresets] = useState<CustomSoundscapePreset[]>(readCustomPresets);
+  const [activeCustomPresetId, setActiveCustomPresetId] = useState<string | null>(null);
+  const [sharedMixLabel, setSharedMixLabel] = useState<string | null>(initialMixState.sharedLabel);
   const [sleepMinutes, setSleepMinutes] = useState<SleepTimerMinutes | null>(null);
   const [sleepEndsAt, setSleepEndsAt] = useState<number | null>(null);
   const [sleepRemainingSec, setSleepRemainingSec] = useState<number | null>(null);
@@ -217,6 +288,7 @@ export const NightAmbienceProvider: React.FC<{ children: React.ReactNode }> = ({
       const next: SoundscapeMix = { ...mixRef.current, ...partial };
       mixRef.current = next;
       setMixState(next);
+      setActiveCustomPresetId(null);
       writeStoredMix(next);
       trackerRef.current?.recordSoundMix(next);
 
@@ -239,6 +311,7 @@ export const NightAmbienceProvider: React.FC<{ children: React.ReactNode }> = ({
       const next: SoundscapeMix = { ...mixRef.current, ...preset.mix };
       mixRef.current = next;
       setMixState(next);
+      setActiveCustomPresetId(null);
       writeStoredMix(next);
       trackerRef.current?.recordSoundMix(next, preset.id);
 
@@ -251,6 +324,70 @@ export const NightAmbienceProvider: React.FC<{ children: React.ReactNode }> = ({
     },
     [startEngine, sampleTick]
   );
+
+  const saveCustomPreset = useCallback((label: string): CustomSoundscapePreset | null => {
+    const clean = label.trim().slice(0, 40);
+    if (!clean) return null;
+    const created: CustomSoundscapePreset = {
+      id: `custom-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
+      label: clean,
+      mix: { ...mixRef.current },
+      createdAt: Date.now(),
+    };
+    setCustomPresets((prev) => {
+      const filtered = prev.filter((p) => p.label.toLowerCase() !== clean.toLowerCase());
+      const next = [created, ...filtered].slice(0, MAX_CUSTOM_PRESETS);
+      writeCustomPresets(next);
+      return next;
+    });
+    setActiveCustomPresetId(created.id);
+    return created;
+  }, []);
+
+  const applyCustomPreset = useCallback(
+    (presetId: string) => {
+      const target = customPresets.find((p) => p.id === presetId);
+      if (!target) return;
+      sampleTick();
+      const next: SoundscapeMix = { ...target.mix };
+      mixRef.current = next;
+      setMixState(next);
+      setActiveCustomPresetId(target.id);
+      writeStoredMix(next);
+      trackerRef.current?.recordSoundMix(next, 'custom');
+
+      if (!ambienceOnRef.current || !engineRef.current?.isAudioUnlocked()) {
+        startEngine(true, true);
+      } else {
+        engineRef.current.setMix(next);
+        engineRef.current.resume();
+      }
+    },
+    [customPresets, sampleTick, startEngine]
+  );
+
+  const deleteCustomPreset = useCallback((presetId: string) => {
+    setCustomPresets((prev) => {
+      const next = prev.filter((p) => p.id !== presetId);
+      writeCustomPresets(next);
+      return next;
+    });
+    setActiveCustomPresetId((cur) => (cur === presetId ? null : cur));
+  }, []);
+
+  const getShareMixUrl = useCallback(
+    (label?: string) => {
+      const activeCustom = customPresets.find((p) => p.id === activeCustomPresetId);
+      const matchedBuiltIn = SOUNDSCAPE_PRESETS.find((p) => p.id === matchSoundscapePresetId(mixRef.current));
+      const resolvedLabel = label?.trim() || activeCustom?.label || matchedBuiltIn?.label || 'Custom Night Mix';
+      return buildShareableSoundscapeUrl(mixRef.current, resolvedLabel);
+    },
+    [activeCustomPresetId, customPresets]
+  );
+
+  const dismissSharedMixLabel = useCallback(() => {
+    setSharedMixLabel(null);
+  }, []);
 
   const setSleepTimer = useCallback(
     (minutes: SleepTimerMinutes | null) => {
@@ -393,12 +530,20 @@ export const NightAmbienceProvider: React.FC<{ children: React.ReactNode }> = ({
       ambienceOn,
       audioUnlocked,
       mix,
+      customPresets,
+      activeCustomPresetId,
+      sharedMixLabel,
       sleepMinutes,
       sleepRemainingSec,
       toggleAmbience,
       setAmbienceOn,
       updateMix,
       applyPreset,
+      saveCustomPreset,
+      applyCustomPreset,
+      deleteCustomPreset,
+      getShareMixUrl,
+      dismissSharedMixLabel,
       setSleepTimer,
       reportCurrentView,
     }),
@@ -406,12 +551,20 @@ export const NightAmbienceProvider: React.FC<{ children: React.ReactNode }> = ({
       ambienceOn,
       audioUnlocked,
       mix,
+      customPresets,
+      activeCustomPresetId,
+      sharedMixLabel,
       sleepMinutes,
       sleepRemainingSec,
       toggleAmbience,
       setAmbienceOn,
       updateMix,
       applyPreset,
+      saveCustomPreset,
+      applyCustomPreset,
+      deleteCustomPreset,
+      getShareMixUrl,
+      dismissSharedMixLabel,
       setSleepTimer,
       reportCurrentView,
     ]
@@ -457,18 +610,71 @@ export const FloatingAmbienceButton: React.FC<FloatingAmbienceButtonProps> = ({
     ambienceOn,
     audioUnlocked,
     mix,
+    customPresets,
+    activeCustomPresetId,
+    sharedMixLabel,
     sleepMinutes,
     sleepRemainingSec,
     toggleAmbience,
     updateMix,
     applyPreset,
+    saveCustomPreset,
+    applyCustomPreset,
+    deleteCustomPreset,
+    getShareMixUrl,
+    dismissSharedMixLabel,
     setSleepTimer,
   } = useNightAmbience();
 
   const [mixerOpen, setMixerOpen] = useState(false);
+  const [saveFormOpen, setSaveFormOpen] = useState(false);
+  const [presetNameInput, setPresetNameInput] = useState('');
+  const [shareFeedback, setShareFeedback] = useState<string | null>(null);
+  const [fallbackShareUrl, setFallbackShareUrl] = useState<string | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const longPressTimerRef = useRef<number | null>(null);
   const longPressFiredRef = useRef(false);
+
+  const handleSaveCustom = (e: React.FormEvent) => {
+    e.preventDefault();
+    const saved = saveCustomPreset(presetNameInput);
+    if (saved) {
+      setPresetNameInput('');
+      setSaveFormOpen(false);
+      setShareFeedback(`Saved "${saved.label}"`);
+      window.setTimeout(() => setShareFeedback(null), 2400);
+    }
+  };
+
+  const handleShareMix = async () => {
+    const url = getShareMixUrl();
+    setFallbackShareUrl(null);
+    if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+      try {
+        await navigator.share({
+          title: 'ChestCo. After Dark — Night Soundscape',
+          text: 'Listen to my custom Chester County After Dark ASMR mix:',
+          url,
+        });
+        setShareFeedback('Mix link shared');
+        window.setTimeout(() => setShareFeedback(null), 2400);
+        return;
+      } catch {
+        // User canceled or Web Share unavailable — fall through to clipboard
+      }
+    }
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(url);
+        setShareFeedback('Share link copied');
+        window.setTimeout(() => setShareFeedback(null), 2400);
+        return;
+      }
+    } catch {
+      // Clipboard blocked in iframe/iOS — show selectable URL
+    }
+    setFallbackShareUrl(url);
+  };
 
   // Honest playing state: never show "playing" on iOS until Web Audio is genuinely unlocked
   const isActuallyPlaying = ambienceOn && audioUnlocked;
@@ -583,10 +789,25 @@ export const FloatingAmbienceButton: React.FC<FloatingAmbienceButtonProps> = ({
             </button>
           </div>
 
+          {/* Shared Mix Loaded Notice */}
+          {sharedMixLabel && (
+            <div className="flex items-center justify-between gap-2 px-2.5 py-2 rounded-sm bg-[#C0A36A]/15 border border-[#C0A36A]/45 text-[11px] text-[#EFE3C8]">
+              <span className="truncate">Loaded shared mix: {sharedMixLabel}</span>
+              <button
+                type="button"
+                onClick={dismissSharedMixLabel}
+                aria-label="Dismiss shared mix notice"
+                className="text-[#D8C7A3]/80 hover:text-white cursor-pointer shrink-0"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          )}
+
           {/* Curated Presets */}
           <div className="grid grid-cols-2 gap-1.5">
             {SOUNDSCAPE_PRESETS.map((preset) => {
-              const isMatch = activePresetId === preset.id;
+              const isMatch = !activeCustomPresetId && activePresetId === preset.id;
               return (
                 <button
                   key={preset.id}
@@ -602,6 +823,114 @@ export const FloatingAmbienceButton: React.FC<FloatingAmbienceButtonProps> = ({
                 </button>
               );
             })}
+          </div>
+
+          {/* Saved Custom ASMR Presets + Save / Share Actions */}
+          <div className="space-y-2 pt-2 border-t border-white/10">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[10px] font-mono uppercase tracking-[0.14em] text-[#9B8050]">
+                My Presets ({customPresets.length}/{MAX_CUSTOM_PRESETS})
+              </span>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSaveFormOpen((v) => !v);
+                    setFallbackShareUrl(null);
+                  }}
+                  className="px-2 py-1 text-[11px] rounded-sm border border-[#9B8050]/45 bg-[#171A21] hover:border-[#C0A36A] text-[#D8C7A3] flex items-center gap-1 cursor-pointer transition-colors"
+                >
+                  <BookmarkPlus className="w-3 h-3" />
+                  Save Mix
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void handleShareMix()}
+                  className="px-2 py-1 text-[11px] rounded-sm border border-[#9B8050]/45 bg-[#171A21] hover:border-[#C0A36A] text-[#D8C7A3] flex items-center gap-1 cursor-pointer transition-colors"
+                >
+                  {shareFeedback === 'Share link copied' || shareFeedback === 'Mix link shared' ? (
+                    <Check className="w-3 h-3 text-[#7AC79C]" />
+                  ) : (
+                    <Share2 className="w-3 h-3" />
+                  )}
+                  Share
+                </button>
+              </div>
+            </div>
+
+            {shareFeedback && (
+              <p className="text-[11px] text-[#7AC79C] font-mono">{shareFeedback}</p>
+            )}
+
+            {fallbackShareUrl && (
+              <div className="space-y-1">
+                <label className="block text-[10px] text-[#D8C7A3]/80">
+                  Copy this shareable mix link:
+                </label>
+                <input
+                  type="text"
+                  readOnly
+                  value={fallbackShareUrl}
+                  onFocus={(e) => e.currentTarget.select()}
+                  className="w-full bg-[#08090B] border border-[#9B8050]/45 rounded-sm px-2 py-1 text-[11px] font-mono text-[#E5E5E5]"
+                />
+              </div>
+            )}
+
+            {saveFormOpen && (
+              <form onSubmit={handleSaveCustom} className="flex items-center gap-1.5">
+                <input
+                  type="text"
+                  value={presetNameInput}
+                  onChange={(e) => setPresetNameInput(e.target.value)}
+                  placeholder="Name this mix (e.g. Valley Fog)..."
+                  maxLength={40}
+                  aria-label="Custom preset name"
+                  className="flex-1 min-w-0 bg-[#08090B] border border-[#9B8050]/45 rounded-sm px-2.5 py-1.5 text-xs text-[#E5E5E5] focus:outline-none focus:border-[#C0A36A]"
+                />
+                <button
+                  type="submit"
+                  disabled={!presetNameInput.trim()}
+                  className="px-2.5 py-1.5 text-xs rounded-sm bg-[#8B0000] hover:bg-[#B32632] disabled:opacity-45 text-[#E5E5E5] cursor-pointer shrink-0"
+                >
+                  Save
+                </button>
+              </form>
+            )}
+
+            {customPresets.length > 0 && (
+              <div className="flex flex-wrap gap-1.5">
+                {customPresets.map((cp) => {
+                  const isActive = activeCustomPresetId === cp.id;
+                  return (
+                    <div
+                      key={cp.id}
+                      className={`inline-flex items-center rounded-sm border text-[11px] max-w-full ${
+                        isActive
+                          ? 'bg-[#C0A36A]/20 border-[#C0A36A]/70 text-[#EFE3C8]'
+                          : 'bg-[#171A21]/80 border-white/10 text-[#E5E5E5]/80'
+                      }`}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => applyCustomPreset(cp.id)}
+                        className="px-2 py-1 truncate max-w-[165px] cursor-pointer hover:text-white"
+                      >
+                        {cp.label}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => deleteCustomPreset(cp.id)}
+                        aria-label={`Delete preset ${cp.label}`}
+                        className="px-1.5 py-1 border-l border-white/10 text-[#E5E5E5]/50 hover:text-[#F2A6AC] cursor-pointer"
+                      >
+                        <Trash2 className="w-3 h-3" />
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
 
           {/* Master Volume */}

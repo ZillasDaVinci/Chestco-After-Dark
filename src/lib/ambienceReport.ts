@@ -23,6 +23,42 @@ export interface PresetPopularityRow {
   totalMinutes: number;
 }
 
+export interface PresetRetentionRow {
+  preset: AmbiencePresetKey;
+  sessions: number;
+  avgListenSec: number;
+  avgMaxSinglePageSec: number;
+  asmrSessions: number;
+  deepAsmrSessions: number;
+  asmrRatePct: number;
+  deepAsmrRatePct: number;
+  totalMinutes: number;
+}
+
+export interface SoundRetentionRow {
+  sound: SoundChannelKey;
+  sessionsPlayed: number;
+  avgListenSec: number;
+  asmrRatePct: number;
+  totalMinutes: number;
+}
+
+export interface HeatmapCell {
+  sessions: number;
+  totalMinutes: number;
+}
+
+export interface ListenerHeatmap {
+  /** 7 rows (0=Sun..6=Sat) x 24 columns (0..23 ET) */
+  cells: HeatmapCell[][];
+  maxSessions: number;
+  maxMinutes: number;
+  peakDayIndex: number;
+  peakHourEt: number;
+  peakSessions: number;
+  peakLabel: string;
+}
+
 export interface DeviceBreakdownRow {
   deviceType: string;
   sessions: number;
@@ -53,6 +89,10 @@ export interface AmbienceSummary {
   soundPopularity: SoundPopularityRow[];
   mostPopularSound: SoundPopularityRow | null;
   presetPopularity: PresetPopularityRow[];
+  presetRetention: PresetRetentionRow[];
+  topRetentionPreset: PresetRetentionRow | null;
+  soundRetention: SoundRetentionRow[];
+  listenerHeatmap: ListenerHeatmap;
   timeOfDay: {
     lateNight: number; // 22:00 - 04:59 ET
     evening: number; // 17:00 - 21:59 ET
@@ -76,8 +116,25 @@ function sanitizeIncomingSoundSec(raw: unknown): SoundSecondsMap | null {
   return hasAnyKey ? res : null;
 }
 
-// Only scalar counters and bounded page, sound, device and preset maps
-// survive a page. Never retain a list of listener documents in this reader.
+const WEEKDAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const;
+
+function parseDayOfWeek(dayStr: string): number | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dayStr)) return null;
+  const d = new Date(`${dayStr}T12:00:00Z`);
+  if (Number.isNaN(d.getTime())) return null;
+  return d.getUTCDay();
+}
+
+function formatHourLabel(hour: number): string {
+  const h = ((Math.floor(hour) % 24) + 24) % 24;
+  if (h === 0) return '12 AM';
+  if (h < 12) return `${h} AM`;
+  if (h === 12) return '12 PM';
+  return `${h - 12} PM`;
+}
+
+// Only scalar counters and bounded page, sound, device, preset, and 7x24 heatmap
+// structures survive a page. Never retain a list of listener documents in this reader.
 function createTotals() {
   let totalSessions = 0;
   let audioStartedSessions = 0;
@@ -99,17 +156,36 @@ function createTotals() {
   const deviceMap = new Map<string, { sessions: number; asmrSessions: number; totalSec: number }>();
   const soundStats: Record<
     SoundChannelKey,
-    { totalSec: number; sessionsPlayed: number; topSoundSessions: number }
+    {
+      totalSec: number;
+      sessionsPlayed: number;
+      topSoundSessions: number;
+      sessionListenSec: number;
+      asmrSessions: number;
+    }
   > = {
-    wind: { totalSec: 0, sessionsPlayed: 0, topSoundSessions: 0 },
-    crickets: { totalSec: 0, sessionsPlayed: 0, topSoundSessions: 0 },
-    rain: { totalSec: 0, sessionsPlayed: 0, topSoundSessions: 0 },
-    thunder: { totalSec: 0, sessionsPlayed: 0, topSoundSessions: 0 },
-    fireplace: { totalSec: 0, sessionsPlayed: 0, topSoundSessions: 0 },
-    woods: { totalSec: 0, sessionsPlayed: 0, topSoundSessions: 0 },
-    owls: { totalSec: 0, sessionsPlayed: 0, topSoundSessions: 0 },
+    wind: { totalSec: 0, sessionsPlayed: 0, topSoundSessions: 0, sessionListenSec: 0, asmrSessions: 0 },
+    crickets: { totalSec: 0, sessionsPlayed: 0, topSoundSessions: 0, sessionListenSec: 0, asmrSessions: 0 },
+    rain: { totalSec: 0, sessionsPlayed: 0, topSoundSessions: 0, sessionListenSec: 0, asmrSessions: 0 },
+    thunder: { totalSec: 0, sessionsPlayed: 0, topSoundSessions: 0, sessionListenSec: 0, asmrSessions: 0 },
+    fireplace: { totalSec: 0, sessionsPlayed: 0, topSoundSessions: 0, sessionListenSec: 0, asmrSessions: 0 },
+    woods: { totalSec: 0, sessionsPlayed: 0, topSoundSessions: 0, sessionListenSec: 0, asmrSessions: 0 },
+    owls: { totalSec: 0, sessionsPlayed: 0, topSoundSessions: 0, sessionListenSec: 0, asmrSessions: 0 },
   };
-  const presetMap = new Map<AmbiencePresetKey, { sessions: number; totalSec: number }>();
+  const presetMap = new Map<
+    AmbiencePresetKey,
+    {
+      sessions: number;
+      totalSec: number;
+      totalMaxSinglePageSec: number;
+      asmrSessions: number;
+      deepAsmrSessions: number;
+    }
+  >();
+  const heatmapGrid: Array<Array<{ sessions: number; totalSec: number }>> = Array.from(
+    { length: 7 },
+    () => Array.from({ length: 24 }, () => ({ sessions: 0, totalSec: 0 }))
+  );
 
   function add(d: Partial<AmbienceSessionPayload>) {
     if (!d || typeof d.day !== 'string') return;
@@ -171,7 +247,7 @@ function createTotals() {
     devEntry.totalSec += s.listenSec;
     deviceMap.set(deviceKey, devEntry);
 
-    // Sound & preset popularity (backward-compatible with pre-mixer legacy Wind+Crickets docs)
+    // Sound & preset popularity + retention (backward-compatible with legacy Wind+Crickets docs)
     if (s.audioStarted) {
       if (s.soundSec) {
         for (const ch of SOUND_CHANNEL_KEYS) {
@@ -179,6 +255,8 @@ function createTotals() {
           if (sec > 0) {
             soundStats[ch].totalSec += sec;
             soundStats[ch].sessionsPlayed += 1;
+            soundStats[ch].sessionListenSec += s.listenSec;
+            if (s.asmrDetected) soundStats[ch].asmrSessions += 1;
           }
         }
         if (s.topSound) {
@@ -189,18 +267,41 @@ function createTotals() {
         soundStats.wind.totalSec += s.listenSec;
         soundStats.wind.sessionsPlayed += 1;
         soundStats.wind.topSoundSessions += 1;
+        soundStats.wind.sessionListenSec += s.listenSec;
+        if (s.asmrDetected) soundStats.wind.asmrSessions += 1;
         soundStats.crickets.totalSec += s.listenSec;
         soundStats.crickets.sessionsPlayed += 1;
+        soundStats.crickets.sessionListenSec += s.listenSec;
+        if (s.asmrDetected) soundStats.crickets.asmrSessions += 1;
       } else if (s.topSound) {
         soundStats[s.topSound].sessionsPlayed += 1;
         soundStats[s.topSound].topSoundSessions += 1;
+        soundStats[s.topSound].sessionListenSec += s.listenSec;
+        if (s.asmrDetected) soundStats[s.topSound].asmrSessions += 1;
       }
 
       const presetKey: AmbiencePresetKey = s.topPreset ?? 'chester-midnight';
-      const pEntry = presetMap.get(presetKey) || { sessions: 0, totalSec: 0 };
+      const pEntry = presetMap.get(presetKey) || {
+        sessions: 0,
+        totalSec: 0,
+        totalMaxSinglePageSec: 0,
+        asmrSessions: 0,
+        deepAsmrSessions: 0,
+      };
       pEntry.sessions += 1;
       pEntry.totalSec += s.listenSec;
+      pEntry.totalMaxSinglePageSec += s.maxSinglePageListenSec;
+      if (s.asmrDetected) pEntry.asmrSessions += 1;
+      if (s.deepAsmr) pEntry.deepAsmrSessions += 1;
       presetMap.set(presetKey, pEntry);
+    }
+
+    // 7x24 Day-by-Hour ET Listener Heatmap
+    const dow = parseDayOfWeek(s.day);
+    if (dow !== null) {
+      const hr = Math.max(0, Math.min(23, Math.floor(s.hourEt)));
+      heatmapGrid[dow][hr].sessions += 1;
+      heatmapGrid[dow][hr].totalSec += s.listenSec;
     }
 
     if (s.hourEt >= 22 || s.hourEt <= 4) timeOfDay.lateNight++;
@@ -256,6 +357,76 @@ function createTotals() {
       }))
       .sort((a, b) => b.totalMinutes - a.totalMinutes || b.sessions - a.sessions);
 
+    const presetRetention: PresetRetentionRow[] = Array.from(presetMap.entries())
+      .map(([preset, v]) => ({
+        preset,
+        sessions: v.sessions,
+        avgListenSec: v.sessions > 0 ? Math.round(v.totalSec / v.sessions) : 0,
+        avgMaxSinglePageSec: v.sessions > 0 ? Math.round(v.totalMaxSinglePageSec / v.sessions) : 0,
+        asmrSessions: v.asmrSessions,
+        deepAsmrSessions: v.deepAsmrSessions,
+        asmrRatePct: v.sessions > 0 ? Math.round((v.asmrSessions / v.sessions) * 1000) / 10 : 0,
+        deepAsmrRatePct: v.sessions > 0 ? Math.round((v.deepAsmrSessions / v.sessions) * 1000) / 10 : 0,
+        totalMinutes: Math.round((v.totalSec / 60) * 10) / 10,
+      }))
+      .sort(
+        (a, b) =>
+          b.avgListenSec - a.avgListenSec ||
+          b.asmrRatePct - a.asmrRatePct ||
+          b.sessions - a.sessions
+      );
+
+    const topRetentionPreset =
+      presetRetention.find((p) => p.sessions > 0 && p.avgListenSec > 0) ?? null;
+
+    const soundRetention: SoundRetentionRow[] = SOUND_CHANNEL_KEYS.map((sound) => {
+      const st = soundStats[sound];
+      return {
+        sound,
+        sessionsPlayed: st.sessionsPlayed,
+        avgListenSec: st.sessionsPlayed > 0 ? Math.round(st.sessionListenSec / st.sessionsPlayed) : 0,
+        asmrRatePct: st.sessionsPlayed > 0 ? Math.round((st.asmrSessions / st.sessionsPlayed) * 1000) / 10 : 0,
+        totalMinutes: Math.round((st.totalSec / 60) * 10) / 10,
+      };
+    }).sort(
+      (a, b) =>
+        b.avgListenSec - a.avgListenSec ||
+        b.asmrRatePct - a.asmrRatePct ||
+        b.sessionsPlayed - a.sessionsPlayed
+    );
+
+    let maxSessions = 0;
+    let maxMinutes = 0;
+    let peakDayIndex = 0;
+    let peakHourEt = 22;
+    let peakSessions = 0;
+    const cells: HeatmapCell[][] = heatmapGrid.map((row, dayIdx) =>
+      row.map((cell, hrIdx) => {
+        const mins = Math.round((cell.totalSec / 60) * 10) / 10;
+        if (cell.sessions > maxSessions) maxSessions = cell.sessions;
+        if (mins > maxMinutes) maxMinutes = mins;
+        if (cell.sessions > peakSessions) {
+          peakSessions = cell.sessions;
+          peakDayIndex = dayIdx;
+          peakHourEt = hrIdx;
+        }
+        return { sessions: cell.sessions, totalMinutes: mins };
+      })
+    );
+
+    const listenerHeatmap: ListenerHeatmap = {
+      cells,
+      maxSessions,
+      maxMinutes,
+      peakDayIndex,
+      peakHourEt,
+      peakSessions,
+      peakLabel:
+        peakSessions > 0
+          ? `${WEEKDAY_NAMES[peakDayIndex]} · ${formatHourLabel(peakHourEt)} ET`
+          : 'No peak recorded yet',
+    };
+
     return {
       totalSessions,
       audioStartedSessions,
@@ -281,11 +452,25 @@ function createTotals() {
       soundPopularity,
       mostPopularSound,
       presetPopularity,
+      presetRetention,
+      topRetentionPreset,
+      soundRetention,
+      listenerHeatmap,
       timeOfDay: { ...timeOfDay },
       topPages,
     };
   }
   return { add, snapshot, count: () => totalSessions };
+}
+
+export function summarizeAmbienceSessions(
+  items: ReadonlyArray<Partial<AmbienceSessionPayload>>
+): AmbienceSummary {
+  const totals = createTotals();
+  for (const item of items) {
+    totals.add(item);
+  }
+  return totals.snapshot();
 }
 
 const PAGE_SIZE = 500; // Firestore rules cap a single admin list request.

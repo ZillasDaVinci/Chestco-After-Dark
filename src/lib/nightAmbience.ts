@@ -86,6 +86,13 @@ export const SOUNDSCAPE_PRESETS: SoundscapePreset[] = [
   },
 ];
 
+export interface CustomSoundscapePreset {
+  id: string;
+  label: string;
+  mix: SoundscapeMix;
+  createdAt: number;
+}
+
 export function matchSoundscapePresetId(mix: SoundscapeMix): SoundscapePresetId | 'custom' {
   for (const preset of SOUNDSCAPE_PRESETS) {
     const matches = SOUND_CHANNEL_KEYS.every(
@@ -99,6 +106,117 @@ export function matchSoundscapePresetId(mix: SoundscapeMix): SoundscapePresetId 
 function clamp01(value: number): number {
   if (!Number.isFinite(value)) return 0;
   return Math.max(0, Math.min(1, value));
+}
+
+const SHARE_MIX_KEYS: ReadonlyArray<keyof SoundscapeMix> = [
+  'master',
+  'wind',
+  'crickets',
+  'rain',
+  'thunder',
+  'fireplace',
+  'woods',
+  'owls',
+];
+
+/**
+ * Encodes a SoundscapeMix (and optional custom label) into a compact, URL-safe token.
+ * Format: v1.<m>.<w>.<c>.<r>.<t>.<f>.<wd>.<o>[~<uri-encoded-label>]
+ */
+export function encodeSoundscapeMixParam(mix: SoundscapeMix, label?: string): string {
+  const nums = SHARE_MIX_KEYS.map((k) => Math.round(clamp01(mix[k] ?? 0) * 100));
+  const core = `v1.${nums.join('.')}`;
+  const cleanLabel = (label || '').trim().slice(0, 40);
+  if (!cleanLabel) return core;
+  return `${core}~${encodeURIComponent(cleanLabel)}`;
+}
+
+/**
+ * Decodes a compact `?asmr=...` share parameter back into a validated SoundscapeMix.
+ */
+export function decodeSoundscapeMixParam(
+  raw: string | null | undefined
+): { mix: SoundscapeMix; label?: string } | null {
+  if (!raw || typeof raw !== 'string') return null;
+  const trimmed = raw.trim();
+  if (!trimmed.startsWith('v1.')) return null;
+
+  const tildeIdx = trimmed.indexOf('~');
+  const core = tildeIdx >= 0 ? trimmed.slice(0, tildeIdx) : trimmed;
+  const rawLabel = tildeIdx >= 0 ? trimmed.slice(tildeIdx + 1) : '';
+  const parts = core.split('.');
+  if (parts.length !== 1 + SHARE_MIX_KEYS.length) return null;
+
+  const mix: SoundscapeMix = { ...DEFAULT_SOUNDSCAPE_MIX };
+  for (let i = 0; i < SHARE_MIX_KEYS.length; i++) {
+    const n = Number(parts[i + 1]);
+    if (!Number.isFinite(n) || n < 0 || n > 100) return null;
+    mix[SHARE_MIX_KEYS[i]] = clamp01(n / 100);
+  }
+
+  let label: string | undefined;
+  if (rawLabel) {
+    try {
+      const decoded = decodeURIComponent(rawLabel).trim().slice(0, 40);
+      if (decoded) label = decoded;
+    } catch {
+      // Ignore malformed label encoding
+    }
+  }
+  return { mix, label };
+}
+
+export function buildShareableSoundscapeUrl(
+  mix: SoundscapeMix,
+  label?: string,
+  baseUrl?: string
+): string {
+  const token = encodeSoundscapeMixParam(mix, label);
+  const originHref =
+    baseUrl ??
+    (typeof window !== 'undefined'
+      ? `${window.location.origin}${window.location.pathname}`
+      : 'https://chestcoafterdark.com/');
+  try {
+    const url = new URL(originHref);
+    url.searchParams.set('asmr', token);
+    return url.toString();
+  } catch {
+    return `${originHref.split('?')[0]}?asmr=${encodeURIComponent(token)}`;
+  }
+}
+
+export function readSharedSoundscapeFromLocation(
+  search?: string,
+  hash?: string
+): { mix: SoundscapeMix; label?: string } | null {
+  const s = search ?? (typeof window !== 'undefined' ? window.location.search : '');
+  const h = hash ?? (typeof window !== 'undefined' ? window.location.hash : '');
+
+  if (s) {
+    try {
+      const params = new URLSearchParams(s);
+      const token = params.get('asmr');
+      const decoded = decodeSoundscapeMixParam(token);
+      if (decoded) return decoded;
+    } catch {
+      // Ignore invalid query string
+    }
+  }
+
+  if (h && h.includes('asmr=')) {
+    const queryPart = h.includes('?') ? h.slice(h.indexOf('?') + 1) : h.replace(/^#/, '');
+    try {
+      const params = new URLSearchParams(queryPart);
+      const token = params.get('asmr');
+      const decoded = decodeSoundscapeMixParam(token);
+      if (decoded) return decoded;
+    } catch {
+      // Ignore invalid hash params
+    }
+  }
+
+  return null;
 }
 
 // Tiny valid 8kHz 16-bit mono all-zero PCM silent WAV (~0.1s).
@@ -145,6 +263,10 @@ export class NightAmbienceEngine {
   private sampledPlaybackAt = 0;
   private iosUnlockAudio: HTMLAudioElement | null = null;
   private brownBuffer: AudioBuffer | null = null;
+  private pinkBuffer: AudioBuffer | null = null;
+  private owlSampleBuffer: AudioBuffer | null = null;
+  private owlSampleLoading: Promise<AudioBuffer | null> | null = null;
+  private pendingOwlCue = false;
   private masterGain: GainNode | null = null;
   private windGain: GainNode | null = null;
   private cricketGain: GainNode | null = null;
@@ -390,6 +512,7 @@ export class NightAmbienceEngine {
         pinkData[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362) * 0.095;
         b6 = white * 0.115926;
       }
+      this.pinkBuffer = pinkBuffer;
 
       // 1) Midnight Wind channel
       const windSrc = ctx.createBufferSource();
@@ -600,16 +723,19 @@ export class NightAmbienceEngine {
       };
       this.thunderTimer = window.setTimeout(scheduleThunder, 1600);
 
-      // Schedule distant Great Horned & Barred Owl calls for Owls channel
+      // Schedule real distant Great Horned Owl calls for Owls channel
+      if (this.mix.owls > 0.04) {
+        void this.ensureOwlSample(ctx);
+      }
       const scheduleOwl = () => {
         if (!this.running || !this.ctx || !this.owlsGain) return;
         if (this.ctx.state === 'running' && this.mix.owls > 0.04) {
           this.playDistantOwlCall(this.ctx, this.owlsGain);
         }
-        const nextMs = 5500 + Math.random() * 7500;
+        const nextMs = 9500 + Math.random() * 8500;
         this.owlTimer = window.setTimeout(scheduleOwl, nextMs);
       };
-      this.owlTimer = window.setTimeout(scheduleOwl, 1200);
+      this.owlTimer = window.setTimeout(scheduleOwl, 1400);
 
       // Schedule subtle distant valley frog calls for Deep Woods channel
       const scheduleFrog = () => {
@@ -652,7 +778,7 @@ export class NightAmbienceEngine {
         this.playDistantThunder(this.ctx, this.thunderGain);
       }
       if (prevOwls <= 0.04 && this.mix.owls > 0.14 && this.owlsGain) {
-        this.playDistantOwlCall(this.ctx, this.owlsGain);
+        this.playDistantOwlCall(this.ctx, this.owlsGain, true);
       }
     }
   }
@@ -877,62 +1003,179 @@ export class NightAmbienceEngine {
   }
 
   /**
-   * Distant Pennsylvania Great Horned Owl ("hoo ... hoo-hoo ... hoo")
-   * and occasional softer Barred Owl cadence with warm valley low-pass filtering.
+   * Loads and decodes the real wild Great Horned Owl field recording once per AudioContext.
    */
-  private playDistantOwlCall(ctx: AudioContext, dest: AudioNode) {
-    const now = ctx.currentTime + 0.08;
-    const isBarred = Math.random() > 0.68;
-    const baseFreq = isBarred ? 445 + Math.random() * 50 : 335 + Math.random() * 48;
-    const vol = (isBarred ? 0.07 : 0.085) + Math.random() * 0.035;
+  private ensureOwlSample(ctx: AudioContext): Promise<AudioBuffer | null> {
+    if (this.owlSampleBuffer) return Promise.resolve(this.owlSampleBuffer);
+    if (this.owlSampleLoading) return this.owlSampleLoading;
 
-    // [offsetSec, durationSec, pitchMultiplier, gainScale]
-    const notes: Array<[number, number, number, number]> = isBarred
-      ? [
-          [0.0, 0.22, 1.04, 0.78],
-          [0.34, 0.26, 1.0, 0.88],
-          [0.86, 0.22, 1.05, 0.82],
-          [1.22, 0.62, 0.82, 1.0],
-        ]
-      : [
-          [0.0, 0.36, 1.0, 0.85],
-          [0.72, 0.17, 1.03, 0.7],
-          [0.95, 0.19, 1.01, 0.8],
-          [1.34, 0.56, 0.94, 1.0],
-        ];
+    const rawBase =
+      (typeof import.meta !== 'undefined' &&
+        (import.meta as unknown as { env?: { BASE_URL?: string } }).env?.BASE_URL) ||
+      '/';
+    const base = rawBase.endsWith('/') ? rawBase : `${rawBase}/`;
+    const url = `${base}audio/ambience/great-horned-owl.mp3`;
+    this.owlSampleLoading = fetch(url)
+      .then((res) => {
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return res.arrayBuffer();
+      })
+      .then((arr) => ctx.decodeAudioData(arr.slice(0)))
+      .then((decoded) => {
+        if (this.ctx === ctx) {
+          this.owlSampleBuffer = decoded;
+        }
+        return decoded;
+      })
+      .catch(() => null)
+      .finally(() => {
+        if (this.ctx === ctx) {
+          this.owlSampleLoading = null;
+        }
+      });
+    return this.owlSampleLoading;
+  }
+
+  /**
+   * Plays an authentic wild Pennsylvania Great Horned Owl field recording
+   * with natural treeline stereo placement, subtle pitch/distance variation,
+   * soft woodland valley echo, and an occasional distant answering mate.
+   */
+  private playDistantOwlCall(ctx: AudioContext, dest: AudioNode, isImmediateCue = false) {
+    if (this.owlSampleBuffer) {
+      this.playRecordedOwlPhrase(ctx, dest, this.owlSampleBuffer);
+      return;
+    }
+
+    if (isImmediateCue) {
+      this.pendingOwlCue = true;
+    }
+
+    void this.ensureOwlSample(ctx).then((decoded) => {
+      if (!this.running || this.ctx !== ctx || !this.owlsGain || this.mix.owls <= 0.04) return;
+      if (ctx.state !== 'running') return;
+      if (decoded) {
+        if (this.pendingOwlCue || isImmediateCue) {
+          this.pendingOwlCue = false;
+          this.playRecordedOwlPhrase(ctx, this.owlsGain, decoded);
+        }
+      } else {
+        // Offline-only ultra-mellow fallback if the MP3 was never cached yet
+        this.pendingOwlCue = false;
+        this.playMellowFallbackOwl(ctx, this.owlsGain);
+      }
+    });
+  }
+
+  private playRecordedOwlPhrase(ctx: AudioContext, dest: AudioNode, buffer: AudioBuffer) {
+    const now = ctx.currentTime + 0.06;
+    const pan = Math.random() * 1.3 - 0.65;
+
+    // Main owl across the treeline
+    const mainRate = 0.94 + Math.random() * 0.11;
+    this.triggerRecordedOwlVoice(ctx, dest, buffer, now, mainRate, 0.56 + Math.random() * 0.14, pan, 1950);
+
+    // ~34% chance of a softer, slightly deeper/higher distant mate answering from across the hollow
+    if (Math.random() > 0.66) {
+      const delay = 3.9 + Math.random() * 1.4;
+      const mateRate = mainRate > 1.0 ? 0.89 + Math.random() * 0.05 : 1.04 + Math.random() * 0.07;
+      const matePan = Math.max(-0.82, Math.min(0.82, -pan * 0.85 + (Math.random() * 0.2 - 0.1)));
+      this.triggerRecordedOwlVoice(ctx, dest, buffer, now + delay, mateRate, 0.27 + Math.random() * 0.08, matePan, 1180);
+    }
+  }
+
+  private triggerRecordedOwlVoice(
+    ctx: AudioContext,
+    dest: AudioNode,
+    buffer: AudioBuffer,
+    startAt: number,
+    playbackRate: number,
+    gainLevel: number,
+    stereoPan: number,
+    distanceCutoffHz: number
+  ) {
+    const src = ctx.createBufferSource();
+    src.buffer = buffer;
+    src.playbackRate.setValueAtTime(playbackRate, startAt);
+
+    const hp = ctx.createBiquadFilter();
+    hp.type = 'highpass';
+    hp.frequency.setValueAtTime(140, startAt);
 
     const lp = ctx.createBiquadFilter();
     lp.type = 'lowpass';
-    lp.frequency.setValueAtTime(isBarred ? 780 : 640, now);
+    lp.frequency.setValueAtTime(distanceCutoffHz, startAt);
+    lp.Q.setValueAtTime(0.65, startAt);
+
+    const env = ctx.createGain();
+    const playDur = buffer.duration / playbackRate;
+    env.gain.setValueAtTime(0.0001, startAt);
+    env.gain.linearRampToValueAtTime(gainLevel, startAt + 0.16);
+    env.gain.setValueAtTime(gainLevel, startAt + Math.max(0.25, playDur - 0.35));
+    env.gain.exponentialRampToValueAtTime(0.0001, startAt + playDur + 0.05);
+
+    src.connect(hp);
+    hp.connect(lp);
+    lp.connect(env);
+
+    let outNode: AudioNode = env;
+    if (typeof ctx.createStereoPanner === 'function') {
+      const panner = ctx.createStereoPanner();
+      panner.pan.setValueAtTime(Math.max(-0.85, Math.min(0.85, stereoPan)), startAt);
+      env.connect(panner);
+      outNode = panner;
+    }
+
+    // Direct treeline signal
+    outNode.connect(dest);
+
+    // Subtle soft valley echo reflection
+    const echoDelay = ctx.createDelay(0.9);
+    echoDelay.delayTime.setValueAtTime(0.38, startAt);
+    const echoLp = ctx.createBiquadFilter();
+    echoLp.type = 'lowpass';
+    echoLp.frequency.setValueAtTime(720, startAt);
+    const echoGain = ctx.createGain();
+    echoGain.gain.setValueAtTime(0.22, startAt);
+
+    outNode.connect(echoDelay);
+    echoDelay.connect(echoLp);
+    echoLp.connect(echoGain);
+    echoGain.connect(dest);
+
+    src.start(startAt);
+    src.stop(startAt + playDur + 0.12);
+  }
+
+  /** Ultra-mellow, zero-vibrato distant two-hoot offline fallback if MP3 is uncached. */
+  private playMellowFallbackOwl(ctx: AudioContext, dest: AudioNode) {
+    const now = ctx.currentTime + 0.08;
+    const baseFreq = 228 + Math.random() * 24;
+    const notes: Array<[number, number, number]> = [
+      [0.0, 0.38, 1.0],
+      [0.68, 0.56, 0.96],
+    ];
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(420, now);
     lp.connect(dest);
 
-    for (const [offset, dur, mult, gScale] of notes) {
-      const start = now + offset;
+    for (const [offset, dur, mult] of notes) {
+      const t0 = now + offset;
       const osc = ctx.createOscillator();
       osc.type = 'sine';
-      osc.frequency.setValueAtTime(baseFreq * mult * 1.02, start);
-      osc.frequency.exponentialRampToValueAtTime(baseFreq * mult * (isBarred ? 0.88 : 0.95), start + dur);
-
-      const osc2 = ctx.createOscillator();
-      osc2.type = 'triangle';
-      osc2.frequency.setValueAtTime(baseFreq * mult * 2.0, start);
-      const ovGain = ctx.createGain();
-      ovGain.gain.setValueAtTime(0.08, start);
+      osc.frequency.setValueAtTime(baseFreq * mult, t0);
+      osc.frequency.exponentialRampToValueAtTime(baseFreq * mult * 0.93, t0 + dur);
 
       const env = ctx.createGain();
-      env.gain.setValueAtTime(0.0001, start);
-      env.gain.linearRampToValueAtTime(vol * gScale, start + 0.06);
-      env.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+      env.gain.setValueAtTime(0.0001, t0);
+      env.gain.linearRampToValueAtTime(0.06, t0 + 0.12);
+      env.gain.exponentialRampToValueAtTime(0.0001, t0 + dur + 0.06);
 
       osc.connect(env);
-      osc2.connect(ovGain);
-      ovGain.connect(env);
       env.connect(lp);
-
-      osc.start(start);
-      osc2.start(start);
-      osc.stop(start + dur + 0.04);
-      osc2.stop(start + dur + 0.04);
+      osc.start(t0);
+      osc.stop(t0 + dur + 0.1);
     }
   }
 
@@ -1044,6 +1287,10 @@ export class NightAmbienceEngine {
     }
     this.sources = [];
     this.brownBuffer = null;
+    this.pinkBuffer = null;
+    this.owlSampleBuffer = null;
+    this.owlSampleLoading = null;
+    this.pendingOwlCue = false;
     this.windGain = null;
     this.cricketGain = null;
     this.rainGain = null;

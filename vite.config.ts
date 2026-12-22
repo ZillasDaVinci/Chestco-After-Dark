@@ -137,6 +137,27 @@ export default defineConfig(({command}) => {
               },
             },
             {
+              urlPattern: /\/audio\/manifest\.json(?:\?|$)/i,
+              // Keep audio manifest available offline while refreshing when online.
+              handler: 'StaleWhileRevalidate',
+              options: {
+                cacheName: 'audio-manifest-cache-v1',
+                expiration: { maxEntries: 4, maxAgeSeconds: 60 * 60 * 24 * 14 },
+                cacheableResponse: { statuses: [200] },
+              },
+            },
+            {
+              urlPattern: /\/audio\/.*\.mp3(?:\?|$)/i,
+              // Serve explicitly downloaded case narration MP3s directly offline.
+              handler: 'CacheFirst',
+              options: {
+                cacheName: 'chestco-offline-cases-v1',
+                rangeRequests: true,
+                expiration: { maxEntries: 400, maxAgeSeconds: 60 * 60 * 24 * 90 },
+                cacheableResponse: { statuses: [200] },
+              },
+            },
+            {
               urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
               handler: 'CacheFirst',
               options: {

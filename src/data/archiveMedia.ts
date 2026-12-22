@@ -114,6 +114,17 @@ export const NEWSPAPER_ARCHIVE: NewspaperRecord[] = [
 
 export const INITIAL_TIKTOK_VIDEOS: TikTokVideoItem[] = [
   {
+    id: 'tt-003',
+    title: 'Downingtown Twin Tunnels — Echoes Beneath the Triple Arch',
+    videoUrl: 'https://www.tiktok.com/@chestcoafterdark/video/7691675172369091870',
+    embedId: '7691675172369091870',
+    series: 'Featured Series',
+    caseId: 'cada-0012',
+    caseNumber: 'CADA-0012',
+    caption: 'The early-1900s Pennsylvania Railroad triple-arch underpass in East Caln Township — where urban legends meet the real 1995 cold case.',
+    publishedDate: 'Featured Series',
+  },
+  {
     id: 'tt-001',
     title: 'Paoli Battlefield — The Night of September 20, 1777',
     videoUrl: 'https://www.tiktok.com/@chestcoafterdark/video/7691673661970844959',
@@ -145,16 +156,6 @@ export const INITIAL_TIKTOK_VIDEOS: TikTokVideoItem[] = [
     caseNumber: 'CADA-0011',
     caption: 'Why “Devil’s Road” leans toward sunlight — and why you must never trespass.',
     publishedDate: 'Debunked Series',
-  },
-  {
-    id: 'tt-003',
-    title: 'The Ticking Tombstone of Landenberg',
-    videoUrl: 'https://www.tiktok.com/@chestcoafterdark',
-    series: 'Featured Series',
-    caseId: 'cada-0009',
-    caseNumber: 'CADA-0009',
-    caption: 'Mason, Dixon, London Tract Meeting House (1725), and the subterranean spring explanation.',
-    publishedDate: 'Featured Series',
   },
 ];
 

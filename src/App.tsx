@@ -156,6 +156,12 @@ const AdminDashboard = React.lazy(() =>
 const TikTokPage = React.lazy(() =>
   import('./components/TikTokPage').then((m) => ({ default: m.TikTokPage }))
 );
+const OfflineManagerPanel = React.lazy(() =>
+  import('./components/OfflineManagerPanel').then((m) => ({ default: m.OfflineManagerPanel }))
+);
+const ContinueActivityStrip = React.lazy(() =>
+  import('./components/ContinueActivityStrip').then((m) => ({ default: m.ContinueActivityStrip }))
+);
 
 function ViewFallback() {
   return (
@@ -1042,6 +1048,10 @@ function AppInner() {
               </div>
             </section>
 
+            <Suspense fallback={null}>
+              <ContinueActivityStrip onOpenCase={openCaseFile} />
+            </Suspense>
+
             {dailyCase && <section aria-label="Daily archive discovery" className="relative isolate overflow-hidden min-h-[180px] border border-[#9B8050]/30 bg-[#15171B] rounded-sm p-5 sm:p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div className="absolute inset-0 -z-20 pointer-events-none" aria-hidden="true"><CaseCoverPlate key={dailyCase.id} caseFile={dailyCase} className="h-full" showBadge={false} /></div>
               <div className="absolute inset-0 -z-10 bg-gradient-to-r from-[#08090B]/95 via-[#08090B]/75 to-[#08090B]/45 pointer-events-none" />
@@ -1189,47 +1199,6 @@ function AppInner() {
               ))}
             </section>
 
-            <section aria-label="Explore cases by municipality" className="space-y-4">
-              <h2 className="text-3xl font-editorial text-[#E5E5E5] border-b border-white/10 pb-2">Explore by Municipality</h2>
-              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
-                {Array.from(new Set(allCases.map(c=>c.municipality))).filter(Boolean).sort((a,b)=>a.localeCompare(b)).map(name=>(
-                  <button key={name} type="button" onClick={()=>{setSearchQuery('');setArchiveCategory('All');setArchiveMunicipality(name);navigateTab('archive');}} className="text-left min-h-[64px] p-3 bg-[#15171B] hover:bg-[#1D2026] border border-[#9B8050]/25 rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#D8C7A3]">
-                    <span className="block text-sm text-[#E5E5E5]">{name}</span>
-                    <span className="block text-xs text-[#D8C7A3] mt-1">{allCases.filter(c=>c.municipality===name).length} case files</span>
-                  </button>
-                ))}
-              </div>
-            </section>
-
-            {/* Explore by Category */}
-            <section className="space-y-4">
-              <h2 className="text-3xl font-editorial text-[#E5E5E5] border-b border-white/10 pb-2">
-                Explore by Research Category
-              </h2>
-              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
-                {CATEGORY_LIST.map((cat) => {
-                  const count = allCases.filter((c) => c.category === cat).length;
-                  return (
-                    <button
-                      key={cat}
-                      onClick={() => {
-                        setSearchQuery('');
-                        setArchiveCategory(cat);
-                        setArchiveMunicipality('All');
-                        navigateTab('archive');
-                      }}
-                      className="text-left p-4 bg-[#15171B] hover:bg-[#1D2026] border border-[#9B8050]/15 rounded-sm transition-colors cursor-pointer"
-                    >
-                      <p className="text-sm font-medium text-[#E5E5E5]">{cat}</p>
-                      <p className="text-xs font-mono text-[#9B8050] mt-1 tabular-nums">
-                        {count} published
-                      </p>
-                    </button>
-                  );
-                })}
-              </div>
-            </section>
-
             {/* Atmospheric Banner linking to Map */}
             <section className="relative overflow-hidden border border-[#9B8050]/25 rounded-sm min-h-[200px] flex items-center p-6 sm:p-10">
               <img
@@ -1359,6 +1328,76 @@ function AppInner() {
                 ))}
               </div>
             )}
+
+            <section aria-label="Explore cases by municipality" className="space-y-4 pt-6 border-t border-white/10">
+              <h2 className="text-3xl font-editorial text-[#E5E5E5] border-b border-white/10 pb-2">
+                Explore by Municipality
+              </h2>
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+                {Array.from(new Set(allCases.map((c) => c.municipality)))
+                  .filter(Boolean)
+                  .sort((a, b) => a.localeCompare(b))
+                  .map((name) => {
+                    const isActive = archiveMunicipality === name;
+                    return (
+                      <button
+                        key={name}
+                        type="button"
+                        onClick={() => {
+                          setSearchQuery('');
+                          setArchiveCategory('All');
+                          setArchiveMunicipality(name);
+                          window.scrollTo({ top: 0, behavior: 'smooth' });
+                        }}
+                        className={`text-left min-h-[64px] p-3 rounded-sm transition-colors cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#D8C7A3] border ${
+                          isActive
+                            ? 'bg-[#211C15] border-[#C0A36A]'
+                            : 'bg-[#15171B] hover:bg-[#1D2026] border-[#9B8050]/25'
+                        }`}
+                      >
+                        <span className="block text-sm text-[#E5E5E5]">{name}</span>
+                        <span className="block text-xs text-[#D8C7A3] mt-1 tabular-nums">
+                          {allCases.filter((c) => c.municipality === name).length} case files
+                        </span>
+                      </button>
+                    );
+                  })}
+              </div>
+            </section>
+
+            <section aria-label="Explore cases by research category" className="space-y-4 pt-4">
+              <h2 className="text-3xl font-editorial text-[#E5E5E5] border-b border-white/10 pb-2">
+                Explore by Research Category
+              </h2>
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+                {CATEGORY_LIST.map((cat) => {
+                  const count = allCases.filter((c) => c.category === cat).length;
+                  const isActive = archiveCategory === cat;
+                  return (
+                    <button
+                      key={cat}
+                      type="button"
+                      onClick={() => {
+                        setSearchQuery('');
+                        setArchiveCategory(cat);
+                        setArchiveMunicipality('All');
+                        window.scrollTo({ top: 0, behavior: 'smooth' });
+                      }}
+                      className={`text-left p-4 rounded-sm transition-colors cursor-pointer border ${
+                        isActive
+                          ? 'bg-[#211C15] border-[#C0A36A]'
+                          : 'bg-[#15171B] hover:bg-[#1D2026] border-[#9B8050]/15'
+                      }`}
+                    >
+                      <p className="text-sm font-medium text-[#E5E5E5]">{cat}</p>
+                      <p className="text-xs font-mono text-[#9B8050] mt-1 tabular-nums">
+                        {count} published
+                      </p>
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
           </div>
         ) : activeTab === 'map' ? (
           <FullArchive>{files => <InteractiveMap cases={files} onOpenCase={openCaseFile} />}</FullArchive>
@@ -1405,6 +1444,8 @@ function AppInner() {
             <div id="profile-messaging" tabIndex={-1} className="scroll-mt-24"><MessagingCenter key={user?.uid || 'guest'} user={user} profile={userProfile} openRequest={sectionRequests.messaging} /></div>
 
             <AppUpdatePanel />
+
+            <OfflineManagerPanel onOpenCase={openCaseFile} />
 
             <FullArchive>{files => <InvestigatorDashboard user={user} cases={files} accountCollections={collectionScope} community={dashboardScope} onOpenCase={openCaseFile} onSection={openDashboardSection} onNotifications={()=>setNotificationOpen(true)} onCommunity={()=>openSubView('community')} onArchive={()=>navigateTab('archive')} onRefreshCommunity={()=>setDashboardRequest(r=>r+1)} />}</FullArchive>
 

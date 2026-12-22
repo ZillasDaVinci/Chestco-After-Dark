@@ -12,6 +12,15 @@ import {
   X,
 } from 'lucide-react';
 import { audioUrl } from './assets';
+import {
+  clearNarrationResume,
+  getCachedAudioManifest,
+  getNarrationResumeForCase,
+  getNarrationResumeForTrack,
+  getOfflineAudioBlobUrl,
+  saveNarrationResume,
+  type NarrationResumeEntry,
+} from './offlineArchive';
 
 export type NarrationVoice = 'am_michael' | 'af_heart';
 export type NarrationDockMode = 'default' | 'chat';
@@ -83,6 +92,8 @@ interface PlayOptions {
   caseId?: string;
   section?: NarrationSectionSlug;
   forceReload?: boolean;
+  startTimeSec?: number;
+  restart?: boolean;
 }
 
 type PlaybackMode = 'prerecorded' | 'fallback-kokoro' | 'fallback-device';
@@ -111,6 +122,7 @@ interface NarrationContextValue {
   playbackRate: number;
   voice: NarrationVoice;
   manifestLoaded: boolean;
+  isOfflinePlayback: boolean;
   setVoice: (v: NarrationVoice) => void;
   setPlaybackRate: (rate: number) => void;
   setVolume: (vol: number) => void;
@@ -125,6 +137,9 @@ interface NarrationContextValue {
     caseId?: string,
     section?: NarrationSectionSlug
   ) => ManifestVoiceEntry | null;
+  getResumeEntry: (id: string) => NarrationResumeEntry | null;
+  getCaseResumeEntry: (caseId: string) => NarrationResumeEntry | null;
+  clearResumeEntry: (id: string) => void;
   playText: (id: string, title: string, text: string, options?: PlayOptions) => Promise<void>;
   retryPlayback: () => void;
   togglePause: () => void;
@@ -270,10 +285,13 @@ export const AudioNarrationProvider: React.FC<{ children: React.ReactNode }> = (
   const [playbackRate, setPlaybackRateState] = useState<number>(readStoredSpeed);
   const [voice, setVoiceState] = useState<NarrationVoice>(readStoredVoice);
   const [dockMode, setDockMode] = useState<NarrationDockMode>('default');
+  const [isOfflinePlayback, setIsOfflinePlayback] = useState(false);
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const audioUnlockedRef = useRef(false);
   const legacyCacheRef = useRef<Map<string, string>>(new Map());
+  const offlineBlobUrlRef = useRef<string | null>(null);
+  const lastSavedResumeSecRef = useRef<number>(-1);
   const requestIdRef = useRef(0);
   const activeTrackRef = useRef<ActiveTrack | null>(null);
   const activeIdRef = useRef<string | null>(null);
@@ -285,6 +303,37 @@ export const AudioNarrationProvider: React.FC<{ children: React.ReactNode }> = (
   const volumeRef = useRef<number>(volume);
   const isMutedRef = useRef<boolean>(isMuted);
   const manifestPromiseRef = useRef<Promise<AudioManifest | null> | null>(null);
+
+  const revokeOfflineBlob = useCallback(() => {
+    if (offlineBlobUrlRef.current) {
+      try {
+        URL.revokeObjectURL(offlineBlobUrlRef.current);
+      } catch {
+        // ignore revoke errors
+      }
+      offlineBlobUrlRef.current = null;
+    }
+    setIsOfflinePlayback(false);
+  }, []);
+
+  const persistActiveResume = useCallback((force = false) => {
+    const track = activeTrackRef.current;
+    const audio = audioRef.current;
+    if (!track || !audio || playbackModeRef.current !== 'prerecorded') return;
+    const pos = audio.currentTime || 0;
+    const dur = Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : 0;
+    if (!force && Math.abs(pos - lastSavedResumeSecRef.current) < 3) return;
+    lastSavedResumeSecRef.current = pos;
+    saveNarrationResume({
+      id: track.id,
+      caseId: track.caseId,
+      section: track.section,
+      title: track.title,
+      narrator: voiceRef.current,
+      currentTime: pos,
+      duration: dur,
+    });
+  }, []);
 
   useEffect(() => { activeIdRef.current = activeId; }, [activeId]);
   useEffect(() => { isPlayingRef.current = isPlaying; }, [isPlaying]);
@@ -313,23 +362,25 @@ export const AudioNarrationProvider: React.FC<{ children: React.ReactNode }> = (
       manifestPromiseRef.current = fetch(audioUrl('audio/manifest.json'), { cache: 'no-cache' })
         .then(async (res) => {
           if (!res.ok) {
-            manifestPromiseRef.current = null;
-            return null;
+            throw new Error('Manifest HTTP error');
           }
           const ct = res.headers.get('content-type') || '';
           if (!ct.includes('json')) {
-            manifestPromiseRef.current = null;
-            return null;
+            throw new Error('Manifest non-JSON');
           }
           const data = (await res.json()) as AudioManifest;
           if (!data || typeof data.cases !== 'object') {
-            manifestPromiseRef.current = null;
-            return null;
+            throw new Error('Manifest malformed');
           }
           setManifest(data);
           return data;
         })
-        .catch(() => {
+        .catch(async () => {
+          const cached = await getCachedAudioManifest();
+          if (cached) {
+            setManifest(cached);
+            return cached;
+          }
           manifestPromiseRef.current = null;
           return null;
         })
@@ -427,6 +478,7 @@ export const AudioNarrationProvider: React.FC<{ children: React.ReactNode }> = (
   }, [ensureAudioElement]);
 
   const stop = useCallback(() => {
+    persistActiveResume(true);
     requestIdRef.current += 1;
     if (audioRef.current) {
       audioRef.current.pause();
@@ -447,10 +499,12 @@ export const AudioNarrationProvider: React.FC<{ children: React.ReactNode }> = (
       audioRef.current.load();
       audioRef.current.muted = isMutedRef.current;
     }
+    revokeOfflineBlob();
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
       window.speechSynthesis.cancel();
     }
     activeTrackRef.current = null;
+    lastSavedResumeSecRef.current = -1;
     setIsPlaying(false);
     setIsLoading(false);
     setIsBuffering(false);
@@ -460,11 +514,20 @@ export const AudioNarrationProvider: React.FC<{ children: React.ReactNode }> = (
     setActiveId(null);
     setActiveTitle('');
     setPlaybackMode('prerecorded');
-  }, []);
+  }, [persistActiveResume, revokeOfflineBlob]);
+
+  useEffect(() => {
+    const onPageHide = () => persistActiveResume(true);
+    window.addEventListener('pagehide', onPageHide);
+    return () => {
+      window.removeEventListener('pagehide', onPageHide);
+    };
+  }, [persistActiveResume]);
 
   useEffect(() => {
     const cache = legacyCacheRef.current;
     return () => {
+      persistActiveResume(true);
       requestIdRef.current += 1;
       if (audioRef.current) {
         audioRef.current.pause();
@@ -472,10 +535,11 @@ export const AudioNarrationProvider: React.FC<{ children: React.ReactNode }> = (
       if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
         window.speechSynthesis.cancel();
       }
+      revokeOfflineBlob();
       cache.forEach((url) => URL.revokeObjectURL(url));
       cache.clear();
     };
-  }, []);
+  }, [persistActiveResume, revokeOfflineBlob]);
 
   const playDeviceFallback = useCallback(
     (id: string, title: string, text: string, myReq: number, note?: string) => {
@@ -523,10 +587,22 @@ export const AudioNarrationProvider: React.FC<{ children: React.ReactNode }> = (
     async (
       entry: ManifestVoiceEntry,
       myReq: number,
-      startRatio?: number
+      startRatio?: number,
+      startTimeSec?: number
     ): Promise<boolean> => {
       const audio = ensureAudioElement();
       const src = audioUrl(entry.path);
+
+      revokeOfflineBlob();
+      const cachedBlobUrl = await getOfflineAudioBlobUrl(src);
+      if (requestIdRef.current !== myReq) {
+        if (cachedBlobUrl) URL.revokeObjectURL(cachedBlobUrl);
+        return true;
+      }
+      if (cachedBlobUrl) {
+        offlineBlobUrlRef.current = cachedBlobUrl;
+        setIsOfflinePlayback(true);
+      }
 
       audio.onplaying = null;
       audio.onwaiting = null;
@@ -537,9 +613,17 @@ export const AudioNarrationProvider: React.FC<{ children: React.ReactNode }> = (
       audio.onended = null;
       audio.onerror = null;
 
+      const initialPos =
+        typeof startTimeSec === 'number' && startTimeSec > 0
+          ? startTimeSec
+          : startRatio && entry.durationSec
+          ? entry.durationSec * startRatio
+          : 0;
+
+      lastSavedResumeSecRef.current = initialPos;
       setPlaybackMode('prerecorded');
       setDuration(entry.durationSec || 0);
-      setCurrentTime(startRatio && entry.durationSec ? entry.durationSec * startRatio : 0);
+      setCurrentTime(initialPos);
       setIsLoading(true);
       setIsBuffering(false);
 
@@ -547,21 +631,39 @@ export const AudioNarrationProvider: React.FC<{ children: React.ReactNode }> = (
       audio.playbackRate = playbackRateRef.current;
       audio.volume = volumeRef.current;
       audio.muted = isMutedRef.current;
-      audio.src = src;
+      audio.src = cachedBlobUrl || src;
 
       let errorOccurred = false;
+      let appliedInitialSeek = false;
+
+      const applyInitialSeek = () => {
+        if (appliedInitialSeek) return;
+        const dur = Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : 0;
+        if (dur <= 0) return;
+        let target = 0;
+        if (typeof startTimeSec === 'number' && startTimeSec > 0 && startTimeSec < dur - 2) {
+          target = startTimeSec;
+        } else if (startRatio && startRatio > 0 && startRatio < 0.99) {
+          target = dur * startRatio;
+        }
+        if (target > 0) {
+          try {
+            audio.currentTime = target;
+            setCurrentTime(target);
+            appliedInitialSeek = true;
+          } catch {
+            // Ignore seek on early metadata
+          }
+        } else {
+          appliedInitialSeek = true;
+        }
+      };
 
       audio.onloadedmetadata = () => {
         if (requestIdRef.current !== myReq) return;
         if (Number.isFinite(audio.duration) && audio.duration > 0) {
           setDuration(audio.duration);
-          if (startRatio && startRatio > 0 && startRatio < 0.99) {
-            try {
-              audio.currentTime = audio.duration * startRatio;
-            } catch {
-              // Ignore seek on early metadata
-            }
-          }
+          applyInitialSeek();
         }
       };
       audio.ondurationchange = () => {
@@ -573,6 +675,7 @@ export const AudioNarrationProvider: React.FC<{ children: React.ReactNode }> = (
       audio.ontimeupdate = () => {
         if (requestIdRef.current !== myReq) return;
         setCurrentTime(audio.currentTime || 0);
+        persistActiveResume(false);
       };
       audio.onwaiting = () => {
         if (requestIdRef.current !== myReq) return;
@@ -581,6 +684,7 @@ export const AudioNarrationProvider: React.FC<{ children: React.ReactNode }> = (
       audio.oncanplay = () => {
         if (requestIdRef.current !== myReq) return;
         setIsBuffering(false);
+        applyInitialSeek();
       };
       audio.onplaying = () => {
         if (requestIdRef.current !== myReq) return;
@@ -595,6 +699,9 @@ export const AudioNarrationProvider: React.FC<{ children: React.ReactNode }> = (
         setIsPlaying(false);
         setIsBuffering(false);
         setCurrentTime(audio.duration || entry.durationSec || 0);
+        if (activeTrackRef.current) {
+          clearNarrationResume(activeTrackRef.current.id);
+        }
       };
       audio.onerror = () => {
         if (requestIdRef.current !== myReq) return;
@@ -603,7 +710,9 @@ export const AudioNarrationProvider: React.FC<{ children: React.ReactNode }> = (
         setIsBuffering(false);
         setIsPlaying(false);
         const mediaErrCode = audio.error?.code;
-        if (mediaErrCode === 2) {
+        if (typeof navigator !== 'undefined' && !navigator.onLine) {
+          setError('You are offline and this case audio has not been downloaded yet.');
+        } else if (mediaErrCode === 2) {
           setError('Network error while loading this recording. Check your connection and tap Retry.');
         } else if (mediaErrCode === 3) {
           setError('Audio could not be decoded on this device. Tap Retry to try again.');
@@ -640,7 +749,7 @@ export const AudioNarrationProvider: React.FC<{ children: React.ReactNode }> = (
         return false;
       }
     },
-    [ensureAudioElement]
+    [ensureAudioElement, persistActiveResume, revokeOfflineBlob]
   );
 
   const playLegacyStream = useCallback(
@@ -786,6 +895,8 @@ export const AudioNarrationProvider: React.FC<{ children: React.ReactNode }> = (
       if (
         !isAutoPlay &&
         !options?.forceReload &&
+        !options?.restart &&
+        options?.startTimeSec === undefined &&
         activeIdRef.current === id &&
         !isLoadingRef.current &&
         !options?.narrator
@@ -805,6 +916,7 @@ export const AudioNarrationProvider: React.FC<{ children: React.ReactNode }> = (
           if (isPlayingRef.current) {
             audio.pause();
             setIsPlaying(false);
+            persistActiveResume(true);
           } else {
             try {
               audio.muted = isMutedRef.current;
@@ -823,10 +935,24 @@ export const AudioNarrationProvider: React.FC<{ children: React.ReactNode }> = (
         }
       }
 
+      persistActiveResume(true);
+
       const startRatio =
         options?.narrator && activeIdRef.current === id && audioRef.current && audioRef.current.duration > 0
           ? Math.min(Math.max(audioRef.current.currentTime / audioRef.current.duration, 0), 0.98)
           : undefined;
+
+      const savedResume =
+        !options?.restart && startRatio === undefined && options?.startTimeSec === undefined
+          ? getNarrationResumeForTrack(id)
+          : null;
+      const startTimeSec = options?.restart
+        ? 0
+        : options?.startTimeSec ?? savedResume?.currentTime;
+
+      if (options?.restart) {
+        clearNarrationResume(id);
+      }
 
       if (!isAutoPlay) {
         unlockAudio();
@@ -854,7 +980,7 @@ export const AudioNarrationProvider: React.FC<{ children: React.ReactNode }> = (
       setIsLoading(true);
       setIsBuffering(false);
       setIsPlaying(false);
-      setCurrentTime(0);
+      setCurrentTime(startTimeSec || 0);
       setDuration(0);
 
       const myReq = ++requestIdRef.current;
@@ -867,7 +993,7 @@ export const AudioNarrationProvider: React.FC<{ children: React.ReactNode }> = (
 
       const recorded = lookupRecording(loadedManifest, id, narrator, parsed?.caseId, parsed?.section);
       if (recorded) {
-        await playPrerecorded(recorded, myReq, startRatio);
+        await playPrerecorded(recorded, myReq, startRatio, startTimeSec);
         // Never silently download the 86 MB Kokoro WASM fallback when a ready studio MP3 fails;
         // leave the error message visible so the listener can tap Retry cleanly.
         return;
@@ -1011,6 +1137,7 @@ export const AudioNarrationProvider: React.FC<{ children: React.ReactNode }> = (
     if (isPlayingRef.current) {
       audio.pause();
       setIsPlaying(false);
+      persistActiveResume(true);
     } else {
       audio.muted = isMutedRef.current;
       if (audio.ended || (audio.duration > 0 && audio.currentTime >= audio.duration - 0.1)) {
@@ -1025,7 +1152,11 @@ export const AudioNarrationProvider: React.FC<{ children: React.ReactNode }> = (
         })
         .catch(() => setIsPlaying(false));
     }
-  }, []);
+  }, [persistActiveResume]);
+
+  const getResumeEntry = useCallback((id: string) => getNarrationResumeForTrack(id), []);
+  const getCaseResumeEntry = useCallback((caseId: string) => getNarrationResumeForCase(caseId), []);
+  const clearResumeEntry = useCallback((id: string) => clearNarrationResume(id), []);
 
   const contextValue = useMemo<NarrationContextValue>(
     () => ({
@@ -1044,6 +1175,7 @@ export const AudioNarrationProvider: React.FC<{ children: React.ReactNode }> = (
       playbackRate,
       voice,
       manifestLoaded,
+      isOfflinePlayback,
       setVoice: changeVoice,
       setPlaybackRate,
       setVolume,
@@ -1053,6 +1185,9 @@ export const AudioNarrationProvider: React.FC<{ children: React.ReactNode }> = (
       setDockMode,
       unlockAudio,
       getRecordingEntry,
+      getResumeEntry,
+      getCaseResumeEntry,
+      clearResumeEntry,
       playText,
       retryPlayback,
       togglePause,
@@ -1064,13 +1199,17 @@ export const AudioNarrationProvider: React.FC<{ children: React.ReactNode }> = (
       activeTitle,
       autoplayBlocked,
       changeVoice,
+      clearResumeEntry,
       currentTime,
       duration,
       error,
+      getCaseResumeEntry,
       getRecordingEntry,
+      getResumeEntry,
       isBuffering,
       isLoading,
       isMuted,
+      isOfflinePlayback,
       isPlaying,
       manifestLoaded,
       playText,
@@ -1127,7 +1266,7 @@ export const AudioNarrationProvider: React.FC<{ children: React.ReactNode }> = (
                     : autoplayBlocked
                     ? 'Ready — tap Play to listen'
                     : playbackMode === 'prerecorded'
-                    ? `Studio Audio · ${voice === 'am_michael' ? 'Michael' : 'Heart'}`
+                    ? `${isOfflinePlayback ? 'Offline Studio Audio' : 'Studio Audio'} · ${voice === 'am_michael' ? 'Michael' : 'Heart'}`
                     : playbackMode === 'fallback-device'
                     ? 'Fallback · Device Voice'
                     : `Fallback · ${voice === 'am_michael' ? 'Michael' : 'Heart'}`}
@@ -1338,9 +1477,11 @@ export const NarrateButton: React.FC<NarrateButtonProps> = ({
     voice,
     setVoice,
     getRecordingEntry,
+    getResumeEntry,
   } = useNarration();
 
   const recording = getRecordingEntry(id, voice, caseId, section);
+  const resumeSaved = getResumeEntry(id);
   const isThis = activeId === id;
   const activePlaying = isThis && isPlaying;
   const activeLoading = isThis && isLoading;
@@ -1352,7 +1493,7 @@ export const NarrateButton: React.FC<NarrateButtonProps> = ({
         type="button"
         onClick={() => playText(id, title, text, { caseId, section })}
         disabled={activeLoading || (!recording && !text.trim())}
-        aria-label={`${activePlaying ? 'Pause' : 'Listen to'} ${title}${recording ? ' (prerecorded podcast audio)' : ''}`}
+        aria-label={`${activePlaying ? 'Pause' : resumeSaved ? `Resume ${title} at ${formatTime(resumeSaved.currentTime)}` : 'Listen to'} ${title}${recording ? ' (prerecorded podcast audio)' : ''}`}
         title={recording ? `Prerecorded ${voice === 'am_michael' ? 'Michael' : 'Heart'} audio (${formatTime(recording.durationSec)})` : 'Listen'}
         className={`inline-flex items-center gap-1.5 rounded-lg border transition-colors cursor-pointer whitespace-nowrap disabled:opacity-40 ${
           compact ? 'px-2.5 py-1.5 text-[11px]' : 'min-h-[36px] px-3 py-1.5 text-xs font-medium'
@@ -1378,9 +1519,11 @@ export const NarrateButton: React.FC<NarrateButtonProps> = ({
             ? 'Pause'
             : activeReady
             ? 'Play Audio'
+            : resumeSaved
+            ? `Resume ${formatTime(resumeSaved.currentTime)}`
             : label}
         </span>
-        {recording && !activeLoading && !activePlaying && (
+        {recording && !activeLoading && !activePlaying && !resumeSaved && (
           <span className="font-mono text-[10px] text-[#9B8050] tabular-nums">
             {formatTime(recording.durationSec)}
           </span>

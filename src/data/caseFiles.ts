@@ -1257,6 +1257,7 @@ const BASE_CASE_FILES: CaseFile[] = [
     workflowStage: 'Published',
     dateAdded: '2026-11-12',
     dateLastReviewed: '2026-12-16',
+    tiktokUrl: 'https://www.tiktok.com/@chestcoafterdark/video/7691675172369091870',
     coordinates: { lat: 40.0150, lng: -75.6980, approximate: false },
     summary:
       'Constructed by the Pennsylvania Railroad in the early 20th century, the “Twin Tunnels” actually feature three parallel masonry arches beneath heavy rail tracks. Alongside echoing urban legends of phantom footsteps and crying sounds, the surrounding creek area carries the sobering real history of the unsolved 1995 “Suitcase Jane Doe” case.',
