@@ -1,6 +1,23 @@
 import React, { useEffect, useState } from 'react';
-import { Download, Headphones, Moon, Volume2, VolumeX } from 'lucide-react';
+import {
+  Bird,
+  CloudLightning,
+  CloudRain,
+  Download,
+  Flame,
+  Headphones,
+  Laptop,
+  Moon,
+  Music,
+  Smartphone,
+  Tablet,
+  Trees,
+  Volume2,
+  VolumeX,
+  Wind,
+} from 'lucide-react';
 import { fetchAmbienceSummary, type AmbienceSummary } from '../lib/ambienceTelemetry';
+import type { SoundChannelKey } from '../lib/nightAmbience';
 import { analyticsCsv } from '../lib/installIntelligence';
 
 const PAGE_LABELS: Record<string, string> = {
@@ -23,6 +40,69 @@ const PAGE_LABELS: Record<string, string> = {
   podcast: 'Podcast',
   other: 'Other Pages',
 };
+
+const DEVICE_LABELS: Record<string, string> = {
+  iphone: 'iPhone (iOS)',
+  ipad: 'iPad (iPadOS)',
+  'android-phone': 'Android Phone',
+  'android-tablet': 'Android Tablet',
+  windows: 'Windows PC',
+  mac: 'Mac (macOS)',
+  chromebook: 'Chromebook',
+  linux: 'Linux Desktop',
+  other: 'Other Device',
+  'mobile-legacy': 'Mobile (Earlier Sessions)',
+  'desktop-legacy': 'Desktop (Earlier Sessions)',
+};
+
+const SOUND_LABELS: Record<SoundChannelKey, string> = {
+  wind: 'Night Wind',
+  crickets: 'Crickets',
+  rain: 'Distant Rain',
+  thunder: 'Distant Thunder',
+  fireplace: 'Crackling Hearth',
+  woods: 'Deep Woods',
+  owls: 'Owls',
+};
+
+const PRESET_LABELS: Record<string, string> = {
+  'chester-midnight': 'Chester Midnight',
+  thunderstorm: 'Midnight Storm',
+  'rainy-graveyard': 'Rainy Graveyard',
+  'haunted-hearth': 'Haunted Hearth',
+  'deep-woods': 'Deep Woods',
+  'owl-hollow': 'Owl Hollow',
+  custom: 'Custom Mix',
+};
+
+function renderSoundIcon(sound: SoundChannelKey) {
+  switch (sound) {
+    case 'wind':
+      return <Wind className="w-3.5 h-3.5 text-[#D8C7A3] shrink-0" aria-hidden="true" />;
+    case 'crickets':
+      return <Moon className="w-3.5 h-3.5 text-[#D8C7A3] shrink-0" aria-hidden="true" />;
+    case 'rain':
+      return <CloudRain className="w-3.5 h-3.5 text-[#88A8C2] shrink-0" aria-hidden="true" />;
+    case 'thunder':
+      return <CloudLightning className="w-3.5 h-3.5 text-[#A7B9D9] shrink-0" aria-hidden="true" />;
+    case 'fireplace':
+      return <Flame className="w-3.5 h-3.5 text-[#D98A4E] shrink-0" aria-hidden="true" />;
+    case 'woods':
+      return <Trees className="w-3.5 h-3.5 text-[#84A98C] shrink-0" aria-hidden="true" />;
+    case 'owls':
+      return <Bird className="w-3.5 h-3.5 text-[#D4B483] shrink-0" aria-hidden="true" />;
+  }
+}
+
+function renderDeviceIcon(deviceType: string) {
+  if (deviceType === 'ipad' || deviceType === 'android-tablet') {
+    return <Tablet className="w-3.5 h-3.5 text-[#C0A36A] shrink-0" aria-hidden="true" />;
+  }
+  if (deviceType === 'iphone' || deviceType === 'android-phone' || deviceType === 'mobile-legacy') {
+    return <Smartphone className="w-3.5 h-3.5 text-[#C0A36A] shrink-0" aria-hidden="true" />;
+  }
+  return <Laptop className="w-3.5 h-3.5 text-[#9B8050] shrink-0" aria-hidden="true" />;
+}
 
 function fmtDuration(sec: number): string {
   if (!Number.isFinite(sec) || sec <= 0) return '0s';
@@ -108,6 +188,12 @@ export const AmbienceAnalyticsPanel: React.FC<{ range: string; refresh: number }
   const maxTimeBucket = data
     ? Math.max(1, data.timeOfDay.lateNight, data.timeOfDay.evening, data.timeOfDay.daytime)
     : 1;
+  const maxSoundMinutes = data?.soundPopularity.length
+    ? Math.max(0.1, ...data.soundPopularity.map((s) => s.totalMinutes))
+    : 1;
+  const maxDeviceSessions = data?.deviceBreakdown.length
+    ? Math.max(1, ...data.deviceBreakdown.map((d) => d.sessions))
+    : 1;
 
   const exportCsv = () => {
     if (!data) return;
@@ -132,8 +218,12 @@ export const AmbienceAnalyticsPanel: React.FC<{ range: string; refresh: number }
       [range, 'time_of_day_et', 'late_night_22_04', data.timeOfDay.lateNight],
       [range, 'time_of_day_et', 'evening_17_21', data.timeOfDay.evening],
       [range, 'time_of_day_et', 'daytime_05_16', data.timeOfDay.daytime],
-      [range, 'device', 'mobile', data.mobileSessions],
-      [range, 'device', 'desktop', data.desktopSessions],
+      [range, 'device_group', 'mobile', data.mobileSessions],
+      [range, 'device_group', 'desktop', data.desktopSessions],
+      ...data.deviceBreakdown.map((d) => [range, 'device_type_sessions', d.deviceType, d.sessions]),
+      ...data.soundPopularity.map((s) => [range, 'sound_minutes', s.sound, s.totalMinutes]),
+      ...data.soundPopularity.map((s) => [range, 'sound_sessions', s.sound, s.sessionsPlayed]),
+      ...data.presetPopularity.map((p) => [range, 'preset_minutes', p.preset, p.totalMinutes]),
       ...data.topPages.map((p) => [range, 'top_page_minutes', p.page, p.totalMinutes]),
     ];
     const safe = rows.map((row) =>
@@ -162,7 +252,7 @@ export const AmbienceAnalyticsPanel: React.FC<{ range: string; refresh: number }
             </h3>
           </div>
           <p className="text-xs text-[#E5E5E5]/65 mt-1">
-            Tracks visitors who park on a single page with midnight wind &amp; crickets playing (3m+ ASMR, 10m+ deep ASMR/sleep, background tabs, splash bat-watchers) alongside mute rates and listening hours.
+            Tracks ASMR listeners (3m+ / 10m+ single-page dwell, splash lingers, background tabs), mute rates, listener devices (iPhone, Android, Mac, Windows, etc.), and the most popular soundscape channels.
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -218,7 +308,7 @@ export const AmbienceAnalyticsPanel: React.FC<{ range: string; refresh: number }
               <StatCard
                 title="Pure ASMR (no narration)"
                 value={data.pureAsmrSessions.toLocaleString()}
-                sub="Wind & crickets only, no podcast"
+                sub="Ambient soundscape only, no podcast"
               />
               <StatCard
                 title="Background tab listeners"
@@ -274,7 +364,7 @@ export const AmbienceAnalyticsPanel: React.FC<{ range: string; refresh: number }
               <StatCard
                 title="Total ambience time"
                 value={fmtMinutes(data.totalListenMinutes)}
-                sub="Combined wind & crickets playback"
+                sub="Combined soundscape playback"
               />
               <StatCard
                 title="Avg listen / session"
@@ -294,7 +384,168 @@ export const AmbienceAnalyticsPanel: React.FC<{ range: string; refresh: number }
             </div>
           </div>
 
-          {/* Row 4: Top Chill Spot Pages + Time of Day & Devices */}
+          {/* Row 4: Most Popular Sounds & Detailed Listener Devices */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {/* Most Popular Sounds & Presets */}
+            <div className="bg-[#0F1115] border border-white/8 rounded-sm p-4 space-y-4">
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <h4 className="text-sm text-[#D8C7A3] font-medium flex items-center gap-1.5">
+                    <Music className="w-3.5 h-3.5 text-[#C0A36A]" aria-hidden="true" />
+                    <span>Most Popular ASMR Sounds</span>
+                  </h4>
+                  <p className="text-[11px] text-[#E5E5E5]/55 mt-0.5">
+                    Ranked by total active playback time across all 7 sound channels.
+                  </p>
+                </div>
+                {data.mostPopularSound && (
+                  <span className="shrink-0 text-[10px] font-mono uppercase tracking-wider bg-[#C0A36A]/15 border border-[#C0A36A]/45 text-[#EFE3C8] px-2 py-0.5 rounded-sm">
+                    #1 {SOUND_LABELS[data.mostPopularSound.sound]}
+                  </span>
+                )}
+              </div>
+
+              <div className="space-y-2.5">
+                {data.soundPopularity.map((row, idx) => (
+                  <div key={row.sound}>
+                    <div className="flex items-center justify-between gap-3 text-xs">
+                      <span className="text-[#E5E5E5]/85 flex items-center gap-1.5 min-w-0">
+                        {renderSoundIcon(row.sound)}
+                        <span className="truncate">{SOUND_LABELS[row.sound]}</span>
+                        {idx === 0 && row.totalMinutes > 0 && (
+                          <span className="text-[10px] font-mono text-[#D8B468]">· Top</span>
+                        )}
+                      </span>
+                      <span className="font-mono tabular-nums text-[#D8C7A3] shrink-0">
+                        {fmtMinutes(row.totalMinutes)} ({row.sessionsPlayed})
+                      </span>
+                    </div>
+                    <div className="h-1.5 mt-1 bg-[#9B8050]/12">
+                      <div
+                        className={`h-1.5 ${
+                          idx === 0
+                            ? 'bg-gradient-to-r from-[#8E7344] to-[#E6C67A]'
+                            : 'bg-gradient-to-r from-[#655234] to-[#C0A36A]'
+                        }`}
+                        style={{
+                          width: `${
+                            row.totalMinutes > 0
+                              ? Math.max(4, (100 * row.totalMinutes) / maxSoundMinutes)
+                              : 0
+                          }%`,
+                        }}
+                      />
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {data.presetPopularity.length > 0 && (
+                <div className="pt-3 border-t border-white/8">
+                  <div className="text-[11px] uppercase tracking-wider text-[#B7A27B] mb-2">
+                    Top Soundscape Presets
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {data.presetPopularity.map((p) => (
+                      <span
+                        key={p.preset}
+                        className="inline-flex items-center gap-1.5 px-2 py-1 text-[11px] bg-[#171A21] border border-[#9B8050]/25 rounded-sm text-[#E5E5E5]/85"
+                      >
+                        <span>{PRESET_LABELS[p.preset] || p.preset}</span>
+                        <span className="font-mono text-[10px] text-[#C0A36A] tabular-nums">
+                          {p.sessions} · {fmtMinutes(p.totalMinutes)}
+                        </span>
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Detailed Device Breakdown */}
+            <div className="bg-[#0F1115] border border-white/8 rounded-sm p-4 space-y-4">
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <h4 className="text-sm text-[#D8C7A3] font-medium flex items-center gap-1.5">
+                    <Smartphone className="w-3.5 h-3.5 text-[#C0A36A]" aria-hidden="true" />
+                    <span>Listener Device Breakdown</span>
+                  </h4>
+                  <p className="text-[11px] text-[#E5E5E5]/55 mt-0.5">
+                    Devices visitors are listening from (mobile vs. desktop &amp; platform).
+                  </p>
+                </div>
+                <span className="font-mono text-[11px] text-[#E5E5E5]/70 tabular-nums shrink-0">
+                  {data.mobileSessions} Mobile · {data.desktopSessions} Desktop
+                </span>
+              </div>
+
+              <div className="h-2 rounded-full overflow-hidden bg-[#1D2026] flex">
+                <div
+                  className="h-full bg-[#C0A36A]"
+                  style={{
+                    width: `${
+                      data.totalSessions > 0
+                        ? (100 * data.mobileSessions) / data.totalSessions
+                        : 50
+                    }%`,
+                  }}
+                />
+                <div
+                  className="h-full bg-[#6E5C3E]"
+                  style={{
+                    width: `${
+                      data.totalSessions > 0
+                        ? (100 * data.desktopSessions) / data.totalSessions
+                        : 50
+                    }%`,
+                  }}
+                />
+              </div>
+
+              {data.deviceBreakdown.length === 0 ? (
+                <p className="text-xs text-[#E5E5E5]/60">No device telemetry recorded yet.</p>
+              ) : (
+                <div className="space-y-2.5 max-h-60 overflow-y-auto pr-1">
+                  {data.deviceBreakdown.map((d) => {
+                    const pct =
+                      data.totalSessions > 0
+                        ? Math.round((d.sessions / data.totalSessions) * 100)
+                        : 0;
+                    return (
+                      <div key={d.deviceType}>
+                        <div className="flex items-center justify-between gap-3 text-xs">
+                          <span className="text-[#E5E5E5]/85 flex items-center gap-1.5 min-w-0">
+                            {renderDeviceIcon(d.deviceType)}
+                            <span className="truncate">
+                              {DEVICE_LABELS[d.deviceType] || d.deviceType}
+                            </span>
+                            {d.asmrSessions > 0 && (
+                              <span className="text-[10px] font-mono text-[#D8B468]">
+                                · {d.asmrSessions} ASMR
+                              </span>
+                            )}
+                          </span>
+                          <span className="font-mono tabular-nums text-[#D8C7A3] shrink-0">
+                            {d.sessions.toLocaleString()} ({pct}%) · {fmtMinutes(d.totalMinutes)}
+                          </span>
+                        </div>
+                        <div className="h-1 mt-1 bg-[#9B8050]/12">
+                          <div
+                            className="h-1 bg-gradient-to-r from-[#6D4F2E] to-[#C0A36A]"
+                            style={{
+                              width: `${Math.max(4, (100 * d.sessions) / maxDeviceSessions)}%`,
+                            }}
+                          />
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Row 5: Top Chill Spot Pages + Time of Day */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             <div className="bg-[#0F1115] border border-white/8 rounded-sm p-4">
               <h4 className="text-sm text-[#D8C7A3] font-medium mb-3">
@@ -331,66 +582,33 @@ export const AmbienceAnalyticsPanel: React.FC<{ range: string; refresh: number }
               )}
             </div>
 
-            <div className="bg-[#0F1115] border border-white/8 rounded-sm p-4 space-y-4">
-              <div>
-                <h4 className="text-sm text-[#D8C7A3] font-medium mb-3">
-                  Listening Window (Chester County ET)
-                </h4>
-                <div className="space-y-2.5">
-                  {(
-                    [
-                      ['Late-Night ASMR (10 PM – 4 AM)', data.timeOfDay.lateNight],
-                      ['Evening (5 PM – 9 PM)', data.timeOfDay.evening],
-                      ['Daytime (5 AM – 4 PM)', data.timeOfDay.daytime],
-                    ] as const
-                  ).map(([label, val]) => (
-                    <div key={label}>
-                      <div className="flex justify-between gap-3 text-xs">
-                        <span className="text-[#E5E5E5]/85">{label}</span>
-                        <span className="font-mono tabular-nums text-[#D8C7A3]">
-                          {val.toLocaleString()}
-                        </span>
-                      </div>
-                      <div className="h-1 mt-1 bg-[#9B8050]/12">
-                        <div
-                          className="h-1 bg-gradient-to-r from-[#6D4F2E] to-[#C0A36A]"
-                          style={{ width: `${Math.max(val > 0 ? 4 : 0, (100 * val) / maxTimeBucket)}%` }}
-                        />
-                      </div>
+            <div className="bg-[#0F1115] border border-white/8 rounded-sm p-4">
+              <h4 className="text-sm text-[#D8C7A3] font-medium mb-3">
+                Listening Window (Chester County ET)
+              </h4>
+              <div className="space-y-2.5">
+                {(
+                  [
+                    ['Late-Night ASMR (10 PM – 4 AM)', data.timeOfDay.lateNight],
+                    ['Evening (5 PM – 9 PM)', data.timeOfDay.evening],
+                    ['Daytime (5 AM – 4 PM)', data.timeOfDay.daytime],
+                  ] as const
+                ).map(([label, val]) => (
+                  <div key={label}>
+                    <div className="flex justify-between gap-3 text-xs">
+                      <span className="text-[#E5E5E5]/85">{label}</span>
+                      <span className="font-mono tabular-nums text-[#D8C7A3]">
+                        {val.toLocaleString()}
+                      </span>
                     </div>
-                  ))}
-                </div>
-              </div>
-
-              <div className="pt-3 border-t border-white/8">
-                <div className="flex items-center justify-between text-xs mb-1.5">
-                  <span className="text-[#D8C7A3] font-medium">Listener Devices</span>
-                  <span className="font-mono text-[#E5E5E5]/75 tabular-nums">
-                    Mobile {data.mobileSessions} · Desktop {data.desktopSessions}
-                  </span>
-                </div>
-                <div className="h-2 rounded-full overflow-hidden bg-[#1D2026] flex">
-                  <div
-                    className="h-full bg-[#C0A36A]"
-                    style={{
-                      width: `${
-                        data.totalSessions > 0
-                          ? (100 * data.mobileSessions) / data.totalSessions
-                          : 50
-                      }%`,
-                    }}
-                  />
-                  <div
-                    className="h-full bg-[#6E5C3E]"
-                    style={{
-                      width: `${
-                        data.totalSessions > 0
-                          ? (100 * data.desktopSessions) / data.totalSessions
-                          : 50
-                      }%`,
-                    }}
-                  />
-                </div>
+                    <div className="h-1 mt-1 bg-[#9B8050]/12">
+                      <div
+                        className="h-1 bg-gradient-to-r from-[#6D4F2E] to-[#C0A36A]"
+                        style={{ width: `${Math.max(val > 0 ? 4 : 0, (100 * val) / maxTimeBucket)}%` }}
+                      />
+                    </div>
+                  </div>
+                ))}
               </div>
             </div>
           </div>

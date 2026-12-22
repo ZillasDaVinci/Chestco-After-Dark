@@ -1,5 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Bird,
+  CloudLightning,
   CloudRain,
   Flame,
   Moon,
@@ -15,6 +17,8 @@ import {
   DEFAULT_SOUNDSCAPE_MIX,
   NightAmbienceEngine,
   SOUNDSCAPE_PRESETS,
+  matchSoundscapePresetId,
+  type SoundChannelKey,
   type SoundscapeMix,
 } from '../lib/nightAmbience';
 import { useNarration } from '../lib/narration';
@@ -72,8 +76,10 @@ function readStoredMix(): SoundscapeMix {
       wind: pick(parsed.wind, DEFAULT_SOUNDSCAPE_MIX.wind),
       crickets: pick(parsed.crickets, DEFAULT_SOUNDSCAPE_MIX.crickets),
       rain: pick(parsed.rain, DEFAULT_SOUNDSCAPE_MIX.rain),
+      thunder: pick(parsed.thunder, DEFAULT_SOUNDSCAPE_MIX.thunder),
       fireplace: pick(parsed.fireplace, DEFAULT_SOUNDSCAPE_MIX.fireplace),
       woods: pick(parsed.woods, DEFAULT_SOUNDSCAPE_MIX.woods),
+      owls: pick(parsed.owls, DEFAULT_SOUNDSCAPE_MIX.owls),
     };
   } catch {
     return { ...DEFAULT_SOUNDSCAPE_MIX };
@@ -110,7 +116,7 @@ export const NightAmbienceProvider: React.FC<{ children: React.ReactNode }> = ({
   const { isPlaying: narrationPlaying } = useNarration();
 
   if (!trackerRef.current && typeof window !== 'undefined') {
-    trackerRef.current = new AmbienceSessionTracker('splash');
+    trackerRef.current = new AmbienceSessionTracker('splash', mixRef.current);
   }
 
   useEffect(() => {
@@ -202,6 +208,7 @@ export const NightAmbienceProvider: React.FC<{ children: React.ReactNode }> = ({
       mixRef.current = next;
       setMixState(next);
       writeStoredMix(next);
+      trackerRef.current?.recordSoundMix(next);
 
       if (!ambienceOnRef.current || !engineRef.current?.isAudioUnlocked()) {
         // Adjusting a soundscape slider inside a user gesture immediately wakes audio on iOS & desktop
@@ -218,9 +225,20 @@ export const NightAmbienceProvider: React.FC<{ children: React.ReactNode }> = ({
     (presetId: string) => {
       const preset = SOUNDSCAPE_PRESETS.find((p) => p.id === presetId);
       if (!preset) return;
-      updateMix(preset.mix);
+      const next: SoundscapeMix = { ...mixRef.current, ...preset.mix };
+      mixRef.current = next;
+      setMixState(next);
+      writeStoredMix(next);
+      trackerRef.current?.recordSoundMix(next, preset.id);
+
+      if (!ambienceOnRef.current || !engineRef.current?.isAudioUnlocked()) {
+        startEngine(true, true);
+      } else {
+        engineRef.current.setMix(next);
+        engineRef.current.resume();
+      }
     },
-    [updateMix]
+    [startEngine]
   );
 
   const setSleepTimer = useCallback(
@@ -329,7 +347,7 @@ export const NightAmbienceProvider: React.FC<{ children: React.ReactNode }> = ({
       lastTickMs = now;
       if (ambienceOnRef.current && engineRef.current?.isAudioUnlocked() && deltaSec > 0) {
         const hidden = isHiddenOverride ?? document.visibilityState === 'hidden';
-        trackerRef.current?.recordListeningTick(deltaSec, hidden);
+        trackerRef.current?.recordListeningTick(deltaSec, hidden, mixRef.current);
       }
     };
 
@@ -514,16 +532,20 @@ export const FloatingAmbienceButton: React.FC<FloatingAmbienceButtonProps> = ({
     ? 'top-full mt-2.5 left-0 md:top-auto md:mt-0 md:bottom-full md:mb-2.5'
     : 'bottom-full mb-2.5 left-0';
 
+  const activePresetId = matchSoundscapePresetId(mix);
+
   const channels: Array<{
-    key: 'wind' | 'crickets' | 'rain' | 'fireplace' | 'woods';
+    key: SoundChannelKey;
     label: string;
     icon: React.ReactNode;
   }> = [
     { key: 'wind', label: 'Night Wind', icon: <Wind className="w-3.5 h-3.5 text-[#D8C7A3]" /> },
     { key: 'crickets', label: 'Crickets', icon: <Moon className="w-3.5 h-3.5 text-[#D8C7A3]" /> },
     { key: 'rain', label: 'Distant Rain', icon: <CloudRain className="w-3.5 h-3.5 text-[#88A8C2]" /> },
+    { key: 'thunder', label: 'Distant Thunder', icon: <CloudLightning className="w-3.5 h-3.5 text-[#A7B9D9]" /> },
     { key: 'fireplace', label: 'Crackling Hearth', icon: <Flame className="w-3.5 h-3.5 text-[#D98A4E]" /> },
-    { key: 'woods', label: 'Deep Woods & Owl', icon: <Trees className="w-3.5 h-3.5 text-[#84A98C]" /> },
+    { key: 'woods', label: 'Deep Woods', icon: <Trees className="w-3.5 h-3.5 text-[#84A98C]" /> },
+    { key: 'owls', label: 'Owls', icon: <Bird className="w-3.5 h-3.5 text-[#D4B483]" /> },
   ];
 
   return (
@@ -534,7 +556,7 @@ export const FloatingAmbienceButton: React.FC<FloatingAmbienceButtonProps> = ({
           role="dialog"
           aria-label="Night Soundscape Mixer and Sleep Timer"
           data-ambience-toggle="true"
-          className={`absolute ${popoverPlacementClass} w-[min(312px,calc(100vw-24px))] bg-[#101216]/95 backdrop-blur-xl border border-[#C0A36A]/45 rounded-sm shadow-[0_18px_48px_rgba(0,0,0,0.85)] p-4 text-[#E5E5E5] space-y-4`}
+          className={`absolute ${popoverPlacementClass} w-[min(320px,calc(100vw-24px))] max-h-[min(78vh,640px)] overflow-y-auto bg-[#101216]/95 backdrop-blur-xl border border-[#C0A36A]/45 rounded-sm shadow-[0_18px_48px_rgba(0,0,0,0.85)] p-4 text-[#E5E5E5] space-y-3.5`}
         >
           {/* Header */}
           <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-[#9B8050]/20">
@@ -563,12 +585,7 @@ export const FloatingAmbienceButton: React.FC<FloatingAmbienceButtonProps> = ({
           {/* Curated Presets */}
           <div className="grid grid-cols-2 gap-1.5">
             {SOUNDSCAPE_PRESETS.map((preset) => {
-              const isMatch =
-                Math.abs(mix.wind - preset.mix.wind) < 0.05 &&
-                Math.abs(mix.crickets - preset.mix.crickets) < 0.05 &&
-                Math.abs(mix.rain - preset.mix.rain) < 0.05 &&
-                Math.abs(mix.fireplace - preset.mix.fireplace) < 0.05 &&
-                Math.abs(mix.woods - preset.mix.woods) < 0.05;
+              const isMatch = activePresetId === preset.id;
               return (
                 <button
                   key={preset.id}
@@ -608,8 +625,8 @@ export const FloatingAmbienceButton: React.FC<FloatingAmbienceButtonProps> = ({
             />
           </div>
 
-          {/* 4-Channel Soundscape Sliders */}
-          <div className="space-y-3 pt-1 border-t border-white/10">
+          {/* 7-Channel Soundscape Sliders */}
+          <div className="space-y-2.5 pt-1 border-t border-white/10">
             {channels.map((ch) => {
               const pct = Math.round(mix[ch.key] * 100);
               return (

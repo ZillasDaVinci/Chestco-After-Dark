@@ -1,10 +1,31 @@
+export type SoundChannelKey =
+  | 'wind'
+  | 'crickets'
+  | 'rain'
+  | 'thunder'
+  | 'fireplace'
+  | 'woods'
+  | 'owls';
+
+export const SOUND_CHANNEL_KEYS: readonly SoundChannelKey[] = [
+  'wind',
+  'crickets',
+  'rain',
+  'thunder',
+  'fireplace',
+  'woods',
+  'owls',
+] as const;
+
 export interface SoundscapeMix {
   master: number; // 0..1
   wind: number; // 0..1
   crickets: number; // 0..1
   rain: number; // 0..1
+  thunder: number; // 0..1 (distant rolling valley thunder)
   fireplace: number; // 0..1
-  woods: number; // 0..1 (rustling forest canopy, distant Great Horned Owl & nocturnal creek)
+  woods: number; // 0..1 (rustling forest canopy, nocturnal creek & frogs)
+  owls: number; // 0..1 (distant Great Horned & Barred Owls)
 }
 
 export const DEFAULT_SOUNDSCAPE_MIX: SoundscapeMix = {
@@ -12,12 +33,22 @@ export const DEFAULT_SOUNDSCAPE_MIX: SoundscapeMix = {
   wind: 0.75,
   crickets: 0.65,
   rain: 0,
+  thunder: 0,
   fireplace: 0,
   woods: 0,
+  owls: 0,
 };
 
+export type SoundscapePresetId =
+  | 'chester-midnight'
+  | 'thunderstorm'
+  | 'rainy-graveyard'
+  | 'haunted-hearth'
+  | 'deep-woods'
+  | 'owl-hollow';
+
 export interface SoundscapePreset {
-  id: string;
+  id: SoundscapePresetId;
   label: string;
   mix: Omit<SoundscapeMix, 'master'>;
 }
@@ -26,24 +57,44 @@ export const SOUNDSCAPE_PRESETS: SoundscapePreset[] = [
   {
     id: 'chester-midnight',
     label: 'Chester Midnight',
-    mix: { wind: 0.75, crickets: 0.65, rain: 0, fireplace: 0, woods: 0 },
+    mix: { wind: 0.75, crickets: 0.65, rain: 0, thunder: 0, fireplace: 0, woods: 0, owls: 0 },
+  },
+  {
+    id: 'thunderstorm',
+    label: 'Midnight Storm',
+    mix: { wind: 0.45, crickets: 0, rain: 0.85, thunder: 0.85, fireplace: 0, woods: 0.1, owls: 0 },
   },
   {
     id: 'rainy-graveyard',
     label: 'Rainy Graveyard',
-    mix: { wind: 0.35, crickets: 0.05, rain: 0.85, fireplace: 0, woods: 0.15 },
+    mix: { wind: 0.35, crickets: 0.05, rain: 0.75, thunder: 0.35, fireplace: 0, woods: 0.15, owls: 0.35 },
   },
   {
     id: 'haunted-hearth',
     label: 'Haunted Hearth',
-    mix: { wind: 0.2, crickets: 0, rain: 0.35, fireplace: 0.88, woods: 0 },
+    mix: { wind: 0.2, crickets: 0, rain: 0.35, thunder: 0.25, fireplace: 0.88, woods: 0, owls: 0 },
   },
   {
     id: 'deep-woods',
     label: 'Deep Woods',
-    mix: { wind: 0.15, crickets: 0.3, rain: 0, fireplace: 0, woods: 0.92 },
+    mix: { wind: 0.15, crickets: 0.3, rain: 0, thunder: 0, fireplace: 0, woods: 0.88, owls: 0.7 },
+  },
+  {
+    id: 'owl-hollow',
+    label: 'Owl Hollow',
+    mix: { wind: 0.25, crickets: 0.45, rain: 0, thunder: 0, fireplace: 0, woods: 0.45, owls: 0.92 },
   },
 ];
+
+export function matchSoundscapePresetId(mix: SoundscapeMix): SoundscapePresetId | 'custom' {
+  for (const preset of SOUNDSCAPE_PRESETS) {
+    const matches = SOUND_CHANNEL_KEYS.every(
+      (k) => Math.abs((mix[k] ?? 0) - preset.mix[k]) < 0.05
+    );
+    if (matches) return preset.id;
+  }
+  return 'custom';
+}
 
 function clamp01(value: number): number {
   if (!Number.isFinite(value)) return 0;
@@ -77,12 +128,14 @@ function configureIOSAudioSession(): boolean {
 }
 
 /**
- * Procedural 5-channel midnight soundscape synthesizer:
+ * Procedural 7-channel midnight soundscape synthesizer:
  *   1) Midnight Wind (brown noise + slowly drifting bandpass gust LFO)
  *   2) Distant Crickets (organic Chester County night chirps)
  *   3) Distant Rain (pink noise rain bed + gentle squall modulation)
- *   4) Crackling Fireplace (warm low hearth rumble + procedural wood crackles)
- *   5) Deep Woods & Owl (rustling oak/hemlock canopy, distant Great Horned Owl hoots & night frogs)
+ *   4) Distant Thunder (rolling valley thunderclaps & deep sub-rumble echoes)
+ *   5) Crackling Fireplace (warm low hearth rumble + procedural wood crackles)
+ *   6) Deep Woods (rustling oak/hemlock canopy, nocturnal valley creek & distant frogs)
+ *   7) Owls (distant Pennsylvania Great Horned & Barred Owl calls)
  *
  * Uses Web Audio API only — zero external audio downloads, iOS Safari/PWA gesture-safe
  * audio unlock, smooth narration ducking, live channel mixing, and ASMR sleep fade-out.
@@ -90,16 +143,20 @@ function configureIOSAudioSession(): boolean {
 export class NightAmbienceEngine {
   private ctx: AudioContext | null = null;
   private iosUnlockAudio: HTMLAudioElement | null = null;
+  private brownBuffer: AudioBuffer | null = null;
   private masterGain: GainNode | null = null;
   private windGain: GainNode | null = null;
   private cricketGain: GainNode | null = null;
   private rainGain: GainNode | null = null;
+  private thunderGain: GainNode | null = null;
   private fireplaceGain: GainNode | null = null;
   private woodsGain: GainNode | null = null;
+  private owlsGain: GainNode | null = null;
 
   private sources: AudioScheduledSourceNode[] = [];
   private cricketTimer: number | null = null;
   private crackleTimer: number | null = null;
+  private thunderTimer: number | null = null;
   private owlTimer: number | null = null;
   private frogTimer: number | null = null;
   private disposeTimer: number | null = null;
@@ -121,8 +178,10 @@ export class NightAmbienceEngine {
         wind: clamp01(initialMix.wind ?? DEFAULT_SOUNDSCAPE_MIX.wind),
         crickets: clamp01(initialMix.crickets ?? DEFAULT_SOUNDSCAPE_MIX.crickets),
         rain: clamp01(initialMix.rain ?? DEFAULT_SOUNDSCAPE_MIX.rain),
+        thunder: clamp01(initialMix.thunder ?? DEFAULT_SOUNDSCAPE_MIX.thunder),
         fireplace: clamp01(initialMix.fireplace ?? DEFAULT_SOUNDSCAPE_MIX.fireplace),
         woods: clamp01(initialMix.woods ?? DEFAULT_SOUNDSCAPE_MIX.woods),
+        owls: clamp01(initialMix.owls ?? DEFAULT_SOUNDSCAPE_MIX.owls),
       };
     }
     this.onStateChange = onStateChange ?? null;
@@ -177,8 +236,6 @@ export class NightAmbienceEngine {
         el.volume = 1;
         this.iosUnlockAudio = el;
       }
-      // On older iOS / WKWebView without navigator.audioSession, keep the silent element
-      // gently looping while ambience is running so iOS stays in Playback mode.
       this.iosUnlockAudio.loop = !hasNativeAudioSession;
       if (this.iosUnlockAudio.paused) {
         const playPromise = this.iosUnlockAudio.play();
@@ -308,6 +365,7 @@ export class NightAmbienceEngine {
         lastBrown = (lastBrown + 0.025 * white) / 1.025;
         brownData[i] = lastBrown * 2.8;
       }
+      this.brownBuffer = brownBuffer;
 
       // Soft pink noise buffer (5s seamless loop) for distant rain & rustling canopy leaves
       const pinkLen = sampleRate * 5;
@@ -400,7 +458,13 @@ export class NightAmbienceEngine {
       this.sources.push(rainSrc, rainLfo);
       this.rainGain = rainGain;
 
-      // 4) Crackling Fireplace channel
+      // 4) Distant Thunder bus
+      const thunderGain = ctx.createGain();
+      thunderGain.gain.setValueAtTime(this.mix.thunder * 0.95, now);
+      thunderGain.connect(master);
+      this.thunderGain = thunderGain;
+
+      // 5) Crackling Fireplace channel
       const hearthSrc = ctx.createBufferSource();
       hearthSrc.buffer = brownBuffer;
       hearthSrc.loop = true;
@@ -424,13 +488,12 @@ export class NightAmbienceEngine {
       this.sources.push(hearthSrc);
       this.fireplaceGain = fireplaceGain;
 
-      // 5) Deep Woods & Owl channel (high-mid rustling tree canopy + distant Great Horned Owl + creek frogs)
+      // 6) Deep Woods channel (rustling tree canopy + quiet valley creek + subtle night frogs)
       const woodsGain = ctx.createGain();
       woodsGain.gain.setValueAtTime(this.mix.woods * 0.68, now);
       woodsGain.connect(master);
       this.woodsGain = woodsGain;
 
-      // Rustling forest leaves bed (higher, airier shimmer than open-field wind)
       const canopySrc = ctx.createBufferSource();
       canopySrc.buffer = pinkBuffer;
       canopySrc.loop = true;
@@ -443,7 +506,6 @@ export class NightAmbienceEngine {
       const canopyGain = ctx.createGain();
       canopyGain.gain.setValueAtTime(0.18, now);
 
-      // Slow organic gust swells through tree branches
       const canopyLfo = ctx.createOscillator();
       canopyLfo.type = 'sine';
       canopyLfo.frequency.setValueAtTime(0.16, now);
@@ -459,7 +521,6 @@ export class NightAmbienceEngine {
       canopyLfo.start();
       this.sources.push(canopySrc, canopyLfo);
 
-      // Quiet babbling valley creek bed under the trees
       const creekSrc = ctx.createBufferSource();
       creekSrc.buffer = brownBuffer;
       creekSrc.loop = true;
@@ -486,6 +547,12 @@ export class NightAmbienceEngine {
       creekSrc.start();
       creekLfo.start();
       this.sources.push(creekSrc, creekLfo);
+
+      // 7) Dedicated Owls bus (adjustable independently on top of any soundscape)
+      const owlsGain = ctx.createGain();
+      owlsGain.gain.setValueAtTime(this.mix.owls * 0.9, now);
+      owlsGain.connect(master);
+      this.owlsGain = owlsGain;
 
       this.running = true;
 
@@ -520,18 +587,29 @@ export class NightAmbienceEngine {
       };
       this.crackleTimer = window.setTimeout(scheduleCrackle, 240);
 
-      // Schedule distant Great Horned Owl calls for Deep Woods channel
-      const scheduleOwl = () => {
-        if (!this.running || !this.ctx || !this.woodsGain) return;
-        if (this.ctx.state === 'running' && this.mix.woods > 0.05) {
-          this.playDistantOwlCall(this.ctx, this.woodsGain);
+      // Schedule rolling distant valley thunderclaps for Thunder channel
+      const scheduleThunder = () => {
+        if (!this.running || !this.ctx || !this.thunderGain) return;
+        if (this.ctx.state === 'running' && this.mix.thunder > 0.04) {
+          this.playDistantThunder(this.ctx, this.thunderGain);
         }
-        const nextMs = 6500 + Math.random() * 8500;
+        const nextMs = 8500 + Math.random() * 11500;
+        this.thunderTimer = window.setTimeout(scheduleThunder, nextMs);
+      };
+      this.thunderTimer = window.setTimeout(scheduleThunder, 1600);
+
+      // Schedule distant Great Horned & Barred Owl calls for Owls channel
+      const scheduleOwl = () => {
+        if (!this.running || !this.ctx || !this.owlsGain) return;
+        if (this.ctx.state === 'running' && this.mix.owls > 0.04) {
+          this.playDistantOwlCall(this.ctx, this.owlsGain);
+        }
+        const nextMs = 5500 + Math.random() * 7500;
         this.owlTimer = window.setTimeout(scheduleOwl, nextMs);
       };
       this.owlTimer = window.setTimeout(scheduleOwl, 1200);
 
-      // Schedule subtle distant hollow tree-frog / night valley calls for Deep Woods channel
+      // Schedule subtle distant valley frog calls for Deep Woods channel
       const scheduleFrog = () => {
         if (!this.running || !this.ctx || !this.woodsGain) return;
         if (this.ctx.state === 'running' && this.mix.woods > 0.05) {
@@ -551,27 +629,29 @@ export class NightAmbienceEngine {
   }
 
   public setMix(partial: Partial<SoundscapeMix>) {
-    const prevWoods = this.mix.woods;
+    const prevThunder = this.mix.thunder;
+    const prevOwls = this.mix.owls;
+
     this.mix = {
       master: partial.master !== undefined ? clamp01(partial.master) : this.mix.master,
       wind: partial.wind !== undefined ? clamp01(partial.wind) : this.mix.wind,
       crickets: partial.crickets !== undefined ? clamp01(partial.crickets) : this.mix.crickets,
       rain: partial.rain !== undefined ? clamp01(partial.rain) : this.mix.rain,
+      thunder: partial.thunder !== undefined ? clamp01(partial.thunder) : this.mix.thunder,
       fireplace: partial.fireplace !== undefined ? clamp01(partial.fireplace) : this.mix.fireplace,
       woods: partial.woods !== undefined ? clamp01(partial.woods) : this.mix.woods,
+      owls: partial.owls !== undefined ? clamp01(partial.owls) : this.mix.owls,
     };
     this.applyMixToNodes(0.08);
 
-    // Give immediate atmospheric owl cue when switching into Deep Woods from 0
-    if (
-      prevWoods <= 0.05 &&
-      this.mix.woods > 0.45 &&
-      this.running &&
-      this.ctx &&
-      this.ctx.state === 'running' &&
-      this.woodsGain
-    ) {
-      this.playDistantOwlCall(this.ctx, this.woodsGain);
+    // Give immediate audible cues when raising Thunder or Owls from 0 so the user hears them right away
+    if (this.running && this.ctx && this.ctx.state === 'running') {
+      if (prevThunder <= 0.04 && this.mix.thunder > 0.14 && this.thunderGain) {
+        this.playDistantThunder(this.ctx, this.thunderGain);
+      }
+      if (prevOwls <= 0.04 && this.mix.owls > 0.14 && this.owlsGain) {
+        this.playDistantOwlCall(this.ctx, this.owlsGain);
+      }
     }
   }
 
@@ -591,11 +671,17 @@ export class NightAmbienceEngine {
       if (this.rainGain) {
         this.rainGain.gain.setTargetAtTime(this.mix.rain * 0.44, now, timeConstant);
       }
+      if (this.thunderGain) {
+        this.thunderGain.gain.setTargetAtTime(this.mix.thunder * 0.95, now, timeConstant);
+      }
       if (this.fireplaceGain) {
         this.fireplaceGain.gain.setTargetAtTime(this.mix.fireplace * 0.62, now, timeConstant);
       }
       if (this.woodsGain) {
         this.woodsGain.gain.setTargetAtTime(this.mix.woods * 0.68, now, timeConstant);
+      }
+      if (this.owlsGain) {
+        this.owlsGain.gain.setTargetAtTime(this.mix.owls * 0.9, now, timeConstant);
       }
     } catch {
       // Ignore gain scheduling errors on closing contexts
@@ -707,24 +793,105 @@ export class NightAmbienceEngine {
   }
 
   /**
-   * Distant Pennsylvania Great Horned Owl cadence ("hoo ... hoo-hoo ... hoo")
-   * with soft valley low-pass filtering and slight pitch drop for realism.
+   * Rolling distant Chester County valley thunder:
+   * sweeping low-pass brown-noise rumble with secondary valley echo swells + soft sub-bass body.
    */
-  private playDistantOwlCall(ctx: AudioContext, dest: AudioNode) {
-    const now = ctx.currentTime + 0.08;
-    const baseFreq = 335 + Math.random() * 48;
-    const vol = 0.075 + Math.random() * 0.035;
-    // [offsetSec, durationSec, pitchMultiplier, gainScale]
-    const notes: Array<[number, number, number, number]> = [
-      [0.0, 0.36, 1.0, 0.85],
-      [0.72, 0.17, 1.03, 0.7],
-      [0.95, 0.19, 1.01, 0.8],
-      [1.34, 0.56, 0.94, 1.0],
-    ];
+  private playDistantThunder(ctx: AudioContext, dest: AudioNode) {
+    if (!this.brownBuffer) return;
+    const now = ctx.currentTime + 0.06;
+    const totalDur = 4.6 + Math.random() * 2.4;
+    const peak = 0.55 + Math.random() * 0.32;
+    const isCloserCrack = Math.random() > 0.55;
+
+    const src = ctx.createBufferSource();
+    src.buffer = this.brownBuffer;
+    src.loop = true;
 
     const lp = ctx.createBiquadFilter();
     lp.type = 'lowpass';
-    lp.frequency.setValueAtTime(640, now);
+    lp.Q.setValueAtTime(1.1 + Math.random() * 0.6, now);
+    lp.frequency.setValueAtTime(isCloserCrack ? 310 + Math.random() * 110 : 195 + Math.random() * 75, now);
+    lp.frequency.exponentialRampToValueAtTime(92, now + 1.35);
+    lp.frequency.exponentialRampToValueAtTime(58, now + totalDur);
+
+    const hp = ctx.createBiquadFilter();
+    hp.type = 'highpass';
+    hp.frequency.setValueAtTime(34, now);
+
+    const env = ctx.createGain();
+    env.gain.setValueAtTime(0.0001, now);
+    // Initial distant strike / swell
+    env.gain.linearRampToValueAtTime(peak, now + (isCloserCrack ? 0.14 : 0.42));
+    env.gain.exponentialRampToValueAtTime(peak * 0.34, now + 0.95);
+    // Secondary rolling valley rebound
+    const echo1 = 1.2 + Math.random() * 0.45;
+    env.gain.linearRampToValueAtTime(peak * 0.72, now + echo1);
+    env.gain.exponentialRampToValueAtTime(peak * 0.22, now + echo1 + 0.95);
+    // Third faint distant hill echo
+    const echo2 = echo1 + 1.25 + Math.random() * 0.4;
+    if (echo2 + 0.9 < totalDur) {
+      env.gain.linearRampToValueAtTime(peak * 0.36, now + echo2);
+    }
+    env.gain.exponentialRampToValueAtTime(0.0001, now + totalDur);
+
+    src.connect(lp);
+    lp.connect(hp);
+    hp.connect(env);
+    env.connect(dest);
+    src.start(now, Math.random() * 2.5);
+    src.stop(now + totalDur + 0.08);
+
+    // Subtle deep sub-rumble bed for warmth on both headphones and mobile speakers
+    const subOsc = ctx.createOscillator();
+    subOsc.type = 'triangle';
+    const subFreq = 46 + Math.random() * 14;
+    subOsc.frequency.setValueAtTime(subFreq * 1.18, now);
+    subOsc.frequency.exponentialRampToValueAtTime(subFreq * 0.78, now + totalDur * 0.85);
+
+    const subLp = ctx.createBiquadFilter();
+    subLp.type = 'lowpass';
+    subLp.frequency.setValueAtTime(95, now);
+
+    const subEnv = ctx.createGain();
+    subEnv.gain.setValueAtTime(0.0001, now);
+    subEnv.gain.linearRampToValueAtTime(peak * 0.24, now + 0.32);
+    subEnv.gain.exponentialRampToValueAtTime(0.0001, now + totalDur * 0.88);
+
+    subOsc.connect(subLp);
+    subLp.connect(subEnv);
+    subEnv.connect(dest);
+    subOsc.start(now);
+    subOsc.stop(now + totalDur);
+  }
+
+  /**
+   * Distant Pennsylvania Great Horned Owl ("hoo ... hoo-hoo ... hoo")
+   * and occasional softer Barred Owl cadence with warm valley low-pass filtering.
+   */
+  private playDistantOwlCall(ctx: AudioContext, dest: AudioNode) {
+    const now = ctx.currentTime + 0.08;
+    const isBarred = Math.random() > 0.68;
+    const baseFreq = isBarred ? 445 + Math.random() * 50 : 335 + Math.random() * 48;
+    const vol = (isBarred ? 0.07 : 0.085) + Math.random() * 0.035;
+
+    // [offsetSec, durationSec, pitchMultiplier, gainScale]
+    const notes: Array<[number, number, number, number]> = isBarred
+      ? [
+          [0.0, 0.22, 1.04, 0.78],
+          [0.34, 0.26, 1.0, 0.88],
+          [0.86, 0.22, 1.05, 0.82],
+          [1.22, 0.62, 0.82, 1.0],
+        ]
+      : [
+          [0.0, 0.36, 1.0, 0.85],
+          [0.72, 0.17, 1.03, 0.7],
+          [0.95, 0.19, 1.01, 0.8],
+          [1.34, 0.56, 0.94, 1.0],
+        ];
+
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(isBarred ? 780 : 640, now);
     lp.connect(dest);
 
     for (const [offset, dur, mult, gScale] of notes) {
@@ -732,9 +899,8 @@ export class NightAmbienceEngine {
       const osc = ctx.createOscillator();
       osc.type = 'sine';
       osc.frequency.setValueAtTime(baseFreq * mult * 1.02, start);
-      osc.frequency.exponentialRampToValueAtTime(baseFreq * mult * 0.95, start + dur);
+      osc.frequency.exponentialRampToValueAtTime(baseFreq * mult * (isBarred ? 0.88 : 0.95), start + dur);
 
-      // Subtle warm overtone for breathy woodland resonance
       const osc2 = ctx.createOscillator();
       osc2.type = 'triangle';
       osc2.frequency.setValueAtTime(baseFreq * mult * 2.0, start);
@@ -808,6 +974,10 @@ export class NightAmbienceEngine {
       window.clearTimeout(this.crackleTimer);
       this.crackleTimer = null;
     }
+    if (this.thunderTimer !== null) {
+      window.clearTimeout(this.thunderTimer);
+      this.thunderTimer = null;
+    }
     if (this.owlTimer !== null) {
       window.clearTimeout(this.owlTimer);
       this.owlTimer = null;
@@ -861,11 +1031,14 @@ export class NightAmbienceEngine {
       }
     }
     this.sources = [];
+    this.brownBuffer = null;
     this.windGain = null;
     this.cricketGain = null;
     this.rainGain = null;
+    this.thunderGain = null;
     this.fireplaceGain = null;
     this.woodsGain = null;
+    this.owlsGain = null;
     this.masterGain = null;
     const ctx = this.ctx;
     this.ctx = null;

@@ -241,7 +241,26 @@
         "splashLinger": { "type": "boolean" },
         "tabBackgrounded": { "type": "boolean" },
         "narrationUsed": { "type": "boolean" },
-        "device": { "type": "string", "enum": ["mobile", "desktop"] },
+        "device": { "type": "string", "enum": ["mobile", "desktop"], "maxLength": 16 },
+        "deviceType": {
+          "type": "string",
+          "enum": ["iphone", "ipad", "android-phone", "android-tablet", "mac", "windows", "chromebook", "linux", "other"],
+          "maxLength": 20
+        },
+        "topSound": {
+          "type": "string",
+          "enum": ["wind", "crickets", "rain", "thunder", "fireplace", "woods", "owls"],
+          "maxLength": 20
+        },
+        "topPreset": {
+          "type": "string",
+          "enum": ["chester-midnight", "thunderstorm", "rainy-graveyard", "haunted-hearth", "deep-woods", "owl-hollow", "custom"],
+          "maxLength": 24
+        },
+        "soundSec": {
+          "type": "object",
+          "description": "Per-channel active listening seconds across the 7 adjustable ambient soundscape channels."
+        },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
