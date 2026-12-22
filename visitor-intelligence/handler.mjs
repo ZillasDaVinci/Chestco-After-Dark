@@ -8,6 +8,14 @@ const HOUR=3600000, DAY=24*HOUR, MAX_DAILY=6000;
 const casePattern=/^CADA-\d{4}$/;
 const cameraPattern=/^CAM-(0[1-9]|1[0-5])$/;
 const cameraClicks=new Set(['camera_select','camera_retry','camera_stop','camera_source']);
+// Only the network edge supplies geography. Keep one counter per milestone and
+// area, never a session ID, precise location, address or per-listener record.
+const listeningEvents=new Set(['ambience_listen','ambience_asmr','ambience_deep']);
+function listenerArea(cf) {
+  const country=cf?.country;
+  if(typeof country!=='string'||!/^[A-Z]{2}$/.test(country)||country==='XX'||country==='ZZ')return 'Unknown';
+  return country==='US'&&states.has(cf?.regionCode)?'US-'+cf.regionCode:country;
+}
 function aggregate(events,cf) {
   if (!Array.isArray(events)||events.length<1||events.length>16) return null;
   const rows=new Map();
@@ -18,7 +26,12 @@ function aggregate(events,cf) {
   for(const e of events) {
     if (!e||typeof e!=='object'||Array.isArray(e)||Object.keys(e).some(k=>!['event','dimension','value','source','campaign'].includes(k))) return null;
     const {event,dimension,value,source,campaign}=e;
-    if(event==='session_start') {
+    if(listeningEvents.has(event)) {
+      if(Object.keys(e).length!==1)return null;
+      const area=listenerArea(cf);
+      if(rows.has(event+'|'+area))return null;
+      add(event,area);
+    } else if(event==='session_start') {
       if(!sources.has(source)||!campaigns.has(campaign))return null;
       add('session_start');add('source',source);add('campaign',campaign);
       add('region',cf?.country==='US'&&states.has(cf?.regionCode)?cf.regionCode:'Unknown / outside US');
@@ -186,7 +199,12 @@ export async function handleVisitorIntelligence(request,env,authorizeAdmin) {
       ]);
       const firstDay=Object.fromEntries(results[3].results.map(row=>[row.event,Number(row.n)]));
       const funnel={newBrowsers:firstDay.growth_visitor||0,converted:firstDay.growth_registration||0};
-      return json({funnel,rows:results[0].results,trend:results[1].results,detected:Number(results[2].results[0]?.detected||0),since,updated:now});
+      const rows=[],ambienceGeo=[];
+      for(const row of results[0].results) {
+        if(listeningEvents.has(row.event))ambienceGeo.push({event:row.event,dimension:row.dimension,count:row.count});
+        else rows.push(row);
+      }
+      return json({funnel,ambienceGeo,rows,trend:results[1].results,detected:Number(results[2].results[0]?.detected||0),since,updated:now});
     }
     if(request.method!=='POST')return json({error:'Method not allowed'},405);
     if(!origins.has(origin))return json({error:'Origin required'},403);

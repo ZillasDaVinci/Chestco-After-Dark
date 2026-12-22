@@ -18,6 +18,8 @@ import {
 } from 'lucide-react';
 import { fetchAmbienceSummary, type AmbienceSummary } from '../lib/ambienceTelemetry';
 import type { SoundChannelKey } from '../lib/nightAmbience';
+import { ListenerLocations } from './ListenerLocations';
+import { listenerLocations, listenerLocationCsv, type ListenerMetric } from '../lib/ambienceGeo';
 import { analyticsCsv } from '../lib/installIntelligence';
 
 const PAGE_LABELS: Record<string, string> = {
@@ -149,10 +151,18 @@ function StatCard({
   );
 }
 
-export const AmbienceAnalyticsPanel: React.FC<{ range: string; refresh: number }> = ({
-  range,
-  refresh,
+type AmbienceProps = {
+  range: string;
+  refresh: number;
+  geoRows?: ListenerMetric[];
+  geoLoading: boolean;
+  geoError: string;
+};
+
+export const AmbienceAnalyticsPanel: React.FC<AmbienceProps> = ({
+  range, refresh, geoRows, geoLoading, geoError,
 }) => {
+  const locations = Array.isArray(geoRows) ? listenerLocations(geoRows) : null;
   const [data, setData] = useState<AmbienceSummary | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -160,6 +170,7 @@ export const AmbienceAnalyticsPanel: React.FC<{ range: string; refresh: number }
   useEffect(() => {
     let active = true;
     setLoading(true);
+    setData(null);
     setError('');
     void fetchAmbienceSummary(range)
       .then((res) => {
@@ -196,9 +207,8 @@ export const AmbienceAnalyticsPanel: React.FC<{ range: string; refresh: number }
     : 1;
 
   const exportCsv = () => {
-    if (!data) return;
-    const rows: (string | number)[][] = [
-      ['range', 'metric', 'dimension', 'value'],
+    const rows: (string | number)[][] = [['range', 'metric', 'dimension', 'value']];
+    if (data) rows.push(
       [range, 'tracked_sessions', 'all', data.totalSessions],
       [range, 'audio_playing_sessions', 'all', data.audioStartedSessions],
       [range, 'asmr_sessions_3m_plus', 'all', data.asmrSessions],
@@ -225,7 +235,8 @@ export const AmbienceAnalyticsPanel: React.FC<{ range: string; refresh: number }
       ...data.soundPopularity.map((s) => [range, 'sound_sessions', s.sound, s.sessionsPlayed]),
       ...data.presetPopularity.map((p) => [range, 'preset_minutes', p.preset, p.totalMinutes]),
       ...data.topPages.map((p) => [range, 'top_page_minutes', p.page, p.totalMinutes]),
-    ];
+    );
+    if (locations) rows.push(...listenerLocationCsv(range, locations));
     const safe = rows.map((row) =>
       row.map((v) => (typeof v === 'string' && /^[\s]*[=+@\-]/.test(v) ? "'" + v : v))
     );
@@ -252,14 +263,14 @@ export const AmbienceAnalyticsPanel: React.FC<{ range: string; refresh: number }
             </h3>
           </div>
           <p className="text-xs text-[#E5E5E5]/65 mt-1">
-            Tracks ASMR listeners (3m+ / 10m+ single-page dwell, splash lingers, background tabs), mute rates, listener devices (iPhone, Android, Mac, Windows, etc.), and the most popular soundscape channels.
+            Explore where people listen, which sounds they choose, and how long they keep the ambience playing.
           </p>
         </div>
         <div className="flex items-center gap-2">
           <span className="text-[11px] font-mono uppercase tracking-wider text-[#C0A36A] bg-[#0F1115] border border-[#9B8050]/30 px-2.5 py-1 rounded-sm">
-            Live Firestore · {range}
+            Listener report · {range}
           </span>
-          {data && data.totalSessions > 0 && (
+          {!loading && !geoLoading && ((data?.totalSessions ?? 0) > 0 || !!locations?.countries.length) && (
             <button
               type="button"
               onClick={exportCsv}
@@ -271,6 +282,8 @@ export const AmbienceAnalyticsPanel: React.FC<{ range: string; refresh: number }
           )}
         </div>
       </div>
+
+      <ListenerLocations locations={locations} loading={geoLoading} error={geoError} />
 
       {loading ? (
         <p role="status" className="text-xs text-[#D8C7A3]">
@@ -614,7 +627,7 @@ export const AmbienceAnalyticsPanel: React.FC<{ range: string; refresh: number }
           </div>
 
           <p className="text-[11px] text-[#E5E5E5]/50">
-            Anonymous per-tab aggregates only (zero user IDs or personal data; honors Do Not Track and excludes admin dashboard visits).
+            App sessions exclude time on the admin dashboard and honor Do Not Track and Global Privacy Control.
             {data.recentSampleLimitHit && ' Showing latest 500 sessions.'}
           </p>
         </div>

@@ -4,10 +4,11 @@ import { workerApiUrl } from '../lib/assets';
 import { formatCountryName, formatRegionName } from '../lib/geoNames';
 import { analyticsCsv, platformCSVRows } from '../lib/installIntelligence';
 import type { PlatformReport } from '../lib/installIntelligence';
+import type { ListenerMetric } from '../lib/ambienceGeo';
 import { AmbienceAnalyticsPanel } from './AmbienceAnalyticsPanel';
 
 type Metric = { event:string; dimension:string; count:number; total:number };
-type Summary = { rows:Metric[]; trend:{day:string;count:number}[]; detected:number; since:number; updated:number };
+type Summary = { ambienceGeo?:ListenerMetric[]; rows:Metric[]; trend:{day:string;count:number}[]; detected:number; since:number; updated:number };
 const label = (v:string) => v.replaceAll('_',' ').replaceAll('-',' ').replace(/^./, c=>c.toUpperCase());
 const format = (n:number) => n.toLocaleString();
 const line = (v:number) => v.toFixed(1);
@@ -102,7 +103,8 @@ export function AdvancedVisitorIntelligence({user,range,refresh,cases,platformRe
     const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='chestco-visitor-intelligence-'+range+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
   };
   return <div className="space-y-6">
-    <AmbienceAnalyticsPanel range={range} refresh={refresh} />
+    <AmbienceAnalyticsPanel range={range} refresh={refresh}
+      geoRows={data?.ambienceGeo} geoLoading={loading} geoError={error} />
     <section className={panel} aria-label="Advanced Visitor Intelligence">
     <div className="flex flex-wrap justify-between items-center gap-3 mb-4"><h3 className="font-editorial text-xl text-[#D8C7A3]">Advanced Visitor Intelligence</h3>{data&&<button onClick={exportCsv} className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-md border border-[#9B8050]/40 px-3 py-2 text-sm text-[#E8D9B9] hover:bg-[#9B8050]/15 disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#D8C7A3]">Export CSV</button>}</div>
     <p className="text-xs text-[#E5E5E5]/65 mb-4">Privacy-respecting, first-party aggregate activity. Estimates reflect detected activity since activation; opt-outs, blocked requests and offline activity may be missed. No personal identifiers or search text.</p>

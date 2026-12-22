@@ -30,6 +30,7 @@ const originalHash = createHash('sha256').update(readFileSync(new URL('../instal
 const originalVisitorHash = createHash('sha256').update(readFileSync(new URL('../visitor-intelligence/handler-baseline.mjs',import.meta.url))).digest('hex');
 const blackoutVisitorHash = '84063eb6ecb1ed5e072dd760a03ed91dcae13e893428c0ed5d655246fd9075d8';
 const broadcastV1Hash = 'f7f6a902688c835b21a3a80c41f9b8adb2d797de37b11f0db1ac28eb637ee71a';
+const preAmbienceHash = '068db9ecd2bf411d8998e4add4a35b6d85399ecbf31459b36423dd20f32cb011';
 const preGrowthHash = '971f7fb69beb5591277cafc4260b98534ce6f4b9ef3ef46462ad18adc1e937b2';
 const priorVisitorHash = 'c7cd6716639314266a3e5c11c95168d751c6bf61c3281931d66b224625d94b5a';
 const sha = buffer=>createHash('sha256').update(buffer).digest('hex');
@@ -113,6 +114,10 @@ async function actualVisitorReportTest(databaseId) {
     return {...bound([]),bind:(...params)=>bound(params)};
   },async batch(statements){return Promise.all(statements.map(s=>s.all()));}};
   const env={INSTALL_DB:adapter,VISITOR_RATE_LIMITER:{limit:async()=>({success:true})}};
+  const overview=await handleVisitorIntelligence(new Request(LIVE+'/api/visitor-intelligence/summary?range=7d',{headers:{Origin:ORIGIN}}),env,async()=>true);
+  const overviewData=await overview.json();
+  assert(overview.ok&&Array.isArray(overviewData.ambienceGeo)&&overviewData.ambienceGeo.every(r=>/^ambience_(listen|asmr|deep)$/.test(r.event)&&Number.isInteger(r.count)&&r.count>0),'Listener area report invalid');
+  log('PASS: ASMR location report reads production D1 without writing sample activity');
   for(const range of ['today','7d','30d','90d','all']){
     const r=await handleVisitorIntelligence(new Request(LIVE+'/api/visitor-intelligence/summary?archivist=1&range='+range,{headers:{Origin:ORIGIN}}),env,async()=>true);
     assert(r.status===200,'Candidate AI report could not read production D1');
@@ -221,7 +226,7 @@ async function main(){
   const current=sha(Buffer.from(install.content_base64,'base64')), desired=sha(Buffer.from(handler));
   const visitorCurrent=sha(Buffer.from(visitor.content_base64,'base64')), visitorDesired=sha(Buffer.from(visitorHandler));
   assert(current===originalHash&&current===desired,'Live installation module differs from the reviewed Phase 2 baseline; refusing overwrite');
-  assert(visitorCurrent===originalVisitorHash||visitorCurrent===priorVisitorHash||visitorCurrent===blackoutVisitorHash||visitorCurrent===broadcastV1Hash||visitorCurrent===preGrowthHash||visitorCurrent===visitorDesired,'Live visitor module differs from the reviewed baseline; refusing overwrite');
+  assert(visitorCurrent===originalVisitorHash||visitorCurrent===priorVisitorHash||visitorCurrent===blackoutVisitorHash||visitorCurrent===broadcastV1Hash||visitorCurrent===preGrowthHash||visitorCurrent===preAmbienceHash||visitorCurrent===visitorDesired,'Live visitor module differs from the reviewed baseline; refusing overwrite');
   const syntax=mkdtempSync(join(tmpdir(),'chestco-platform-'));try{
     for(const [name,content] of [['handler.mjs',handler],['visitor.mjs',visitorHandler]]){
       const file=join(syntax,name);writeFileSync(file,content,{mode:0o600});

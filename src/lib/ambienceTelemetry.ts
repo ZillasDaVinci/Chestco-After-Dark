@@ -375,14 +375,17 @@ export class AmbienceSessionTracker {
    * transitions while night ambience audio is genuinely unlocked and playing.
    */
   public recordListeningTick(deltaSec: number, isTabHidden: boolean, mixSnapshot?: SoundscapeMix) {
-    if (this.paused || deltaSec <= 0) return;
+    if (this.paused || !Number.isFinite(deltaSec) || deltaSec <= 0 || isPrivacyOptedOut()) return;
     if (mixSnapshot) {
       this.currentMix = { ...mixSnapshot };
       this.currentPreset = matchSoundscapePresetId(mixSnapshot);
     }
 
-    // Allow up to 1 hour per throttled background-tab wake while guarding against clock jumps
-    const safeDelta = Math.min(3600, Math.max(1, Math.round(deltaSec)));
+    // A running but silent mixer is not a listening session. Preserve sub-second
+    // samples across slider adjustments and round only at the storage boundary.
+    if (this.currentMix.master <= 0 || !SOUND_CHANNEL_KEYS.some(ch => this.currentMix[ch] > 0)) return;
+    const safeDelta = Math.min(3600, deltaSec);
+    const prevListen = this.listenSec;
     if (!this.audioStarted) {
       this.audioStarted = true;
       this.audioFirstStartedAtMs = Date.now();
@@ -430,6 +433,13 @@ export class AmbienceSessionTracker {
     }
 
     this.dirty = true;
+
+    if ((prevListen < 10 && this.listenSec >= 10) ||
+        (!prevAsmr && this.asmrDetected) || (!prevDeep && this.deepAsmr)) {
+      window.dispatchEvent(new CustomEvent('chestco:ambience-progress', {
+        detail: { seconds: this.listenSec, pageSeconds: this.maxSinglePageListenSec },
+      }));
+    }
 
     const hitMilestone =
       (!prevAsmr && this.asmrDetected) ||
@@ -628,13 +638,18 @@ export async function fetchAmbienceSummary(range: string): Promise<AmbienceSumma
   const snap = await getDocs(
     query(collection(db, 'ambienceSessions'), orderBy('updatedAt', 'desc'), limit(500))
   );
+  // Align with the visitor report's hourly buckets. A 24h report must also
+  // include the previous evening. Old rows may only have the Eastern date.
+  const hours = new Map([['24h', 24], ['7d', 168], ['30d', 720], ['90d', 2160]]).get(range);
+  const since = hours ? (Math.floor(Date.now() / 3_600_000) - hours + 1) * 3_600_000 : null;
   const cutoff = getCutoffDayEt(range);
 
   const sessions: AmbienceSessionPayload[] = [];
   snap.forEach((docSnap) => {
     const d = docSnap.data() as Partial<AmbienceSessionPayload>;
     if (!d || typeof d.day !== 'string') return;
-    if (cutoff && d.day < cutoff) return;
+    const created = docSnap.get('createdAt')?.toMillis?.();
+    if (since !== null && Number.isFinite(created) ? created < since : cutoff && d.day < cutoff) return;
     const device: 'mobile' | 'desktop' = d.device === 'mobile' ? 'mobile' : 'desktop';
     const rawDeviceType =
       typeof d.deviceType === 'string' &&

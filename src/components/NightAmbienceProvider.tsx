@@ -139,6 +139,14 @@ export const NightAmbienceProvider: React.FC<{ children: React.ReactNode }> = ({
     return engineRef.current;
   }, []);
 
+  const sampleTick = useCallback((isHiddenOverride?: boolean) => {
+    const seconds = engineRef.current?.consumePlaybackSeconds() ?? 0;
+    if (ambienceOnRef.current && seconds > 0) {
+      const hidden = isHiddenOverride ?? (document.visibilityState === 'hidden');
+      trackerRef.current?.recordListeningTick(seconds, hidden, mixRef.current);
+    }
+  }, []);
+
   const startEngine = useCallback(
     (isExplicitUnmute = false, fromUserGesture = false): boolean => {
       const engine = ensureEngine();
@@ -163,6 +171,7 @@ export const NightAmbienceProvider: React.FC<{ children: React.ReactNode }> = ({
   );
 
   const stopEngine = useCallback((smoothSleepFade = false) => {
+    sampleTick();
     if (smoothSleepFade) {
       engineRef.current?.fadeOutAndStop(6);
     } else {
@@ -176,7 +185,7 @@ export const NightAmbienceProvider: React.FC<{ children: React.ReactNode }> = ({
     setSleepEndsAt(null);
     setSleepRemainingSec(null);
     trackerRef.current?.recordMuted();
-  }, []);
+  }, [sampleTick]);
 
   const setAmbienceOn = useCallback(
     (enabled: boolean) => {
@@ -204,6 +213,7 @@ export const NightAmbienceProvider: React.FC<{ children: React.ReactNode }> = ({
 
   const updateMix = useCallback(
     (partial: Partial<SoundscapeMix>) => {
+      sampleTick();
       const next: SoundscapeMix = { ...mixRef.current, ...partial };
       mixRef.current = next;
       setMixState(next);
@@ -218,13 +228,14 @@ export const NightAmbienceProvider: React.FC<{ children: React.ReactNode }> = ({
         engineRef.current.resume();
       }
     },
-    [startEngine]
+    [startEngine, sampleTick]
   );
 
   const applyPreset = useCallback(
     (presetId: string) => {
       const preset = SOUNDSCAPE_PRESETS.find((p) => p.id === presetId);
       if (!preset) return;
+      sampleTick();
       const next: SoundscapeMix = { ...mixRef.current, ...preset.mix };
       mixRef.current = next;
       setMixState(next);
@@ -238,7 +249,7 @@ export const NightAmbienceProvider: React.FC<{ children: React.ReactNode }> = ({
         engineRef.current.resume();
       }
     },
-    [startEngine]
+    [startEngine, sampleTick]
   );
 
   const setSleepTimer = useCallback(
@@ -277,6 +288,7 @@ export const NightAmbienceProvider: React.FC<{ children: React.ReactNode }> = ({
   }, [sleepEndsAt, stopEngine]);
 
   const reportCurrentView = useCallback((view: string) => {
+    sampleTick();
     const tracker = trackerRef.current;
     if (!tracker) return;
     if (view === 'admin') {
@@ -285,7 +297,7 @@ export const NightAmbienceProvider: React.FC<{ children: React.ReactNode }> = ({
     }
     tracker.setPaused(false);
     tracker.setPage(normalizeAmbiencePage(view));
-  }, []);
+  }, [sampleTick]);
 
   // Gently lower night ambience while voice narration is speaking, and mark narration usage
   useEffect(() => {
@@ -340,17 +352,6 @@ export const NightAmbienceProvider: React.FC<{ children: React.ReactNode }> = ({
 
   // Track active listening duration, single-page ASMR dwell, and background tab listening
   useEffect(() => {
-    let lastTickMs = Date.now();
-    const sampleTick = (isHiddenOverride?: boolean) => {
-      const now = Date.now();
-      const deltaSec = Math.round((now - lastTickMs) / 1000);
-      lastTickMs = now;
-      if (ambienceOnRef.current && engineRef.current?.isAudioUnlocked() && deltaSec > 0) {
-        const hidden = isHiddenOverride ?? document.visibilityState === 'hidden';
-        trackerRef.current?.recordListeningTick(deltaSec, hidden, mixRef.current);
-      }
-    };
-
     const interval = window.setInterval(() => sampleTick(), 10_000);
 
     const onVisibility = () => {
@@ -376,7 +377,7 @@ export const NightAmbienceProvider: React.FC<{ children: React.ReactNode }> = ({
       document.removeEventListener('visibilitychange', onVisibility);
       window.removeEventListener('pagehide', onPageHide);
     };
-  }, []);
+  }, [sampleTick]);
 
   // Dispose cleanly only when the entire application unmounts
   useEffect(() => {

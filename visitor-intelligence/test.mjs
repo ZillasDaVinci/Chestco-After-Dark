@@ -10,7 +10,7 @@ const prepare=(q,params=[])=>({bind:(...p)=>prepare(q,p),first:async()=>sql.prep
 const db={prepare,batch:async statements=>{sql.exec('BEGIN');try{const result=statements.map(({q,params})=>q.startsWith('SELECT')?{results:sql.prepare(q).all(...params)}:sql.prepare(q).run(...params));sql.exec('COMMIT');return result;}catch(e){sql.exec('ROLLBACK');throw e;}}};
 const env={INSTALL_DB:db,VISITOR_RATE_LIMITER:{limit:async()=>({success:true})}};
 const origin='https://chestcoafterdark.com';
-const req=(path,method='GET',data,headers={})=>{const r=new Request('https://worker.example/api/visitor-intelligence'+path,{method,headers:{Origin:origin,...headers},...(data===undefined?{}:{body:JSON.stringify(data)})});Object.defineProperty(r,'cf',{value:{country:'US',regionCode:'PA'}});return r;};
+const req=(path,method='GET',data,headers={},cf={country:'US',regionCode:'PA'})=>{const r=new Request('https://worker.example/api/visitor-intelligence'+path,{method,headers:{Origin:origin,...headers},...(data===undefined?{}:{body:JSON.stringify(data)})});Object.defineProperty(r,'cf',{value:cf});return r;};
 const admin=async()=>true, anon=async()=>false;
 const post=(events,headers)=>handle(req('','POST',events,headers),env,anon);
 assert.equal((await handle(req('/summary'),env,anon)).status,403);
@@ -118,6 +118,45 @@ assert.equal((await post([{event:'growth_visitor'},{event:'growth_registration'}
 const report28=await (await handle(req('/summary?range=7d'),env,admin)).json();
 assert.deepEqual(report28.funnel,{newBrowsers:1,converted:1});
 assert.equal(report28.rows.find(r=>r.event==='source'&&r.dimension==='investigator').count,1);
+// Anonymous listening milestones never accept client-supplied geography.
+const milestones=['ambience_listen','ambience_asmr','ambience_deep'].map(event=>({event}));
+const reports=async range=>(await handle(req('/summary?range='+range),env,admin)).json();
+for(const bad of [{dimension:'US-PA'},{value:180},{campaign:'none'},{country:'US'},{source:'direct'},{id:'private'}]){
+  assert.equal((await post([{...milestones[0],...bad}])).status,400);
+}
+assert.equal((await post([milestones[0],milestones[0]])).status,400);
+for(const h of [{'Sec-GPC':'1'},{DNT:'1'}])assert.equal((await (await post(milestones,h)).json()).recorded,false);
+assert.deepEqual((await reports('7d')).ambienceGeo,[]);
+const beforeListening=new Map();
+for(const range of ['24h','7d','30d','90d'])beforeListening.set(range,(await reports(range)).rows);
+const sendFrom=async(cf,body=milestones)=>{
+  const response=await handle(req('','POST',body,{},cf),env,anon);
+  assert.equal(response.status,200);
+};
+await sendFrom({country:'US',regionCode:'PA',city:'Private City',postalCode:'private'});
+await sendFrom({country:'US',regionCode:'CA'},milestones.slice(0,2));
+await sendFrom({country:'US',regionCode:'invalid'},milestones.slice(0,1));
+await sendFrom({country:'CA',regionCode:'ON'},milestones.slice(0,2));
+for(const country of ['XX','T1',null,'private'])await sendFrom({country},milestones.slice(0,1));
+const {listenerLocations,listenerLocationCsv}=await import('../src/lib/ambienceGeo.ts');
+const hourly=Math.floor(Date.now()/3600000)*3600000;
+for(const hours of [24,168,720,2160])sql.prepare("INSERT INTO visitor_metrics_hourly(hour,event,dimension,count,total) VALUES(?,'ambience_listen','GB',1,0)").run(hourly-hours*3600000);
+for(const [range,n] of [['24h',0],['7d',1],['30d',2],['90d',3]]){
+  const {rows,ambienceGeo}=await reports(range);
+  assert(!rows.some(x=>x.event.startsWith('ambience_')));
+  assert.deepEqual(rows,beforeListening.get(range));
+  assert(!/private|city|postal|hour/i.test(JSON.stringify(ambienceGeo)));
+  assert(ambienceGeo.every(row=>Object.keys(row).sort().join(',')==='count,dimension,event'));
+  const locations=listenerLocations(ambienceGeo);
+  assert.deepEqual(locations.countries[0],{code:'US',name:'United States',plays:3,asmr:2,deep:1});
+  assert.deepEqual(locations.states.map(a=>[a.name,a.plays,a.asmr,a.deep]),[['Pennsylvania',1,1,1],['California',1,1,0],['Unknown',1,0,0]]);
+  assert.equal(locations.countries.find(a=>a.name==='Canada').asmr,1);
+  assert.equal(locations.countries.find(a=>a.code==='Unknown').plays,4);
+  assert.equal(locations.countries.find(a=>a.code==='GB')?.plays||0,n);
+  assert(listenerLocationCsv(range,locations).some(row=>row.join(',')===range+',us_state_deep_asmr_10m,Pennsylvania,1'));
+}
+assert.equal((await handle(req('/summary?range=7d'),env,anon)).status,403);
+console.log('PASS: edge-only listener locations, country and state totals, unknown areas, four windows, opt-out, export and admin access');
 sql.exec('UPDATE visitor_metric_budget SET units=6000');assert.equal((await post([{event:'search'}])).status,429);
 assert.equal(sql.prepare("SELECT count FROM visitor_metrics_hourly WHERE event='search'").get().count,1);
 const blocked={...env,VISITOR_RATE_LIMITER:{limit:async()=>({success:false})}};assert.equal((await handle(req('','POST',[{event:'search'}]),blocked,anon)).status,429);
@@ -135,7 +174,7 @@ function browser({optOut=false,staticPage,referrer='https://www.tiktok.com/',sea
   const document={currentScript:{dataset:{page:staticPage,case:staticPage==='case-detail'?'CADA-0001':undefined}},visibilityState:'visible',referrer,addEventListener:(n,fn)=>add(dl,n,fn)};
   class HTMLAudioElement{};class Element{};
   vm.runInNewContext(browserCode,{window,document,navigator:{globalPrivacyControl:optOut},location:{search},sessionStorage:{getItem:k=>session.get(k),setItem:(k,v)=>session.set(k,v)},localStorage:{getItem:k=>local.get(k),setItem:(k,v)=>local.set(k,v)},URL,URLSearchParams,Date,Math,WeakSet,Element,HTMLAudioElement,fetch:(_url,opts)=>{batches.push(JSON.parse(opts.body));return Promise.resolve({});},setTimeout:()=>1,clearTimeout:()=>{},setInterval:()=>{},performance:{getEntriesByType:()=>[]}});
-  const fire=(map,n,e)=>{for(const fn of map.get(n)||[])fn(e);};return {batches,metric:(event,dimension)=>fire(wl,'chestco:visitor-metric',{detail:{event,dimension}}),pagehide:()=>fire(wl,'pagehide'),audio:()=>new HTMLAudioElement,doc:(n,e)=>fire(dl,n,e)};
+  const fire=(map,n,e)=>{for(const fn of map.get(n)||[])fn(e);};return {batches,progress:(seconds,pageSeconds=seconds)=>fire(wl,'chestco:ambience-progress',{detail:{seconds,pageSeconds}}),hide:()=>{document.visibilityState='hidden';},metric:(event,dimension)=>fire(wl,'chestco:visitor-metric',{detail:{event,dimension}}),pagehide:()=>fire(wl,'pagehide'),audio:()=>new HTMLAudioElement,doc:(n,e)=>fire(dl,n,e)};
 }
 const b=browser();b.metric('page_view','home');b.metric('page_view','home');b.metric('dossier_view','CADA-0001');b.metric('pause');b.metric('search');b.pagehide();assert.equal(b.batches.flat().filter(e=>e.event==='page_view').length,1);assert.equal(b.batches.flat().filter(e=>e.event==='search').length,0);assert.equal(b.batches.flat()[0].source,'tiktok');assert.equal(b.batches.flat()[0].campaign,'archive');
 const privateBrowser=browser({optOut:true});privateBrowser.metric('page_view','home');privateBrowser.pagehide();assert.equal(privateBrowser.batches.length,0);
@@ -173,3 +212,19 @@ const repeat=browser({local:new Map([['chestco:growth:first-day','2000-01-01']])
 repeat.metric('growth_registration');repeat.pagehide();
 assert(!repeat.batches.flat().some(e=>e.event.startsWith('growth_')));
 console.log('PASS first-day visitor funnel, late registration exclusion, opaque referral attribution, reload and registration deduplication');
+
+const listening=browser();
+listening.progress(0); listening.progress(9); listening.progress(9,600); listening.progress(NaN);
+listening.metric('pause');listening.progress(720);listening.pagehide();
+assert.equal(listening.batches.length,0);
+listening.metric('resume');listening.progress(10);listening.progress(150);listening.hide();
+listening.progress(250,100);listening.progress(320,179);
+assert.deepEqual(listening.batches.flat(),milestones.slice(0,1));
+listening.progress(340,180);listening.progress(400,240);listening.progress(900,600);listening.progress(1000,700);
+listening.pagehide();
+assert.deepEqual(listening.batches.flat(),milestones);
+privateBrowser.progress(600);privateBrowser.pagehide();assert.equal(privateBrowser.batches.length,0);
+const feeds=browser({staticPage:'live-cameras'});feeds.progress(600);feeds.pagehide();
+assert(feeds.batches.some(batch=>JSON.stringify(batch)===JSON.stringify(milestones)));
+console.log('PASS: once per milestone, separate batches, real background playback, admin pause and opt-out');
+await import('./ambience-test.mjs');

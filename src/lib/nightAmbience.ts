@@ -142,6 +142,7 @@ function configureIOSAudioSession(): boolean {
  */
 export class NightAmbienceEngine {
   private ctx: AudioContext | null = null;
+  private sampledPlaybackAt = 0;
   private iosUnlockAudio: HTMLAudioElement | null = null;
   private brownBuffer: AudioBuffer | null = null;
   private masterGain: GainNode | null = null;
@@ -554,6 +555,7 @@ export class NightAmbienceEngine {
       owlsGain.connect(master);
       this.owlsGain = owlsGain;
 
+      this.sampledPlaybackAt = ctx.currentTime;
       this.running = true;
 
       if (ctx.state !== 'running') {
@@ -715,6 +717,16 @@ export class NightAmbienceEngine {
         });
     }
     return true;
+  }
+
+  // Web Audio time stops during suspension. Consume it once so changing a
+  // mix, switching views and the interval cannot count the same time twice.
+  public consumePlaybackSeconds(): number {
+    if (!this.running || !this.ctx) return 0;
+    const now = this.ctx.currentTime;
+    const seconds = Math.max(0, now - this.sampledPlaybackAt);
+    this.sampledPlaybackAt = now;
+    return seconds;
   }
 
   public isAudioUnlocked(): boolean {

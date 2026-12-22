@@ -120,7 +120,28 @@
     } catch (_) {}
   }
 
+  // The two standalone camera pages use this engine instead of React.
+  // Use the same milestones and opt-out-aware visitor collector as the archive.
+  var sampledAt = 0, listenedSeconds = 0, sampleTimer = null;
+  function sampleAudio() {
+    if (!running || !ctx) return;
+    var now = ctx.currentTime, before = listenedSeconds;
+    listenedSeconds += Math.min(3600, Math.max(0, now - sampledAt));
+    sampledAt = now;
+    if ([10, 180, 600].some(function (s) { return before < s && listenedSeconds >= s; })) {
+      window.dispatchEvent(new CustomEvent('chestco:ambience-progress', {
+        detail: { seconds: listenedSeconds, pageSeconds: listenedSeconds }
+      }));
+    }
+  }
+  function finishSampling() {
+    sampleAudio();
+    if (sampleTimer !== null) window.clearInterval(sampleTimer);
+    sampleTimer = null;
+  }
+
   function disposeEngine() {
+    finishSampling();
     running = false;
     createdBeforeGesture = false;
     if (cricketTimer !== null) {
@@ -252,6 +273,8 @@
       windSource.start();
       windLfo.start();
       running = true;
+      sampledAt = ctx.currentTime;
+      if (listenedSeconds < 600) sampleTimer = window.setInterval(sampleAudio, 10000);
 
       if (ctx.state !== 'running') {
         try {
@@ -280,6 +303,7 @@
       syncUI();
       return;
     }
+    finishSampling();
     running = false;
     if (cricketTimer !== null) {
       window.clearTimeout(cricketTimer);
@@ -386,6 +410,7 @@
     window.addEventListener('click', unlock, { capture: true, passive: true });
     window.addEventListener('keydown', unlock, { capture: true, passive: true });
     document.addEventListener('visibilitychange', syncUI);
+    document.addEventListener('visibilitychange', sampleAudio);
     window.addEventListener('pagehide', disposeEngine);
   }
 

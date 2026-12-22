@@ -44,8 +44,8 @@
   function flush() {
     clearTimeout(timer); timer = undefined;
     if (!queue.length) return;
-    // Keep new camera telemetry separate so older server deployments cannot reject existing metrics.
-    const family=e=>e.event.startsWith('camera_')?'camera':e.event.startsWith('growth_')?'growth':'base';
+    // Isolate newer metric families during rolling deployments.
+    const family=e=>e.event.startsWith('ambience_')?'ambience':e.event.startsWith('camera_')?'camera':e.event.startsWith('growth_')?'growth':'base';
     const batch=family(queue[0]),events=[];
     for(let i=0;i<queue.length&&events.length<16;){
       if(family(queue[i])===batch)events.push(...queue.splice(i,1));
@@ -95,6 +95,22 @@
     if(event==='page_view')firstDay(false);
     return push({event,...(dimension===undefined?{}:{dimension}),...(value===undefined?{}:{value})});
   }
+  // The player supplies only elapsed playback. Real audio can continue in a
+  // hidden tab. Never start another site visit or forward times or identifiers.
+  const listened=new Set();
+  window.addEventListener('chestco:ambience-progress',({detail})=>{
+    if(!enabled||!detail||navigator.globalPrivacyControl===true||navigator.doNotTrack==='1'||window.doNotTrack==='1')return;
+    const {seconds,pageSeconds}=detail;
+    if(!Number.isFinite(seconds)||!Number.isFinite(pageSeconds)||pageSeconds<0||pageSeconds>seconds)return;
+    const send=event=>{
+      if(!listened.has(event)&&push({event}))listened.add(event);
+    };
+    const before=listened.size;
+    if(seconds>=10)send('ambience_listen');
+    if(pageSeconds>=180)send('ambience_asmr');
+    if(pageSeconds>=600)send('ambience_deep');
+    if(listened.size>before)drain();
+  });
   function archivistBrowserDetection() {
     // Only the existing privacy-respecting collector sets anonymous, local flags.
     // Versioned because the previous server rejected the new event names.
