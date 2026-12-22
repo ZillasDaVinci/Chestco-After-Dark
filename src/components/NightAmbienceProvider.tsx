@@ -278,7 +278,7 @@ export const NightAmbienceProvider: React.FC<{ children: React.ReactNode }> = ({
   }, [narrationPlaying]);
 
   // Default ON: attempt immediate playback on load, and unlock reliably on the very first
-  // iOS-blessed user gesture (touchend / click / pointerup / keydown) whenever blocked or interrupted.
+  // iOS-blessed user gesture (touchstart / touchend / click / keydown) whenever blocked or interrupted.
   useEffect(() => {
     if (readDefaultEnabled()) {
       const engine = ensureEngine();
@@ -302,20 +302,20 @@ export const NightAmbienceProvider: React.FC<{ children: React.ReactNode }> = ({
         if (unlocked) {
           trackerRef.current?.recordAudioUnlocked();
         }
-      }, 120);
+      }, 140);
     };
 
-    // Keep lightweight capture listeners active so iOS interruptions (locking screen, switching apps)
-    // also seamlessly unlock on the next tap without requiring mute/unmute.
+    // Keep lightweight capture listeners active so iOS autoplay blocks and interruptions
+    // (locking screen, switching apps) seamlessly unlock on the very first touch.
+    window.addEventListener('touchstart', unlockOnGesture, { capture: true, passive: true });
     window.addEventListener('touchend', unlockOnGesture, { capture: true, passive: true });
     window.addEventListener('click', unlockOnGesture, { capture: true, passive: true });
-    window.addEventListener('pointerup', unlockOnGesture, { capture: true, passive: true });
     window.addEventListener('keydown', unlockOnGesture, { capture: true, passive: true });
 
     return () => {
+      window.removeEventListener('touchstart', unlockOnGesture, true);
       window.removeEventListener('touchend', unlockOnGesture, true);
       window.removeEventListener('click', unlockOnGesture, true);
-      window.removeEventListener('pointerup', unlockOnGesture, true);
       window.removeEventListener('keydown', unlockOnGesture, true);
     };
   }, [ensureEngine]);
@@ -677,7 +677,7 @@ export const FloatingAmbienceButton: React.FC<FloatingAmbienceButtonProps> = ({
       {/* Floating Compact Dual Control (Mute/Unmute + Mixer/Timer Toggle) */}
       <div
         className={`flex items-center rounded-full backdrop-blur-md transition-all duration-200 ${
-          isActuallyPlaying
+          ambienceOn
             ? 'bg-[#1A150E]/75 hover:bg-[#221B11]/90 border border-[#C0A36A]/75 opacity-85 hover:opacity-100 shadow-[0_6px_22px_rgba(0,0,0,0.65),0_0_16px_rgba(192,163,106,0.2)]'
             : 'bg-[#0D0F14]/65 hover:bg-[#151820]/85 border border-[#9B8050]/45 hover:border-[#D8C7A3]/75 opacity-75 hover:opacity-100 shadow-[0_6px_18px_rgba(0,0,0,0.55)]'
         }`}
@@ -690,30 +690,32 @@ export const FloatingAmbienceButton: React.FC<FloatingAmbienceButtonProps> = ({
           onPointerUp={clearLongPress}
           onPointerLeave={clearLongPress}
           onPointerCancel={clearLongPress}
-          aria-pressed={isActuallyPlaying}
+          aria-pressed={ambienceOn}
           aria-label={
-            isActuallyPlaying
-              ? 'Turn off night ambience audio'
+            ambienceOn
+              ? isActuallyPlaying
+                ? 'Turn off night ambience audio'
+                : 'Start night ambience audio'
               : 'Turn on night ambience audio'
           }
           title={
             isActuallyPlaying
               ? 'Night ambience: Playing — tap to mute, hold to mix'
               : isWaitingForTap
-              ? 'Tap to enable night ambience audio'
+              ? 'Night ambience: On — tap to start sound on mobile'
               : 'Night ambience: Off — tap to unmute, hold to mix'
           }
           className={`relative w-11 h-11 rounded-full flex items-center justify-center cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D8C7A3] ${
-            isActuallyPlaying ? 'text-[#E4D5B4]' : 'text-[#D8C7A3]/80 hover:text-[#E5E5E5]'
+            ambienceOn ? 'text-[#E4D5B4]' : 'text-[#D8C7A3]/80 hover:text-[#E5E5E5]'
           }`}
         >
-          {isActuallyPlaying && !reducedMotion && (
+          {ambienceOn && !reducedMotion && (
             <span
               aria-hidden="true"
               className="pointer-events-none absolute inset-0 rounded-full border border-[#C0A36A]/45 animate-ping [animation-duration:2.8s]"
             />
           )}
-          {isActuallyPlaying ? (
+          {ambienceOn ? (
             <Volume2 className="w-[18px] h-[18px] relative z-10" aria-hidden="true" />
           ) : (
             <VolumeX className="w-[18px] h-[18px] relative z-10" aria-hidden="true" />

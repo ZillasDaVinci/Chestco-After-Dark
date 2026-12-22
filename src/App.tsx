@@ -1350,14 +1350,6 @@ function AppInner() {
               authLoading={authLoading}
             />
 
-            <InvestigatorFieldPass
-              user={user}
-              isAdmin={isAdmin}
-              profile={userProfile}
-              accountCollections={collectionScope}
-              sharedCommunity={dashboardScope?.community ?? null}
-            />
-
             {isAdmin && (
               <div className="p-5 bg-gradient-to-br from-[#231214] via-[#171215] to-[#101214] border border-[#B32632]/45 rounded-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div className="min-w-0">
@@ -1445,6 +1437,14 @@ function AppInner() {
                 ChestCo. After Dark ({ARCHIVE_CONSTANTS.tiktokHandle}) is an independent research archive. Citations to museums, libraries, government databases, or historical societies never imply endorsement. Paranormal claims are presented strictly as documented folklore or attributed testimony—never as scientifically established fact.
               </p>
             </section>
+
+            <InvestigatorFieldPass
+              user={user}
+              isAdmin={isAdmin}
+              profile={userProfile}
+              accountCollections={collectionScope}
+              sharedCommunity={dashboardScope?.community ?? null}
+            />
           </div>
         )}
         </Suspense>

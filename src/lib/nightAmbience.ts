@@ -50,19 +50,30 @@ function clamp01(value: number): number {
   return Math.max(0, Math.min(1, value));
 }
 
+// Tiny valid 8kHz 16-bit mono all-zero PCM silent WAV (~0.1s).
+// Playing an unmuted silent WAV inside a user gesture forces iOS Safari/WKWebView
+// out of the "Ambient" audio category (silenced by the iPhone hardware mute switch)
+// into the "Playback" category so Web Audio plays reliably even with the side switch on silent.
+const SILENT_WAV_DATA_URI =
+  'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
+
 /**
  * On iOS 17+ Safari/PWA, setting navigator.audioSession.type = 'playback' allows
  * Web Audio to play reliably even when the iPhone hardware mute switch is on.
  */
-function configureIOSAudioSession() {
+function configureIOSAudioSession(): boolean {
   try {
     const nav = navigator as unknown as { audioSession?: { type: string } };
-    if (nav?.audioSession && nav.audioSession.type !== 'playback') {
-      nav.audioSession.type = 'playback';
+    if (nav?.audioSession) {
+      if (nav.audioSession.type !== 'playback') {
+        nav.audioSession.type = 'playback';
+      }
+      return true;
     }
   } catch {
     // Ignore on browsers without AudioSession API
   }
+  return false;
 }
 
 /**
@@ -78,6 +89,7 @@ function configureIOSAudioSession() {
  */
 export class NightAmbienceEngine {
   private ctx: AudioContext | null = null;
+  private iosUnlockAudio: HTMLAudioElement | null = null;
   private masterGain: GainNode | null = null;
   private windGain: GainNode | null = null;
   private cricketGain: GainNode | null = null;
@@ -95,6 +107,7 @@ export class NightAmbienceEngine {
   private running = false;
   private ducked = false;
   private createdBeforeGesture = false;
+  private lastGestureStartAt = 0;
   private mix: SoundscapeMix = { ...DEFAULT_SOUNDSCAPE_MIX };
   private onStateChange: ((unlocked: boolean) => void) | null = null;
 
@@ -149,8 +162,51 @@ export class NightAmbienceEngine {
   }
 
   /**
+   * Unlocks the iOS hardware playback audio session inside a user gesture so
+   * Web Audio plays reliably on iPhone even when the side Silent/Ringer switch is ON.
+   */
+  private unlockIOSPlaybackSession(hasNativeAudioSession: boolean) {
+    if (typeof window === 'undefined' || typeof Audio === 'undefined') return;
+    try {
+      if (!this.iosUnlockAudio) {
+        const el = new Audio(SILENT_WAV_DATA_URI);
+        el.preload = 'auto';
+        el.setAttribute('playsinline', 'true');
+        el.setAttribute('webkit-playsinline', 'true');
+        el.muted = false;
+        el.volume = 1;
+        this.iosUnlockAudio = el;
+      }
+      // On older iOS / WKWebView without navigator.audioSession, keep the silent element
+      // gently looping while ambience is running so iOS stays in Playback mode.
+      this.iosUnlockAudio.loop = !hasNativeAudioSession;
+      if (this.iosUnlockAudio.paused) {
+        const playPromise = this.iosUnlockAudio.play();
+        if (playPromise && typeof playPromise.catch === 'function') {
+          playPromise.catch(() => {
+            // Ignore autoplay rejection before user gesture
+          });
+        }
+      }
+    } catch {
+      // Ignore audio element errors
+    }
+  }
+
+  private stopIOSPlaybackSession() {
+    if (this.iosUnlockAudio) {
+      try {
+        this.iosUnlockAudio.pause();
+        this.iosUnlockAudio.currentTime = 0;
+      } catch {
+        // Ignore
+      }
+    }
+  }
+
+  /**
    * Starts (or restarts cleanly on iOS inside a user gesture) the procedural soundscape.
-   * Pass `fromUserGesture = true` whenever invoked from a click/touchend/keydown handler.
+   * Pass `fromUserGesture = true` whenever invoked from a touchstart/touchend/click/keydown handler.
    */
   public start(fromUserGesture = false): boolean {
     if (this.disposeTimer !== null) {
@@ -158,7 +214,10 @@ export class NightAmbienceEngine {
       this.disposeTimer = null;
     }
 
-    configureIOSAudioSession();
+    const hasNativeSession = configureIOSAudioSession();
+    if (fromUserGesture) {
+      this.unlockIOSPlaybackSession(hasNativeSession);
+    }
 
     if (this.running && this.ctx && this.ctx.state !== 'closed') {
       if (this.ctx.state === 'running') {
@@ -168,10 +227,13 @@ export class NightAmbienceEngine {
         return true;
       }
 
-      if (fromUserGesture && this.createdBeforeGesture) {
+      const recentlyGestureStarted = Date.now() - this.lastGestureStartAt < 250;
+      if (fromUserGesture && this.createdBeforeGesture && !recentlyGestureStarted) {
         this.dispose();
       } else {
-        this.kickIOSHardwareUnlock(this.ctx);
+        if (fromUserGesture) {
+          this.kickIOSHardwareUnlock(this.ctx);
+        }
         void this.ctx
           .resume()
           .then(() => {
@@ -201,6 +263,10 @@ export class NightAmbienceEngine {
       const ctx = new AudioCtx();
       this.ctx = ctx;
       this.createdBeforeGesture = !fromUserGesture;
+      if (fromUserGesture) {
+        this.lastGestureStartAt = Date.now();
+        this.unlockIOSPlaybackSession(hasNativeSession);
+      }
 
       ctx.onstatechange = () => {
         if (this.ctx !== ctx) return;
@@ -537,12 +603,14 @@ export class NightAmbienceEngine {
   }
 
   public resume(): boolean {
-    configureIOSAudioSession();
+    const hasNativeSession = configureIOSAudioSession();
+    this.unlockIOSPlaybackSession(hasNativeSession);
     if (!this.running || !this.ctx || this.ctx.state === 'closed') {
       return this.start(true);
     }
     if (this.ctx.state !== 'running') {
-      if (this.createdBeforeGesture) {
+      const recentlyGestureStarted = Date.now() - this.lastGestureStartAt < 250;
+      if (this.createdBeforeGesture && !recentlyGestureStarted) {
         return this.start(true);
       }
       this.kickIOSHardwareUnlock(this.ctx);
@@ -807,6 +875,7 @@ export class NightAmbienceEngine {
         /* ignore close errors */
       });
     }
+    this.stopIOSPlaybackSession();
     this.notifyState();
   }
 }

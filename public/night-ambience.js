@@ -6,8 +6,11 @@
   if (window.__chestcoNightAmbienceInit) return;
   window.__chestcoNightAmbienceInit = true;
 
+  var SILENT_WAV =
+    'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
   var SESSION_KEY = 'chestco_night_ambience';
   var ctx = null;
+  var iosUnlockAudio = null;
   var masterGain = null;
   var windSource = null;
   var windLfo = null;
@@ -16,14 +19,47 @@
   var running = false;
   var desiredOn = true;
   var createdBeforeGesture = false;
+  var lastGestureStartAt = 0;
   var renderFn = null;
 
   function configureIOSAudioSession() {
     try {
-      if (navigator && navigator.audioSession && navigator.audioSession.type !== 'playback') {
-        navigator.audioSession.type = 'playback';
+      if (navigator && navigator.audioSession) {
+        if (navigator.audioSession.type !== 'playback') {
+          navigator.audioSession.type = 'playback';
+        }
+        return true;
       }
     } catch (_) {}
+    return false;
+  }
+
+  function unlockIOSPlayback(hasNativeSession) {
+    try {
+      if (typeof Audio === 'undefined') return;
+      if (!iosUnlockAudio) {
+        iosUnlockAudio = new Audio(SILENT_WAV);
+        iosUnlockAudio.preload = 'auto';
+        iosUnlockAudio.setAttribute('playsinline', 'true');
+        iosUnlockAudio.setAttribute('webkit-playsinline', 'true');
+        iosUnlockAudio.muted = false;
+        iosUnlockAudio.volume = 1;
+      }
+      iosUnlockAudio.loop = !hasNativeSession;
+      if (iosUnlockAudio.paused) {
+        var p = iosUnlockAudio.play();
+        if (p && typeof p.catch === 'function') p.catch(function () {});
+      }
+    } catch (_) {}
+  }
+
+  function stopIOSPlayback() {
+    if (iosUnlockAudio) {
+      try {
+        iosUnlockAudio.pause();
+        iosUnlockAudio.currentTime = 0;
+      } catch (_) {}
+    }
   }
 
   function isAudioUnlocked() {
@@ -32,7 +68,7 @@
 
   function syncUI() {
     if (typeof renderFn === 'function') {
-      renderFn(desiredOn && isAudioUnlocked());
+      renderFn(desiredOn);
     }
   }
 
@@ -106,11 +142,15 @@
       c.onstatechange = null;
       try { c.close(); } catch (_) {}
     }
+    stopIOSPlayback();
     syncUI();
   }
 
   function startEngine(fromUserGesture) {
-    configureIOSAudioSession();
+    var hasNativeSession = configureIOSAudioSession();
+    if (fromUserGesture) {
+      unlockIOSPlayback(hasNativeSession);
+    }
     if (disposeTimer !== null) {
       window.clearTimeout(disposeTimer);
       disposeTimer = null;
@@ -121,10 +161,11 @@
         syncUI();
         return true;
       }
-      if (fromUserGesture && createdBeforeGesture) {
+      var recentlyGestureStarted = Date.now() - lastGestureStartAt < 250;
+      if (fromUserGesture && createdBeforeGesture && !recentlyGestureStarted) {
         disposeEngine();
       } else {
-        kickIOSUnlock(ctx);
+        if (fromUserGesture) kickIOSUnlock(ctx);
         try {
           ctx.resume().then(function () {
             if (!running || !ctx || !masterGain) return;
@@ -145,6 +186,10 @@
     try {
       ctx = new AudioCtx();
       createdBeforeGesture = !fromUserGesture;
+      if (fromUserGesture) {
+        lastGestureStartAt = Date.now();
+        unlockIOSPlayback(hasNativeSession);
+      }
       var activeCtx = ctx;
       activeCtx.onstatechange = function () {
         if (ctx !== activeCtx) return;
@@ -336,9 +381,9 @@
       startEngine(true);
     };
 
+    window.addEventListener('touchstart', unlock, { capture: true, passive: true });
     window.addEventListener('touchend', unlock, { capture: true, passive: true });
     window.addEventListener('click', unlock, { capture: true, passive: true });
-    window.addEventListener('pointerup', unlock, { capture: true, passive: true });
     window.addEventListener('keydown', unlock, { capture: true, passive: true });
     document.addEventListener('visibilitychange', syncUI);
     window.addEventListener('pagehide', disposeEngine);
