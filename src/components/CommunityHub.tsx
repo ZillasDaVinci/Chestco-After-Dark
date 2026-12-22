@@ -1,7 +1,8 @@
 import { CommunityParticipation } from './CommunityParticipation';
 import { InvestigatorNetwork } from './InvestigatorNetwork';
 import React, { useEffect, useState } from 'react';
-import { subscribeNewsletter, unsubscribeNewsletter, submitCommunityEntry, listPublishedCommunity } from '../lib/community';
+import {NewsletterPreference} from './NewsletterPreference';
+import { submitCommunityEntry, listPublishedCommunity } from '../lib/community';
 import { signInWithGoogle, auth, isVerifiedAdminEmail } from '../lib/firebase';
 import { onAuthStateChanged, User } from 'firebase/auth';
 import {InvestigatorProgression} from './InvestigatorProgression';
@@ -19,7 +20,6 @@ export function CommunityHub({accountCollections=null}:{accountCollections?:Acco
  const [entries,setEntries] = useState<Entry[]>([]);
  const [message,setMessage] = useState('');
  const [busy,setBusy] = useState(false);
- const [consent,setConsent] = useState(false);
  const [title,setTitle] = useState('');
  const [description,setDescription] = useState('');
  const [reference,setReference] = useState('');
@@ -30,7 +30,8 @@ export function CommunityHub({accountCollections=null}:{accountCollections?:Acco
  <header className="rounded-lg border border-[#9B8050]/30 bg-gradient-to-br from-[#25241F] via-[#17191D] to-[#101214] p-6"><p className="text-xs font-mono tracking-widest text-[#C0A36A]">COMMUNITY OPERATIONS</p><h2 className="font-editorial text-3xl text-[#E4D5B4]">After Dark Community</h2></header>
  <nav className="flex flex-wrap gap-2">{([{id:'newsletter',label:'Dispatch',Icon:Mail},{id:'challenge',label:'Investigations',Icon:Compass},{id:'event',label:'Events',Icon:Calendar},{id:'badges',label:'Badges',Icon:Shield},{id:'network',label:'Investigator Network',Icon:Compass},{id:'participation',label:'Community Participation',Icon:Shield}] as const).map(({id,label,Icon})=><button key={id} className={button} aria-pressed={tab===id} onClick={()=>{setTab(id);setMessage('');}}><Icon size={16} className="inline mr-2"/>{label}</button>)}</nav>
  <button className={button} disabled={busy} onClick={()=>run(signInWithGoogle,'Signed in.')}>Sign in with Google</button>
- {tab==='newsletter'&&<div className={panel}><h3 className="text-xl text-[#D8C7A3]">The After Dark Dispatch</h3><p>Register with your verified account email for future weekly paranormal updates. Email delivery is not yet active.</p><label className="flex gap-2"><input type="checkbox" checked={consent} onChange={e=>setConsent(e.target.checked)}/>I agree to receive the newsletter and understand I can unsubscribe.</label><div className="flex flex-wrap gap-2"><button className={button} disabled={!consent||busy} onClick={()=>run(subscribeNewsletter,'Subscription registered.')}>Subscribe</button><button className={button} disabled={busy} onClick={()=>run(unsubscribeNewsletter,'Unsubscribed.')}>Unsubscribe</button></div></div>}
+ {tab==='newsletter'&&(user?.emailVerified&&!user.isAnonymous?<NewsletterPreference key={user.uid} user={user}/>:
+   <section className={panel}><h3 className="text-xl text-[#D8C7A3]">The After Dark Dispatch</h3><p>Sign in with Google to subscribe to future weekly research updates. Email delivery is not connected yet.</p></section>)}
  {tab==='badges'&&<InvestigatorProgression user={user} accountCollections={accountCollections} initialOpen/>}
  {(tab==='event'||tab==='challenge')&&<form className={panel} onSubmit={e=>{e.preventDefault();void run(()=>submitCommunityEntry(tab==='event'?'event':'investigation',title,description,reference,date),'Submitted for administrative review.');}}><h3 className="text-xl text-[#D8C7A3]">{tab==='event'?'Submit your event':'Submit investigation findings'}</h3><p>{tab==='event'?'Listings require approval and may require a fee. Payments are not active.':'Research only lawful, publicly accessible locations. Do not trespass.'}</p><label>Title<input className={input} required maxLength={200} value={title} onChange={e=>setTitle(e.target.value)}/></label><label>Details<textarea className={input} required maxLength={5000} value={description} onChange={e=>setDescription(e.target.value)}/></label><label>Source or event link<input className={input} maxLength={500} value={reference} onChange={e=>setReference(e.target.value)}/></label><label>Date<input className={input} type="date" required={tab==='event'} value={date} onChange={e=>setDate(e.target.value)}/></label><button className={button} disabled={busy}>Submit for review</button></form>}
  <div role="status">{message}</div>

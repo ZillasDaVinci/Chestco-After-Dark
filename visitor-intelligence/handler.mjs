@@ -1,7 +1,7 @@
 const origins = new Set(['https://chestcoafterdark.com','https://www.chestcoafterdark.com','https://zillasdavinci.github.io']);
 const names = new Set(['home','archive','map','submit','profile','case-detail','archivist','newspapers','gallery','municipalities','tiktok','cases','podcast','timeline','statistics','sources','discoveries','discover','support','roadmap','status','live-cameras','investigation-game','other']);
-const sources = new Set(['direct','tiktok','google','bing','facebook','instagram','youtube','reddit','other']);
-const campaigns = new Set(['archive','haunted-history','podcast','app','live-cameras','investigation','other','none']);
+const sources = new Set(['investigator','direct','tiktok','google','bing','facebook','instagram','youtube','reddit','other']);
+const campaigns = new Set(['archive_invite','case_share','achievement','archive','haunted-history','podcast','app','live-cameras','investigation','other','none']);
 const single = new Set(['install_click','install_prompt','install_accepted','install_dismissed','install_manual_guide','citation_click','map_interaction','share_click','search','podcast_start','podcast_complete','archivist_question','archivist_visitor','archivist_conversation','archivist_response','archivist_active_browser_day','live_cameras','investigation_game','game_banner_click','game_camera_granted','game_camera_denied','game_complete','game_abandon','game_quick_scan','search_has_results','search_no_results','game_return_visit']);
 const states = new Set('AL AK AZ AR CA CO CT DE DC FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY PR GU VI AS MP'.split(' '));
 const HOUR=3600000, DAY=24*HOUR, MAX_DAILY=6000;
@@ -22,7 +22,8 @@ function aggregate(events,cf) {
       if(!sources.has(source)||!campaigns.has(campaign))return null;
       add('session_start');add('source',source);add('campaign',campaign);
       add('region',cf?.country==='US'&&states.has(cf?.regionCode)?cf.regionCode:'Unknown / outside US');
-    } else if(event==='page_view'&&names.has(dimension)) add(event,dimension);
+    } else if((event==='growth_visitor'||event==='growth_registration')&&Object.keys(e).length===1) add(event);
+    else if(event==='page_view'&&names.has(dimension)) add(event,dimension);
     else if(event==='dossier_view'&&typeof dimension==='string'&&casePattern.test(dimension)) add(event,dimension);
     else if(event==='search_result_open'&&typeof dimension==='string'&&casePattern.test(dimension)&&value===undefined) add(event,dimension);
 
@@ -180,9 +181,12 @@ export async function handleVisitorIntelligence(request,env,authorizeAdmin) {
       const results=await db.batch([
         db.prepare('SELECT event, dimension, SUM(count) AS count, SUM(total) AS total FROM visitor_metrics_hourly WHERE hour>=? GROUP BY event,dimension ORDER BY event,count DESC').bind(since),
         db.prepare("SELECT strftime('%Y-%m-%d',hour/1000,'unixepoch') AS day,SUM(count) AS count FROM visitor_metrics_hourly WHERE hour>=? AND event='session_start' GROUP BY day ORDER BY day").bind(since),
-        db.prepare('SELECT COUNT(*) AS detected FROM app_installations WHERE first_seen>=?').bind(since)
+        db.prepare('SELECT COUNT(*) AS detected FROM app_installations WHERE first_seen>=?').bind(since),
+        db.prepare("SELECT event,SUM(count) AS n FROM visitor_metrics_hourly WHERE hour>=? AND event IN ('growth_visitor','growth_registration') GROUP BY event").bind(day-(days-1)*DAY)
       ]);
-      return json({rows:results[0].results,trend:results[1].results,detected:Number(results[2].results[0]?.detected||0),since,updated:now});
+      const firstDay=Object.fromEntries(results[3].results.map(row=>[row.event,Number(row.n)]));
+      const funnel={newBrowsers:firstDay.growth_visitor||0,converted:firstDay.growth_registration||0};
+      return json({funnel,rows:results[0].results,trend:results[1].results,detected:Number(results[2].results[0]?.detected||0),since,updated:now});
     }
     if(request.method!=='POST')return json({error:'Method not allowed'},405);
     if(!origins.has(origin))return json({error:'Origin required'},403);

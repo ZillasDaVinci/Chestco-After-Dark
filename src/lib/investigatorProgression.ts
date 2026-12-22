@@ -14,6 +14,11 @@ export const BADGES=[
  {id:'field',title:'Field Investigator',description:'Have an investigation approved.'},
  {id:'evidence',title:'Evidence Collector',description:'Have an approved investigation with a supporting reference.'}
 ] as const;
+export const REFERRAL_BADGES=[
+ {id:'ambassador',title:'Archive Ambassador',threshold:1,description:'Invite one new verified investigator.'},
+ {id:'recruiter',title:'Community Recruiter',threshold:5,description:'Invite five new verified investigators.'},
+ {id:'pathfinder',title:'Investigator Pathfinder',threshold:10,description:'Invite ten new verified investigators.'},
+] as const;
 export const RANKS=[
  {title:'Archive Recruit',xp:0,visits:0,approved:0},
  {title:'Junior Researcher',xp:100,visits:0,approved:0},
@@ -30,14 +35,18 @@ export function summarizeWorkspace(w:Workspace):LocalMetrics{
  const records=w.records;
  return {started:records.length,completed:records.filter(r=>r.checks.length===5&&r.status==='Completed').length,sources:records.reduce((total,r)=>total+new Set(r.bookmarks.map(b=>b.id)).size,0),journalCases:records.filter(r=>r.journal.length>0).length};
 }
-export function deriveProgression(account:AccountCollections|null,community:CommunityMetrics|null,local:LocalMetrics|null){
+export function deriveProgression(account:AccountCollections|null,community:CommunityMetrics|null,local:LocalMetrics|null,referrals?:number|null){
  const visits=account?uniqueCaseCount(account.history):null;
  const saves=account?uniqueCaseCount(account.saved):null;
  const xp=25+5*(visits??0)+5*(saves??0)+100*(community?.approved??0)+50*(community?.evidence??0)+10*(local?.started??0)+30*(local?.completed??0)+5*Math.min(local?.sources??0,50)+10*(local?.journalCases??0);
  const eligible=RANKS.filter(r=>xp>=r.xp&&(visits??0)>=r.visits&&(community?.approved??0)>=r.approved);
  const rank=eligible[eligible.length-1];
  const next=RANKS[RANKS.indexOf(rank)+1]??null;
- const badges=BADGES.map(b=>({...b,state:b.id==='initiate'?'earned':b.id==='researcher'?(visits===null||account?.cached?'unknown':visits>=10?'earned':'locked'):community===null?'unknown':(b.id==='field'?community.approved:community.evidence)>0?'earned':community.limited?'unknown':'locked'}));
+ const communityBadges=BADGES.map(b=>({...b,state:b.id==='initiate'?'earned':b.id==='researcher'?(visits===null||account?.cached?'unknown':visits>=10?'earned':'locked'):community===null?'unknown':(b.id==='field'?community.approved:community.evidence)>0?'earned':community.limited?'unknown':'locked'}));
+ const referralBadges=referrals===undefined?[]:REFERRAL_BADGES.map(b=>({
+   ...b,state:referrals===null?'unknown':referrals>=b.threshold?'earned':'locked'
+ }));
+ const badges=[...communityBadges,...referralBadges];
  const milestones=[
  {id:'cases-3',title:'Investigation starter',description:'Start 3 personal investigations.',value:local?.started??null,target:3},
  {id:'checklist-1',title:'Thorough researcher',description:'Complete every checklist item and mark one investigation completed.',value:local?.completed??null,target:1},
@@ -48,7 +57,7 @@ export function deriveProgression(account:AccountCollections|null,community:Comm
  return {visits,saves,xp,rank,next,badges,milestones,unlocks,incomplete:!account||account.cached||!community||community.limited||!local};
 }
 export type HistoryEntry={id:string;firstObserved:string};
-const HISTORY_IDS=new Set<string>([...BADGES.map(b=>b.id),'cases-3','checklist-1','sources-3','journal-3']);
+const HISTORY_IDS=new Set<string>([...BADGES.map(b=>b.id),...REFERRAL_BADGES.map(b=>b.id),'cases-3','checklist-1','sources-3','journal-3']);
 export const historyKey=(uid:string)=>'chestco-progression-v1:'+encodeURIComponent(uid);
 export function readHistory(raw:string|null):HistoryEntry[]{
  if(!raw)return [];

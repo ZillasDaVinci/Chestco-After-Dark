@@ -1,3 +1,6 @@
+import {badgeLink,sharePublic} from '../lib/publicSharing';
+import {trackVisitor} from '../lib/visitorIntelligence';
+import {InviteContext} from '../lib/referrals';
 import React,{useEffect,useMemo,useState} from 'react';
 import type {User} from 'firebase/auth';
 import {collection,getDocsFromServer,query,where,limit} from 'firebase/firestore';
@@ -15,6 +18,11 @@ export function InvestigatorProgression({user,accountCollections,initialOpen=fal
 }
 function SignedProgression({user,accountCollections,initialOpen,openRequest=0,sharedCommunity,sharedLoading,sharedError,onRefreshCommunity}:{user:User;accountCollections:AccountCollections|null;initialOpen:boolean}&SharedProps){
  const uid=user.uid;
+ const [shared,setShared]=useState({id:'',message:''});
+ const share=async(id:string,title:string)=>{
+   trackVisitor('share_click');
+   setShared({id,message:await sharePublic('I earned the '+title+' badge on ChestCo. After Dark',badgeLink(id))});
+ };
  const [open,setOpen]=useState(initialOpen);
  const [local,setLocal]=useState<LocalMetrics|null>(null);
  const [queriedCommunity,setCommunity]=useState<CommunityMetrics|null>(null);
@@ -27,7 +35,9 @@ function SignedProgression({user,accountCollections,initialOpen,openRequest=0,sh
  useEffect(()=>{if(openRequest>0)setOpen(true);},[openRequest]);
  const [history,setHistory]=useState<HistoryEntry[]>([]);
  const [historyError,setHistoryError]=useState(false);
- const data=useMemo(()=>deriveProgression(accountCollections,community,local),[accountCollections,community,local]);
+ const invite=React.useContext(InviteContext);
+ const referrals=invite?.uid===uid?invite.count:null;
+ const data=useMemo(()=>deriveProgression(accountCollections,community,local,referrals),[accountCollections,community,local,referrals]);
  const isLead=isVerifiedAdminEmail(user.email,user.emailVerified);
  useEffect(()=>{
   const reload=()=>{try{setLocal(summarizeWorkspace(loadWorkspace(localStorage,uid)));}catch{setLocal(null);}};
@@ -70,13 +80,17 @@ function SignedProgression({user,accountCollections,initialOpen,openRequest=0,sh
    <div className="flex flex-wrap items-center justify-between gap-2"><p role="status" className="text-sm text-[#E5E5E5]/75">{loading?'Checking approved investigations…':communityError|| (community?.limited?'Showing up to 50 submissions; additional approvals may not be counted.':'Calculated from current records.')}{accountCollections?.cached?' Case history is cached.':''}{!accountCollections?' Account collections unavailable.':''}{!local?' Local workspace unavailable.':''}</p><button type="button" className={button} disabled={loading} onClick={()=>{setRefresh(n=>n+1);onRefreshCommunity?.();}}><RefreshCw size={14} className="inline mr-2"/>Refresh progress</button></div>
    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">{[['Different cases read',data.visits],['Cases saved',data.saves],['Approved investigations',community?.approved??null],['Local investigations',local?.started??null]].map(([label,n])=><div key={String(label)} className="bg-[#0D0F12] border border-[#9B8050]/20 p-3 rounded"><p className="text-xs text-[#E5E5E5]/70">{label}</p><p className="font-semibold text-[#D8C7A3] mt-1">{count(n as number|null)}</p></div>)}</div>
    <h4 className="text-lg font-editorial text-[#D8C7A3] flex items-center gap-2"><Shield size={18}/>Community badges</h4>
-   <div className="grid sm:grid-cols-2 gap-2">{data.badges.map(b=><div key={b.id} className="border border-[#9B8050]/25 p-3 rounded"><div className="flex items-center gap-2"><Award size={18} className={b.state==='earned'?'text-[#C0A36A]':'text-gray-500'}/><strong>{b.title}</strong></div><p className="text-sm my-1 text-[#E5E5E5]/70">{b.description}</p><p className={'text-xs '+(b.state==='earned'?'text-green-300':'text-gray-400')}>{b.state==='earned'?'Unlocked':b.state==='locked'?'Locked':'Not yet confirmed'}</p></div>)}</div>
+   <div className="grid sm:grid-cols-2 gap-2">{data.badges.map(b=><div key={b.id} className="border border-[#9B8050]/25 p-3 rounded"><div className="flex items-center gap-2"><Award size={18} className={b.state==='earned'?'text-[#C0A36A]':'text-gray-500'}/><strong>{b.title}</strong></div><p className="text-sm my-1 text-[#E5E5E5]/70">{b.description}</p><p className={'text-xs '+(b.state==='earned'?'text-green-300':'text-gray-400')}>{b.state==='earned'?'Unlocked':b.state==='locked'?'Locked':'Not yet confirmed'}</p>
+     {b.state==='earned'&&<button type="button" className={button+' mt-2'} onClick={()=>void share(b.id,b.title)}>Share {b.title}</button>}
+     {shared.id===b.id&&<p role="status" className="text-xs text-[#D8C7A3]">{shared.message}</p>}
+     {shared.id===b.id&&shared.message==='Copy link manually'&&<input readOnly aria-label="Public badge link" className="w-full bg-black text-xs" value={badgeLink(b.id)} onFocus={e=>e.currentTarget.select()}/>}
+   </div>)}</div>
    <h4 className="text-lg font-editorial text-[#D8C7A3] flex items-center gap-2"><BookOpen size={18}/>Personal research challenges</h4>
    <div className="space-y-2">{data.milestones.map(m=><div key={m.id} className="border border-[#9B8050]/25 p-3 rounded"><div className="flex flex-wrap justify-between gap-2"><strong>{m.title}</strong><span className="text-sm text-[#D8C7A3]">{m.value===null?'Unavailable':Math.min(m.value,m.target)+' / '+m.target+(m.value>=m.target?' · Complete':'')}</span></div><p className="text-sm text-[#E5E5E5]/70">{m.description}</p><progress aria-label={m.title+' progress'} className="block mt-2 w-full h-2 accent-[#C0A36A]" max={m.target} value={m.value===null?0:Math.min(m.value,m.target)}/></div>)}</div>
    <details className="border border-[#9B8050]/25 rounded p-3"><summary className="cursor-pointer text-[#D8C7A3]">Rank requirements and XP scoring</summary><ul className="mt-2 text-sm space-y-1">{RANKS.map(r=><li key={r.title}>{r.title} — {r.xp} XP{r.visits?' · '+r.visits+' case files':''}{r.approved?' · 1 approved investigation':''}</li>)}</ul><p className="mt-2 text-xs text-[#E5E5E5]/75">Verified membership +25; unique case read or saved +5 each; approved investigation +100; supporting reference +50; personal investigation +10; completed research checklist +30; bookmarked case-source +5 (first 50); case with journal entries +10. Repeated actions do not add duplicate credit. Score reflects current records and may decrease if records are deleted or approval is revoked.</p></details>
    <h4 className="text-lg font-editorial text-[#D8C7A3]">Achievement history</h4>
-   {historyError?<p role="alert" className="text-sm text-amber-300">Achievement history could not be saved or read on this device. Existing storage was not reset.</p>:history.length===0?<p className="text-sm">No milestones recorded yet.</p>:<ul className="space-y-1 text-sm">{history.map(h=><li key={h.id} className="flex flex-wrap justify-between gap-1 border-b border-white/10 py-1"><span>{BADGES.find(b=>b.id===h.id)?.title??data.milestones.find(m=>m.id===h.id)?.title}{!data.unlocks.some(u=>u.id===h.id)?' · Previously observed':''}</span><time dateTime={h.firstObserved}>{new Date(h.firstObserved).toLocaleDateString()}</time></li>)}</ul>}
-   <div className="flex items-start gap-2 text-xs text-[#E5E5E5]/75"><LockKeyhole size={16} className="shrink-0"/><p>Personal XP, research challenges and achievement history are device-local, not encrypted or shared with other members. Case activity and approved submissions use existing account data. Only the existing four community badge labels can appear publicly; they are cosmetic, not permissions or professional credentials. Clearing browser data removes local history. Dates show first observation in this browser, not original award dates.</p></div>
+   {historyError?<p role="alert" className="text-sm text-amber-300">Achievement history could not be saved or read on this device. Existing storage was not reset.</p>:history.length===0?<p className="text-sm">No milestones recorded yet.</p>:<ul className="space-y-1 text-sm">{history.map(h=><li key={h.id} className="flex flex-wrap justify-between gap-1 border-b border-white/10 py-1"><span>{data.badges.find(b=>b.id===h.id)?.title??data.milestones.find(m=>m.id===h.id)?.title}{!data.unlocks.some(u=>u.id===h.id)?' · Previously observed':''}</span><time dateTime={h.firstObserved}>{new Date(h.firstObserved).toLocaleDateString()}</time></li>)}</ul>}
+   <div className="flex items-start gap-2 text-xs text-[#E5E5E5]/75"><LockKeyhole size={16} className="shrink-0"/><p>Personal XP, research challenges and achievement history are device-local, not encrypted or shared with other members. Case activity and approved submissions use existing account data. Referral badges use verified registration counts. Only community badges appear in chat. Sharing a badge sends its public description without your personal information. Clearing browser data removes local history. Dates show first observation in this browser, not original award dates.</p></div>
   </>}
  </section>;
 }

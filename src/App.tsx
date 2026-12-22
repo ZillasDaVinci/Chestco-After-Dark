@@ -1,8 +1,8 @@
 import type {DashboardCommunity,DashboardSection} from './lib/investigatorDashboard';
 import type {AccountCollections} from './lib/investigatorProgression';
 import { trackVisitor } from './lib/visitorIntelligence';
-import { captureFirstCampaign } from './lib/campaignAttribution';
-import { captureReferral, claimReferral } from './lib/referrals';
+import { captureFirstCampaign, clearTouch } from './lib/campaignAttribution';
+import { InviteContext, useInvite, registerProfile, recordActivity } from './lib/referrals';
 import React, { Suspense, useEffect, useMemo, useState } from 'react';
 import {
   Archive,
@@ -180,7 +180,7 @@ function restoreCurrentView(): SavedView | null {
 }
 
 function AppInner() {
-  useEffect(() => { captureFirstCampaign(window.localStorage, window.location.search); captureReferral(window.localStorage, window.location.search); }, []);
+  useEffect(() => { captureFirstCampaign(); }, []);
   const [restoredView] = useState(restoreCurrentView);
   const [showSplash, setShowSplash] = useState(
     () => !restoredView && window.location.hash !== '#archive-home'
@@ -290,6 +290,8 @@ function AppInner() {
   const [authLoading, setAuthLoading] = useState(false);
   const [authError, setAuthError] = useState('');
   const [user, setUser] = useState<User | null>(null);
+  const [syncedProfile,setSyncedProfile]=useState('');
+  const invite=useInvite(user?.uid===syncedProfile?syncedProfile:'');
   const [notificationOpen,setNotificationOpen]=useState(false);
   const [dashboardCommunity,setDashboardCommunity]=useState<DashboardCommunity|null>(null);
   const dashboardScope=dashboardCommunity?.uid===user?.uid?dashboardCommunity:null;
@@ -304,6 +306,13 @@ function AppInner() {
     }
   });
   const userProfile=profileRecord.uid===(user?.uid??null)?profileRecord.data:{};
+  useEffect(() => {
+    if(!user?.emailVerified||user.isAnonymous||subView==='admin')return;
+    const resume=()=>{if(document.visibilityState==='visible')recordActivity(user.uid,Boolean(userProfile.username));};
+    document.addEventListener('visibilitychange',resume);
+    window.addEventListener('focus',resume);
+    return ()=>{document.removeEventListener('visibilitychange',resume);window.removeEventListener('focus',resume);};
+  },[user,userProfile.username,subView]);
   const [collections, setCollections] = useState<AccountCollections|null>(null);
   const collectionScope = collections?.uid === user?.uid ? collections : null;
   const savedCases = collectionScope?.saved ?? [];
@@ -347,7 +356,7 @@ function AppInner() {
             updatedAt: serverTimestamp(),
           });
         } else {
-          await setDoc(ref, {
+          await registerProfile(user, {
             uid: user.uid,
             email: (user.email || '').slice(0, 254),
             displayName: sanitized.displayName || user.displayName || 'Researcher',
@@ -357,6 +366,8 @@ function AppInner() {
             updatedAt: serverTimestamp(),
           });
         }
+        if(auth.currentUser?.uid===user.uid)setSyncedProfile(user.uid);
+        recordActivity(user.uid,Boolean(sanitized.username));
         persistLocalProfile(sanitized, user.uid);
         if(auth.currentUser?.uid===user.uid){setProfileRecord({uid:user.uid,data:sanitized});showToast('Profile saved to your account.');}
       } catch (err) {
@@ -380,6 +391,7 @@ function AppInner() {
     }, 180);
     const unsub = onAuthStateChanged(auth, async (nextUser) => {
       setUser(nextUser);
+      setSyncedProfile('');
       setAuthReady(true);
       setDashboardCommunity(null);setDashboardRequest(0);setSectionRequests({messaging:0,progression:0,workspace:0,saved:0});
       setProfileRecord({uid:nextUser?.uid??null,data:{}});
@@ -404,7 +416,7 @@ function AppInner() {
               avatarUrl: data.avatarUrl || '',
             };
             if(auth.currentUser?.uid===nextUser.uid){setProfileRecord({uid:nextUser.uid,data:loaded});persistLocalProfile(loaded, nextUser.uid);}
-            if(auth.currentUser?.uid===nextUser.uid) void claimReferral(nextUser);
+            if(auth.currentUser?.uid===nextUser.uid){setSyncedProfile(nextUser.uid);clearTouch();recordActivity(nextUser.uid,Boolean(loaded.username));}
           } else {
             // Seed initial profile doc once (carrying over any guest username/avatar if created first)
             let guest: UserProfileData = {};
@@ -419,7 +431,7 @@ function AppInner() {
               username: (guest.username || '').slice(0, 32),
               avatarUrl: (guest.avatarUrl || '').slice(0, 40000),
             };
-            await setDoc(userRef, {
+            await registerProfile(nextUser, {
               uid: nextUser.uid,
               email: (nextUser.email || '').slice(0, 254),
               displayName: seeded.displayName,
@@ -429,7 +441,8 @@ function AppInner() {
               updatedAt: serverTimestamp(),
             });
             if(auth.currentUser?.uid===nextUser.uid){setProfileRecord({uid:nextUser.uid,data:seeded});persistLocalProfile(seeded, nextUser.uid);}
-            if(auth.currentUser?.uid===nextUser.uid) void claimReferral(nextUser);
+            if(auth.currentUser?.uid===nextUser.uid)setSyncedProfile(nextUser.uid);
+            recordActivity(nextUser.uid,Boolean(seeded.username));
           }
         } catch {
           // Non-blocking profile load failure
@@ -585,6 +598,7 @@ function AppInner() {
           userId: user.uid,
           createdAt: serverTimestamp(),
         });
+        recordActivity(user.uid,Boolean(userProfile.username),true);
         await loadUserCollections(user.uid);
       } catch {
         // Non-blocking reading history update
@@ -613,6 +627,7 @@ function AppInner() {
           userId: user.uid,
           createdAt: serverTimestamp(),
         });
+        recordActivity(user.uid,Boolean(userProfile.username),true);
         showToast(`Saved ${cf.caseNumber} to your collection.`);
       }
       await loadUserCollections(user.uid);
@@ -679,6 +694,7 @@ function AppInner() {
   }
 
   return (
+    <InviteContext.Provider value={invite}>
     <div className={`min-h-screen bg-[#08090B] text-[#E5E5E5] flex flex-col pt-[calc(56px+var(--header-top-pad))] ${reducedMotion ? 'reduced-motion' : ''}`}>
       {/* Persistent Top Header (matches Featured Case File mist backdrop; extra top headroom in iOS installed PWA) */}
       <header className={`fixed top-0 left-0 right-0 pt-header-safe bg-[#15171B] border-b border-[#9B8050]/25 ${quickMenuOpen ? 'z-50' : 'z-30'}`}>
@@ -1492,6 +1508,7 @@ function AppInner() {
       <OfflineIndicator />
       <PWAInstallGuideModal />
     </div>
+    </InviteContext.Provider>
   );
 }
 

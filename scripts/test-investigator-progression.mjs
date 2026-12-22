@@ -38,3 +38,4 @@ assert.match(component,/isVerifiedAdminEmail\(user.email,user.emailVerified\)/);
 assert.match(component,/getDocsFromServer\(query\(collection\(db,'communityEntries'\),where\('uid','==',uid\),limit\(COMMUNITY_LIMIT\)\)\)/);
 assert.doesNotMatch(component,/\b(?:setDoc|addDoc|updateDoc|deleteDoc)\(/);
 console.log('Investigator progression: rank gates, deduplication, badge allowlist, partial records, local-only history, account isolation verified.');
+await import('./test-acquisition.mjs');

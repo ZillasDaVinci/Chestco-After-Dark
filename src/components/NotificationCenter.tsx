@@ -1,3 +1,4 @@
+import {InviteContext} from '../lib/referrals';
 import React,{useCallback,useEffect,useMemo,useRef,useState} from 'react';
 import type {User} from 'firebase/auth';
 import {Bell,Archive,Check,RefreshCw,Settings,Shield,X} from 'lucide-react';
@@ -49,7 +50,9 @@ function SignedNotificationCenter({user,cases,accountCollections,open,onOpen,onC
  const admin=isVerifiedAdminEmail(user.email,user.emailVerified);
  const prefs=state.preferences;
  const prefsKey=NOTICE_CATEGORIES.map(c=>prefs[c.id]?'1':'0').join('');
- const progression=useMemo(()=>deriveProgression(accountCollections?.cached?null:accountCollections,remote.community,workspace?summarizeWorkspace(workspace):null),[accountCollections,remote.community,workspace]);
+ const invite=React.useContext(InviteContext);
+ const referrals=invite?.uid===uid?invite.count:null;
+ const progression=useMemo(()=>deriveProgression(accountCollections?.cached?null:accountCollections,remote.community,workspace?summarizeWorkspace(workspace):null,referrals),[accountCollections,remote.community,workspace,referrals]);
  const notices=useMemo(()=>combineNotices(remote.approvals,remote.announcements,remote.events,remote.messages,workspace?watchNotices(workspace,cases,caseRevision):[],achievementNotices(progression)),[remote,workspace,cases,progression]);
  const unread=unreadNotices(state,notices);
  const rows=displayRows(state,notices,box);

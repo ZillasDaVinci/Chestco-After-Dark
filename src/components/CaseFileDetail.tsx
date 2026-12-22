@@ -1,3 +1,4 @@
+import {caseLink,sharePublic} from '../lib/publicSharing';
 import { trackVisitor } from '../lib/visitorIntelligence';
 import React, { useState } from 'react';
 import {
@@ -52,17 +53,13 @@ export const CaseFileDetail: React.FC<CaseFileDetailProps> = ({
     .map((id) => allCases.find((c) => c.id === id))
     .filter(Boolean) as CaseFile[];
 
+  const shareUrl=caseLink(caseFile);
   const handleShare = async () => {
+    if(!shareUrl)return;
     trackVisitor('share_click');
-    const shareText = `${caseFile.caseNumber} — ${caseFile.title} (${caseFile.municipality}, Chester County, PA) | ChestCo. After Dark`;
-    try {
-      await navigator.clipboard.writeText(shareText);
-      setShareNote('Copied');
-      window.setTimeout(() => setShareNote(''), 2000);
-    } catch {
-      setShareNote('Ready');
-      window.setTimeout(() => setShareNote(''), 2000);
-    }
+    const result=await sharePublic(caseFile.caseNumber+' — '+caseFile.title+' | ChestCo. After Dark',shareUrl);
+    setShareNote(result);
+    if(result!=='Copy link manually')window.setTimeout(()=>setShareNote(''),2500);
   };
 
   const handleCorrectionSubmit = async (e: React.FormEvent) => {
@@ -114,13 +111,14 @@ export const CaseFileDetail: React.FC<CaseFileDetailProps> = ({
             {isSaved ? <BookmarkCheck className="w-4 h-4 text-[#B32632]" /> : <Bookmark className="w-4 h-4" />}
             {isSaved ? 'Saved' : 'Save Dossier'}
           </button>
-          <button
+          {shareUrl&&<button type="button"
             onClick={handleShare}
             className="min-h-[42px] px-3.5 py-2 text-xs font-medium bg-[#15171B] hover:bg-[#1D2026] border border-white/10 rounded-sm text-[#E5E5E5]/85 flex items-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap"
           >
             <Share2 className="w-4 h-4" />
             {shareNote || 'Share'}
-          </button>
+          </button>}
+          {shareUrl&&shareNote==='Copy link manually'&&<input className="w-full min-w-0 bg-black text-xs" aria-label="Public case link" readOnly value={shareUrl} onFocus={e=>e.currentTarget.select()}/>}
         </div>
       </div>
 

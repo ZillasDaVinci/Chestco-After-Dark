@@ -112,6 +112,12 @@ const emergency=await handle(req('?broadcast=1','POST',{action:'suspend-all'}),b
 assert.equal(emergency.status,200);assert.equal((await emergency.json()).journalRecorded,false);assert.equal((await getBroadcast()).blackout,true);
 await bc('restore-all');assert.equal((await getBroadcast()).blackout,false);
 console.log('PASS: camera metrics, bounded inputs, four reporting ranges, protected anonymous aggregates, ordered control journal, and emergency blackout succeeds even when journal is unavailable');
+assert.equal((await post([{event:'growth_registration',source:'google'}])).status,400);
+assert.equal((await post([{event:'growth_visitor',dimension:'member'}])).status,400);
+assert.equal((await post([{event:'growth_visitor'},{event:'growth_registration'},{event:'session_start',source:'investigator',campaign:'archive_invite'}])).status,200);
+const report28=await (await handle(req('/summary?range=7d'),env,admin)).json();
+assert.deepEqual(report28.funnel,{newBrowsers:1,converted:1});
+assert.equal(report28.rows.find(r=>r.event==='source'&&r.dimension==='investigator').count,1);
 sql.exec('UPDATE visitor_metric_budget SET units=6000');assert.equal((await post([{event:'search'}])).status,429);
 assert.equal(sql.prepare("SELECT count FROM visitor_metrics_hourly WHERE event='search'").get().count,1);
 const blocked={...env,VISITOR_RATE_LIMITER:{limit:async()=>({success:false})}};assert.equal((await handle(req('','POST',[{event:'search'}]),blocked,anon)).status,429);
@@ -154,3 +160,16 @@ const tmp=mkdtempSync(join(tmpdir(),'visitor-static-'));try{
 }finally{rmSync(tmp,{recursive:true,force:true});}
 console.log('PASS: browser event deduplication, opt-out, admin pause, attribution, podcast lifecycle, static page integration and private/error-page exclusion');
 
+
+const store28=new Map(),newBrowser=browser({local:store28,search:'?ref=i_'+'a'.repeat(32)+'&utm_campaign=archive_invite'});
+newBrowser.metric('page_view','home');newBrowser.metric('growth_registration');newBrowser.metric('growth_registration');newBrowser.pagehide();
+const back=browser({local:store28});back.metric('page_view','archive');back.metric('growth_registration');back.pagehide();
+const observed=[...newBrowser.batches,...back.batches].flat();
+assert.equal(observed.filter(e=>e.event==='growth_visitor').length,1);
+assert.equal(observed.filter(e=>e.event==='growth_registration').length,1);
+assert.equal(observed[0].source,'investigator');
+assert(!JSON.stringify(observed).includes('a'.repeat(32)));
+const repeat=browser({local:new Map([['chestco:growth:first-day','2000-01-01']])});
+repeat.metric('growth_registration');repeat.pagehide();
+assert(!repeat.batches.flat().some(e=>e.event.startsWith('growth_')));
+console.log('PASS first-day visitor funnel, late registration exclusion, opaque referral attribution, reload and registration deduplication');

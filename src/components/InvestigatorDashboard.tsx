@@ -1,5 +1,5 @@
 import React,{useEffect,useMemo,useState} from 'react';
-import {countReferrals,referralBadges,referralUrl} from '../lib/referrals';
+import {InviteContext,referralUrl} from '../lib/referrals';
 import {NewsletterPreference} from './NewsletterPreference';
 import type {User} from 'firebase/auth';
 import type {CaseFile} from '../types';
@@ -21,9 +21,10 @@ export function InvestigatorDashboard(props:Props){
 function SignedDashboard({user,cases,accountCollections,community,onOpenCase,onSection,onNotifications,onCommunity,onArchive,onRefreshCommunity}:Props&{user:User}){
  const uid=user.uid;
  const [shareStatus,setShareStatus]=useState('');
- const [referralCount,setReferralCount]=useState<number|null>(null);
- useEffect(()=>{let live=true;countReferrals(uid).then(n=>{if(live)setReferralCount(n);}).catch(()=>{if(live)setReferralCount(null);});return()=>{live=false;};},[uid]);
- const inviteUrl=referralUrl(uid);
+ const current=React.useContext(InviteContext);
+ const invite=current?.uid===uid?current:null;
+ const referralCount=invite?.count??null;
+ const inviteUrl=referralUrl(invite?.code);
  const copyInvite=async()=>{try{await navigator.clipboard.writeText(inviteUrl);setShareStatus('Archive link copied.');}catch{setShareStatus('Select and copy the link above.');}};
  const shareInvite=async()=>{if(typeof navigator.share!=='function'){await copyInvite();return;}try{await navigator.share({title:'ChestCo. After Dark',text:'Explore Chester County history, hauntings and folklore.',url:inviteUrl});setShareStatus('Share completed.');}catch(e){if(!(e instanceof Error&&e.name==='AbortError'))setShareStatus('Sharing unavailable. Copy the link instead.');}};
 
@@ -37,7 +38,7 @@ function SignedDashboard({user,cases,accountCollections,community,onOpenCase,onS
   reloadWorkspace();reloadHistory();window.addEventListener('storage',onStorage);window.addEventListener(WORKSPACE_CHANGE,reloadWorkspace);window.addEventListener(PROGRESSION_HISTORY_CHANGE,reloadHistory);
   return()=>{window.removeEventListener('storage',onStorage);window.removeEventListener(WORKSPACE_CHANGE,reloadWorkspace);window.removeEventListener(PROGRESSION_HISTORY_CHANGE,reloadHistory);};
  },[uid]);
- const data=useMemo(()=>deriveProgression(accountCollections,community?.community??null,workspace?summarizeWorkspace(workspace):null),[accountCollections,community,workspace]);
+ const data=useMemo(()=>deriveProgression(accountCollections,community?.community??null,workspace?summarizeWorkspace(workspace):null,referralCount),[accountCollections,community,workspace,referralCount]);
  const projects=useMemo(()=>plannerRows(workspace,cases,progress,hasCaseUpdate,CHECKS),[workspace,cases]);
  const active=projects.filter(r=>!r.complete);
  const watched=projects.filter(r=>r.watched).sort((a,b)=>Number(b.updated)-Number(a.updated)||b.at-a.at);
@@ -50,7 +51,7 @@ function SignedDashboard({user,cases,accountCollections,community,onOpenCase,onS
   <header className="rounded-lg border border-[#9B8050]/40 bg-gradient-to-br from-[#25231E] via-[#15171B] to-[#0D0F12] p-4 sm:p-6 space-y-4">
    <div className="flex flex-wrap gap-3 justify-between items-start"><div className="min-w-0"><h2 className="font-editorial text-3xl sm:text-4xl text-[#E4D5B4]">Investigator Dashboard</h2><p className={muted}>Your personal research command center.</p></div><span className="rounded-sm border border-[#9B8050]/40 bg-[#08090B]/60 px-3 py-2 text-sm text-[#D8C7A3]">{data.rank.title}</span></div>
    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">{[
-     {label:'Cases explored',value:data.visits},{label:'Saved cases',value:data.saves},{label:'Completed investigations',value:workspace?projects.filter(p=>p.complete).length:null},{label:'Community badges',value:data.badges.filter(b=>b.state==='earned').length}
+     {label:'Cases explored',value:data.visits},{label:'Saved cases',value:data.saves},{label:'Completed investigations',value:workspace?projects.filter(p=>p.complete).length:null},{label:'Community badges',value:data.badges.filter(b=>b.state==='earned'&&!('threshold' in b)).length}
     ].map(({label,value})=><div key={label} className={inner}><p className="text-xs text-[#E5E5E5]/70">{label}</p><p className="font-editorial text-2xl text-[#E4D5B4] mt-1">{value===null?'—':value}{label==='Community badges'&&'/4'}</p></div>)}</div>
    <div className={inner}><div className="flex flex-wrap items-center justify-between gap-2"><div><strong className="text-[#D8C7A3]">{data.xp} XP{data.incomplete?' · Partial':''}</strong><p className={muted}>{next?'Next rank: '+next.title+' · '+next.xp+' XP':'Highest personal research level reached'}</p></div><button type="button" className={button} onClick={()=>onSection('progression')}>View achievements</button></div><progress aria-label="Rank XP progress" value={next?Math.min(data.xp,next.xp):data.xp||1} max={next?.xp??(data.xp||1)} className="mt-3 block w-full h-2 accent-[#C0A36A]"/>{next&&(next.visits>0||next.approved>0)&&<p className="mt-2 text-xs text-[#E5E5E5]/65">Also requires {next.visits>0?next.visits+' different cases explored':''}{next.approved>0?' and one approved investigation':''}.</p>}</div>
    {(data.incomplete||accountCollections?.cached)&&<p role="status" className="text-xs text-[#E5E5E5]/65">Progress uses available records. {accountCollections?.cached?'Case collections are cached. ':!accountCollections?'Account collections are unavailable. ':''}{!community?.community?'Approved submission data has not been confirmed. ':community.community.limited?'Submission results are bounded. ':''}{!workspace?'Local workspace data is unavailable.':''}</p>}
@@ -65,8 +66,8 @@ function SignedDashboard({user,cases,accountCollections,community,onOpenCase,onS
    <div className="flex flex-wrap gap-2"><button type="button" className={button} onClick={()=>void copyInvite()}>Copy link</button><button type="button" className={button} onClick={()=>void shareInvite()}>Share archive</button></div>
    <p role="status" className="text-xs text-[#E5E5E5]/70">{shareStatus}</p>
    <p className={muted}>Verified referral signups: {referralCount===null?'Unavailable':referralCount}</p>
-   <div className="flex flex-wrap gap-2">{referralBadges(referralCount??0).map(b=><span key={b.title} className="rounded border border-[#9B8050]/35 px-2 py-1 text-xs text-[#D8C7A3]">{b.earned?'★ ':'○ '}{b.title} ({b.threshold})</span>)}</div>
-   <p className="text-xs text-[#E5E5E5]/65">This invitation contains your investigator account identifier, not your email. Referral claims require a verified new account and are counted only after Firebase security rules are deployed. Milestone badges are calculated from recorded claims.</p>
+   <div className="flex flex-wrap gap-2">{data.badges.filter(b=>'threshold' in b).map(b=><span key={b.title} className="rounded border border-[#9B8050]/35 px-2 py-1 text-xs text-[#D8C7A3]">{b.state==='unknown'?'? ':b.state==='earned'?'★ ':'○ '}{b.title} ({b.threshold})</span>)}</div>
+   <p className="text-xs text-[#E5E5E5]/65">{invite?'Your private invitation code earns credit when someone creates a new verified profile. Your name, email and account ID stay off the link.':'Your referral code is unavailable. You can still share the archive, but this general link earns no credit.'}</p>
   </section>
   <NewsletterPreference user={user}/>
   <section className={shell} aria-label="Getting started">

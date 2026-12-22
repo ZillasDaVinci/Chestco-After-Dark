@@ -15,7 +15,8 @@
     const known = ['tiktok','google','bing','facebook','instagram','youtube','reddit'];
     let source = 'direct';
     const tagged = (q.get('utm_source') || '').toLowerCase();
-    if (tagged) source = known.includes(tagged) ? tagged : 'other';
+    if (/^i_[0-9a-f]{32}$/.test(q.get('ref')||'')) source='investigator';
+    else if (tagged) source = known.includes(tagged) ? tagged : 'other';
     else if (document.referrer) {
       try { const host = new URL(document.referrer).hostname.toLowerCase();
         if (!['chestcoafterdark.com','www.chestcoafterdark.com','zillasdavinci.github.io'].includes(host)) {
@@ -24,16 +25,30 @@
       } catch { source = 'other'; }
     }
     const campaignRaw = (q.get('utm_campaign') || '').toLowerCase();
-    const campaign = !campaignRaw ? 'none' : ['archive','haunted-history','podcast','app','live-cameras','investigation'].includes(campaignRaw) ? campaignRaw : 'other';
+    const campaign = !campaignRaw ? (source==='investigator'?'archive_invite':'none') : ['archive_invite','case_share','achievement','archive','haunted-history','podcast','app','live-cameras','investigation'].includes(campaignRaw) ? campaignRaw : 'other';
     return {source,campaign};
   }
+  // A static case or podcast can be the landing page before Google sign-in.
+  if(staticPage)try{
+    const key='chestco:first-touch:v2';
+    const prev=JSON.parse(sessionStorage.getItem(key)||'null');
+    if(!prev||Date.now()-prev.at>=86400000){
+      const {source,campaign}=attribution(),q=new URLSearchParams(location.search);
+      const code=source==='investigator'?q.get('ref'):'';
+      const tag=(q.get('utm_medium')||'').trim().toLowerCase();
+      const medium=code?'referral':tag?(['social','email','organic','referral','paid','direct'].includes(tag)?tag:['cpc','ppc','paid_social'].includes(tag)?'paid':'other'):
+        ['google','bing'].includes(source)?'organic':source==='direct'?'direct':source==='other'?'referral':'social';
+      sessionStorage.setItem(key,JSON.stringify({source,campaign,medium,code,at:Date.now()}));
+    }
+  }catch{/* No attribution when the storage API is unavailable. */}
   function flush() {
     clearTimeout(timer); timer = undefined;
     if (!queue.length) return;
     // Keep new camera telemetry separate so older server deployments cannot reject existing metrics.
-    const cameraBatch=queue[0].event.startsWith('camera_'),events=[];
+    const family=e=>e.event.startsWith('camera_')?'camera':e.event.startsWith('growth_')?'growth':'base';
+    const batch=family(queue[0]),events=[];
     for(let i=0;i<queue.length&&events.length<16;){
-      if(queue[i].event.startsWith('camera_')===cameraBatch)events.push(...queue.splice(i,1));
+      if(family(queue[i])===batch)events.push(...queue.splice(i,1));
       else i++;
     }
     // Best effort; no retries that would inflate totals, no persistent event IDs.
@@ -57,9 +72,27 @@
     }
     stored=now;try{sessionStorage.setItem('chestco-visitor-last',String(now));}catch{}
   }
+  // Compare only first-observed browsers and their same-UTC-day conversions.
+  // Two local flags, no visitor IDs, auth tokens, paths or account information.
+  function firstDay(converted){
+    const first='chestco:growth:first-day',done='chestco:growth:converted',day=new Date().toISOString().slice(0,10);
+    try{
+      if(!localStorage.getItem(first)){
+        localStorage.setItem(first,day);
+        if(!push({event:'growth_visitor'})){localStorage.removeItem(first);return;}
+      }
+      if(converted&&localStorage.getItem(first)===day&&!localStorage.getItem(done)){
+        localStorage.setItem(done,'1');
+        if(!push({event:'growth_registration'}))localStorage.removeItem(done);
+      }
+    }catch{/* Storage is required for deduplication. */}
+  }
   function record(event, dimension, value) {
     if(!enabled||document.visibilityState==='hidden')return false;
     session();
+    if(event==='growth_registration'){firstDay(true);return true;}
+    if(event==='growth_visitor')return false;
+    if(event==='page_view')firstDay(false);
     return push({event,...(dimension===undefined?{}:{dimension}),...(value===undefined?{}:{value})});
   }
   function archivistBrowserDetection() {
