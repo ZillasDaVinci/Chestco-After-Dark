@@ -18,7 +18,6 @@ import { AdvancedVisitorIntelligence } from './AdvancedVisitorIntelligence';
 import { PlatformHealth } from './PlatformHealth';
 import { ResearchOperations } from './ResearchOperations';
 import { IntelligenceOverview } from './IntelligenceOverview';
-import { GrowthIntelligence } from './GrowthIntelligence';
 import { BroadcastCommandCenter } from './BroadcastCommandCenter';
 import { AdminActivity } from './AdminActivity';
 import { recordAdminActivity } from '../lib/adminActivity';
@@ -470,7 +469,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           [
             ['command', 'Command Center'],
             ['broadcast', 'Broadcast Control Center'],
-            ['growth', 'Growth Reporting'],
+            ['growth', 'Growth Intelligence'],
             ['activity', 'Activity Journal'],
             ['communications', 'Communications Oversight'],
             ['pipeline', `Research Pipeline (${queuesAvailable ? drafts.length + INITIAL_RESEARCH_QUEUE.length : '—'})`],
@@ -498,7 +497,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         ))}
       </div>
 
-      {tab === 'growth' && <GrowthIntelligence />}
       {(tab === 'command' || tab === 'growth') && <IntelligenceOverview
         mode={tab}
         user={user}

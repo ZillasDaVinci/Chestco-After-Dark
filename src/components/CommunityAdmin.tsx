@@ -1,12 +1,12 @@
 import React,{useEffect,useState} from 'react';
 import {collection,getDocs,doc,writeBatch,deleteDoc,setDoc} from 'firebase/firestore';
 import {db} from '../lib/firebase';
-type RecordRow={id:string;kind:string;title:string;description:string;reference:string;date:string;status:string;email?:string};
+type RecordRow={id:string;kind:string;title:string;description:string;reference:string;date:string;status:string;email?:string;consent?:boolean;subscribed?:boolean};
 export function CommunityAdmin(){
  const [rows,setRows]=useState<RecordRow[]>([]),[subscribers,setSubscribers]=useState<RecordRow[]>([]),[published,setPublished]=useState<RecordRow[]>([]),[message,setMessage]=useState(''),[busy,setBusy]=useState(false),[voteRows,setVoteRows]=useState<{pollId:string;choice:number}[]>([]);
  const [kind,setKind]=useState('newsletter'),[title,setTitle]=useState(''),[description,setDescription]=useState(''),[date,setDate]=useState('');
  const cls='rounded border border-[#9B8050]/50 p-2 text-[#D8C7A3]';
- async function refresh(){const load=async(name:string)=>(await getDocs(collection(db,name))).docs.map(d=>({id:d.id,...d.data()} as RecordRow));setRows(await load('communityEntries'));setSubscribers(await load('newsletterSubscribers'));setPublished(await load('communityPublished'));setVoteRows((await getDocs(collection(db,'communityVotes'))).docs.map(d=>d.data() as {pollId:string;choice:number}));}
+ async function refresh(){const load=async(name:string)=>(await getDocs(collection(db,name))).docs.map(d=>({id:d.id,...d.data()} as RecordRow));setRows(await load('communityEntries'));setSubscribers((await load('newsletterSubscribers')).filter(row=>row.consent===true||row.subscribed===true));setPublished(await load('communityPublished'));setVoteRows((await getDocs(collection(db,'communityVotes'))).docs.map(d=>d.data() as {pollId:string;choice:number}));}
  async function run(fn:()=>Promise<unknown>){setBusy(true);try{await fn();await refresh();setMessage('Saved.');}catch(e){setMessage(e instanceof Error?e.message:'Operation failed');}finally{setBusy(false);}}
  useEffect(()=>{void run(async()=>{});},[]);
  async function moderate(r:RecordRow,status:string){const batch=writeBatch(db);batch.update(doc(db,'communityEntries',r.id),{status});if(['event','evidence','directory'].includes(r.kind)){const ref=doc(db,'communityPublished',r.id);if(status==='Paid'||status==='Approved')batch.set(ref,{kind:r.kind,title:r.title,description:r.description,reference:r.reference,date:r.date});else batch.delete(ref);}await batch.commit();}

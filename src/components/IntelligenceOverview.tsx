@@ -6,8 +6,9 @@ import { analyticsCsv } from '../lib/installIntelligence';
 import type { CaseFile, CommunitySubmission, CorrectionReport, ResearchDraft } from '../types';
 import { INITIAL_RESEARCH_QUEUE } from '../data/caseFiles';
 
-type Metric={event:string;dimension:string;count:number;total:number};
-type Visitor={rows:Metric[];trend:{day:string;count:number}[];detected:number;updated:number};
+import {GrowthIntelligence,loadGrowth} from './GrowthIntelligence';
+import {reportRows,type GrowthData,type Visitor,type SearchReport} from '../lib/growthReport';
+
 type Platform={name:string;lifetime:number;detected:number;active:number;returning:number};
 type Installs={lifetime:number;detected:number;active:number;returning:number;platforms:Platform[];platformTrend:{name:string;counts:Record<string,number>}[];retention:{days:number;eligible:number;returned:number}[]};
 type Analytics={totals?:{visits?:number;visitsAvailable?:boolean;pageViews?:number;pageViewsAvailable?:boolean};timeSeries?:{items?:{date?:string;datetime?:string;pageViews?:number}[]};updatedAt?:string};
@@ -25,6 +26,8 @@ export const IntelligenceOverview:React.FC<Props>=({mode,user,cases,drafts,corre
   const [range,setRange]=useState<'7d'|'30d'|'90d'>('30d');
   const [refresh,setRefresh]=useState(0);
   const [loading,setLoading]=useState(true);
+  const [growth,setGrowth]=useState<GrowthData|null>(null);
+  const [google,setGoogle]=useState<SearchReport|null>(null);
   const [visitor,setVisitor]=useState<Visitor|null>(null);
   const [installs,setInstalls]=useState<Installs|null>(null);
   const [analytics,setAnalytics]=useState<Analytics|null>(null);
@@ -33,6 +36,7 @@ export const IntelligenceOverview:React.FC<Props>=({mode,user,cases,drafts,corre
   const [health,setHealth]=useState<{worker:boolean|null;monitor:string}>({worker:null,monitor:'Unknown'});
   const [updated,setUpdated]=useState('');
   useEffect(()=>{
+    setGrowth(null);setGoogle(null);
     const ctrl=new AbortController();setLoading(true);setErrors([]);setVisitor(null);setInstalls(null);setAnalytics(null);setBaseline(null);setHealth({worker:null,monitor:'Unknown'});
     void (async()=>{
       try {
@@ -45,6 +49,10 @@ export const IntelligenceOverview:React.FC<Props>=({mode,user,cases,drafts,corre
           ['Worker health',fetch(apiUrl('/api/health'),{signal:ctrl.signal}).then(async r=>{if(!r.ok)throw Error('HTTP '+r.status);return r.json();})],
           ['Scheduled monitoring',fetch('https://api.github.com/repos/ZillasDaVinci/Chestco-After-Dark/actions/workflows/uptime.yml/runs?per_page=1',{signal:ctrl.signal,headers:{Accept:'application/vnd.github+json'}}).then(async r=>{if(!r.ok)throw Error('HTTP '+r.status);return r.json();})]
         ];
+        if(mode==='growth'){
+          jobs.push(['Growth data',loadGrowth(user,parseInt(range,10))]);
+          jobs.push(['Google Search Console',fetchJSON(apiUrl('/api/google/search?days='+(range==='30d'?28:parseInt(range,10))),token,ctrl.signal)]);
+        }
         const results=await Promise.allSettled(jobs.map(j=>j[1]));
         if(ctrl.signal.aborted)return;
         const warnings:string[]=[];
@@ -56,6 +64,8 @@ export const IntelligenceOverview:React.FC<Props>=({mode,user,cases,drafts,corre
           if(i===2){if(value?.totals)setAnalytics(value);else warnings.push('Cloudflare visitor data invalid');}
           if(i===3){const comparison=range==='30d'&&results[0].status==='fulfilled'?results[0].value:value;if(Array.isArray((comparison as any)?.trend))setBaseline(comparison as Visitor);else warnings.push('30-day comparison unavailable');}
           if(i===4)setHealth(h=>({...h,worker:value?.provider==='Cloudflare Workers AI'}));
+          if(i===6)setGrowth(value);
+          if(i===7&&typeof value?.connected==='boolean')setGoogle(value);
           if(i===5){const run=value?.workflow_runs?.[0];setHealth(h=>({...h,monitor:run?.conclusion||run?.status||'No runs'}));}
         });
         setErrors(warnings);setUpdated(new Date().toLocaleString());
@@ -63,7 +73,8 @@ export const IntelligenceOverview:React.FC<Props>=({mode,user,cases,drafts,corre
       finally{if(!ctrl.signal.aborted)setLoading(false);}
     })();
     return ()=>ctrl.abort();
-  },[user,range,refresh]);
+  },[user,range,refresh,mode]);
+  const growthRows=useMemo(()=>reportRows(growth,visitor,google,parseInt(range,10)),[growth,visitor,google,range]);
   const sum=(event:string)=>visitor?.rows.filter(r=>r.event===event).reduce((n,r)=>n+Number(r.count||0),0)||0;
   const by=(event:string)=>visitor?.rows.filter(r=>r.event===event).sort((a,b)=>b.count-a.count)||[];
   const recent=useMemo(()=>{
@@ -94,6 +105,8 @@ export const IntelligenceOverview:React.FC<Props>=({mode,user,cases,drafts,corre
   const names=new Map(cases.map(c=>[c.caseNumber,c.title]));
   const csv=()=>{
     const rows:(string|number)[][]=[['section','metric','dimension','value','period']];
+    rows.push(...growthRows);
+    for(const warning of growth?.warnings??[])rows.push(['coverage','warning','all',warning,range]);
     if(visitor){for(const r of visitor.rows)rows.push(['engagement',r.event,r.dimension,r.count,range]);for(const r of visitor.trend)rows.push(['daily_sessions','session_start',r.day,r.count,range]);}
     if(installs){for(const p of installs.platforms){rows.push(['platform','lifetime',p.name,p.lifetime,'lifetime'],['platform','new',p.name,p.detected,range],['platform','active',p.name,p.active,range],['platform','returning',p.name,p.returning,range]);}}
     if(analytics?.totals?.visitsAvailable)rows.push(['cloudflare','visits','all',analytics.totals.visits||0,range]);
@@ -112,14 +125,14 @@ export const IntelligenceOverview:React.FC<Props>=({mode,user,cases,drafts,corre
     <div className={commandPanel+" bg-gradient-to-br from-[#25241F] via-[#17191D] to-[#101214] flex flex-wrap items-start justify-between gap-4"}>
       <div><div className="flex items-center gap-2 text-xs font-mono tracking-[.2em] text-[#C0A36A]">{command?<Activity size={15}/>:<BarChart3 size={15}/>} {command?"ADMINISTRATION OPERATIONS STATION":"AUDIENCE INTELLIGENCE STATION"}</div><h3 className="mt-2 font-editorial text-3xl sm:text-4xl text-[#E4D5B4]">
         {mode==='command'?'Administrator Command Center':'Growth & Performance Reporting'}
-      </h3><p className="mt-2 max-w-2xl text-sm text-white/65">Consolidated, read-only intelligence from existing services. No new visitor tracking.</p></div>
+      </h3><p className="mt-2 max-w-2xl text-sm text-white/65">Private administrator report from Firebase, Cloudflare and available search data.</p></div>
       <div className="flex flex-wrap items-center gap-2">
         <select aria-label="Reporting period" value={range} onChange={e=>setRange(e.target.value as typeof range)}
           className="min-h-[44px] rounded-md border border-[#9B8050]/35 bg-[#101214] px-3 text-sm">
           <option value="7d">Last 7 days</option><option value="30d">Last 30 days</option><option value="90d">Last 90 days</option>
         </select>
         <button type="button" disabled={loading} onClick={()=>setRefresh(n=>n+1)} className={commandButton}><RefreshCw className="w-3 h-3"/>Refresh</button>
-        {mode==='growth'&&<button type="button" onClick={csv} disabled={!visitor&&!installs&&!analytics} className={commandButton}><Download className="w-3 h-3"/>Export CSV</button>}
+        {mode==='growth'&&<button type="button" onClick={csv} disabled={loading||(!growth&&!google&&!visitor&&!installs&&!analytics)} className={commandButton}><Download className="w-3 h-3"/>Export CSV</button>}
       </div>
     </div>
     {loading&&<p role="status" className="text-xs text-[#D8C7A3]">Retrieving operational intelligence…</p>}
@@ -166,6 +179,7 @@ export const IntelligenceOverview:React.FC<Props>=({mode,user,cases,drafts,corre
         <div className="flex flex-wrap gap-2">{nav('analytics','Detailed Visitor Intelligence')}{nav('activity','Administrator Activity Journal')}</div>
       </div>
     </>:<>
+      {!loading&&<GrowthIntelligence rows={growthRows} warnings={growth?.warnings??[]} googleConnected={google?.connected}/>}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         {metric('Android new installs',installs?num(os('Android')?.detected):'—','Detected devices')}
         {metric('iOS new installs',installs?num(os('iOS')?.detected):'—','iPadOS reported separately')}
@@ -187,7 +201,7 @@ export const IntelligenceOverview:React.FC<Props>=({mode,user,cases,drafts,corre
           </div>
           <p className="text-xs text-[#E5E5E5]/70">{dailyTotal.toLocaleString()} detected sessions across 30 UTC dates{dailyTotal===0?' · no activity recorded in this period':''}.</p>
         </>:<p className="text-xs text-[#E5E5E5]/55">Daily session history unavailable.</p>}
-        <p className="text-xs text-[#E5E5E5]/55">First-party detected sessions, not unique visitors. UTC days; edge dates may be partial. The selected reporting period applies to the KPI cards above.</p>
+        <p className="text-xs text-[#E5E5E5]/55">First-party detected sessions, not unique visitors. UTC days; edge dates may be partial. Cards with explicit time windows remain fixed.</p>
       </div>
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <div className={commandPanel+' space-y-3'}>
@@ -214,7 +228,7 @@ export const IntelligenceOverview:React.FC<Props>=({mode,user,cases,drafts,corre
         {by('dossier_view').slice(0,10).length?by('dossier_view').slice(0,10).map(row=><div key={row.dimension} className="flex justify-between text-sm rounded-md border border-white/10 bg-[#101214] p-3 gap-3">
           <span className="text-[#E5E5E5]/80">{names.get(row.dimension)||row.dimension}</span>
           <span className="font-mono text-[#D8C7A3]">{num(row.count)}</span>
-        </div>):<p className="text-xs text-[#E5E5E5]/55">No detected case opens in the selected period.</p>}
+        </div>):<p className="text-xs text-[#E5E5E5]/55">{visitor?'No detected case opens in the selected period.':'Case opens unavailable.'}</p>}
       </div>
       <p className="text-xs text-[#E5E5E5]/55">Cloudflare visits, first-party sessions and installed devices measure different things and must not be combined into a unique-person conversion rate. Return percentages are device-based estimates. Growth reporting uses existing privacy-friendly metrics only.</p>
     </>}

@@ -1,3 +1,4 @@
+import {reviewClient} from './client-review.mjs';
 import { reviewGrowth } from './growth-review.mjs';
 import fs from 'node:fs';
 import { initializeTestEnvironment, assertFails, assertSucceeds } from '@firebase/rules-unit-testing';
@@ -108,4 +109,5 @@ try{
   await assertSucceeds(getDoc(msg(B)));
   console.log('PASS: private messaging rule assertions (identity, atomic send, rate limit, participant access, folder isolation, private drafts, blocking, reports, audited lead-only access, suspension, opt-out).');
   await reviewGrowth(env,O,A,B,G);
+  await reviewClient(env,O);
 }finally{await env.cleanup();}

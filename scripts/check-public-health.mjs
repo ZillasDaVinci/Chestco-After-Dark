@@ -14,6 +14,7 @@ export const endpoints = [
   { name: 'Podcast RSS feed', path: 'podcast/feed.xml', type: 'podcast' },
   { name: 'Archive discoveries RSS', path: 'feed.xml', type: 'rss' },
   { name: 'Case index', path: 'cases/', type: 'html' },
+  { name: 'Shared achievement links', path: 'achievements/', type: 'badges' },
   { name: 'First case detail', path: 'cases/cada-0001/', type: 'case' },
   { name: 'Municipality directory', path: 'municipalities/', type: 'html' },
   { name: 'Podcast directory', path: 'podcast/', type: 'podcast-page' },
@@ -39,6 +40,12 @@ export function validateEndpoint(endpoint, body, expectedRelease = '') {
       assert(Number.isFinite(report.uncompressedBytes)&&report.uncompressedBytes>0,'Missing build payload evidence');
       return;
     }
+    case 'badges':
+      for(const id of ['initiate','researcher','field','evidence','ambassador','recruiter','pathfinder']){
+        assert(body.includes('id="'+id+'"'),'Missing public badge link '+id);
+      }
+      assert(body.includes('Investigator badges'),'Incorrect achievement page');
+      return;
     case 'manifest': {
       const manifest = JSON.parse(body);
       assert(manifest.name && manifest.start_url && manifest.icons?.length, 'Incomplete PWA manifest');
