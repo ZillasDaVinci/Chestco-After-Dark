@@ -251,47 +251,72 @@ service cloud.firestore {
       }
     }
 
-    // Batch 28: one immutable referral claim per verified registered account.
-    // A claim requires both Firestore user profiles to exist. No client may
-    // increment counters or grant a reward; counts are derived from claims.
-    match /referralClaims/{referredUid} {
-      allow get: if isValidId(referredUid) && (isOwner(referredUid) || isAdmin() ||
-        (isVerifiedUser() && resource.data.inviterUid == request.auth.uid));
-      allow list: if isAdmin() || (isVerifiedUser() && resource.data.inviterUid == request.auth.uid);
-      allow create: if isValidId(referredUid) && isOwner(referredUid)
-        && incoming().keys().hasAll(['referredUid', 'inviterUid', 'createdAt'])
-        && incoming().keys().hasOnly(['referredUid', 'inviterUid', 'createdAt'])
-        && incoming().referredUid == referredUid
-        && incoming().inviterUid is string
-        && isValidId(incoming().inviterUid)
-        && incoming().inviterUid != referredUid
-        && exists(/databases/$(database)/documents/users/$(referredUid))
-        && get(/databases/$(database)/documents/users/$(referredUid)).data.createdAt >= request.time - duration.value(1, 'd')
-        && exists(/databases/$(database)/documents/users/$(incoming().inviterUid))
-        && incoming().createdAt == request.time;
-      allow update, delete: if false;
+    // Prior claims are retained for audit only. No raw member IDs in new links.
+    match /referralClaims/{uid} {
+      allow get: if isOwner(uid) || isAdmin();
+      allow list: if isAdmin();
     }
 
-    // Batch 28 newsletter preference only: no bulk mailing or email export
-    // is performed until a provider is explicitly configured.
-    match /newsletterSubscribers/{uid} {
-      allow get: if isValidId(uid) && (isOwner(uid) || isAdmin());
-      allow list: if isAdmin();
-      allow create: if isValidId(uid) && isOwner(uid)
-        && incoming().keys().hasAll(['uid','email','subscribed','updatedAt'])
-        && incoming().keys().hasOnly(['uid','email','subscribed','updatedAt'])
-        && incoming().uid == uid
-        && incoming().email == request.auth.token.email
-        && incoming().subscribed is bool
-        && incoming().updatedAt == request.time;
-      allow update: if isValidId(uid) && isOwner(uid)
-        && incoming().keys().hasOnly(['uid','email','subscribed','updatedAt'])
-        && incoming().uid == existing().uid
-        && incoming().email == existing().email
-        && incoming().subscribed is bool
-        && incoming().updatedAt == request.time
-        && incoming().diff(existing()).affectedKeys().hasOnly(['subscribed','updatedAt']);
-      allow delete: if isOwner(uid);
+    function inviteFormat(code) {
+      return code is string && code.matches('^i_[0-9a-f]{32}$');
+    }
+    // An account can reserve exactly one private mapping and one immutable code.
+    match /investigatorInvites/{uid} {
+      allow get: if isOwner(uid);
+      allow create: if isOwner(uid) && isValidId(uid) && chatProfileExists()
+        && incoming().keys().hasOnly(['code']) && inviteFormat(incoming().code)
+        && !exists(/databases/$(database)/documents/inviteCodes/$(incoming().code))
+        && getAfter(/databases/$(database)/documents/inviteCodes/$(incoming().code)).data.uid == uid;
+    }
+    match /inviteCodes/{code} {
+      allow get: if isVerifiedUser() && existing().uid == request.auth.uid;
+      allow create: if isVerifiedUser() && inviteFormat(code) && chatProfileExists()
+        && incoming().keys().hasOnly(['uid','count']) && incoming().uid == request.auth.uid
+        && incoming().count == 0
+        && getAfter(/databases/$(database)/documents/investigatorInvites/$(request.auth.uid)).data.code == code;
+      // Each increment consumes one new, immutable, verified signup in the same commit.
+      allow update: if isVerifiedUser() && existing().uid != request.auth.uid
+        && incoming().diff(existing()).affectedKeys().hasOnly(['count'])
+        && incoming().count is int && incoming().count == existing().count + 1
+        && !exists(/databases/$(database)/documents/growthSignups/$(request.auth.uid))
+        && getAfter(/databases/$(database)/documents/growthSignups/$(request.auth.uid)).data.code == code;
+    }
+    function validCredit(uid, code) {
+      let mapping = /databases/$(database)/documents/inviteCodes/$(code);
+      return inviteFormat(code) && request.auth.token.firebase.sign_in_provider == 'google.com'
+        && get(mapping).data.uid != uid
+        && getAfter(mapping).data.count == get(mapping).data.count + 1;
+    }
+    match /growthSignups/{uid} {
+      allow read: if isAdmin();
+      allow create: if isOwner(uid) && isValidId(uid)
+        && !exists(/databases/$(database)/documents/users/$(uid))
+        && getAfter(/databases/$(database)/documents/users/$(uid)).data.createdAt == request.time
+        && !exists(/databases/$(database)/documents/referralClaims/$(uid))
+        && incoming().keys().hasOnly(['code','source','campaign','medium','createdAt'])
+        && incoming().createdAt == request.time
+        && incoming().source in ['direct','google','bing','facebook','tiktok','reddit','youtube','instagram','investigator','other','unknown']
+        && incoming().medium in ['direct','organic','social','referral','email','paid','other','unknown']
+        && incoming().campaign in ['archive','haunted-history','podcast','app','live-cameras','investigation','archive_invite','achievement','case_share','none','other','unknown']
+        && ((incoming().code == '' && incoming().source != 'investigator') ||
+           (incoming().source in ['investigator','unknown'] && validCredit(uid,incoming().code)));
+    }
+    // One private, content-free activity record per account per UTC date.
+    // Small monotonic flags let an investigation or username save upgrade today's record.
+    function validDay(key) {
+      return isVerifiedUser() && isValidId(request.auth.uid)
+        && key == request.auth.uid + '_' + string(int(request.time.toMillis() / 86400000))
+        && incoming().keys().hasOnly(['uid','at','onboarded','engaged'])
+        && incoming().uid == request.auth.uid && incoming().at == request.time
+        && chatProfileExists()
+        && (!('onboarded' in incoming()) || (incoming().onboarded == true && chatMember()))
+        && (!('engaged' in incoming()) || incoming().engaged == true);
+    }
+    match /growthDays/{key} {
+      allow read: if isAdmin();
+      allow create: if validDay(key);
+      allow update: if validDay(key) && incoming().keys().hasAll(existing().keys())
+        && incoming().keys().size() > existing().keys().size();
     }
 
     // Validation blueprint: CorrectionReport
@@ -347,7 +372,7 @@ service cloud.firestore {
     match /newsletterSubscribers/{uid} {
       allow get: if isOwner(uid) || isAdmin();
       allow list: if isAdmin();
-      allow create, update: if isOwner(uid)
+      allow create, update: if isOwner(uid) && isValidId(uid)
         && incoming().keys().hasOnly(['email','consent','updatedAt'])
         && incoming().email == request.auth.token.email
         && incoming().email is string && incoming().email.size() <= 254

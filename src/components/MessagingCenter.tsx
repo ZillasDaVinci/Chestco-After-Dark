@@ -34,6 +34,10 @@ export const MessagingCenter:React.FC<{user:User|null;profile:UserProfileData;op
   const verified=Boolean(user?.emailVerified&&!user?.isAnonymous);
   const [directory,setDirectory]=useState<DirectoryEntry|null>(null);
   const [ready,setReady]=useState(false);
+  const [connected,setConnected]=useState(false);
+  const [retry,setRetry]=useState(0);
+  const [connectionError,setConnectionError]=useState('');
+  const [delayed,setDelayed]=useState(false);
   const [open,setOpen]=useState(false);
   const [box,setBox]=useState<Box>('inbox');
   const [recent,setRecent]=useState<MailItem[]>([]);
@@ -68,8 +72,34 @@ export const MessagingCenter:React.FC<{user:User|null;profile:UserProfileData;op
     setLatestCursor(null);setOlderCursor(null);setMoreOlder(false);setMoreRecent(false);setOpen(false);
     syncKey.current='';seq.current++;
     if(!verified||!uid)return;
-    return watchDirectory(uid,entry=>{setDirectory(entry);setReady(true);},err=>{setReady(false);setError(dmError(err));});
   },[uid,verified]);
+
+  // Keep an unsent form intact across reconnects. Account changes reset it above.
+  useEffect(()=>{
+    if(!verified||!uid)return;
+    setConnectionError('');setDelayed(false);setConnected(false);setReady(false);
+    let current=true,hasDirectory=false,hasMail=false;
+    const timer=window.setTimeout(()=>{if(current)setDelayed(true);},12000);
+    const check=()=>{
+      if(hasDirectory&&hasMail){window.clearTimeout(timer);setDelayed(false);setReady(true);setConnected(true);}
+    };
+    const fail=(e:unknown)=>{
+      if(!current)return;
+      current=false;window.clearTimeout(timer);setConnected(false);
+      setConnectionError((e as {code?:string})?.code==='permission-denied'
+        ? 'Firebase denied inbox access. Check that messaging is enabled for this database.'
+        : dmError(e));
+    };
+    const stopDirectory=watchDirectory(uid,entry=>{
+      if(!current)return;
+      setDirectory(entry);hasDirectory=true;check();
+    },fail);
+    const stopMail=watchMail(uid,p=>{
+      if(!current)return;
+      setRecent(p.rows);setLatestCursor(p.cursor);setMoreRecent(p.more);hasMail=true;check();
+    },fail);
+    return ()=>{current=false;window.clearTimeout(timer);stopDirectory();stopMail();};
+  },[uid,verified,retry]);
   useEffect(()=>{
     if(!verified||!user||!directory||!profile.username)return;
     if(directory.username===profile.username&&directory.avatarUrl===(profile.avatarUrl||''))return;
@@ -79,17 +109,11 @@ export const MessagingCenter:React.FC<{user:User|null;profile:UserProfileData;op
     void enableDirectory(user).catch(()=>setError('Your messaging profile could not be synchronized. Save your profile and use Sync identity.'));
   },[directory,user,uid,verified,profile.username,profile.avatarUrl]);
   useEffect(()=>{
-    if(!verified||!uid||!ready)return;
-    // Single bounded subscription supplies the live inbox notification even when the panel is closed.
-    const unsub=watchMail(uid,p=>{setRecent(p.rows);setLatestCursor(p.cursor);setMoreRecent(p.more);},e=>setError(dmError(e)));
-    return unsub;
-  },[uid,verified,ready]);
-  useEffect(()=>{
-    if(!open||!ready||!verified||!uid)return;
+    if(!open||!ready||!connected||!verified||!uid)return;
     const one=watchDrafts(uid,setDrafts,e=>setError(dmError(e)));
     const two=watchBlocks(uid,setBlocks,e=>setError(dmError(e)));
     return ()=>{one();two();};
-  },[open,uid,verified,ready]);
+  },[open,uid,verified,ready,connected]);
   useEffect(()=>{if(openRequest>0&&verified&&ready)setOpen(true);},[openRequest,verified,ready]);
   const all=[...recent,...older.filter(x=>!recent.some(r=>r.id===x.id))];
   const unread=all.filter(m=>m.direction==='inbox'&&m.folder==='active'&&!m.read).length;
@@ -138,17 +162,21 @@ export const MessagingCenter:React.FC<{user:User|null;profile:UserProfileData;op
       <div className="flex gap-3 items-center min-w-0"><span className="grid h-10 w-10 place-items-center shrink-0 rounded-md bg-[#8B0000]/25 border border-[#B32632]/35 text-[#E4D5B4]"><Mail size={20}/></span>
         <div><h3 className="font-editorial text-2xl text-[#E4D5B4]">Investigator Messenger</h3>
           <p className="text-xs text-white/65 mt-0.5">Direct messages between verified investigators</p></div></div>
-      {verified&&ready&& <button type="button" className={primary} aria-expanded={open} onClick={()=>setOpen(v=>!v)}>
+      {verified&&ready&&connected&& <button type="button" className={primary} aria-expanded={open} onClick={()=>setOpen(v=>!v)}>
         {open?'Close inbox':'Open inbox'} {unread>0&&<span aria-label={unread+' unread messages'} className="ml-2 rounded-full bg-[#E4D5B4] px-2 py-0.5 text-[#15171B]"><Bell className="inline h-3 w-3 mr-1"/>{unread}{all.length>=PAGE_SIZE?'+':''}</span>}
       </button>}
     </div>
     {!verified&&<p className="p-4 text-sm text-[#D8C7A3]/85">Sign in with a verified ChestCo. profile to access your private inbox.</p>}
-    {verified&&!ready&&<p role="status" className="p-4 text-sm text-[#D8C7A3]/85">{error||'Connecting to the messaging service…'}</p>}
-    {verified&&ready&&open&&<div className="p-4 sm:p-5 space-y-4">
+    {verified&&!connected&&<div className="p-4 text-sm text-[#D8C7A3]/85 space-y-2">
+      <p role="status">{connectionError||(delayed?'Waiting for Firebase. Check your connection and retry.':'Connecting to your inbox…')}</p>
+      {(connectionError||delayed)&&<button type="button" className={button} onClick={()=>setRetry(n=>n+1)}>Reconnect inbox</button>}
+    </div>}
+    {verified&&ready&&connected&&open&&<div className="p-4 sm:p-5 space-y-4">
       <div className="rounded-sm bg-[#08090B]/55 border border-[#9B8050]/20 p-3 flex gap-2"><Shield size={17} className="shrink-0 text-[#C0A36A] mt-0.5"/><p className="text-xs leading-relaxed text-white/75">{DM_NOTICE}</p></div>
       {!directory ? <div className="rounded-sm border border-[#9B8050]/35 p-4 space-y-3">
         <h4 className="font-medium text-[#E4D5B4]">Enable direct messaging</h4>
         <p className="text-xs leading-relaxed text-white/70">Your username and avatar will be discoverable by other enabled, verified members. Your email address is never included in the directory. Disable messaging at any time to stop receiving new messages.</p>
+        {!profile.username&&<p className="text-sm text-amber-200">Save a username in your profile above before enabling messaging.</p>}
         <label className="flex items-start gap-2 text-sm text-white/80"><input className="mt-1" type="checkbox" checked={consent} onChange={e=>setConsent(e.target.checked)}/>I understand the privacy and moderation notice.</label>
         <button type="button" className={primary} disabled={busy||!consent} onClick={()=>toggleDirectory(true)}>Enable messaging</button>
       </div> : <div className="flex flex-wrap items-center gap-2"><span className="text-xs text-[#D8C7A3] flex-1">Messaging enabled · @{directory.username}</span>

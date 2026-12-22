@@ -43,7 +43,9 @@ export function formatDmDate(t?:Timestamp) {
   return t.toDate().toLocaleString();
 }
 export function watchDirectory(uid:string,next:(entry:DirectoryEntry|null)=>void,error:(e:unknown)=>void) {
-  return onSnapshot(doc(db,'dmDirectory',uid),s=>next(s.exists()?s.data() as DirectoryEntry:null),error);
+  return onSnapshot(doc(db,'dmDirectory',uid),{includeMetadataChanges:true},s=>{
+    if(!s.metadata.fromCache && !s.metadata.hasPendingWrites)next(s.exists()?s.data() as DirectoryEntry:null);
+  },error);
 }
 export async function enableDirectory(user:User) {
   verified(user);
@@ -79,7 +81,9 @@ export async function findInvestigators(prefix:string,uid:string) {
   return result.docs.map(d=>d.data() as DirectoryEntry).filter(x=>x.uid!==uid);
 }
 export function watchMail(uid:string,next:(p:Page<MailItem>)=>void,error:(e:unknown)=>void) {
-  return onSnapshot(query(accounts(uid,'mail'),orderBy('createdAt','desc'),limit(PAGE_SIZE)),s=>next(page<MailItem>(s.docs,PAGE_SIZE)),error);
+  return onSnapshot(query(accounts(uid,'mail'),orderBy('createdAt','desc'),limit(PAGE_SIZE)),{includeMetadataChanges:true},s=>{
+    if(!s.metadata.fromCache && !s.metadata.hasPendingWrites)next(page<MailItem>(s.docs,PAGE_SIZE));
+  },error);
 }
 export async function olderMail(uid:string,cursor:Cursor) {
   const s=await getDocsFromServer(query(accounts(uid,'mail'),orderBy('createdAt','desc'),startAfter(cursor),limit(PAGE_SIZE)));

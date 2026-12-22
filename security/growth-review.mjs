@@ -1,0 +1,83 @@
+import assert from 'node:assert/strict';
+import {assertFails,assertSucceeds} from '@firebase/rules-unit-testing';
+import {collection,doc,getDoc,getDocs,getCountFromServer,query,where,increment,setDoc,serverTimestamp,writeBatch,deleteDoc,updateDoc,Timestamp} from 'firebase/firestore';
+
+export async function reviewGrowth(env,admin,inviter,other,guest) {
+  const uid='test-alice';
+  const verified=(id,verified=true,provider='google.com')=>env.authenticatedContext(id,{
+    email:id+'@example.invalid',email_verified:verified,firebase:{sign_in_provider:provider,identities:{}}
+  }).firestore();
+  const code='i_'+'a'.repeat(32), second='i_'+'b'.repeat(32);
+  const owner=(db,id=uid)=>doc(db,'investigatorInvites',id);
+  const counter=(db,key=code)=>doc(db,'inviteCodes',key);
+  const reserve=(db,id,key,count=0)=>{
+    const batch=writeBatch(db);
+    batch.set(owner(db,id),{code:key});
+    batch.set(counter(db,key),{uid:id,count});
+    return batch.commit();
+  };
+  const register=(db,id,key=code,delta=1,extra={})=>{
+    const batch=writeBatch(db);
+    batch.set(doc(db,'users',id),{uid:id,email:id+'@example.invalid',displayName:'Synthetic',username:'Sample',createdAt:serverTimestamp(),updatedAt:serverTimestamp()});
+    batch.set(doc(db,'growthSignups',id),{source:key?'investigator':'google',campaign:key?'archive_invite':'none',medium:key?'referral':'organic',code:key,createdAt:serverTimestamp(),...extra});
+    if(key&&delta)batch.update(counter(db,key),{count:increment(delta)});
+    return batch.commit();
+  };
+  await assertFails(setDoc(owner(inviter),{code}));
+  await assertFails(reserve(inviter,uid,code,10));
+  await assertFails(reserve(other,uid,code));
+  await assertSucceeds(reserve(inviter,uid,code));
+  await assertFails(reserve(inviter,uid,second));
+  await assertFails(reserve(other,'test-bob',code));
+  await assertFails(getDoc(owner(other)));
+  await assertFails(getDoc(counter(other)));
+  await assertFails(getDocs(collection(inviter,'inviteCodes')));
+  await assertFails(updateDoc(counter(inviter),{count:10}));
+  await assertFails(updateDoc(counter(other),{count:increment(1)}));
+  await assertFails(deleteDoc(counter(inviter)));
+  await assertFails(register(inviter,uid));
+  await assertFails(register(other,'test-bob'));
+  await assertFails(register(guest,'unregistered'));
+  await assertFails(register(verified('unconfirmed',false),'unconfirmed'));
+  await assertFails(register(verified('wrong-provider',true,'password'),'wrong-provider'));
+  const fresh=verified('first');
+  await assertFails(register(fresh,'first',second));
+  await assertFails(register(fresh,'first',code,0));
+  await assertFails(register(fresh,'first',code,10));
+  await assertFails(register(fresh,'first',code,1,{campaign:'sensitive@example.invalid'}));
+  await assertFails(register(fresh,'first',code,1,{badge:'Ambassador'}));
+  await assertSucceeds(register(fresh,'first'));
+  await assertFails(register(fresh,'first'));
+  await assertFails(updateDoc(counter(fresh),{count:increment(1)}));
+  await assertFails(getDoc(doc(inviter,'growthSignups','first')));
+  await assertFails(getDocs(collection(other,'growthSignups')));
+  await assertFails(setDoc(doc(fresh,'referralClaims','first'),{inviterUid:uid,referredUid:'first',createdAt:serverTimestamp()}));
+  await assertSucceeds(register(verified('plain'),'plain',''));
+  for(let i=2;i<=10;i++)await assertSucceeds(register(verified('new'+i),'new'+i));
+  assert.equal((await getDoc(counter(inviter))).data().count,10);
+  assert.equal((await getCountFromServer(collection(admin,'growthSignups'))).data().count,11);
+  const day=Math.floor(Date.now()/86400000), dayId='first_'+day;
+  const active=(db,id=dayId)=>doc(db,'growthDays',id);
+  const flags={uid:'first',at:serverTimestamp()};
+  await assertFails(setDoc(active(other),flags));
+  await assertFails(setDoc(active(fresh,'first_'+(day-1)),flags));
+  await assertFails(setDoc(active(fresh),{...flags,notes:'private'}));
+  await assertSucceeds(setDoc(active(fresh),flags));
+  await assertFails(setDoc(active(fresh),flags));
+  await assertSucceeds(setDoc(active(fresh),{...flags,onboarded:true,engaged:true},{merge:true}));
+  await assertFails(setDoc(active(fresh),flags));
+  await assertFails(getDocs(collection(fresh,'growthDays')));
+  await assertFails(getCountFromServer(collection(other,'users')));
+  await assertSucceeds(getDocs(query(collection(admin,'growthDays'),where('at','>=',Timestamp.fromMillis(day*86400000)))));
+  const newsletter=db=>doc(db,'newsletterSubscribers','first');
+  const opt={email:'first@example.invalid',consent:true,updatedAt:serverTimestamp()};
+  await assertFails(setDoc(newsletter(other),opt));
+  await assertFails(setDoc(newsletter(fresh),{...opt,email:'someone@example.invalid'}));
+  await assertSucceeds(setDoc(newsletter(fresh),opt));
+  await assertSucceeds(setDoc(newsletter(fresh),opt));
+  assert.equal((await getCountFromServer(collection(admin,'newsletterSubscribers'))).data().count,1);
+  await assertFails(getDoc(newsletter(other)));
+  await assertFails(deleteDoc(newsletter(other)));
+  await assertSucceeds(deleteDoc(newsletter(fresh)));
+  console.log('PASS verified registration, atomic credit, replay and forgery rejection, milestone counts, private reports and newsletter isolation');
+}

@@ -1,3 +1,4 @@
+import { reviewGrowth } from './growth-review.mjs';
 import fs from 'node:fs';
 import { initializeTestEnvironment, assertFails, assertSucceeds } from '@firebase/rules-unit-testing';
 import { collection, doc, getDoc, getDocs, limit, query, setDoc, updateDoc, deleteDoc, serverTimestamp, writeBatch, Timestamp } from 'firebase/firestore';
@@ -35,6 +36,9 @@ try{
     }
     await setDoc(doc(db,'admins',otherAdmin),{role:'admin'});
   });
+  await assertSucceeds(getDoc(doc(A,'dmDirectory',alice)));
+  await assertSucceeds(getDocs(query(collection(A,'dmAccounts',alice,'mail'),limit(50))));
+  await assertFails(getDoc(doc(G,'dmDirectory',alice)));
   await assertFails(enroll(G,alice,'Alice'));
   await assertFails(enroll(U,'unverified','Unverified'));
   await assertFails(enroll(A,alice,'Impersonating-Bob'));
@@ -103,4 +107,5 @@ try{
   await resetRate(charlie);await assertFails(send(C,'optedout',charlie,bob,'Charlie','Bob'));
   await assertSucceeds(getDoc(msg(B)));
   console.log('PASS: private messaging rule assertions (identity, atomic send, rate limit, participant access, folder isolation, private drafts, blocking, reports, audited lead-only access, suspension, opt-out).');
+  await reviewGrowth(env,O,A,B,G);
 }finally{await env.cleanup();}
