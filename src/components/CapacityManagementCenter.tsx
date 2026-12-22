@@ -2,9 +2,12 @@ import React,{useCallback,useEffect,useRef,useState} from 'react';
 import type {User} from 'firebase/auth';
 import {Activity,AlertTriangle,ArrowUpRight,Calculator,Database,RefreshCw,ShieldCheck} from 'lucide-react';
 import {collection,getCountFromServer,or,query,where} from 'firebase/firestore';
+import firebaseConfig from '../../firebase-applet-config.json';
 import {workerApiUrl} from '../lib/assets';
 import {db,isVerifiedAdminEmail} from '../lib/firebase';
 import {DEFAULT_SCENARIO,QUOTAS,isFresh,parseReading,project,sanitizeReadings,usageStatus,validNumber,type MetricId,type Readings,type Scenario} from '../lib/capacityModel';
+
+const firestoreUsageUrl=`https://console.firebase.google.com/project/${firebaseConfig.projectId}/firestore/databases/${firebaseConfig.firestoreDatabaseId}/usage`;
 
 const label='text-xs text-[#D8C7A3]/85';
 const input='w-full min-w-0 rounded-sm border border-[#9B8050]/35 bg-[#08090B] px-3 py-2.5 text-[#E5E5E5] focus:outline-none focus:ring-1 focus:ring-[#C0A36A]';
@@ -66,6 +69,7 @@ function CapacityPanel({user}:{user:User}){
  const [scenario,setScenario]=useState<Scenario>({...DEFAULT_SCENARIO});
  const [growth,setGrowth]=useState(1);
  const [notice,setNotice]=useState('');
+ const [quotaNotice,setQuotaNotice]=useState('');
  const [live,setLive]=useState<LiveConn>(emptyLive);
  const [busy,setBusy]=useState(false);
  const [now,setNow]=useState(Date.now());
@@ -171,12 +175,12 @@ function CapacityPanel({user}:{user:User}){
  }
  function save(id:MetricId){
    const value=parseReading(draft[id]||'');
-   if(value===null||value>1e15){setNotice('Enter a valid nonnegative number up to 1 quadrillion; use Clear to remove a reading.');return;}
+   if(value===null||value>1e15){setQuotaNotice('Enter a valid nonnegative number up to 1 quadrillion; use Clear to remove a reading.');return;}
    const next={...readings,[id]:{value,capturedAt:Date.now()}};
    update(next,'Usage reading saved. This is a manually recorded provider reading, not a live connection.');
  }
  function update(next:Readings,message:string){
-   setReadings(next);setNow(Date.now());try{localStorage.setItem(storageKey,JSON.stringify(next));setNotice(message);}catch{setNotice('Reading updated for this session only; browser storage is unavailable.');}
+   setReadings(next);setNow(Date.now());try{localStorage.setItem(storageKey,JSON.stringify(next));setQuotaNotice(message);}catch{setQuotaNotice('Reading updated for this session only; browser storage is unavailable.');}
  }
  function clear(id:MetricId){const next={...readings};delete next[id];setDraft(d=>({...d,[id]:''}));update(next,'Reading cleared.');}
  function exportReport(){
@@ -228,11 +232,17 @@ function CapacityPanel({user}:{user:User}){
    </div>
 
    <div className={panel}>
-     <h4 className="flex items-center gap-2 font-editorial text-xl text-[#E4D5B4]"><Database size={18}/> Provider quota monitor</h4>
+     <div className="flex flex-wrap items-center justify-between gap-2">
+       <h4 className="flex items-center gap-2 font-editorial text-xl text-[#E4D5B4]"><Database size={18}/> Provider quota monitor</h4>
+       <span className="border border-[#9B8050]/30 bg-[#0F1115] px-2.5 py-1 font-mono text-[10px] uppercase tracking-widest text-[#D8C7A3]/80">Manual entry · Expected blank</span>
+     </div>
      <p className="mt-2 text-sm text-[#E5E5E5]/75">Provider-wide quotas are not connected. Enter current figures from the provider consoles; each reading is timestamped and saved only in this browser. A blank or stale reading is unknown, not zero. Alerts are evaluated here, not sent in the background. Active alerts: {alarms.length}.</p>
+     <p className="mt-2 rounded-sm border border-[#9B8050]/20 bg-[#0F1115] px-3 py-2 text-xs text-[#D8C7A3]/80">Nothing is broken here: Firebase, GitHub Pages, and Cloudflare do not share account-wide billing or quota counters with the browser without server-side admin credentials. Your live site and database metrics appear in <span className="text-[#E4D5B4]">Live telemetry connections</span> above; use the console links below if you want to log a snapshot here.</p>
+     {quotaNotice&&<p role="status" className="mt-3 text-xs text-[#D8C7A3]">{quotaNotice}</p>}
      <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
        {QUOTAS.map(q=>{
          const r=readings[q.id],isCurrent=isFresh(q,r,now),status=usageStatus(isCurrent?r?.value??null:null,q.limit);
+         const consoleUrl=q.provider==='Firebase'?firestoreUsageUrl:q.url;
          return <article className="rounded-sm border border-[#9B8050]/20 bg-[#0F1115] p-3 space-y-2" key={q.id}>
            <div className="flex flex-wrap items-start justify-between gap-2"><h5 className="text-sm font-medium text-[#E4D5B4]">{q.name}</h5><span className={'text-xs font-medium '+colors[status.level]}>{r&&!isCurrent?'Stale':levels[status.level]}</span></div>
            <p className="text-xl font-mono tabular-nums">{r?fmt(r.value):'—'} <span className="text-xs text-[#D8C7A3]/75">/ {fmt(q.limit)} {q.unit}</span></p>
@@ -240,8 +250,8 @@ function CapacityPanel({user}:{user:User}){
              <div className={'h-full '+bars[status.level]} style={{width:Math.min(100,status.percent??0)+'%'}}/>
            </div>
            <div className="text-[11px] text-[#D8C7A3]/70">{r?'Recorded '+new Date(r.capturedAt).toLocaleString():'No provider reading entered'}</div>
-           <label className={label}>Current {q.unit}<input aria-label={q.name+' current usage'} className={input+' mt-1'} type="number" min="0" max="1000000000000000" step="any" value={draft[q.id]??''} onChange={e=>setDraft(d=>({...d,[q.id]:e.target.value}))}/></label>
-           <div className="flex flex-wrap items-center gap-2"><button className={button} type="button" onClick={()=>save(q.id)}>Record reading</button><button className={button} type="button" onClick={()=>clear(q.id)}>Clear</button><a href={q.url} target="_blank" rel="noopener noreferrer" className="ml-auto flex items-center gap-1 text-xs text-[#C0A36A] hover:underline">{q.provider}<ArrowUpRight size={13}/></a></div>
+           <label className={label}>Current {q.unit}<input aria-label={q.name+' current usage'} className={input+' mt-1'} type="number" min="0" max="1000000000000000" step="any" value={draft[q.id]??''} onChange={e=>setDraft(d=>({...d,[q.id]:e.target.value}))} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();save(q.id);}}}/></label>
+           <div className="flex flex-wrap items-center gap-2"><button className={button} type="button" onClick={()=>save(q.id)}>Record reading</button><button className={button} type="button" onClick={()=>clear(q.id)}>Clear</button><a href={consoleUrl} target="_blank" rel="noopener noreferrer" className="ml-auto flex items-center gap-1 text-xs text-[#C0A36A] hover:underline">{q.provider}<ArrowUpRight size={13}/></a></div>
          </article>;
        })}
      </div>

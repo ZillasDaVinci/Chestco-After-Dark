@@ -86,10 +86,111 @@ interface MunicipalityCluster {
 }
 
 function heatColor(ratio: number): string {
-  if (ratio >= 0.72) return '#C62834';
-  if (ratio >= 0.42) return '#B32632';
-  if (ratio >= 0.22) return '#C08A45';
-  return '#9B8050';
+  if (ratio >= 0.72) return '#E03543';
+  if (ratio >= 0.42) return '#C62834';
+  if (ratio >= 0.22) return '#C99044';
+  return '#A88C54';
+}
+
+type MapStyleId = 'sat' | 'topo' | 'slate';
+
+const MAP_STYLES: ReadonlyArray<{
+  id: MapStyleId;
+  label: string;
+  base: string;
+  baseClass: string;
+  overlays: ReadonlyArray<{ url: string; opacity: number; className: string }>;
+  attribution: string;
+}> = [
+  {
+    id: 'sat',
+    label: 'Night Sat',
+    base: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+    baseClass: 'chestco-tile-sat',
+    overlays: [
+      {
+        url: 'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}',
+        opacity: 0.42,
+        className: 'chestco-tile-ref',
+      },
+      {
+        url: 'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',
+        opacity: 0.85,
+        className: 'chestco-tile-ref',
+      },
+    ],
+    attribution: 'Tiles &copy; Esri &mdash; Source: Esri, Maxar, Earthstar Geographics',
+  },
+  {
+    id: 'topo',
+    label: 'Topo Noir',
+    base: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}',
+    baseClass: 'chestco-tile-topo',
+    overlays: [],
+    attribution: 'Tiles &copy; Esri &mdash; Esri, USGS, NOAA',
+  },
+  {
+    id: 'slate',
+    label: 'Slate',
+    base: 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}',
+    baseClass: 'chestco-tile-slate',
+    overlays: [
+      {
+        url: 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}',
+        opacity: 0.85,
+        className: 'chestco-tile-ref',
+      },
+    ],
+    attribution: 'Tiles &copy; Esri &mdash; Esri, DeLorme, NAVTEQ',
+  },
+];
+
+// World-sized outer ring used to cast a soft dark spotlight mask outside Chester County
+const WORLD_RING: L.LatLngExpression[] = [
+  [85, -180],
+  [85, 180],
+  [-85, 180],
+  [-85, -180],
+];
+
+// Convert a normalized intensity value [0..1] to an obsidian → brass → crimson → ember RGBA color
+function thermalRgba(t: number): [number, number, number, number] {
+  const c = Math.max(0, Math.min(1, t));
+  if (c < 0.04) return [0, 0, 0, 0];
+  if (c < 0.32) {
+    const k = (c - 0.04) / 0.28;
+    return [
+      Math.round(90 + k * 75),
+      Math.round(62 + k * 66),
+      Math.round(28 + k * 24),
+      Math.round(k * 120),
+    ];
+  }
+  if (c < 0.62) {
+    const k = (c - 0.32) / 0.30;
+    return [
+      Math.round(165 + k * 48),
+      Math.round(128 - k * 78),
+      Math.round(52 - k * 14),
+      Math.round(120 + k * 70),
+    ];
+  }
+  if (c < 0.85) {
+    const k = (c - 0.62) / 0.23;
+    return [
+      Math.round(213 + k * 34),
+      Math.round(50 + k * 42),
+      Math.round(38 + k * 18),
+      Math.round(190 + k * 35),
+    ];
+  }
+  const k = (c - 0.85) / 0.15;
+  return [
+    Math.round(247 + k * 8),
+    Math.round(92 + k * 116),
+    Math.round(56 + k * 80),
+    Math.round(225 + k * 20),
+  ];
 }
 
 function ChesterCountyHeatMap({
@@ -104,12 +205,96 @@ function ChesterCountyHeatMap({
   onOpenCase: (c: CaseFile) => void;
 }) {
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const heatCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
-  const layerRef = useRef<L.LayerGroup | null>(null);
+  const baseLayerGroupRef = useRef<L.LayerGroup | null>(null);
+  const markerLayerRef = useRef<L.LayerGroup | null>(null);
+  const clustersRef = useRef<MunicipalityCluster[]>(clusters);
+
+  const [mapStyle, setMapStyle] = useState<MapStyleId>('sat');
+  const [showHeat, setShowHeat] = useState(true);
+  const [hud, setHud] = useState({ lat: 39.97, lng: -75.68, zoom: 10 });
+
   const maxAccounts = useMemo(
     () => Math.max(1, ...clusters.map((c) => c.accounts)),
     [clusters]
   );
+  const maxAccountsRef = useRef(maxAccounts);
+
+  clustersRef.current = clusters;
+  maxAccountsRef.current = maxAccounts;
+
+  const drawHeatCanvas = useRef<() => void>(() => {});
+  drawHeatCanvas.current = () => {
+    const map = mapRef.current;
+    const canvas = heatCanvasRef.current;
+    if (!map || !canvas) return;
+    const size = map.getSize();
+    if (size.x === 0 || size.y === 0) return;
+
+    // Anchor the canvas to the current viewport top-left inside Leaflet's mapPane
+    const topLeft = map.containerPointToLayerPoint([0, 0]);
+    L.DomUtil.setPosition(canvas, topLeft);
+    canvas.style.width = `${size.x}px`;
+    canvas.style.height = `${size.y}px`;
+    canvas.style.opacity = showHeat ? '0.9' : '0';
+
+    // Render thermal field at half resolution for silky-smooth gradients and crisp performance
+    const scale = 0.5;
+    const w = Math.max(1, Math.round(size.x * scale));
+    const h = Math.max(1, Math.round(size.y * scale));
+    if (canvas.width !== w || canvas.height !== h) {
+      canvas.width = w;
+      canvas.height = h;
+    }
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    ctx.clearRect(0, 0, w, h);
+
+    if (!showHeat || clustersRef.current.length === 0) return;
+
+    // 1. Accumulate grayscale alpha density field
+    const zoom = map.getZoom();
+    const zoomFactor = Math.pow(2, zoom - 10);
+    const maxA = maxAccountsRef.current;
+
+    ctx.globalCompositeOperation = 'source-over';
+    for (const c of clustersRef.current) {
+      const pt = map.latLngToContainerPoint([c.lat, c.lng]);
+      const x = pt.x * scale;
+      const y = pt.y * scale;
+      const ratio = c.accounts / maxA;
+      const radius = Math.max(20, Math.min(145, (26 + ratio * 40) * Math.sqrt(zoomFactor) * scale * 1.45));
+      if (x + radius < 0 || y + radius < 0 || x - radius > w || y - radius > h) continue;
+
+      const intensity = 0.34 + ratio * 0.66;
+      const grad = ctx.createRadialGradient(x, y, 0, x, y, radius);
+      grad.addColorStop(0, `rgba(0,0,0,${intensity.toFixed(3)})`);
+      grad.addColorStop(0.45, `rgba(0,0,0,${(intensity * 0.48).toFixed(3)})`);
+      grad.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(x, y, radius, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // 2. Colorize the accumulated density field with our obsidian/brass/crimson thermal ramp
+    const img = ctx.getImageData(0, 0, w, h);
+    const d = img.data;
+    for (let i = 0; i < d.length; i += 4) {
+      const a = d[i + 3] / 255;
+      if (a < 0.04) {
+        d[i + 3] = 0;
+        continue;
+      }
+      const [r, g, b, outA] = thermalRgba(Math.min(1, a * 1.18));
+      d[i] = r;
+      d[i + 1] = g;
+      d[i + 2] = b;
+      d[i + 3] = outA;
+    }
+    ctx.putImageData(img, 0, 0);
+  };
 
   useEffect(() => {
     const el = containerRef.current;
@@ -118,55 +303,124 @@ function ChesterCountyHeatMap({
     const map = L.map(el, {
       center: [39.97, -75.68],
       zoom: 10,
-      minZoom: 9,
-      maxZoom: 15,
-      scrollWheelZoom: false,
+      minZoom: 8,
+      maxZoom: 18,
+      zoomSnap: 0.25,
+      zoomDelta: 0.5,
+      scrollWheelZoom: true,
+      wheelPxPerZoomLevel: 90,
+      wheelDebounceTime: 20,
+      doubleClickZoom: true,
       attributionControl: true,
     });
 
-    // Keyless dark basemap (Esri World Dark Gray Canvas) matching ChestCo. After Dark obsidian aesthetic
-    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}', {
-      attribution: 'Tiles &copy; Esri &mdash; Esri, DeLorme, NAVTEQ',
-      maxZoom: 16,
-    }).addTo(map);
-    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}', {
-      maxZoom: 16,
-      opacity: 0.78,
-      pane: 'overlayPane',
-    }).addTo(map);
+    const baseGroup = L.layerGroup().addTo(map);
+    baseLayerGroupRef.current = baseGroup;
 
-    // Subtle brass Chester County boundary outline
-    L.polygon(CHESTER_COUNTY_BOUNDARY, {
-      color: '#9B8050',
-      weight: 1.5,
-      opacity: 0.6,
-      dashArray: '5 5',
-      fillColor: '#9B8050',
-      fillOpacity: 0.04,
+    // Dedicated thermal heatmap pane placed above tiles (200) and strictly below
+    // street/place labels (400), glowing beacon markers (600), tooltips (650), and popups (700)
+    const heatPane = map.createPane('chestcoHeatPane');
+    heatPane.style.zIndex = '350';
+    heatPane.style.pointerEvents = 'none';
+    heatPane.style.mixBlendMode = 'screen';
+    const heatCanvas = document.createElement('canvas');
+    heatCanvas.setAttribute('aria-hidden', 'true');
+    heatCanvas.style.position = 'absolute';
+    heatCanvas.style.pointerEvents = 'none';
+    heatCanvas.style.transition = 'opacity 180ms ease';
+    heatPane.appendChild(heatCanvas);
+    heatCanvasRef.current = heatCanvas;
+
+    // Softly darken outside Chester County so the county stands out as the focal dossier region
+    L.polygon([WORLD_RING, CHESTER_COUNTY_BOUNDARY], {
+      color: 'transparent',
+      fillColor: '#050608',
+      fillOpacity: 0.56,
       interactive: false,
     }).addTo(map);
 
-    const group = L.layerGroup().addTo(map);
+    // Outer brass glow border + crisp inner dashed boundary
+    L.polygon(CHESTER_COUNTY_BOUNDARY, {
+      color: '#C0A36A',
+      weight: 4,
+      opacity: 0.16,
+      fillColor: '#C0A36A',
+      fillOpacity: 0.02,
+      interactive: false,
+    }).addTo(map);
+
+    L.polygon(CHESTER_COUNTY_BOUNDARY, {
+      color: '#D8C7A3',
+      weight: 1.5,
+      opacity: 0.72,
+      dashArray: '6 5',
+      fillColor: 'transparent',
+      interactive: false,
+    }).addTo(map);
+
+    const markerGroup = L.layerGroup().addTo(map);
     mapRef.current = map;
-    layerRef.current = group;
+    markerLayerRef.current = markerGroup;
+
+    const syncView = () => {
+      const center = map.getCenter();
+      setHud({ lat: center.lat, lng: center.lng, zoom: map.getZoom() });
+      drawHeatCanvas.current();
+    };
+
+    map.on('move zoom moveend zoomend resize', syncView);
 
     // Fit nicely inside Chester County bounds
-    map.fitBounds(L.latLngBounds(CHESTER_COUNTY_BOUNDARY).pad(0.06));
+    map.fitBounds(L.latLngBounds(CHESTER_COUNTY_BOUNDARY).pad(0.08));
 
-    // Invalidate size once layout settles (important inside lazy tabs)
-    const t = window.setTimeout(() => map.invalidateSize(), 180);
+    const t = window.setTimeout(() => {
+      map.invalidateSize();
+      syncView();
+    }, 180);
 
     return () => {
       window.clearTimeout(t);
+      map.off('move zoom moveend zoomend resize', syncView);
+      heatCanvasRef.current = null;
       map.remove();
       mapRef.current = null;
-      layerRef.current = null;
+      baseLayerGroupRef.current = null;
+      markerLayerRef.current = null;
     };
   }, []);
 
+  // Switch basemap tiles cleanly when the user selects Night Sat / Topo Noir / Slate
+  useEffect(() => {
+    const group = baseLayerGroupRef.current;
+    if (!group) return;
+    group.clearLayers();
+    const spec = MAP_STYLES.find((s) => s.id === mapStyle) ?? MAP_STYLES[0];
+
+    L.tileLayer(spec.base, {
+      attribution: spec.attribution,
+      maxZoom: 18,
+      className: spec.baseClass,
+    }).addTo(group);
+
+    spec.overlays.forEach((ov) => {
+      L.tileLayer(ov.url, {
+        maxZoom: 18,
+        opacity: ov.opacity,
+        className: ov.className,
+        pane: 'overlayPane',
+      }).addTo(group);
+    });
+  }, [mapStyle]);
+
+  // Redraw canvas thermal layer when clusters or toggle change
+  useEffect(() => {
+    drawHeatCanvas.current();
+  }, [clusters, maxAccounts, showHeat]);
+
+  // Render glowing beacon pins & safe DOM popups
   useEffect(() => {
     const map = mapRef.current;
-    const group = layerRef.current;
+    const group = markerLayerRef.current;
     if (!map || !group) return;
     group.clearLayers();
 
@@ -174,55 +428,62 @@ function ChesterCountyHeatMap({
       const ratio = cluster.accounts / maxAccounts;
       const color = heatColor(ratio);
       const isSelected = selectedName === cluster.name;
+      const coreSize = Math.round(isSelected ? 28 : 20 + ratio * 8);
+      const boxSize = coreSize + 12;
 
-      // Soft outer thermal halo rings to create a true map-based heat density layer
-      const outerRadius = 1800 + ratio * 3800;
-      L.circle([cluster.lat, cluster.lng], {
-        radius: outerRadius,
-        color: 'transparent',
-        fillColor: color,
-        fillOpacity: 0.1 + ratio * 0.16,
-        interactive: false,
-      }).addTo(group);
+      const pulseHtml =
+        ratio >= 0.35 || isSelected
+          ? `<span class="chestco-beacon-pulse" style="border:2px solid ${isSelected ? '#F5EAD4' : color};"></span>`
+          : '';
+      const ringHtml = isSelected ? '<span class="chestco-beacon-selected"></span>' : '';
+      const textShadow = '0 1px 2px rgba(0,0,0,0.9)';
 
-      L.circle([cluster.lat, cluster.lng], {
-        radius: outerRadius * 0.52,
-        color: 'transparent',
-        fillColor: color,
-        fillOpacity: 0.16 + ratio * 0.24,
-        interactive: false,
-      }).addTo(group);
+      const icon = L.divIcon({
+        className: '',
+        iconSize: [boxSize, boxSize],
+        iconAnchor: [boxSize / 2, boxSize / 2],
+        html: `<div class="chestco-beacon" style="width:${boxSize}px;height:${boxSize}px;">${pulseHtml}${ringHtml}<span class="chestco-beacon-core" style="width:${coreSize}px;height:${coreSize}px;background:${color};box-shadow:0 0 0 2px #08090B, 0 0 ${Math.round(10 + ratio * 12)}px ${color}, 0 3px 10px rgba(0,0,0,0.85);font-size:${coreSize >= 26 ? 11 : 10}px;text-shadow:${textShadow};">${cluster.accounts}</span></div>`,
+      });
 
-      // Interactive core hotspot pin
-      const marker = L.circleMarker([cluster.lat, cluster.lng], {
-        radius: isSelected ? 10 : 6 + ratio * 6,
-        color: isSelected ? '#F0E4CC' : '#08090B',
-        weight: isSelected ? 2.5 : 1.5,
-        fillColor: color,
-        fillOpacity: 0.92,
+      const marker = L.marker([cluster.lat, cluster.lng], {
+        icon,
+        zIndexOffset: isSelected ? 1000 : Math.round(ratio * 500),
       }).addTo(group);
 
       // Build popup DOM safely without raw HTML injection
       const popupEl = document.createElement('div');
-      popupEl.style.cssText = 'font-family: "DM Sans", sans-serif; color: #E5E5E5; min-width: 170px;';
+      popupEl.style.cssText = 'font-family: "DM Sans", sans-serif; color: #E5E5E5; min-width: 196px;';
+
+      const firstCase = cluster.cases[0];
+      if (firstCase?.coverImage) {
+        const imgWrap = document.createElement('div');
+        imgWrap.style.cssText =
+          'width: 100%; height: 92px; overflow: hidden; border-radius: 2px; margin-bottom: 8px; border: 1px solid rgba(155,128,80,0.3); background: #08090B;';
+        const img = document.createElement('img');
+        img.src = withBase(firstCase.coverImage);
+        img.alt = firstCase.title;
+        img.style.cssText = 'width: 100%; height: 100%; object-fit: cover; display: block;';
+        imgWrap.appendChild(img);
+        popupEl.appendChild(imgWrap);
+      }
 
       const title = document.createElement('p');
       title.textContent = cluster.name;
-      title.style.cssText = 'margin: 0; font-family: "Cormorant Garamond", serif; font-size: 18px; color: #E4D5B4; line-height: 1.2;';
+      title.style.cssText =
+        'margin: 0; font-family: "Cormorant Garamond", serif; font-size: 19px; color: #E4D5B4; line-height: 1.15;';
       popupEl.appendChild(title);
 
       const meta = document.createElement('p');
-      meta.textContent = `${cluster.accounts} reported account${cluster.accounts === 1 ? '' : 's'} · ${cluster.cases.length} case${cluster.cases.length === 1 ? '' : 's'}`;
+      meta.textContent = `${cluster.accounts} report${cluster.accounts === 1 ? '' : 's'} · ${cluster.cases.length} case file${cluster.cases.length === 1 ? '' : 's'}`;
       meta.style.cssText = 'margin: 3px 0 8px; font-size: 11px; color: #B7A27B; font-family: monospace;';
       popupEl.appendChild(meta);
 
-      const firstCase = cluster.cases[0];
       if (firstCase) {
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.textContent = `Open ${firstCase.caseNumber}`;
         btn.style.cssText =
-          'width: 100%; background: #8B0000; color: #E5E5E5; border: 1px solid rgba(179,38,50,0.6); padding: 6px 10px; font-size: 11px; cursor: pointer; border-radius: 2px;';
+          'width: 100%; background: #8B0000; color: #E5E5E5; border: 1px solid rgba(179,38,50,0.65); padding: 6px 10px; font-size: 11px; cursor: pointer; border-radius: 2px;';
         btn.addEventListener('click', () => onOpenCase(firstCase));
         popupEl.appendChild(btn);
       }
@@ -230,11 +491,13 @@ function ChesterCountyHeatMap({
       marker.bindPopup(popupEl, {
         className: 'chestco-dark-popup',
         closeButton: true,
+        offset: [0, -Math.round(coreSize / 2)],
       });
 
-      marker.bindTooltip(`${cluster.name} (${cluster.accounts})`, {
+      marker.bindTooltip(`${cluster.name} · ${cluster.accounts}`, {
         direction: 'top',
-        offset: [0, -8],
+        offset: [0, -Math.round(boxSize / 2)],
+        className: 'chestco-dark-tooltip',
       });
 
       marker.on('click', () => onSelect(cluster.name));
@@ -246,34 +509,98 @@ function ChesterCountyHeatMap({
     if (!map || !selectedName) return;
     const target = clusters.find((c) => c.name === selectedName);
     if (target) {
-      map.flyTo([target.lat, target.lng], Math.max(map.getZoom(), 11.5), { duration: 0.5 });
+      map.flyTo([target.lat, target.lng], Math.max(map.getZoom(), 11.75), { duration: 0.55 });
     }
   }, [selectedName, clusters]);
 
+  function resetView() {
+    const map = mapRef.current;
+    if (!map) return;
+    map.fitBounds(L.latLngBounds(CHESTER_COUNTY_BOUNDARY).pad(0.08), { animate: true });
+  }
+
   return (
-    <div className="relative rounded-sm border border-[#9B8050]/35 overflow-hidden bg-[#0A0C10]">
-      <div
-        ref={containerRef}
-        className="w-full h-[380px] sm:h-[460px] z-0"
-        style={{ backgroundColor: '#0A0C10' }}
-        aria-label="Chester County reported activity heat map"
-      />
-      <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 bg-[#08090B]/95 border-t border-[#9B8050]/20 text-[11px] font-mono text-[#E5E5E5]/65">
-        <span className="flex items-center gap-3">
-          <span className="inline-flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-full bg-[#9B8050]" />
-            Low
-          </span>
-          <span className="inline-flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-full bg-[#C08A45]" />
-            Moderate
-          </span>
-          <span className="inline-flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-full bg-[#C62834]" />
-            High Density
-          </span>
-        </span>
-        <span>Chester County, PA · Interactive Leaflet Map</span>
+    <div className="relative rounded-sm border border-[#9B8050]/40 overflow-hidden bg-[#08090B] shadow-[0_18px_48px_rgba(0,0,0,0.55)]">
+      {/* Top control strip */}
+      <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 bg-[#08090B]/95 border-b border-[#9B8050]/25 text-[11px] font-mono">
+        <div className="flex flex-wrap items-center gap-1" role="group" aria-label="Map layer style">
+          {MAP_STYLES.map((style) => (
+            <button
+              key={style.id}
+              type="button"
+              aria-pressed={mapStyle === style.id}
+              onClick={() => setMapStyle(style.id)}
+              className={`px-2.5 py-1 rounded-sm transition-colors cursor-pointer border ${
+                mapStyle === style.id
+                  ? 'bg-[#9B8050]/25 border-[#C0A36A] text-[#F0E4CC]'
+                  : 'bg-[#12141A] border-[#9B8050]/20 text-[#D8C7A3]/70 hover:text-[#E4D5B4] hover:border-[#9B8050]/45'
+              }`}
+            >
+              {style.label}
+            </button>
+          ))}
+        </div>
+        <div className="hidden md:flex items-center gap-2 text-[10px] text-[#D8C7A3]/75 tabular-nums">
+          <span>{hud.lat.toFixed(3)}°N</span>
+          <span className="text-[#9B8050]/50">·</span>
+          <span>{Math.abs(hud.lng).toFixed(3)}°W</span>
+          <span className="text-[#9B8050]/50">·</span>
+          <span>{hud.zoom.toFixed(1)}×</span>
+        </div>
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            aria-pressed={showHeat}
+            onClick={() => setShowHeat((v) => !v)}
+            className={`px-2.5 py-1 rounded-sm transition-colors cursor-pointer border ${
+              showHeat
+                ? 'bg-[#8B0000]/45 border-[#C62834]/75 text-[#F5D6D8]'
+                : 'bg-[#12141A] border-[#9B8050]/20 text-[#D8C7A3]/70 hover:text-[#E4D5B4]'
+            }`}
+          >
+            {showHeat ? 'Heat On' : 'Heat Off'}
+          </button>
+          <button
+            type="button"
+            onClick={resetView}
+            className="px-2.5 py-1 rounded-sm bg-[#12141A] border border-[#9B8050]/25 text-[#D8C7A3]/80 hover:text-[#F0E4CC] hover:border-[#C0A36A]/60 transition-colors cursor-pointer"
+          >
+            Reset
+          </button>
+        </div>
+      </div>
+
+      {/* Interactive map canvas */}
+      <div className="relative isolate">
+        <div
+          ref={containerRef}
+          className="w-full h-[400px] sm:h-[490px]"
+          aria-label="Chester County reported activity heat map"
+        />
+        {/* Atmospheric obsidian vignette */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 z-[410]"
+          style={{
+            boxShadow: 'inset 0 0 68px 18px rgba(8, 9, 11, 0.72)',
+          }}
+        />
+      </div>
+
+      {/* Thermal legend footer */}
+      <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 bg-[#08090B]/95 border-t border-[#9B8050]/20 text-[11px] font-mono text-[#E5E5E5]/70">
+        <div className="flex items-center gap-2.5">
+          <span className="text-[#B7A27B]">Low</span>
+          <span
+            aria-hidden="true"
+            className="h-2 w-28 sm:w-36 rounded-full border border-white/10"
+            style={{
+              background: 'linear-gradient(90deg, #5A3E1C 0%, #A58034 32%, #D53226 65%, #FFAA88 100%)',
+            }}
+          />
+          <span className="text-[#E4D5B4]">High Density</span>
+        </div>
+        <span className="text-[#E5E5E5]/55">Scroll to zoom · Drag to pan · Click pin for dossier</span>
       </div>
     </div>
   );

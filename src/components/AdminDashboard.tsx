@@ -470,13 +470,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               group: 'Overview',
               items: [
                 ['command', 'Command Center'],
+                ['analytics', 'Visitor Intelligence'],
                 ['growth', 'Growth Intelligence'],
               ],
             },
             {
               group: 'Analytics & Live',
               items: [
-                ['analytics', 'Visitor Intelligence'],
                 ['broadcast', 'Broadcast Control Center'],
                 ['communications', 'Communications Oversight'],
                 ['activity', 'Activity Journal'],

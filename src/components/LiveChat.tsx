@@ -361,7 +361,7 @@ export function LiveChat() {
     <section className="space-y-4 pb-6">
       <header className="rounded-lg border border-[#9B8050]/40 bg-gradient-to-br from-[#30291D] to-[#101214] p-5">
         <p className="text-xs tracking-widest text-[#C0A36A]">REAL-TIME COMMUNITY</p>
-        <h2 className="text-3xl font-editorial">After Dark Live</h2>
+        <h2 className="text-3xl font-editorial">LIVE! Chat</h2>
         <p className="text-sm text-[#E5E5E5]/80 mt-1">
           Verified profiles only. Messages are linked to your account ID. Recent messages are visible for 24 hours; administrators can purge older records.
         </p>
