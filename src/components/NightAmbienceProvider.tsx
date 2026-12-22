@@ -168,23 +168,30 @@ export const NightAmbienceProvider: React.FC<{ children: React.ReactNode }> = ({
   // Track active listening duration, single-page ASMR dwell, and background tab listening
   useEffect(() => {
     let lastTickMs = Date.now();
-    const interval = window.setInterval(() => {
+    const sampleTick = (isHiddenOverride?: boolean) => {
       const now = Date.now();
       const deltaSec = Math.round((now - lastTickMs) / 1000);
       lastTickMs = now;
       if (ambienceOnRef.current && engineRef.current?.isAudioUnlocked() && deltaSec > 0) {
-        trackerRef.current?.recordListeningTick(deltaSec, document.visibilityState === 'hidden');
+        const hidden = isHiddenOverride ?? document.visibilityState === 'hidden';
+        trackerRef.current?.recordListeningTick(deltaSec, hidden);
       }
-    }, 10_000);
+    };
+
+    const interval = window.setInterval(() => sampleTick(), 10_000);
 
     const onVisibility = () => {
       if (document.visibilityState === 'hidden') {
+        sampleTick(false);
         void trackerRef.current?.flush(true);
       } else {
-        lastTickMs = Date.now();
+        // Count the time spent listening while the tab was backgrounded
+        sampleTick(true);
+        void trackerRef.current?.flush(true);
       }
     };
     const onPageHide = () => {
+      sampleTick();
       void trackerRef.current?.flush(true);
     };
 

@@ -36,19 +36,29 @@ export const NewspaperArchiveView: React.FC<NewspaperArchiveViewProps> = ({ case
     });
   }, [queryText, selectedPub]);
 
-  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file) return;
     if (!/^image\/(png|jpeg|webp|gif)$/i.test(file.type)) {
       setOcrError('Please select a PNG, JPEG, WebP, or GIF image scan.');
       return;
     }
+    if (file.size > 3_500_000) {
+      setOcrError('Image scan is too large (max 3.5 MB). Please crop or compress it first.');
+      return;
+    }
     setOcrError('');
     setOcrLoading(true);
     setOcrOutput(null);
-    try {
-      const reader = new FileReader();
-      reader.onload = async () => {
+
+    const reader = new FileReader();
+    reader.onerror = () => {
+      setOcrError('Could not read the selected image file.');
+      setOcrLoading(false);
+    };
+    reader.onload = async () => {
+      try {
         const res = await fetch(apiUrl('/api/admin/ocr'), {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -63,13 +73,13 @@ export const NewspaperArchiveView: React.FC<NewspaperArchiveViewProps> = ({ case
         } else {
           setOcrOutput({ text: data.transcription, disclaimer: data.disclaimer });
         }
+      } catch {
+        setOcrError('Unable to reach the OCR service right now. Please try again.');
+      } finally {
         setOcrLoading(false);
-      };
-      reader.readAsDataURL(file);
-    } catch {
-      setOcrError('Unable to process document scan.');
-      setOcrLoading(false);
-    }
+      }
+    };
+    reader.readAsDataURL(file);
   };
 
   return (

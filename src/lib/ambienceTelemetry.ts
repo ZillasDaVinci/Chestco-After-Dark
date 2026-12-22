@@ -213,11 +213,13 @@ export class AmbienceSessionTracker {
   }
 
   /**
-   * Called every ~10s while night ambience audio is genuinely unlocked and playing.
+   * Called periodically (~10s foreground, throttled in background tabs) and on visibility
+   * transitions while night ambience audio is genuinely unlocked and playing.
    */
   public recordListeningTick(deltaSec: number, isTabHidden: boolean) {
     if (this.paused || deltaSec <= 0) return;
-    const safeDelta = Math.min(30, Math.max(1, Math.round(deltaSec)));
+    // Allow up to 1 hour per throttled background-tab wake while guarding against clock jumps
+    const safeDelta = Math.min(3600, Math.max(1, Math.round(deltaSec)));
     if (!this.audioStarted) {
       this.audioStarted = true;
       this.audioFirstStartedAtMs = Date.now();

@@ -3,7 +3,7 @@ import type {AccountCollections} from './lib/investigatorProgression';
 import { trackVisitor } from './lib/visitorIntelligence';
 import { captureFirstCampaign, clearTouch } from './lib/campaignAttribution';
 import { InviteContext, useInvite, registerProfile, recordActivity } from './lib/referrals';
-import React, { Suspense, useEffect, useMemo, useState } from 'react';
+import React, { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Archive,
   Compass,
@@ -326,13 +326,28 @@ function AppInner() {
   
   const [tiktokVideos, setTiktokVideos] = useState<TikTokVideoItem[]>(INITIAL_TIKTOK_VIDEOS);
   const [toast, setToast] = useState<string>('');
+  const toastTimerRef = useRef<number | null>(null);
 
   const allCases = INITIAL_CASE_FILES;
   const isAdmin = isVerifiedAdminEmail(user?.email, user?.emailVerified);
 
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current !== null) {
+        window.clearTimeout(toastTimerRef.current);
+      }
+    };
+  }, []);
+
   const showToast = (msg: string) => {
     setToast(msg);
-    window.setTimeout(() => setToast(''), 2600);
+    if (toastTimerRef.current !== null) {
+      window.clearTimeout(toastTimerRef.current);
+    }
+    toastTimerRef.current = window.setTimeout(() => {
+      setToast('');
+      toastTimerRef.current = null;
+    }, 2600);
   };
 
   const persistLocalProfile = (data: UserProfileData, uid?: string) => {

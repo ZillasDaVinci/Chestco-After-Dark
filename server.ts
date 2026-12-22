@@ -13,7 +13,36 @@ const __dirname = path.dirname(__filename);
 const app = express();
 const PORT = Number(process.env.PORT) || 3000;
 
+app.set('trust proxy', 1);
 app.use(express.json({ limit: '6mb' }));
+
+// Lightweight sliding-window rate limiter to protect paid Gemini API quota from bots/spam
+function createRateLimiter(maxRequests: number, windowMs: number) {
+  const hits = new Map<string, number[]>();
+  return (req: express.Request, res: express.Response, next: express.NextFunction) => {
+    const ip = (req.ip || req.socket.remoteAddress || 'unknown').slice(0, 64);
+    const now = Date.now();
+    const recent = (hits.get(ip) || []).filter((t) => now - t < windowMs);
+    if (recent.length >= maxRequests) {
+      res.status(429).json({
+        error: 'Rate limit reached — please wait a moment before sending another request.',
+      });
+      return;
+    }
+    recent.push(now);
+    hits.set(ip, recent);
+    if (hits.size > 1500) {
+      for (const [k, v] of hits) {
+        if (!v.some((t) => now - t < windowMs)) hits.delete(k);
+      }
+    }
+    next();
+  };
+}
+
+const archivistLimiter = createRateLimiter(20, 60_000);
+const adminAiLimiter = createRateLimiter(12, 60_000);
+const ttsLimiter = createRateLimiter(12, 60_000);
 
 // Opt-in CORS support when frontend is hosted on GitHub Pages and calls this backend separately
 const allowedOrigins = new Set(
@@ -176,7 +205,7 @@ app.all('/api/worker/*', async (req, res) => {
 });
 
 // THE ARCHIVIST — Source-grounded AI research assistant (fast routing + multi-turn support)
-app.post('/api/archivist', async (req, res) => {
+app.post('/api/archivist', archivistLimiter, async (req, res) => {
   try {
     const { question, archiveContext, allowWebGrounding, history } = req.body ?? {};
     if (typeof question !== 'string' || question.trim().length < 2 || question.trim().length > 1000) {
@@ -283,7 +312,7 @@ NON-NEGOTIABLE RULES:
 });
 
 // ADMIN — Automated research draft pipeline with Google Search grounding
-app.post('/api/admin/research', async (req, res) => {
+app.post('/api/admin/research', adminAiLimiter, async (req, res) => {
   try {
     const { candidateName, municipality, notes } = req.body ?? {};
     if (typeof candidateName !== 'string' || candidateName.trim().length < 2 || candidateName.trim().length > 200) {
@@ -362,7 +391,7 @@ NEVER invent citations, URLs, or paranormal accounts. If no credible folklore ex
 });
 
 // ADMIN — TikTok narration script & caption generator (strictly source-grounded)
-app.post('/api/admin/script', async (req, res) => {
+app.post('/api/admin/script', adminAiLimiter, async (req, res) => {
   try {
     const { caseFile, duration } = req.body ?? {};
     if (!caseFile || typeof caseFile.title !== 'string') {
@@ -415,7 +444,7 @@ app.post('/api/admin/script', async (req, res) => {
 });
 
 // OCR — Archival Document Scan Transcription (explicitly labeled machine-generated)
-app.post('/api/admin/ocr', async (req, res) => {
+app.post('/api/admin/ocr', adminAiLimiter, async (req, res) => {
   try {
     const { imageBase64, mimeType } = req.body ?? {};
     if (typeof imageBase64 !== 'string' || typeof mimeType !== 'string' || !/^image\/(png|jpeg|webp|gif)$/i.test(mimeType)) {
@@ -461,7 +490,7 @@ app.post('/api/admin/ocr', async (req, res) => {
 });
 
 // AI VOICE NARRATION — Gemini Flash Lite TTS (returns WAV base64)
-app.post('/api/tts', async (req, res) => {
+app.post('/api/tts', ttsLimiter, async (req, res) => {
   try {
     const { text, voice } = req.body ?? {};
     if (typeof text !== 'string' || text.trim().length < 2) {

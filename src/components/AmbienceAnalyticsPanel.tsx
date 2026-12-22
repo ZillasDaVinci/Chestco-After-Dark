@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { Headphones, Moon, Volume2, VolumeX } from 'lucide-react';
+import { Download, Headphones, Moon, Volume2, VolumeX } from 'lucide-react';
 import { fetchAmbienceSummary, type AmbienceSummary } from '../lib/ambienceTelemetry';
+import { analyticsCsv } from '../lib/installIntelligence';
 
 const PAGE_LABELS: Record<string, string> = {
   splash: 'Splash Screen (Bats & Mist)',
@@ -108,6 +109,45 @@ export const AmbienceAnalyticsPanel: React.FC<{ range: string; refresh: number }
     ? Math.max(1, data.timeOfDay.lateNight, data.timeOfDay.evening, data.timeOfDay.daytime)
     : 1;
 
+  const exportCsv = () => {
+    if (!data) return;
+    const rows: (string | number)[][] = [
+      ['range', 'metric', 'dimension', 'value'],
+      [range, 'tracked_sessions', 'all', data.totalSessions],
+      [range, 'audio_playing_sessions', 'all', data.audioStartedSessions],
+      [range, 'asmr_sessions_3m_plus', 'all', data.asmrSessions],
+      [range, 'deep_asmr_sessions_10m_plus', 'all', data.deepAsmrSessions],
+      [range, 'pure_asmr_no_narration', 'all', data.pureAsmrSessions],
+      [range, 'background_tab_listeners', 'all', data.backgroundListeners],
+      [range, 'splash_screen_lingers_45s_plus', 'all', data.splashLingers],
+      [range, 'muted_sessions', 'all', data.mutedSessions],
+      [range, 'instant_mute_under_15s', 'all', data.instantMuteSessions],
+      [range, 'unmuted_after_mute', 'all', data.unmutedSessions],
+      [range, 'mute_rate_pct', 'all', data.muteRatePct],
+      [range, 'asmr_rate_pct', 'all', data.asmrRatePct],
+      [range, 'total_listen_minutes', 'all', data.totalListenMinutes],
+      [range, 'avg_listen_seconds', 'all', data.avgListenSeconds],
+      [range, 'avg_max_single_page_seconds', 'all', data.avgMaxSinglePageSeconds],
+      [range, 'avg_time_to_mute_seconds', 'all', data.avgTimeToMuteSeconds ?? 0],
+      [range, 'time_of_day_et', 'late_night_22_04', data.timeOfDay.lateNight],
+      [range, 'time_of_day_et', 'evening_17_21', data.timeOfDay.evening],
+      [range, 'time_of_day_et', 'daytime_05_16', data.timeOfDay.daytime],
+      [range, 'device', 'mobile', data.mobileSessions],
+      [range, 'device', 'desktop', data.desktopSessions],
+      ...data.topPages.map((p) => [range, 'top_page_minutes', p.page, p.totalMinutes]),
+    ];
+    const safe = rows.map((row) =>
+      row.map((v) => (typeof v === 'string' && /^[\s]*[=+@\-]/.test(v) ? "'" + v : v))
+    );
+    const blob = new Blob([analyticsCsv(safe)], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `chestco-ambience-asmr-${range}.csv`;
+    a.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+
   return (
     <section
       className="bg-[#15171B] border border-[#9B8050]/25 rounded-sm p-5 space-y-5"
@@ -125,9 +165,21 @@ export const AmbienceAnalyticsPanel: React.FC<{ range: string; refresh: number }
             Tracks visitors who park on a single page with midnight wind &amp; crickets playing (3m+ ASMR, 10m+ deep ASMR/sleep, background tabs, splash bat-watchers) alongside mute rates and listening hours.
           </p>
         </div>
-        <span className="text-[11px] font-mono uppercase tracking-wider text-[#C0A36A] bg-[#0F1115] border border-[#9B8050]/30 px-2.5 py-1 rounded-sm">
-          Live Firestore · Range: {range}
-        </span>
+        <div className="flex items-center gap-2">
+          <span className="text-[11px] font-mono uppercase tracking-wider text-[#C0A36A] bg-[#0F1115] border border-[#9B8050]/30 px-2.5 py-1 rounded-sm">
+            Live Firestore · {range}
+          </span>
+          {data && data.totalSessions > 0 && (
+            <button
+              type="button"
+              onClick={exportCsv}
+              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-sm border border-[#9B8050]/40 px-2.5 py-1 text-xs text-[#E8D9B9] hover:bg-[#9B8050]/15 cursor-pointer transition-colors"
+            >
+              <Download className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Export CSV</span>
+            </button>
+          )}
+        </div>
       </div>
 
       {loading ? (
