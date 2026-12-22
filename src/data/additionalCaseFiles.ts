@@ -26,7 +26,7 @@ export const ADDITIONAL_CASE_FILES: CaseFile[] = [
     workflowStage: 'Published',
     dateAdded: '2026-12-18',
     dateLastReviewed: '2026-12-18',
-    coordinates: { lat: 39.8736, lng: -75.5764, approximate: false },
+    coordinates: { lat: 39.8738, lng: -75.5782, approximate: false },
     summary:
       'Scene of the largest single-day land battle of the American Revolution (September 11, 1777). Adjacent 1709 Thornbury Farm served as a battlefield hospital and staging area, inspiring long-standing folklore of phantom troops, footsteps, and distant gunfire.',
     historicalRecord: {
@@ -145,7 +145,7 @@ export const ADDITIONAL_CASE_FILES: CaseFile[] = [
     workflowStage: 'Published',
     dateAdded: '2026-12-18',
     dateLastReviewed: '2026-12-18',
-    coordinates: { lat: 39.9035, lng: -75.5658, approximate: false },
+    coordinates: { lat: 39.9003, lng: -75.5672, approximate: false },
     summary:
       'An 18th-century stone inn in historic Dilworthtown that stood directly beside the 1777 Battle of Brandywine maneuvering corridor. Local tradition recounts British officers using the inn and holding Continental prisoners in its root cellar.',
     historicalRecord: {
@@ -256,7 +256,7 @@ export const ADDITIONAL_CASE_FILES: CaseFile[] = [
     workflowStage: 'Published',
     dateAdded: '2026-12-18',
     dateLastReviewed: '2026-12-18',
-    coordinates: { lat: 39.9602, lng: -75.6052, approximate: false },
+    coordinates: { lat: 39.9610, lng: -75.6045, approximate: false },
     summary:
       'A prominent downtown West Chester landmark along East Gay Street featured on local ghost tours. Folklore connects the building (or its site) to wounded Revolutionary War soldiers from the Battle of Brandywine, though West Chester itself was not yet incorporated as a borough until 1799.',
     historicalRecord: {
@@ -361,7 +361,7 @@ export const ADDITIONAL_CASE_FILES: CaseFile[] = [
     workflowStage: 'Published',
     dateAdded: '2026-12-18',
     dateLastReviewed: '2026-12-18',
-    coordinates: { lat: 39.9605, lng: -75.6047, approximate: false },
+    coordinates: { lat: 39.9611, lng: -75.6047, approximate: false },
     summary:
       'A historic Gay Street commercial storefront remembered in borough directories as a former telegraph office and early billiard/pool hall. Closing staff folklore centers on phantom pool-ball clicks and lights flickering after hours.',
     historicalRecord: {
@@ -562,7 +562,7 @@ export const ADDITIONAL_CASE_FILES: CaseFile[] = [
     workflowStage: 'Published',
     dateAdded: '2026-12-18',
     dateLastReviewed: '2026-12-18',
-    coordinates: { lat: 39.9781, lng: -75.8188, approximate: false },
+    coordinates: { lat: 39.9817, lng: -75.8236, approximate: false },
     summary:
       'Historic heart of Coatesville’s iron and steel legacy, featuring Terracina (built 1848–1849 by Rebecca Lukens, America’s first female industrial CEO) and Greystone Mansion (1889, Abram Francis Huston). Local lore echoes the lives, grief, and industrial tumult of the Huston and Lukens families.',
     historicalRecord: {
@@ -760,7 +760,7 @@ export const ADDITIONAL_CASE_FILES: CaseFile[] = [
     workflowStage: 'Published',
     dateAdded: '2026-12-18',
     dateLastReviewed: '2026-12-18',
-    coordinates: { lat: 39.9515, lng: -75.6762, approximate: false },
+    coordinates: { lat: 39.9501, lng: -75.6771, approximate: false },
     summary:
       'A remarkably intact colonial village straddling West Strasburg Road, home to pioneering botanist Humphry Marshall’s 1773 stone house and historic coaching taverns. Marshallton also served as a staging corridor during the 1777 Philadelphia Campaign.',
     historicalRecord: {
@@ -946,7 +946,7 @@ export const ADDITIONAL_CASE_FILES: CaseFile[] = [
     workflowStage: 'Published',
     dateAdded: '2026-12-18',
     dateLastReviewed: '2026-12-18',
-    coordinates: { lat: 40.1301, lng: -75.5612, approximate: false },
+    coordinates: { lat: 40.1382, lng: -75.5529, approximate: false },
     summary:
       'Built in 1866 by Benjamin F. Hartman, this 105-foot Burr-arch timber truss bridge spans French Creek near the historic site of the Continental Powder Works. Like many covered bridges in southeastern Pennsylvania, it attracts nocturnal folklore of phantom footsteps and mist over the dam.',
     historicalRecord: {
@@ -1045,7 +1045,7 @@ export const ADDITIONAL_CASE_FILES: CaseFile[] = [
     workflowStage: 'Published',
     dateAdded: '2026-12-18',
     dateLastReviewed: '2026-12-18',
-    coordinates: { lat: 40.0919, lng: -75.4623, approximate: false },
+    coordinates: { lat: 40.0861, lng: -75.4542, approximate: false },
     summary:
       'An 1865 Burr-arch covered bridge spanning Valley Creek inside Valley Forge National Historical Park. Despite postdating the 1777–1778 winter encampment by nearly 90 years, the bridge is frequently tied to Revolutionary War ghost stories and debate over its namesake.',
     historicalRecord: {
@@ -1224,7 +1224,7 @@ export const ADDITIONAL_CASE_FILES: CaseFile[] = [
     workflowStage: 'Published',
     dateAdded: '2026-12-19',
     dateLastReviewed: '2026-12-19',
-    coordinates: { lat: 40.0329, lng: -75.4659, approximate: false },
+    coordinates: { lat: 40.0319, lng: -75.4739, approximate: false },
     summary:
       'Constructed in 1724 by Captain Anthony Wayne, this Georgian fieldstone manor remained in the Wayne family for seven generations until 1965 and served as the lifelong home of Revolutionary War Major General “Mad” Anthony Wayne. Candlelight tours and regional folklore tie the estate to phantom footsteps and the widely repeated legend of Wayne’s restless spirit following his 1809 reburial from Erie.',
     historicalRecord: {
@@ -1337,7 +1337,7 @@ export const ADDITIONAL_CASE_FILES: CaseFile[] = [
     workflowStage: 'Published',
     dateAdded: '2026-12-19',
     dateLastReviewed: '2026-12-19',
-    coordinates: { lat: 40.1815, lng: -75.7302, approximate: false },
+    coordinates: { lat: 40.1800, lng: -75.7308, approximate: false },
     summary:
       'Built in 1881 as the “Excursion House” to accommodate visitors to the booming Knauer granite quarry company town along French Creek, The Inn at Saint Peter’s Village anchors northern Chester County’s best-known quarry-village haunting lore—including reports of a crying infant, an elderly man outside the porch, and pacing footsteps upstairs.',
     historicalRecord: {
@@ -1452,7 +1452,7 @@ export const ADDITIONAL_CASE_FILES: CaseFile[] = [
     workflowStage: 'Published',
     dateAdded: '2026-12-19',
     dateLastReviewed: '2026-12-19',
-    coordinates: { lat: 40.0294, lng: -75.6056, approximate: false },
+    coordinates: { lat: 40.0334, lng: -75.6025, approximate: false },
     summary:
       'Erected in 1796 along the newly opened Philadelphia and Lancaster Turnpike, The Ship Inn in Exton is one of Chester County’s storied stagecoach taverns, linked historically to visits by George Washington and Andrew Jackson. Staff and paranormal lore recount an 18th-century spectral patron, unexplained footsteps upstairs, and barstools shifting on their own.',
     historicalRecord: {
@@ -1662,7 +1662,7 @@ export const ADDITIONAL_CASE_FILES: CaseFile[] = [
     workflowStage: 'Published',
     dateAdded: '2026-12-19',
     dateLastReviewed: '2026-12-19',
-    coordinates: { lat: 39.9565, lng: -75.6143, approximate: false },
+    coordinates: { lat: 39.9537, lng: -75.6120, approximate: false },
     summary:
       'Purchased in 1828 by William S. Everhart and left as a spring-fed hardwood grove used for abolitionist rallies, revivals, and Civil War training, the 10.2-acre tract was donated to West Chester in 1905 by Dr. Isaiah Fawkes Everhart. Local ghost tours and Mark Sarro’s Ghosts of West Chester link the shaded park to recurring folklore about “shadow people” and sudden evening chills.',
     historicalRecord: {
@@ -1775,7 +1775,7 @@ export const ADDITIONAL_CASE_FILES: CaseFile[] = [
     workflowStage: 'Published',
     dateAdded: '2026-12-19',
     dateLastReviewed: '2026-12-19',
-    coordinates: { lat: 40.0432, lng: -75.4834, approximate: true },
+    coordinates: { lat: 40.0258, lng: -75.5071, approximate: true },
     summary:
       'Preserved in the Tredyffrin Easttown Historical Society Quarterly (“Five Tales for All Hallow’s Even”), this classic Main Line legend tells of a colonial soldier from General Anthony Wayne’s division riding silently on a white horse through Paoli at midnight on each anniversary of the 1777 Paoli Massacre—a phantom famously watched for by pragmatic local physician Dr. Anthony Wayne Baugh.',
     historicalRecord: {
@@ -1873,7 +1873,7 @@ export const ADDITIONAL_CASE_FILES: CaseFile[] = [
     workflowStage: 'Published',
     dateAdded: '2026-12-19',
     dateLastReviewed: '2026-12-19',
-    coordinates: { lat: 40.1558, lng: -75.596, approximate: false },
+    coordinates: { lat: 40.1639, lng: -75.5964, approximate: false },
     summary:
       'Established in 1754 by Michael Cypher as “Cypher’s Ancient Inn” and renamed the Seven Stars Inn by innkeeper John Baker in 1804, this colonial stone landmark carries ghost reports of a phantom man in a former back bedroom and a figure in vintage riding attire. Crucially, historical research clarifies that a widely repeated murder story tied to Rachel Brownback actually belongs to a different tavern roughly a mile west.',
     historicalRecord: {
@@ -1984,7 +1984,7 @@ export const ADDITIONAL_CASE_FILES: CaseFile[] = [
     workflowStage: 'Published',
     dateAdded: '2026-12-19',
     dateLastReviewed: '2026-12-19',
-    coordinates: { lat: 40.1322, lng: -75.515, approximate: false },
+    coordinates: { lat: 40.1300, lng: -75.5183, approximate: false },
     summary:
       'Founded in 1896 and housed since September 1902 in an Avondale stone and Indiana limestone building funded by a $20,000 Andrew Carnegie grant, Phoenixville Public Library embraces one of Chester County’s best-known civic ghost traditions—featuring the “Lady in the Attic,” cold spots in the Carnegie Room, and a filmed 2009 after-hours investigation.',
     historicalRecord: {
@@ -2097,7 +2097,7 @@ export const ADDITIONAL_CASE_FILES: CaseFile[] = [
     workflowStage: 'Published',
     dateAdded: '2026-12-19',
     dateLastReviewed: '2026-12-19',
-    coordinates: { lat: 39.9045, lng: -75.5936, approximate: false },
+    coordinates: { lat: 39.9056, lng: -75.5950, approximate: false },
     summary:
       'Constructed of local stone in 1763 beside an older 1753 octagonal schoolhouse, this quiet Quaker meetinghouse stood squarely on the field of the Battle of Brandywine on September 11, 1777. Commandeered as a field hospital while its stone cemetery wall served as a defensive breastwork, it shelters a common grave of British and Continental soldiers and carries solemn Revolutionary War haunting lore.',
     historicalRecord: {
@@ -2306,7 +2306,7 @@ export const ADDITIONAL_CASE_FILES: CaseFile[] = [
     workflowStage: 'Published',
     dateAdded: '2026-12-19',
     dateLastReviewed: '2026-12-19',
-    coordinates: { lat: 40.0958, lng: -75.6615, approximate: false },
+    coordinates: { lat: 40.0772, lng: -75.6875, approximate: false },
     summary:
       'Holding roots to a 1727 liquor license and rebuilt around 1799 at the historic crossroads of Pottstown Pike and Little Conestoga Road, The Eagle Tavern served colonial drovers, stagecoaches, and—according to historical lore—the notorious outlaw Doan brothers. Modern staff and diners have reported unexplained sounds, chilly pockets, and eerie noises rising from its old stone cellar.',
     historicalRecord: {
@@ -2415,7 +2415,7 @@ export const ADDITIONAL_CASE_FILES: CaseFile[] = [
     workflowStage: 'Published',
     dateAdded: '2026-12-19',
     dateLastReviewed: '2026-12-19',
-    coordinates: { lat: 39.9652, lng: -75.605, approximate: false },
+    coordinates: { lat: 39.9632, lng: -75.5997, approximate: false },
     summary:
       'Established on March 13, 1848—five years before New York’s Central Park—on land originally purchased in 1841 for a town water reservoir, Marshall Square Park honors famed Chester County botanist Humphry Marshall. Together with nearby Hemlock Alley and Everhart Grove, the historic arboretum is documented in Mark Sarro’s Ghosts of West Chester, Pennsylvania for shadowy figures and unexplained nocturnal encounters.',
     historicalRecord: {
@@ -2623,7 +2623,7 @@ export const ADDITIONAL_CASE_FILES: CaseFile[] = [
     workflowStage: 'Published',
     dateAdded: '2026-12-19',
     dateLastReviewed: '2026-12-19',
-    coordinates: { lat: 39.9498, lng: -75.5968, approximate: true },
+    coordinates: { lat: 39.9533, lng: -75.5967, approximate: false },
     summary:
       'Named in 1967 for longtime English professor Dorothy Ramsey (who taught at West Chester from 1928 to 1961), Ramsey Hall became the centerpiece of one of WCU’s most famous ghost stories. Although Professor Ramsey actually died on April 30, 1974, a commemorative plaque mistakenly listed her death as “April 31, 1974”—a nonexistent date that students claimed left her spirit restless until the hall was cleared for demolition in 2008.',
     historicalRecord: {
@@ -2734,7 +2734,7 @@ export const ADDITIONAL_CASE_FILES: CaseFile[] = [
     workflowStage: 'Published',
     dateAdded: '2026-12-19',
     dateLastReviewed: '2026-12-19',
-    coordinates: { lat: 39.9507, lng: -75.5978, approximate: false },
+    coordinates: { lat: 39.9517, lng: -75.6011, approximate: false },
     summary:
       'Alongside Philips Memorial Building and former Ramsey Hall, Hollinger Field House anchors West Chester University’s enduring homecoming ghost legend—telling of a student known only as “Drutz” who allegedly died in the fourth-floor stairwell during an early-1920s homecoming weekend and supposedly returns each autumn amid echoing footsteps and creaking timber.',
     historicalRecord: {
@@ -2838,7 +2838,7 @@ export const ADDITIONAL_CASE_FILES: CaseFile[] = [
     workflowStage: 'Published',
     dateAdded: '2026-12-19',
     dateLastReviewed: '2026-12-19',
-    coordinates: { lat: 40.0954, lng: -75.9102, approximate: false },
+    coordinates: { lat: 40.0886, lng: -75.9108, approximate: false },
     summary:
       'Originating in 1735 as the two-story Bull’s Head Tavern serving colonial drovers and teamsters in northern Chester County, this landmark expanded to a third floor and became the General Wayne Hotel—honoring Major General “Mad Anthony” Wayne. Today operating as The Waynebrook Inn, its older upper floors attract ghost-lore accounts of misty figures, disembodied voices, and legends linking Route 322 to Wayne’s 1809 bone relocation.',
     historicalRecord: {
@@ -2938,7 +2938,7 @@ export const ADDITIONAL_CASE_FILES: CaseFile[] = [
     workflowStage: 'Published',
     dateAdded: '2026-12-19',
     dateLastReviewed: '2026-12-19',
-    coordinates: { lat: 39.9765, lng: -75.6119, approximate: false },
+    coordinates: { lat: 39.9800, lng: -75.6214, approximate: false },
     summary:
       'Incorporated in 1851 and established in 1854 after cholera concerns halted in-town West Chester burials, this 26-acre Victorian garden cemetery holds veterans from the War of 1812 onward—including Major General Smedley D. Butler. On May 7, 1944, a U.S. Army Air Force B-25G Mitchell bomber caught in a violent squall plunged into its wooded hills, killing all seven servicemen aboard.',
     historicalRecord: {
@@ -3047,7 +3047,7 @@ export const ADDITIONAL_CASE_FILES: CaseFile[] = [
     workflowStage: 'Published',
     dateAdded: '2026-12-19',
     dateLastReviewed: '2026-12-19',
-    coordinates: { lat: 40.0566, lng: -75.5294, approximate: false },
+    coordinates: { lat: 40.0681, lng: -75.5258, approximate: false },
     summary:
       'Founded in 1704 as a missionary Church of England parish serving Welsh Tract settlers and housed since 1744 in its surviving colonial fieldstone sanctuary, St. Peter’s Church in the Great Valley served as a military hospital for both British and Continental troops following the September 1777 Battle of Paoli. Soldiers from both armies lie buried along the old west churchyard wall—anchoring quiet Revolutionary War haunting lore.',
     historicalRecord: {

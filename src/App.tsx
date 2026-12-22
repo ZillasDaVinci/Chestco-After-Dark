@@ -59,6 +59,7 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import { CaseCoverPlate } from './components/CaseCoverPlate';
 import { SplashScreen } from './components/SplashScreen';
 import { MoonPhaseBadge } from './components/MoonPhaseBadge';
+import { InvestigatorFieldPass } from './components/InvestigatorFieldPass';
 import { FloatingAmbienceButton, NightAmbienceProvider, useNightAmbience } from './components/NightAmbienceProvider';
 import { AppUpdateProvider, AppUpdateNotice, AppUpdatePanel, AppRefreshMenuItem } from './components/AppUpdateControls';
 import {
@@ -757,8 +758,10 @@ function AppInner() {
             alt="ChestCo. After Dark logo"
             className="w-7 h-7 sm:w-8 sm:h-8 rounded-[24%] object-cover shrink-0"
           />
-          <span className="font-editorial text-[16px] sm:text-xl font-semibold tracking-tight text-[#E5E5E5] whitespace-nowrap truncate">
-            ChestCo. After Dark
+          <span className="font-editorial text-[16px] sm:text-xl font-semibold tracking-tight text-[#E5E5E5] leading-[1.05] sm:leading-normal flex flex-col sm:block whitespace-nowrap">
+            <span>ChestCo.</span>
+            <span className="hidden sm:inline"> </span>
+            <span>After Dark</span>
           </span>
         </button>
 
@@ -1343,6 +1346,14 @@ function AppInner() {
               onSignOut={handleSignOut}
               authError={authError}
               authLoading={authLoading}
+            />
+
+            <InvestigatorFieldPass
+              user={user}
+              isAdmin={isAdmin}
+              profile={userProfile}
+              accountCollections={collectionScope}
+              sharedCommunity={dashboardScope?.community ?? null}
             />
 
             {isAdmin && (

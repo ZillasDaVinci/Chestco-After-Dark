@@ -30,7 +30,7 @@ const BASE_CASE_FILES: CaseFile[] = [
     dateLastReviewed: '2026-12-01',
     featured: true,
     tiktokUrl: 'https://www.tiktok.com/@chestcoafterdark/video/7691673661970844959',
-    coordinates: { lat: 40.0365, lng: -75.5092, approximate: false },
+    coordinates: { lat: 40.0303, lng: -75.5158, approximate: false },
     summary:
       'Site of the midnight bayonet assault on September 20–21, 1777, during the Philadelphia Campaign, when British Major General Charles Grey led a silent surprise attack against Brigadier General Anthony Wayne’s Continental division. Over fifty American soldiers were killed and buried in a mass grave marked in 1817.',
     historicalRecord: {
@@ -164,7 +164,7 @@ const BASE_CASE_FILES: CaseFile[] = [
     workflowStage: 'Published',
     dateAdded: '2026-10-14',
     dateLastReviewed: '2026-12-01',
-    coordinates: { lat: 40.0298, lng: -75.5735, approximate: true },
+    coordinates: { lat: 40.0448, lng: -75.5744, approximate: false },
     summary:
       'An aborted Revolutionary War engagement on September 16, 1777, across the South Valley Hills and Great Valley of East Whiteland Township, halted when a sudden torrential downpour ruined gunpowder and paper cartridges of both armies.',
     historicalRecord: {
@@ -512,7 +512,7 @@ const BASE_CASE_FILES: CaseFile[] = [
     workflowStage: 'Published',
     dateAdded: '2026-10-24',
     dateLastReviewed: '2026-12-14',
-    coordinates: { lat: 40.0445, lng: -75.5094, approximate: false },
+    coordinates: { lat: 40.0428, lng: -75.5245, approximate: false },
     summary:
       'Established in 1745 along the Lancaster Road, this colonial stagecoach inn served British Loyalists and intelligence operatives during the American Revolution and sits close to the Paoli Battlefield. For decades, staff and guests have reported phantom footsteps, opening doors, and cold spots.',
     historicalRecord: {
@@ -622,7 +622,7 @@ const BASE_CASE_FILES: CaseFile[] = [
     workflowStage: 'Published',
     dateAdded: '2026-10-28',
     dateLastReviewed: '2026-12-15',
-    coordinates: { lat: 39.9722, lng: -75.9329, approximate: false },
+    coordinates: { lat: 39.9596, lng: -75.8908, approximate: false },
     summary:
       'An early 19th-century inn along Strasburg Road in western Chester County tied to the Stott family. Local folklore connects the inn to the documented murder-suicide of Josephine Stott Chandler Emery and Horace G. Emery, inspiring ghost tales across Sadsbury Township.',
     historicalRecord: {
@@ -724,7 +724,7 @@ const BASE_CASE_FILES: CaseFile[] = [
     workflowStage: 'Published',
     dateAdded: '2026-11-01',
     dateLastReviewed: '2026-12-15',
-    coordinates: { lat: 39.8266, lng: -75.8753, approximate: false },
+    coordinates: { lat: 39.8231, lng: -75.8697, approximate: false },
     summary:
       'Built around 1740 near the historic 1734 crossroads of Jennersville, the Red Rose Inn derives its name from a William Penn land grant requiring an annual rent of “one Red Rose.” Regional ghost lore tells of a tragic, historically unverified basement burial.',
     historicalRecord: {
@@ -832,7 +832,7 @@ const BASE_CASE_FILES: CaseFile[] = [
     workflowStage: 'Published',
     dateAdded: '2026-11-04',
     dateLastReviewed: '2026-12-15',
-    coordinates: { lat: 39.7852, lng: -75.9788, approximate: false },
+    coordinates: { lat: 39.7852, lng: -75.9754, approximate: false },
     summary:
       'A classic transit hotel serving agricultural trade along Baltimore Pike in downtown Oxford. Famously nicknamed “The OTE” after a storm damaged its exterior signage, leaving only three illuminated letters.',
     historicalRecord: {
@@ -923,7 +923,7 @@ const BASE_CASE_FILES: CaseFile[] = [
     dateAdded: '2026-11-06',
     dateLastReviewed: '2026-12-16',
     featured: true,
-    coordinates: { lat: 39.7429, lng: -75.7647, approximate: false },
+    coordinates: { lat: 39.7463, lng: -75.7751, approximate: false },
     summary:
       'In the historic cemetery beside the 1725 London Tract Meeting House in Landenberg, a weathered flat gravestone marked faintly “RC” is the center of Chester County’s best-known acoustic legend: a boy supposedly swallowed Charles Mason’s ticking watch in the 1760s and carried the sound to the grave.',
     historicalRecord: {
@@ -1257,7 +1257,7 @@ const BASE_CASE_FILES: CaseFile[] = [
     workflowStage: 'Published',
     dateAdded: '2026-11-12',
     dateLastReviewed: '2026-12-16',
-    coordinates: { lat: 40.0086, lng: -75.6766, approximate: false },
+    coordinates: { lat: 40.0150, lng: -75.6980, approximate: false },
     summary:
       'Constructed by the Pennsylvania Railroad in the early 20th century, the “Twin Tunnels” actually feature three parallel masonry arches beneath heavy rail tracks. Alongside echoing urban legends of phantom footsteps and crying sounds, the surrounding creek area carries the sobering real history of the unsolved 1995 “Suitcase Jane Doe” case.',
     historicalRecord: {
@@ -1362,7 +1362,7 @@ const BASE_CASE_FILES: CaseFile[] = [
     workflowStage: 'Published',
     dateAdded: '2026-11-15',
     dateLastReviewed: '2026-12-17',
-    coordinates: { lat: 39.9602, lng: -75.6054, approximate: false },
+    coordinates: { lat: 39.9592, lng: -75.6051, approximate: false },
     summary:
       'Anchored at West Chester’s historic center, the 1833 Lincoln Building (where the first biography of Abraham Lincoln was written) and nearby Chester County Courthouse anchor three enduring town legends: the ghost of horse thief John Tully, the phantom courthouse clock-tower bell, and the gliding “Red-Headed Girl of Market Street.”',
     historicalRecord: {
@@ -1472,7 +1472,7 @@ const BASE_CASE_FILES: CaseFile[] = [
     workflowStage: 'Published',
     dateAdded: '2026-11-18',
     dateLastReviewed: '2026-12-17',
-    coordinates: { lat: 39.9522, lng: -75.5997, approximate: false },
+    coordinates: { lat: 39.9524, lng: -75.5981, approximate: false },
     summary:
       'Opened in 1927 in Collegiate Gothic style (NRHP Reference #81000539), Philips Memorial Building houses the 1,200-seat Emilie K. Asplundh Concert Hall and a celebrated “whispering archway.” Campus lore maintains that past performers still walk its empty stage after hours.',
     historicalRecord: {
@@ -1565,7 +1565,7 @@ const BASE_CASE_FILES: CaseFile[] = [
     workflowStage: 'Published',
     dateAdded: '2026-11-22',
     dateLastReviewed: '2026-12-17',
-    coordinates: { lat: 40.1338, lng: -75.5186, approximate: false },
+    coordinates: { lat: 40.1341, lng: -75.5175, approximate: false },
     summary:
       'Built in 1903 as the Colonial Opera House, this Beaux-Arts Phoenixville landmark hosted Harry Houdini (1917) and gained global film fame in 1958’s The Blob. Regional paranormal teams including Free Spirit Paranormal Investigators have conducted documented after-hours investigations.',
     historicalRecord: {
@@ -1663,7 +1663,7 @@ const BASE_CASE_FILES: CaseFile[] = [
     workflowStage: 'Published',
     dateAdded: '2026-11-26',
     dateLastReviewed: '2026-12-18',
-    coordinates: { lat: 40.0942, lng: -75.6164, approximate: false },
+    coordinates: { lat: 40.0681, lng: -75.6172, approximate: false },
     summary:
       'Authorized by George Washington in late 1777, Washington Hall at Yellow Springs was the only purpose-built military hospital constructed during the American Revolution. Treating Valley Forge soldiers ravaged by typhus and dysentery, its stone ruins evoke a somber atmosphere—though mainstream ghost-story documentation remains notably scarce.',
     historicalRecord: {
