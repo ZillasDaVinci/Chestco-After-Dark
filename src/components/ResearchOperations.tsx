@@ -136,7 +136,7 @@ export const ResearchOperations: React.FC<Props> = ({ cases, drafts, corrections
         {inventory.reviews.slice(0, showAll ? inventory.reviews.length : 12).map(c => <div key={c.number} className="rounded-md border border-white/10 bg-[#101214] p-3">
           <p className="text-xs text-[#D8C7A3] font-medium">{c.number} · {c.title}</p>
           <p className="text-[11px] text-[#E5E5E5]/50">{c.municipality}</p>
-          <div className="mt-1 flex flex-wrap gap-2">{c.issues.map(issue => <span key={issue} className="text-[11px] text-amber-200 rounded-full bg-amber-950/50 border border-amber-500/40 px-3 py-1">{issue}</span>)}</div>
+          <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1">{c.issues.map(issue => <span key={issue} className="text-[11px] text-[#E6C07B] border-l-2 border-[#C08A45]/70 pl-2">{issue}</span>)}</div>
         </div>)}
       </div> : <p className="text-xs text-[#E5E5E5]/60">No metadata-based review flags detected in the loaded cases.</p>}
       {inventory.reviews.length > 12 && <button type="button" onClick={() => setShowAll(x => !x)}

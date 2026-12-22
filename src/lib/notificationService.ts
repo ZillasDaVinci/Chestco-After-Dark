@@ -31,9 +31,9 @@ export async function fetchNotifications(user:User,prefs:Preferences,includeDash
   const rows=snap.docs.map(d=>{const row=d.data();return {id:d.id,kind:row.kind,date:row.date,title:row.title};});
   result.events=eventNotices(rows,today);result.upcoming=upcomingEvents(rows,today);result.eventsLimited=snap.size===PUBLIC_LIMIT;result.limited||=result.eventsLimited;
  }));
- if(prefs.messages)tasks.push(attempt('Private message alerts (messaging may not be enabled)',async()=>{
+ if(prefs.messages)tasks.push(attempt('Private message alerts',async()=>{
   const directory=await getDocFromServer(doc(db,'dmDirectory',uid));
-  if(!directory.exists())throw Error('Messaging profile unavailable.');
+  if(!directory.exists())return;
   assertAccount(user);
   const snap=await getDocsFromServer(query(collection(db,'dmAccounts',uid,'mail'),orderBy('createdAt','desc'),limit(MAIL_LIMIT)));
   result.messages=mailNotices(snap.docs.map(d=>{const row=d.data();return {id:d.id,direction:row.direction,folder:row.folder,read:row.read};}));result.limited||=snap.size===MAIL_LIMIT;

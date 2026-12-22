@@ -1,13 +1,14 @@
 import React, {useEffect, useRef, useState} from 'react';
 import type {User} from 'firebase/auth';
-import {Archive, ArrowLeft, Bell, Inbox, Mail, MailPlus, Send, Star, Trash2, FilePenLine, Shield, Ban, Search, UserRound, X} from 'lucide-react';
+import {Archive, ArrowLeft, Bell, Inbox, Mail, MailPlus, RefreshCw, Send, Star, Trash2, FilePenLine, Shield, Ban, Search, UserRound, X} from 'lucide-react';
 import type {UserProfileData} from '../types';
 import {
   DM_NOTICE, PAGE_SIZE, dmError, formatDmDate, watchDirectory, enableDirectory, disableDirectory,
-  getDirectory, findInvestigators, watchMail, olderMail, watchDrafts, watchBlocks, saveDraft,
+  getDirectory, findInvestigators, watchMail, refreshMail, olderMail, watchDrafts, watchBlocks, saveDraft,
   deleteDraft, sendMessage, getMessage, updateMail, blockPeer, unblockPeer, reportMessage,
   type DirectoryEntry, type MailItem, type Draft, type DirectMessage, type Block, type Cursor,
 } from '../lib/directMessages';
+import {DM_UNREAD_EVENT} from '../lib/notifications';
 
 type Box = 'inbox'|'sent'|'drafts'|'archived'|'starred'|'trash'|'blocked';
 const boxes = [
@@ -49,6 +50,8 @@ export const MessagingCenter:React.FC<{user:User|null;profile:UserProfileData;op
   const [drafts,setDrafts]=useState<Draft[]>([]);
   const [blocks,setBlocks]=useState<Block[]>([]);
   const [busy,setBusy]=useState(false);
+  const [refreshing,setRefreshing]=useState(false);
+  const [lastRefreshed,setLastRefreshed]=useState('');
   const [error,setError]=useState('');
   const [status,setStatus]=useState('');
   const [view,setView]=useState<DirectMessage|null>(null);
@@ -115,6 +118,12 @@ export const MessagingCenter:React.FC<{user:User|null;profile:UserProfileData;op
     return ()=>{one();two();};
   },[open,uid,verified,ready,connected]);
   useEffect(()=>{if(openRequest>0&&verified&&ready)setOpen(true);},[openRequest,verified,ready]);
+  // Broadcast strictly anonymous mail status (no subject, body, or sender) so Notification Center stays live.
+  useEffect(()=>{
+    if(!verified||!uid||!ready)return;
+    const rows=recent.map(m=>({id:m.id,direction:m.direction,folder:m.folder,read:m.read}));
+    window.dispatchEvent(new CustomEvent(DM_UNREAD_EVENT,{detail:{uid,rows}}));
+  },[recent,uid,verified,ready]);
   const all=[...recent,...older.filter(x=>!recent.some(r=>r.id===x.id))];
   const unread=all.filter(m=>m.direction==='inbox'&&m.folder==='active'&&!m.read).length;
   const rows=all.filter(m=>box==='inbox'||box==='sent'?m.folder==='active'&&m.direction===box:box==='starred'?m.starred&&m.folder!=='trash':m.folder===box);
@@ -151,6 +160,20 @@ export const MessagingCenter:React.FC<{user:User|null;profile:UserProfileData;op
   const search=()=>void run(async()=>{setResults([]);setSearched(false);const r=await findInvestigators(lookup,uid);setResults(r);setSearched(true);});
   const save=()=>void run(async()=>{const id=await saveDraft(uid,form,draftId);setDraftId(id);setStatus('Draft saved privately to your account.');goBox('drafts');});
   const send=()=>void run(async()=>{if(!user)return;await sendMessage(user,form.toUid,form.subject,form.body,draftId);setForm(blank);setDraftId(undefined);goBox('sent');setStatus('Message sent.');});
+  const refreshInbox=async()=>{
+    if(!verified||!uid||refreshing)return;
+    setRefreshing(true);setError('');setStatus('');
+    try{
+      const [dir,p]=await Promise.all([getDirectory(uid),refreshMail(uid)]);
+      setDirectory(dir);setRecent(p.rows);setLatestCursor(p.cursor);setMoreRecent(p.more);
+      const stamp=new Date().toLocaleTimeString();setLastRefreshed(stamp);
+      setStatus('Inbox refreshed at '+stamp+'.');
+    }catch(e){
+      setError(dmError(e));
+    }finally{
+      setRefreshing(false);
+    }
+  };
   const toggleDirectory=(enabled:boolean)=>void run(async()=>{
     if(!user)return;
     if(enabled){if(!consent&&!directory)throw Error('Acknowledge the messaging privacy notice first.');await enableDirectory(user);setStatus('Messaging enabled.');}
@@ -161,10 +184,15 @@ export const MessagingCenter:React.FC<{user:User|null;profile:UserProfileData;op
     <div className="p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3 border-b border-[#9B8050]/15">
       <div className="flex gap-3 items-center min-w-0"><span className="grid h-10 w-10 place-items-center shrink-0 rounded-md bg-[#8B0000]/25 border border-[#B32632]/35 text-[#E4D5B4]"><Mail size={20}/></span>
         <div><h3 className="font-editorial text-2xl text-[#E4D5B4]">Investigator Messenger</h3>
-          <p className="text-xs text-white/65 mt-0.5">Direct messages between verified investigators</p></div></div>
-      {verified&&ready&&connected&& <button type="button" className={primary} aria-expanded={open} onClick={()=>setOpen(v=>!v)}>
-        {open?'Close inbox':'Open inbox'} {unread>0&&<span aria-label={unread+' unread messages'} className="ml-2 rounded-full bg-[#E4D5B4] px-2 py-0.5 text-[#15171B]"><Bell className="inline h-3 w-3 mr-1"/>{unread}{all.length>=PAGE_SIZE?'+':''}</span>}
-      </button>}
+          <p className="text-xs text-white/65 mt-0.5">{verified&&user?.email?`Inbox for ${directory?`@${directory.username} · `:''}${user.email}`:'Direct messages between verified investigators'}</p></div></div>
+      {verified&&ready&&connected&& <div className="flex flex-wrap items-center gap-2">
+        <button type="button" className={button+' inline-flex items-center gap-1.5'} disabled={refreshing} onClick={()=>void refreshInbox()} title={lastRefreshed?'Last refreshed '+lastRefreshed:'Refresh inbox from server'}>
+          <RefreshCw size={14} className={refreshing?'animate-spin':''}/>{refreshing?'Refreshing…':'Refresh'}
+        </button>
+        <button type="button" className={primary} aria-expanded={open} onClick={()=>setOpen(v=>!v)}>
+          {open?'Close inbox':'Open inbox'} {unread>0&&<span aria-label={unread+' unread messages'} className="ml-2 inline-flex items-center gap-1 border-l border-white/25 pl-2 text-xs font-mono tabular-nums text-[#F0E4CC]"><Bell className="inline h-3 w-3"/>{unread}{all.length>=PAGE_SIZE?'+':''}</span>}
+        </button>
+      </div>}
     </div>
     {!verified&&<p className="p-4 text-sm text-[#D8C7A3]/85">Sign in with a verified ChestCo. profile to access your private inbox.</p>}
     {verified&&!connected&&<div className="p-4 text-sm text-[#D8C7A3]/85 space-y-2">
@@ -185,11 +213,13 @@ export const MessagingCenter:React.FC<{user:User|null;profile:UserProfileData;op
       {error&&<p role="alert" className="rounded-sm border border-[#B32632]/45 bg-[#8B0000]/15 p-3 text-sm text-[#F2A6AC]">{error}</p>}
       {status&&<p role="status" className="text-sm text-[#E4D5B4]">{status}</p>}
       <div className="flex flex-wrap gap-2 items-center"><button type="button" className={primary} disabled={!directory||busy} onClick={()=>startCompose()}><MailPlus className="inline h-4 w-4 mr-1"/>New message</button>
-        {boxes.map(({id,label,Icon})=><button key={id} type="button" className={button+' '+(box===id&&!compose?'bg-[#9B8050]/20 text-white':'')} aria-pressed={box===id&&!compose} onClick={()=>goBox(id)}><Icon className="inline h-3.5 w-3.5 mr-1"/>{label}{id==='inbox'&&unread?' ('+unread+')':''}</button>)}</div>
+        <button type="button" className={button+' inline-flex items-center gap-1.5'} disabled={refreshing||busy} onClick={()=>void refreshInbox()}><RefreshCw className={'h-3.5 w-3.5 '+(refreshing?'animate-spin':'')}/>Refresh</button>
+        {boxes.map(({id,label,Icon})=><button key={id} type="button" className={button+' '+(box===id&&!compose?'bg-[#9B8050]/20 text-white':'')} aria-pressed={box===id&&!compose} onClick={()=>goBox(id)}><Icon className="inline h-3.5 w-3.5 mr-1"/>{label}{id==='inbox'&&unread?' ('+unread+')':''}</button>)}
+        {lastRefreshed&&<span className="ml-auto text-[11px] font-mono text-white/45">Updated {lastRefreshed}</span>}</div>
       {compose ? <form className="space-y-3 rounded-sm border border-[#9B8050]/30 p-3 sm:p-4" onSubmit={e=>{e.preventDefault();send();}}>
         <div className="flex items-center justify-between"><h4 className="font-editorial text-xl text-[#E4D5B4]">New direct message</h4><button className={button} type="button" onClick={()=>{setCompose(false);setForm(blank);}}>Close <X className="inline h-3 w-3"/></button></div>
         {form.toUid?<div className="flex items-center justify-between gap-2"><p className="text-sm text-[#D8C7A3]">To: @{form.toName}</p><button className={button} type="button" onClick={()=>setForm(f=>({...f,toUid:'',toName:''}))}>Change</button></div>:
-          <div className="space-y-2"><label className="block text-xs text-white/75" htmlFor="dm-search">Find an investigator</label><div className="flex gap-2"><input id="dm-search" className={field} type="search" placeholder="Search username" value={lookup} maxLength={32} onChange={e=>setLookup(e.target.value)}/><button type="button" className={button} onClick={search} disabled={busy||!directory}><Search size={16}/><span className="sr-only">Search investigators</span></button></div>
+          <div className="space-y-2"><label className="block text-xs text-white/75" htmlFor="dm-search">Find an investigator</label><div className="flex gap-2"><input id="dm-search" className={field} type="search" placeholder="Search username (min 2 chars)" value={lookup} maxLength={32} onChange={e=>setLookup(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();if(!busy&&directory)search();}}}/><button type="button" className={button} onClick={search} disabled={busy||!directory}><Search size={16}/><span className="sr-only">Search investigators</span></button></div>
             {searched&&!results.length&&<p className="text-xs text-white/65">No matching enabled investigators found.</p>}
             {results.map(r=><button type="button" className="w-full p-2 border border-[#9B8050]/20 rounded-sm text-left hover:bg-[#9B8050]/10" key={r.uid} onClick={()=>{setForm(f=>({...f,toUid:r.uid,toName:r.username}));setResults([]);}}><Identity entry={r} name={r.username}/></button>)}</div>}
         <label className="block text-xs text-white/75">Subject (optional)<input className={field+' mt-1'} value={form.subject} maxLength={100} onChange={e=>setForm(f=>({...f,subject:e.target.value}))}/></label>

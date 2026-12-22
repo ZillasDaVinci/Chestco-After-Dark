@@ -1,7 +1,9 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import type { User } from 'firebase/auth';
 import { Activity, BarChart3, Download, RefreshCw } from 'lucide-react';
-import { apiUrl } from '../lib/assets';
+import { collection, getCountFromServer, query, Timestamp, where } from 'firebase/firestore';
+import { workerApiUrl } from '../lib/assets';
+import { db } from '../lib/firebase';
 import { analyticsCsv } from '../lib/installIntelligence';
 import type { CaseFile, CommunitySubmission, CorrectionReport, ResearchDraft } from '../types';
 import { INITIAL_RESEARCH_QUEUE } from '../data/caseFiles';
@@ -9,10 +11,28 @@ import { INITIAL_RESEARCH_QUEUE } from '../data/caseFiles';
 import {GrowthIntelligence,loadGrowth} from './GrowthIntelligence';
 import {reportRows,type GrowthData,type Visitor,type SearchReport} from '../lib/growthReport';
 
+type MemberTracker = {
+  profilesTotal: number | null;
+  profilesPeriod: number | null;
+  profiles24h: number | null;
+  dmEnrolled: number | null;
+  dmTotalUsers: number | null;
+  dmActivePeriod: number | null;
+  dmActive24h: number | null;
+  chatTotalUsers: number | null;
+  chatActivePeriod: number | null;
+  chatActive24h: number | null;
+};
+const emptyTracker = (): MemberTracker => ({
+  profilesTotal: null, profilesPeriod: null, profiles24h: null,
+  dmEnrolled: null, dmTotalUsers: null, dmActivePeriod: null, dmActive24h: null,
+  chatTotalUsers: null, chatActivePeriod: null, chatActive24h: null,
+});
+
 type Platform={name:string;lifetime:number;detected:number;active:number;returning:number};
 type Installs={lifetime:number;detected:number;active:number;returning:number;platforms:Platform[];platformTrend:{name:string;counts:Record<string,number>}[];retention:{days:number;eligible:number;returned:number}[]};
 type Analytics={totals?:{visits?:number;visitsAvailable?:boolean;pageViews?:number;pageViewsAvailable?:boolean};timeSeries?:{items?:{date?:string;datetime?:string;pageViews?:number}[]};updatedAt?:string};
-type Props={mode:'command'|'growth';user:User;cases:CaseFile[];drafts:ResearchDraft[];corrections:CorrectionReport[];submissions:CommunitySubmission[];queueError:string;queueBusy:boolean;onRefreshQueues:()=>void;onNavigate:(tab:'analytics'|'health'|'operations'|'activity'|'capacity')=>void};
+type Props={mode:'command'|'growth';user:User;cases:CaseFile[];drafts:ResearchDraft[];corrections:CorrectionReport[];submissions:CommunitySubmission[];queueError:string;queueBusy:boolean;onRefreshQueues:()=>void;onNavigate:(tab:'analytics'|'health'|'operations'|'activity'|'capacity'|'broadcast')=>void};
 const num=(v:number|undefined)=>typeof v==='number'&&Number.isFinite(v)?v.toLocaleString():'—';
 const pct=(n:number,d:number)=>d>0?(100*n/d).toFixed(1)+'%':'—';
 const change=(n:number,old:number)=>old>0?((n-old)*100/old).toFixed(1)+'%':old===0&&n===0?'0%':'—';
@@ -33,31 +53,56 @@ export const IntelligenceOverview:React.FC<Props>=({mode,user,cases,drafts,corre
   const [analytics,setAnalytics]=useState<Analytics|null>(null);
   const [baseline,setBaseline]=useState<Visitor|null>(null);
   const [errors,setErrors]=useState<string[]>([]);
+  const [tracker,setTracker]=useState<MemberTracker>(emptyTracker);
   const [health,setHealth]=useState<{worker:boolean|null;monitor:string}>({worker:null,monitor:'Unknown'});
   const [updated,setUpdated]=useState('');
   useEffect(()=>{
-    setGrowth(null);setGoogle(null);
+    setGrowth(null);setGoogle(null);setTracker(emptyTracker());
     const ctrl=new AbortController();setLoading(true);setErrors([]);setVisitor(null);setInstalls(null);setAnalytics(null);setBaseline(null);setHealth({worker:null,monitor:'Unknown'});
     void (async()=>{
       try {
         const token=await user.getIdToken();
         const jobs:[string,Promise<unknown>][]=[
-          ['First-party visitor intelligence',fetchJSON(apiUrl('/api/visitor-intelligence/summary?range='+range),token,ctrl.signal)],
-          ['Installed-app intelligence',fetchJSON(apiUrl('/api/installations/summary?range='+range),token,ctrl.signal)],
-          ['Cloudflare visitor analytics',fetchJSON(apiUrl('/api/analytics?range='+range),token,ctrl.signal)],
-          ['30-day comparison',range==='30d'?Promise.resolve(null):fetchJSON(apiUrl('/api/visitor-intelligence/summary?range=30d'),token,ctrl.signal)],
-          ['Worker health',fetch(apiUrl('/api/health'),{signal:ctrl.signal}).then(async r=>{if(!r.ok)throw Error('HTTP '+r.status);return r.json();})],
+          ['First-party visitor intelligence',fetchJSON(workerApiUrl('/api/visitor-intelligence/summary?range='+range),token,ctrl.signal)],
+          ['Installed-app intelligence',fetchJSON(workerApiUrl('/api/installations/summary?range='+range),token,ctrl.signal)],
+          ['Cloudflare visitor analytics',fetchJSON(workerApiUrl('/api/analytics?range='+range),token,ctrl.signal)],
+          ['30-day comparison',range==='30d'?Promise.resolve(null):fetchJSON(workerApiUrl('/api/visitor-intelligence/summary?range=30d'),token,ctrl.signal)],
+          ['Worker health',fetch(workerApiUrl('/api/health'),{signal:ctrl.signal}).then(async r=>{if(!r.ok)throw Error('HTTP '+r.status);return r.json();})],
           ['Scheduled monitoring',fetch('https://api.github.com/repos/ZillasDaVinci/Chestco-After-Dark/actions/workflows/uptime.yml/runs?per_page=1',{signal:ctrl.signal,headers:{Accept:'application/vnd.github+json'}}).then(async r=>{if(!r.ok)throw Error('HTTP '+r.status);return r.json();})]
         ];
         if(mode==='growth'){
           jobs.push(['Growth data',loadGrowth(user,parseInt(range,10))]);
-          jobs.push(['Google Search Console',fetchJSON(apiUrl('/api/google/search?days='+(range==='30d'?28:parseInt(range,10))),token,ctrl.signal)]);
+          jobs.push(['Google Search Console',fetchJSON(workerApiUrl('/api/google/search?days='+(range==='30d'?28:parseInt(range,10))),token,ctrl.signal)]);
         }
-        const results=await Promise.allSettled(jobs.map(j=>j[1]));
+        const days=parseInt(range,10);
+        const nowMs=Date.now();
+        const periodTs=Timestamp.fromMillis(nowMs-days*86400000);
+        const dayTs=Timestamp.fromMillis(nowMs-86400000);
+        const countOf=async(q:ReturnType<typeof query>)=>(await getCountFromServer(q)).data().count;
+        const trackerPromise=mode==='command'?Promise.allSettled([
+          countOf(query(collection(db,'users'))),
+          countOf(query(collection(db,'users'),where('createdAt','>=',periodTs))),
+          countOf(query(collection(db,'users'),where('createdAt','>=',dayTs))),
+          countOf(query(collection(db,'dmDirectory'))),
+          countOf(query(collection(db,'dmRate'))),
+          countOf(query(collection(db,'dmRate'),where('lastAt','>=',periodTs))),
+          countOf(query(collection(db,'dmRate'),where('lastAt','>=',dayTs))),
+          countOf(query(collection(db,'chatRate'))),
+          countOf(query(collection(db,'chatRate'),where('lastAt','>=',periodTs))),
+          countOf(query(collection(db,'chatRate'),where('lastAt','>=',dayTs))),
+        ]):null;
+        const [results,trackerResults]=await Promise.all([
+          Promise.allSettled(jobs.map(j=>j[1])),
+          trackerPromise,
+        ]);
         if(ctrl.signal.aborted)return;
         const warnings:string[]=[];
         results.forEach((result,i)=>{
-          if(result.status==='rejected'){warnings.push(jobs[i][0]+' unavailable');return;}
+          if(result.status==='rejected'){
+            const reason=result.reason instanceof Error?result.reason.message:'';
+            warnings.push(jobs[i][0]+(reason?' ('+reason+')':' unavailable'));
+            return;
+          }
           const value=result.value as any;
           if(i===0){if(Array.isArray(value?.rows)&&Array.isArray(value?.trend))setVisitor(value);else warnings.push('First-party visitor data invalid');}
           if(i===1){if(Array.isArray(value?.platforms)&&Array.isArray(value?.platformTrend))setInstalls(value);else warnings.push('Installed-app data invalid');}
@@ -68,6 +113,17 @@ export const IntelligenceOverview:React.FC<Props>=({mode,user,cases,drafts,corre
           if(i===7&&typeof value?.connected==='boolean')setGoogle(value);
           if(i===5){const run=value?.workflow_runs?.[0];setHealth(h=>({...h,monitor:run?.conclusion||run?.status||'No runs'}));}
         });
+        if(trackerResults){
+          const val=(idx:number)=>{const r=trackerResults[idx];return r&&r.status==='fulfilled'?r.value:null;};
+          const nextTracker:MemberTracker={
+            profilesTotal:val(0),profilesPeriod:val(1),profiles24h:val(2),
+            dmEnrolled:val(3),dmTotalUsers:val(4),dmActivePeriod:val(5),dmActive24h:val(6),
+            chatTotalUsers:val(7),chatActivePeriod:val(8),chatActive24h:val(9),
+          };
+          setTracker(nextTracker);
+          const missed=trackerResults.filter(r=>r.status==='rejected').length;
+          if(missed>0)warnings.push(`Member/DM/Chat counts (${missed} unavailable)`);
+        }
         setErrors(warnings);setUpdated(new Date().toLocaleString());
       }catch(e){if(!ctrl.signal.aborted)setErrors([e instanceof Error?e.message:'Authentication unavailable']);}
       finally{if(!ctrl.signal.aborted)setLoading(false);}
@@ -116,11 +172,11 @@ export const IntelligenceOverview:React.FC<Props>=({mode,user,cases,drafts,corre
     const a=document.createElement('a');a.href=url;a.download='chestco-growth-'+range+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
   };
   const command=mode==='command';
-  const commandPanel='rounded-lg border border-[#9B8050]/30 bg-[#15171B] p-4 sm:p-5';
-  const commandButton='inline-flex min-h-[44px] items-center justify-center gap-2 rounded-md border border-[#9B8050]/40 px-3 py-2 text-sm text-[#E8D9B9] hover:bg-[#9B8050]/15 disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#D8C7A3]';
-  const metric=(label:string,value:string,detail?:string)=><div key={label} className="rounded-lg border border-[#9B8050]/30 bg-[#15171B] p-4 min-w-0"><p className="text-xs uppercase tracking-wider text-[#B7A27B]">{label}</p><p className="mt-1 text-2xl sm:text-3xl font-mono text-[#F0E4CC] break-words tabular-nums">{value}</p>{detail&&<p className="mt-1 text-xs text-white/55">{detail}</p>}</div>;
-  const nav=(tab:'analytics'|'health'|'operations'|'activity'|'capacity',label:string)=><button key={tab} type="button" onClick={()=>onNavigate(tab)}
-    className={command?commandButton:"text-xs border border-[#9B8050]/35 px-3 py-2 text-[#D8C7A3] hover:bg-[#9B8050]/10"}>{label} →</button>;
+  const commandPanel='rounded-sm border border-[#9B8050]/25 bg-[#15171B] p-4 sm:p-5';
+  const commandButton='inline-flex min-h-[42px] items-center justify-center gap-2 rounded-sm border border-[#9B8050]/35 px-3.5 py-2 text-xs font-medium text-[#E8D9B9] hover:bg-[#9B8050]/15 disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#D8C7A3] transition-colors';
+  const metric=(label:string,value:string,detail?:string)=><div key={label} className="bg-[#0F1115] border-l-2 border-[#9B8050]/45 p-4 min-w-0"><p className="text-[11px] uppercase tracking-wider text-[#B7A27B]">{label}</p><p className="mt-1 text-2xl sm:text-3xl font-mono text-[#F0E4CC] break-words tabular-nums">{value}</p>{detail&&<p className="mt-1 text-xs text-white/55">{detail}</p>}</div>;
+  const nav=(tab:'analytics'|'health'|'operations'|'activity'|'capacity'|'broadcast',label:string)=><button key={tab} type="button" onClick={()=>onNavigate(tab)}
+    className={command?commandButton:"text-xs border border-[#9B8050]/35 px-3 py-2 rounded-sm text-[#D8C7A3] hover:bg-[#9B8050]/10"}>{label} →</button>;
   return <section className="space-y-5" aria-label={mode==='command'?'Administrator Command Center':'Growth and Performance Reporting'}>
     <div className={commandPanel+" bg-gradient-to-br from-[#25241F] via-[#17191D] to-[#101214] flex flex-wrap items-start justify-between gap-4"}>
       <div><div className="flex items-center gap-2 text-xs font-mono tracking-[.2em] text-[#C0A36A]">{command?<Activity size={15}/>:<BarChart3 size={15}/>} {command?"ADMINISTRATION OPERATIONS STATION":"AUDIENCE INTELLIGENCE STATION"}</div><h3 className="mt-2 font-editorial text-3xl sm:text-4xl text-[#E4D5B4]">
@@ -145,13 +201,54 @@ export const IntelligenceOverview:React.FC<Props>=({mode,user,cases,drafts,corre
       {metric('New installed devices',installs?num(installs.detected):'—','Detected PWA installations')}
     </div>
     {mode==='command'?<>
+      <div className={commandPanel+' space-y-4'} aria-label="Member, DM and Chat Room Tracker">
+        <div className="flex flex-wrap items-end justify-between gap-2 border-b border-[#9B8050]/15 pb-3">
+          <div>
+            <h4 className="font-editorial text-xl text-[#D8C7A3]">Member, DM & Chat Room Tracker</h4>
+            <p className="text-xs text-[#E5E5E5]/60 mt-0.5">Live account counts from Firestore. Zero private message text or sender details are read.</p>
+          </div>
+          <span className="text-[11px] font-mono uppercase tracking-wider text-[#9B8050]">Window: Last {parseInt(range,10)} days</span>
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="space-y-2.5">
+            <p className="text-[11px] font-mono uppercase tracking-widest text-[#C0A36A]">Profiles Created</p>
+            <div className="grid grid-cols-2 gap-2.5">
+              {metric('Total profiles',tracker.profilesTotal!==null?num(tracker.profilesTotal):'—','All-time accounts')}
+              {metric('New ('+range+')',tracker.profilesPeriod!==null?num(tracker.profilesPeriod):'—','Created in period')}
+            </div>
+            <p className="text-xs text-[#E5E5E5]/60 font-mono tabular-nums">Last 24h: <span className="text-[#E4D5B4]">{tracker.profiles24h!==null?num(tracker.profiles24h):'—'}</span> new profile{tracker.profiles24h===1?'':'s'}</p>
+          </div>
+          <div className="space-y-2.5">
+            <p className="text-[11px] font-mono uppercase tracking-widest text-[#C0A36A]">Direct Messages (DM)</p>
+            <div className="grid grid-cols-2 gap-2.5">
+              {metric('Enrolled',tracker.dmEnrolled!==null?num(tracker.dmEnrolled):'—','Opted into DM')}
+              {metric('Active ('+range+')',tracker.dmActivePeriod!==null?num(tracker.dmActivePeriod):'—','Sent DM in period')}
+            </div>
+            <p className="text-xs text-[#E5E5E5]/60 font-mono tabular-nums">All-time senders: <span className="text-[#E4D5B4]">{tracker.dmTotalUsers!==null?num(tracker.dmTotalUsers):'—'}</span> · Last 24h: <span className="text-[#E4D5B4]">{tracker.dmActive24h!==null?num(tracker.dmActive24h):'—'}</span></p>
+          </div>
+          <div className="space-y-2.5">
+            <p className="text-[11px] font-mono uppercase tracking-widest text-[#C0A36A]">Live Chat Room</p>
+            <div className="grid grid-cols-2 gap-2.5">
+              {metric('Ever posted',tracker.chatTotalUsers!==null?num(tracker.chatTotalUsers):'—','Unique chatters')}
+              {metric('Active ('+range+')',tracker.chatActivePeriod!==null?num(tracker.chatActivePeriod):'—','Posted in period')}
+            </div>
+            <p className="text-xs text-[#E5E5E5]/60 font-mono tabular-nums">Last 24h: <span className="text-[#E4D5B4]">{tracker.chatActive24h!==null?num(tracker.chatActive24h):'—'}</span> active chatter{tracker.chatActive24h===1?'':'s'}</p>
+          </div>
+        </div>
+      </div>
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <div className={commandPanel+' space-y-3'}>
           <h4 className="font-editorial text-xl text-[#D8C7A3]">Platform operations</h4>
-          <p className="text-xs text-[#E5E5E5]/75">Worker API: <span className={"inline-flex rounded-full border px-3 py-1 "+(health.worker===true?"border-emerald-500/50 text-emerald-300":"border-amber-500/50 text-amber-200")}>{health.worker===null?'Unverified':health.worker?'Responding':'Unverified / unexpected response'}</span></p>
+          <p className="text-xs text-[#E5E5E5]/75 flex items-center gap-2">
+            <span>Worker API:</span>
+            <span className={'inline-flex items-center gap-1.5 font-mono text-xs '+(health.worker===true?'text-[#8FB996]':'text-[#E6C07B]')}>
+              <span className="h-1.5 w-1.5 bg-current inline-block" aria-hidden="true"/>
+              {health.worker===null?'Unverified':health.worker?'Responding':'Unverified / unexpected response'}
+            </span>
+          </p>
           <p className="text-xs text-[#E5E5E5]/75">Latest scheduled uptime run: <span className="font-mono text-[#D8C7A3]">{health.monitor}</span></p>
           <p className="text-xs text-[#E5E5E5]/60">A successful Worker probe does not verify all features. See Platform Health for detailed checks.</p>
-          {nav('health','Open Platform Health')}{nav('capacity','Capacity Management')}
+          <div className="flex flex-wrap gap-2 pt-1">{nav('broadcast','Broadcast Controls')}{nav('health','Platform Health')}{nav('capacity','Capacity Management')}</div>
         </div>
         <div className={commandPanel+' space-y-3'}>
           <h4 className="font-editorial text-xl text-[#D8C7A3]">Research & editorial priorities</h4>

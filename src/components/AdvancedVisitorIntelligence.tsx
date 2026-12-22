@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { User } from 'firebase/auth';
-import { apiUrl } from '../lib/assets';
+import { workerApiUrl } from '../lib/assets';
+import { formatCountryName, formatRegionName } from '../lib/geoNames';
 import { analyticsCsv, platformCSVRows } from '../lib/installIntelligence';
 import type { PlatformReport } from '../lib/installIntelligence';
 
@@ -9,17 +10,17 @@ type Summary = { rows:Metric[]; trend:{day:string;count:number}[]; detected:numb
 const label = (v:string) => v.replaceAll('_',' ').replaceAll('-',' ').replace(/^./, c=>c.toUpperCase());
 const format = (n:number) => n.toLocaleString();
 const line = (v:number) => v.toFixed(1);
-const panel = 'bg-[#15171B] border border-[#9B8050]/30 rounded-lg p-4';
-const card = 'border border-[#9B8050]/30 bg-[#111215] rounded-lg p-3';
+const panel = 'bg-[#15171B] border border-[#9B8050]/25 rounded-sm p-5';
+const card = 'bg-[#0F1115] border-l-2 border-[#9B8050]/40 p-3.5';
 function Stat({title,value}:{title:string;value:string|number}) {
-  return <div className={card}><div className="text-xs uppercase tracking-wider text-[#B7A27B]">{title}</div><div className="mt-1 text-2xl sm:text-3xl font-mono text-[#F0E4CC] break-words tabular-nums">{value}</div></div>;
+  return <div className={card}><div className="text-[11px] uppercase tracking-wider text-[#B7A27B]">{title}</div><div className="mt-1 text-2xl sm:text-3xl font-mono text-[#F0E4CC] break-words tabular-nums">{value}</div></div>;
 }
-function MetricList({title,rows,names}:{title:string;rows:Metric[];names?:Map<string,string>}) {
+function MetricList({title,rows,names,formatDim}:{title:string;rows:Metric[];names?:Map<string,string>;formatDim?:(value:string)=>string}) {
   const max=Math.max(1,...rows.map(r=>r.count));
-  return <div className={card}><h4 className="text-sm text-[#D8C7A3] font-medium mb-3">{title}</h4>
-    {rows.length===0?<p className="text-xs text-[#E5E5E5]/60">No data recorded yet.</p>:<div className="space-y-2 max-h-64 overflow-y-auto">{rows.map(r=><div key={r.dimension}>
-      <div className="flex justify-between gap-3 text-xs"><span className="text-[#E5E5E5]/80 break-words">{names?.get(r.dimension)||label(r.dimension)}</span><span className="font-mono text-[#D8C7A3]">{format(r.count)}</span></div>
-      <div className="h-1 mt-1 bg-[#9B8050]/10"><div className="h-1 rounded-full bg-gradient-to-r from-[#75603C] to-[#C0A36A]" style={{width:(100*r.count/max)+'%'}}/></div>
+  return <div className="bg-[#0F1115] border border-white/8 rounded-sm p-4"><h4 className="text-sm text-[#D8C7A3] font-medium mb-3">{title}</h4>
+    {rows.length===0?<p className="text-xs text-[#E5E5E5]/60">No data recorded yet.</p>:<div className="space-y-2.5 max-h-64 overflow-y-auto pr-1">{rows.map(r=><div key={r.dimension}>
+      <div className="flex justify-between gap-3 text-xs"><span className="text-[#E5E5E5]/85 break-words">{names?.get(r.dimension)||(formatDim?formatDim(r.dimension):label(r.dimension))}</span><span className="font-mono tabular-nums text-[#D8C7A3] shrink-0">{format(r.count)}</span></div>
+      <div className="h-1 mt-1 bg-[#9B8050]/12"><div className="h-1 bg-gradient-to-r from-[#75603C] to-[#C0A36A]" style={{width:(100*r.count/max)+'%'}}/></div>
     </div>)}</div>}</div>;
 }
 type AiRange='today'|'7d'|'30d'|'90d'|'all';
@@ -41,8 +42,8 @@ function ArchivistIntelligence({user,refresh}:{user:User;refresh:number}) {
     void (async()=>{
       try{
         const token=await user.getIdToken();
-        const response=await fetch(apiUrl('/api/visitor-intelligence/summary?archivist=1&range='+range),{headers:{Authorization:'Bearer '+token},cache:'no-store',signal:controller.signal});
-        if(!response.ok)throw Error(response.status===403?'Administrator access is required.':response.status===429?'Refresh limit reached. Wait a minute and try again.':'AI reporting is temporarily unavailable.');
+        const response=await fetch(workerApiUrl('/api/visitor-intelligence/summary?archivist=1&range='+range),{headers:{Authorization:'Bearer '+token},cache:'no-store',signal:controller.signal});
+        if(!response.ok)throw Error(response.status===403?'Administrator access is required.':response.status===429?'Refresh limit reached. Wait a minute and try again.':'AI reporting is temporarily unavailable (HTTP '+response.status+').');
         const payload=await response.json() as AiSummary;
         if(payload.range!==range||!payload.counts||!aiMetrics.every(([key])=>Number.isInteger(payload.counts[key])&&payload.counts[key]>=0))throw Error('AI reporting is not yet active.');
         if(!controller.signal.aborted)setData(payload);
@@ -76,8 +77,8 @@ export function AdvancedVisitorIntelligence({user,range,refresh,cases,platformRe
     void (async()=>{
       try {
         const token=await user.getIdToken();
-        const resp=await fetch(apiUrl('/api/visitor-intelligence/summary?range='+encodeURIComponent(range)),{headers:{Authorization:'Bearer '+token},signal:ctrl.signal,cache:'no-store'});
-        if(!resp.ok)throw Error(resp.status===403?'Administrator access could not be verified.':resp.status===429?'Reporting refresh limit reached. Try again in a minute.':'Advanced visitor reporting is temporarily unavailable.');
+        const resp=await fetch(workerApiUrl('/api/visitor-intelligence/summary?range='+encodeURIComponent(range)),{headers:{Authorization:'Bearer '+token},signal:ctrl.signal,cache:'no-store'});
+        if(!resp.ok)throw Error(resp.status===403?'Administrator access could not be verified (HTTP '+resp.status+').':resp.status===429?'Reporting refresh limit reached. Try again in a minute.':'Advanced visitor reporting is temporarily unavailable (HTTP '+resp.status+').');
         const payload=await resp.json() as Summary;
         if(!Array.isArray(payload.rows)||!Array.isArray(payload.trend)||typeof payload.detected!=='number')throw Error('Advanced visitor reporting is not active.');
         if(!ctrl.signal.aborted)setData(payload);
@@ -114,7 +115,8 @@ export function AdvancedVisitorIntelligence({user,range,refresh,cases,platformRe
         <MetricList title="Popular archive sections" rows={rows('page_view')}/>
         <MetricList title="Traffic sources" rows={rows('source')}/>
         <MetricList title="Campaign categories" rows={rows('campaign')}/>
-        <MetricList title="U.S. states / territories (approximate)" rows={rows('region')}/>
+        <MetricList title="U.S. states / territories (approximate)" rows={rows('region')} formatDim={formatRegionName}/>
+        {rows('country').length>0 && <MetricList title="Countries (approximate)" rows={rows('country')} formatDim={formatCountryName}/>}
         <MetricList title="Sessions by day (UTC)" rows={data.trend.map(r=>({event:'daily_sessions',dimension:r.day,count:r.count,total:0}))}/>
       </div>
       <div><h4 className="text-sm font-medium text-[#D8C7A3] mb-2">Research engagement</h4><div className="grid grid-cols-2 lg:grid-cols-4 gap-3">

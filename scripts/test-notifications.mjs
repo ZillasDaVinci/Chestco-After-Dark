@@ -14,13 +14,14 @@ const watches=watchNotices(workspace,[{id:'a',title:'case A'},{id:'b'},{id:'c'}]
 const achievements=achievementNotices({unlocks:[{id:'initiate',title:'Archive Initiate'}],rank:{title:'Junior Researcher'}});assert.equal(achievements.length,2);
 const all=combineNotices(approvals,announcements,events,watches,achievements,messages,approvals);assert.equal(all.length,7);
 let state=observeNotices(emptyNoticeState(),all,now);
-assert.equal(state.receipts.length,6);assert.equal(unreadNotices(state,all).length,6);
+assert.equal(state.receipts.length,7);assert.equal(unreadNotices(state,all).length,7);
 assert.equal(observeNotices(state,all,'2026-12-22T12:00:00Z'),state);
-state=changeDisposition(state,['approval:a'],'read');assert.equal(unreadNotices(state,all).length,5);
-state=changeDisposition(state,['announcement:a'],'archived');assert.equal(unreadNotices(state,all).length,4);assert.equal(displayRows(state,all,'archived').length,1);
+state=changeDisposition(state,['approval:a'],'read');assert.equal(unreadNotices(state,all).length,6);
+state=changeDisposition(state,['announcement:a'],'archived');assert.equal(unreadNotices(state,all).length,5);assert.equal(displayRows(state,all,'archived').length,1);
 assert.equal(displayRows(state,[],'archived')[0].notice,null);
 state=changeDisposition(state,['announcement:a'],'read');assert.equal(displayRows(state,all,'archived').length,0);
 state=changePreference(state,'events',false);assert.ok(!displayRows(state,all,'all').some(r=>r.notice.category==='events'));
+state=changePreference(state,'messages',false);assert.ok(!displayRows(state,all,'all').some(r=>r.notice.category==='messages'));
 state=changePreference(state,'messages',true);state=observeNotices(state,all,now);assert.ok(state.receipts.some(r=>r.id==='mail:a'));
 const encoded=JSON.stringify(state);assert.doesNotMatch(encoded,/SECRET|PRIVATE|PERSON|Public body|Alpha|case A|Archive Initiate/);assert.deepEqual(parseNoticeState(encoded),state);assert.notEqual(noticeKey('alpha'),noticeKey('beta'));assert.throws(()=>parseNoticeState('{"version":1}'));
 const many=Array.from({length:MAX_RECEIPTS+10},(_,i)=>({...announcements[0],id:'announcement:'+i}));assert.equal(observeNotices(emptyNoticeState(),many,now).receipts.length,MAX_RECEIPTS);

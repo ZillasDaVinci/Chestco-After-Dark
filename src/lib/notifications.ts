@@ -17,7 +17,8 @@ export type Receipt={id:string;category:Category;firstObserved:string;status:Dis
 export type NoticeState={version:1;preferences:Preferences;receipts:Receipt[]};
 export const MAX_RECEIPTS=400, SUBMISSION_LIMIT=50, PUBLIC_LIMIT=25, MAIL_LIMIT=50, REFRESH_INTERVAL_MS=10*60*1000;
 export const CATEGORIES=new Set<string>(NOTICE_CATEGORIES.map(c=>c.id));
-export const defaultPreferences=():Preferences=>({moderation:true,achievements:true,watchlist:true,events:true,announcements:true,messages:false});
+export const DM_UNREAD_EVENT='chestco:dm-unread';
+export const defaultPreferences=():Preferences=>({moderation:true,achievements:true,watchlist:true,events:true,announcements:true,messages:true});
 export const emptyNoticeState=():NoticeState=>({version:1,preferences:defaultPreferences(),receipts:[]});
 export function noticeKey(uid:string){if(!uid||uid.length>128)throw Error('Verified account required.');return 'chestco-notifications-v1:'+encodeURIComponent(uid);}
 const validId=(id:unknown):id is string=>typeof id==='string'&&id.length>0&&id.length<=350;

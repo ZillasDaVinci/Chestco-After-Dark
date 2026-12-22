@@ -11,7 +11,8 @@ import {
   updateDoc,
 } from 'firebase/firestore';
 import { User } from 'firebase/auth';
-import { apiUrl } from '../lib/assets';
+import { apiUrl, workerApiUrl } from '../lib/assets';
+import { formatCountryName, formatRegionName } from '../lib/geoNames';
 import { InstallIntelligence } from './InstallIntelligence';
 import type { PlatformReport } from '../lib/installIntelligence';
 import { AdvancedVisitorIntelligence } from './AdvancedVisitorIntelligence';
@@ -117,7 +118,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         const token = await user.getIdToken();
         if (controller.signal.aborted) return;
         const response = await fetch(
-          `https://chestco-ai-archivist.zillaswheelsndeals.workers.dev/api/analytics?range=${analyticsRange}`,
+          workerApiUrl(`/api/analytics?range=${analyticsRange}`),
           { headers: { Authorization: `Bearer ${token}` }, signal: controller.signal, cache: 'no-store' }
         );
         const payload = await response.json();
@@ -153,8 +154,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [googleLoading, setGoogleLoading] = useState(false);
   const [googleError, setGoogleError] = useState('');
   const [googleRefresh, setGoogleRefresh] = useState(0);
-  const googleWorker = 'https://chestco-ai-archivist.zillaswheelsndeals.workers.dev';
-
   useEffect(() => {
     if (tab !== 'analytics') return;
     const controller = new AbortController();
@@ -163,13 +162,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       setGoogleError('');
       try {
         const token = await user.getIdToken();
-        const response = await fetch(`${googleWorker}/api/google/search?days=28`, {
+        const response = await fetch(workerApiUrl('/api/google/search?days=28'), {
           headers: { Authorization: `Bearer ${token}` },
           signal: controller.signal,
           cache: 'no-store'
         });
         const result = await response.json();
-        if (!response.ok) throw new Error(result?.error || 'Search Console reporting is unavailable.');
+        if (!response.ok) throw new Error(result?.error || `Search Console reporting is unavailable (HTTP ${response.status}).`);
         if (!controller.signal.aborted) setGoogleData(result);
       } catch (error) {
         if (!controller.signal.aborted) setGoogleError(error instanceof Error ? error.message : 'Search Console unavailable.');
@@ -185,7 +184,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     setGoogleError('');
     try {
       const token = await user.getIdToken();
-      const response = await fetch(`${googleWorker}/api/google/start`, {
+      const response = await fetch(workerApiUrl('/api/google/start'), {
         method: 'POST', headers: { Authorization: `Bearer ${token}` }
       });
       const result = await response.json();
@@ -463,39 +462,70 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
       {journalWarning && <div role="alert" className="border border-amber-700/40 bg-[#15171B] p-3 text-xs text-amber-200">{journalWarning}</div>}
 
-      {/* Segmented Admin Tabs */}
-      <div className="flex flex-wrap gap-1 p-1 bg-[#15171B] border border-[#9B8050]/20 rounded-sm w-fit">
+      {/* Grouped Admin Navigation */}
+      <nav aria-label="Administrator dashboard sections" className="bg-[#15171B] border border-[#9B8050]/20 rounded-sm p-3 sm:p-4 space-y-3">
         {(
           [
-            ['command', 'Command Center'],
-            ['broadcast', 'Broadcast Control Center'],
-            ['growth', 'Growth Intelligence'],
-            ['activity', 'Activity Journal'],
-            ['communications', 'Communications Oversight'],
-            ['pipeline', `Research Pipeline (${queuesAvailable ? drafts.length + INITIAL_RESEARCH_QUEUE.length : '—'})`],
-            ['submissions', `Moderation Queue (${queuesAvailable ? submissions.length : '—'})`],
-            ['corrections', `Corrections (${queuesAvailable ? corrections.length : '—'})`],
-            ['tiktok', 'TikTok & Scripts'],
-            ['analytics', 'Visitor Intelligence'],
-            ['health', 'Platform Health'],
-            ['capacity', 'Capacity Management'],
-            ['operations', 'Research Operations'],
-            ['backup', 'Import / Export'],
-          ] as const
-        ).map(([k, label]) => (
-          <button
-            key={k}
-            type="button"
-            aria-pressed={tab === k}
-            onClick={() => setTab(k)}
-            className={`min-h-[38px] px-3.5 py-1.5 text-xs font-medium rounded-sm cursor-pointer whitespace-nowrap ${
-              tab === k ? 'bg-[#8B0000] text-[#E5E5E5]' : 'text-[#D8C7A3]/80 hover:text-[#E5E5E5]'
-            }`}
-          >
-            {label}
-          </button>
+            {
+              group: 'Overview',
+              items: [
+                ['command', 'Command Center'],
+                ['growth', 'Growth Intelligence'],
+              ],
+            },
+            {
+              group: 'Analytics & Live',
+              items: [
+                ['analytics', 'Visitor Intelligence'],
+                ['broadcast', 'Broadcast Control Center'],
+                ['communications', 'Communications Oversight'],
+                ['activity', 'Activity Journal'],
+              ],
+            },
+            {
+              group: 'Editorial',
+              items: [
+                ['operations', 'Research Operations'],
+                ['pipeline', `Research Pipeline (${queuesAvailable ? drafts.length + INITIAL_RESEARCH_QUEUE.length : '—'})`],
+                ['submissions', `Moderation Queue (${queuesAvailable ? submissions.length : '—'})`],
+                ['corrections', `Corrections (${queuesAvailable ? corrections.length : '—'})`],
+                ['tiktok', 'TikTok & Scripts'],
+              ],
+            },
+            {
+              group: 'System',
+              items: [
+                ['health', 'Platform Health'],
+                ['capacity', 'Capacity Management'],
+                ['backup', 'Import / Export'],
+              ],
+            },
+          ] as ReadonlyArray<{ group: string; items: ReadonlyArray<readonly [AdminSection, string]> }>
+        ).map(({ group, items }) => (
+          <div key={group} className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3 border-b border-white/5 last:border-b-0 pb-2.5 last:pb-0">
+            <span className="text-[10px] font-mono uppercase tracking-[0.2em] text-[#9B8050] sm:w-32 shrink-0">
+              {group}
+            </span>
+            <div className="flex flex-wrap gap-1.5">
+              {items.map(([k, label]) => (
+                <button
+                  key={k}
+                  type="button"
+                  aria-pressed={tab === k}
+                  onClick={() => setTab(k)}
+                  className={`min-h-[36px] px-3 py-1.5 text-xs font-medium rounded-sm cursor-pointer whitespace-nowrap transition-colors ${
+                    tab === k
+                      ? 'bg-[#8B0000] text-[#E5E5E5] border border-[#B32632]/70'
+                      : 'bg-[#0F1115] text-[#D8C7A3]/80 border border-white/8 hover:text-[#E5E5E5] hover:border-[#9B8050]/45'
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
         ))}
-      </div>
+      </nav>
 
       {(tab === 'command' || tab === 'growth') && <IntelligenceOverview
         mode={tab}
@@ -638,7 +668,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               <div key={s.id} className="p-5 bg-[#15171B] border border-[#9B8050]/30 rounded-lg space-y-3">
                 <div className="flex flex-wrap justify-between text-xs font-mono text-[#9B8050]">
                   <span>{s.municipality} · {s.encounterDate || 'Date unspecified'}</span>
-                  <span className="rounded-full border border-[#9B8050]/40 px-3 py-1 text-[#E8D9B9]">Status: {s.status}</span>
+                  <span className="text-[#E8D9B9] uppercase tracking-wider text-[11px]">Status: {s.status}</span>
                 </div>
                 <h4 className="text-xl font-editorial text-[#E5E5E5]">{s.locationName}</h4>
                 <p className="text-sm text-[#E5E5E5]/85 whitespace-pre-wrap">{s.description}</p>
@@ -674,7 +704,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               <div key={c.id} className="p-5 bg-[#15171B] border border-[#9B8050]/30 rounded-lg space-y-2">
                 <div className="text-xs font-mono text-[#B7A27B] flex flex-wrap justify-between gap-2">
                   <span>{c.caseTitle || c.caseId}</span>
-                  <span className="rounded-full border border-[#9B8050]/40 px-3 py-1 text-[#E8D9B9]">{c.status}</span>
+                  <span className="text-[#E8D9B9] uppercase tracking-wider text-[11px]">{c.status}</span>
                 </div>
                 <p className="text-sm text-[#E5E5E5]/90">{c.message}</p>
                 {c.sourceReference && <p className="text-xs text-[#D8C7A3]/80">Ref: {c.sourceReference}</p>}
@@ -851,8 +881,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 ['Published Dossiers', cases.length.toLocaleString()],
                 ['Municipalities', municipalities.toLocaleString()],
               ].map(([label, val]) => (
-                <div key={String(label)} className="p-4 bg-[#15171B] border border-[#9B8050]/30 rounded-lg">
-                  <p className="text-xs uppercase tracking-wider text-[#B7A27B]">{label}</p>
+                <div key={String(label)} className="p-4 bg-[#0F1115] border-l-2 border-[#9B8050]/45">
+                  <p className="text-[11px] uppercase tracking-wider text-[#B7A27B]">{label}</p>
                   <p className="mt-1 text-2xl sm:text-3xl font-mono text-[#F0E4CC] break-words tabular-nums">{val}</p>
                 </div>
               ))}
@@ -893,8 +923,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   ) : <p className="text-xs text-[#E5E5E5]/65">{trend?.note || 'No time-series data available for this period.'}</p>}
                 </div>
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-                  {section('Countries', analytics.geography?.countries, (x) => x.code || 'Unknown')}
-                  {section('Regions', analytics.geography?.regions, (x) => x.name || 'Unknown')}
+                  {section('Countries', analytics.geography?.countries, (x) => formatCountryName(x.code))}
+                  {section('Regions', analytics.geography?.regions, (x) => formatRegionName(x.name))}
                   {section('Devices', analytics.devices, (x) => x.type || 'Unknown')}
                   {section('Browsers', analytics.browsers, (x) => x.name || 'Unknown')}
                   {section('Referrers', analytics.referrers, (x) => x.host || 'Direct / None')}

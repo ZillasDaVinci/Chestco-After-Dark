@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type { User } from 'firebase/auth';
 import { BarChart3, ExternalLink, Eye, EyeOff, History, Power, Radio, RefreshCw, Search, Shield, Video, X } from 'lucide-react';
-import { apiUrl } from '../lib/assets';
+import { workerApiUrl } from '../lib/assets';
 
 type Camera = {id:string;place:string;name:string;region:string;provider:string;source:string;embed:string;providerNote:string;verifiedAt?:string};
 const CAMERAS: Camera[] = [
@@ -168,26 +168,33 @@ const validState = (s:any):s is Control => !!s && typeof s.blackout==='boolean' 
 const actions: Record<Action,string> = {'suspend-all':'Master blackout','restore-all':'Restore all','suspend-camera':'Camera suspended','restore-camera':'Camera restored'};
 const num = (n:number) => n.toLocaleString();
 const time = (n:number) => n ? new Date(n).toLocaleString() : 'No change recorded';
-const panel = 'rounded-lg border border-[#9B8050]/30 bg-[#15171B]';
-const button = 'inline-flex min-h-[44px] items-center justify-center gap-2 rounded-md border border-[#9B8050]/40 px-3 py-2 text-sm text-[#E8D9B9] hover:bg-[#9B8050]/15 disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#D8C7A3]';
+const panel = 'rounded-sm border border-[#9B8050]/25 bg-[#15171B]';
+const button = 'inline-flex min-h-[42px] items-center justify-center gap-2 rounded-sm border border-[#9B8050]/35 px-3 py-2 text-xs font-medium text-[#E8D9B9] hover:bg-[#9B8050]/15 disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#D8C7A3] transition-colors';
 async function request(user:User,path:string,action?:Action,cameraId?:string,signal?:AbortSignal){
   const token=await user.getIdToken();
-  const response=await fetch(apiUrl(path),{method:action?'POST':'GET',cache:'no-store',signal,headers:{Authorization:'Bearer '+token,...(action?{'Content-Type':'application/json'}:{})},...(action?{body:JSON.stringify({action,...(cameraId?{cameraId}:{})})}:{})});
-  if(!response.ok)throw Error(response.status===403?'Administrator authorization required. Sign in again.':response.status===429?'Rate limit reached. Retry shortly.':'Server status unavailable. Try refreshing.');
+  const response=await fetch(workerApiUrl(path),{method:action?'POST':'GET',cache:'no-store',signal,headers:{Authorization:'Bearer '+token,...(action?{'Content-Type':'application/json'}:{})},...(action?{body:JSON.stringify({action,...(cameraId?{cameraId}:{})})}:{})});
+  if(!response.ok){
+    const body=await response.json().catch(()=>({})) as {error?:string};
+    if(response.status===403)throw Error(body?.error||'Administrator authorization required (HTTP 403). Sign in with an authorized admin account.');
+    if(response.status===401)throw Error('Session could not be verified (HTTP 401). Sign out and sign in again.');
+    if(response.status===429)throw Error('Rate limit reached (HTTP 429). Wait a moment and retry.');
+    if(response.status===503)throw Error('Broadcast control reporting is not configured on the Worker (HTTP 503).');
+    throw Error(body?.error||'Broadcast control service returned HTTP '+response.status+'. Try refreshing.');
+  }
   return response.json();
 }
 function Stat({label,value,detail}:{label:string;value:string|number;detail?:string}){
-  return <div className={panel+' p-4 min-w-0'}><p className="text-xs uppercase tracking-wider text-[#B7A27B]">{label}</p><p className="mt-1 text-2xl sm:text-3xl font-mono text-[#F0E4CC] break-words">{value}</p>{detail&&<p className="mt-1 text-xs text-white/55">{detail}</p>}</div>;
+  return <div className="bg-[#0F1115] border-l-2 border-[#9B8050]/45 p-4 min-w-0"><p className="text-[11px] uppercase tracking-wider text-[#B7A27B]">{label}</p><p className="mt-1 text-2xl sm:text-3xl font-mono text-[#F0E4CC] break-words tabular-nums">{value}</p>{detail&&<p className="mt-1 text-xs text-white/55">{detail}</p>}</div>;
 }
 export function BroadcastCommandCenter({user}:{user:User}){
-  const [state,setState]=useState<Control|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('');
+  const [state,setState]=useState<Control|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState(''),[stale,setStale]=useState(false);
   const [synced,setSynced]=useState(0),[relay,setRelay]=useState(false),[preview,setPreview]=useState<string|null>(null);
   const [query,setQuery]=useState(''),[filter,setFilter]=useState('all'),[sort,setSort]=useState('id');
   const [range,setRange]=useState<keyof typeof ranges>('7d'),[report,setReport]=useState<Report|null>(null),[reportError,setReportError]=useState(''),[reportRefresh,setReportRefresh]=useState(0);
   const busyRef=useRef(false), revision=useRef(-1), active=useRef(true), authenticated=useRef(false), controllerRef=useRef<AbortController|null>(null);
   function receive(s:Control){
     if(s.updated<revision.current)return;
-    revision.current=s.updated;setState(s);setSynced(Date.now());
+    revision.current=s.updated;setState(s);setSynced(Date.now());setStale(false);
   }
   async function control(action?:Action,cameraId?:string){
     if(busyRef.current||action&&!authenticated.current)return;
@@ -196,15 +203,28 @@ export function BroadcastCommandCenter({user}:{user:User}){
     const timeout=setTimeout(()=>controller.abort(),15000);
     try{
       const data=await request(user,'/api/visitor-intelligence?broadcast=1&admin=1',action,cameraId,controller.signal);
-      if(!validState(data))throw Error('Invalid broadcast status.');
+      if(!validState(data))throw Error('Invalid broadcast status response.');
       if(!active.current||controller.signal.aborted)return;
       authenticated.current=true;receive(data);
       if(action){setNotice(data.journalRecorded===false?'Control saved; history entry unavailable.':'Control saved and confirmed.');setReportRefresh(x=>x+1);}
-    }catch(e){if(active.current&&controllerRef.current===controller){authenticated.current=false;setState(null);setError(e instanceof Error?e.message:'Control could not be confirmed.');}}
+    }catch(e){
+      if(active.current&&controllerRef.current===controller){
+        const msg=e instanceof Error&&e.name==='AbortError'?'Broadcast control request timed out.':e instanceof Error?e.message:'Control could not be confirmed.';
+        const isAuthFail=/401|403|authorization|Session/i.test(msg);
+        if(isAuthFail){
+          // Revoke write access and clear state only when authorization fails.
+          authenticated.current=false;setState(null);setStale(false);
+        }else if(authenticated.current){
+          // Preserve last confirmed state across transient network/poll blips so the kill switch stays usable.
+          setStale(true);
+        }
+        setError(msg);
+      }
+    }
     finally{clearTimeout(timeout);if(controllerRef.current===controller){busyRef.current=false;controllerRef.current=null;if(active.current)setBusy(false);}}
   }
   useEffect(()=>{
-    active.current=true;revision.current=-1;authenticated.current=false;setState(null);void control();
+    active.current=true;revision.current=-1;authenticated.current=false;setState(null);setStale(false);void control();
     const poll=setInterval(()=>{if(!document.hidden)void control();},30000);
     let socket:WebSocket|null=null, timer:ReturnType<typeof setTimeout>,deadline:ReturnType<typeof setTimeout>, cancelled=false;
     function connect(){
@@ -247,24 +267,31 @@ export function BroadcastCommandCenter({user}:{user:User}){
     <header className={panel+' overflow-hidden'}><div className="bg-gradient-to-br from-[#25241F] via-[#17191D] to-[#101214] p-5 sm:p-7">
       <div className="flex flex-wrap items-start justify-between gap-4"><div className="min-w-0"><div className="flex items-center gap-2 text-xs font-mono tracking-[.2em] text-[#C0A36A]"><Radio size={15}/> FIELD SURVEILLANCE STATION</div><h3 className="mt-2 font-editorial text-3xl sm:text-4xl text-[#E4D5B4]">Broadcast Command Center</h3><p className="mt-2 max-w-2xl text-sm text-white/65">Control the public video cover, monitor camera engagement and review confirmed broadcast changes. Original livestreams stay untouched.</p></div>
       <button className={button} disabled={busy} onClick={()=>{void control();setReportRefresh(x=>x+1);}}><RefreshCw size={16}/> Sync status</button></div>
-      <div className="mt-5 flex flex-wrap gap-2 text-xs" role="status"><span className={'rounded-full border px-3 py-2 '+(state&&!state.blackout?'border-emerald-500/50 text-emerald-300':state?'border-red-500/50 text-red-300':'border-amber-500/50 text-amber-200')}><span className="mr-2 inline-block h-2 w-2 rounded-full bg-current"/>{!state?'Control status unknown':state.blackout?'MASTER BLACKOUT ACTIVE':'Public controls verified'}</span><span className="rounded-full border border-white/15 px-3 py-2 text-white/70">{relay?'Realtime relay confirmed':'HTTP synchronization / relay unconfirmed'}</span><span className="self-center text-white/50">Last confirmed: {synced?time(synced):'—'}</span></div>
-    </div><div className="grid gap-3 border-t border-[#9B8050]/25 p-4 sm:grid-cols-2 sm:p-5">
-      <button disabled={!state||busy||state.blackout} onClick={()=>void control('suspend-all')} className="min-h-[78px] rounded-lg border border-red-500/60 bg-red-950/80 p-4 text-left text-red-100 hover:bg-red-900 disabled:opacity-45"><span className="flex items-center gap-3 text-lg font-bold tracking-wide"><Power size={24}/> MASTER KILL SWITCH</span><span className="mt-1 block text-xs text-red-200/80">Cover every public camera</span></button>
-      <button disabled={!state||busy||(!state.blackout&&!state.disabled.length)} onClick={()=>void control('restore-all')} className="min-h-[78px] rounded-lg border border-emerald-600/50 bg-emerald-950/70 p-4 text-left text-emerald-100 hover:bg-emerald-900 disabled:opacity-45"><span className="flex items-center gap-3 text-lg font-bold tracking-wide"><Shield size={24}/> RESTORE ALL</span><span className="mt-1 block text-xs text-emerald-200/80">Clear master and individual blackouts</span></button>
-      {state?.blackout&&<p className="text-xs text-red-200 sm:col-span-2">Master blackout overrides every individual camera control until restored.</p>}
-      {error&&<p role="alert" className="text-sm text-red-300 sm:col-span-2">{error} Status is unconfirmed; refresh before acting.</p>}
+      <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs font-mono" role="status">
+        <span className={'inline-flex items-center gap-2 '+(state&&!state.blackout&&!stale?'text-[#8FB996]':state&&state.blackout?'text-[#D8707A]':'text-[#E6C07B]')}>
+          <span className="h-2 w-2 bg-current inline-block" aria-hidden="true"/>
+          {!state?'Control status unknown':stale?'Showing last confirmed state (reconnecting)':state.blackout?'MASTER BLACKOUT ACTIVE':'Public controls verified'}
+        </span>
+        <span className="text-white/60">{relay?'Realtime relay active':'HTTP sync · relay reconnecting'}</span>
+        <span className="text-white/45 tabular-nums">Last confirmed: {synced?time(synced):'—'}</span>
+      </div>
+    </div><div className="grid gap-3 border-t border-[#9B8050]/20 p-4 sm:grid-cols-2 sm:p-5 bg-[#101214]">
+      <button disabled={!state||busy||state.blackout} onClick={()=>void control('suspend-all')} className="min-h-[76px] rounded-sm border border-[#B32632]/70 bg-[#5E1016]/75 p-4 text-left text-[#F7ECEC] hover:bg-[#8B0000] disabled:opacity-40 transition-colors cursor-pointer"><span className="flex items-center gap-3 text-base sm:text-lg font-medium tracking-wider"><Power size={22}/> MASTER KILL SWITCH</span><span className="mt-1 block text-xs text-[#F2D5D8]/80">Cover every public camera overlay immediately</span></button>
+      <button disabled={!state||busy||(!state.blackout&&!state.disabled.length)} onClick={()=>void control('restore-all')} className="min-h-[76px] rounded-sm border border-[#9B8050]/50 bg-[#1B1D19] p-4 text-left text-[#E4D5B4] hover:bg-[#9B8050]/20 disabled:opacity-40 transition-colors cursor-pointer"><span className="flex items-center gap-3 text-base sm:text-lg font-medium tracking-wider"><Shield size={22} className="text-[#8FB996]"/> RESTORE ALL</span><span className="mt-1 block text-xs text-[#D8C7A3]/75">Clear master and individual blackouts</span></button>
+      {state?.blackout&&<p className="text-xs text-[#E8A5AC] sm:col-span-2">Master blackout overrides every individual camera control until restored.</p>}
+      {error&&<p role="alert" className="text-sm text-[#E8A5AC] sm:col-span-2">{error}{stale?' Using last confirmed status until sync resumes.':' Refresh before acting.'}</p>}
       {notice&&<p role="status" className="text-sm text-[#D8C7A3] sm:col-span-2">{notice}</p>}
     </div></header>
     <div className="grid grid-cols-2 gap-3 lg:grid-cols-4"><Stat label="Configured cameras" value={CAMERAS.length}/><Stat label="Uncovered" value={enabled??'—'} detail="Public visibility setting"/><Stat label="Covered" value={enabled===null?'—':CAMERAS.length-enabled}/><Stat label="Individual blackouts" value={state?.disabled.length??'—'}/></div>
-    <div className={panel+' p-4 sm:p-5'}><div className="flex flex-wrap items-center justify-between gap-2"><h4 className="flex items-center gap-2 font-editorial text-xl text-[#D8C7A3]"><Video size={20}/> Camera directory</h4><p className="text-xs text-white/60">Last control change: {state?time(state.updated):'—'}</p></div>
-      <div className="mt-4 grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto_auto]"><label className="flex min-h-[44px] items-center gap-2 rounded-md border border-[#9B8050]/35 px-3"><Search size={16} className="shrink-0 text-[#B7A27B]"/><input aria-label="Search cameras" className="min-w-0 w-full bg-transparent text-sm outline-none" placeholder="Search camera, place or provider" value={query} onChange={e=>setQuery(e.target.value)}/></label><select aria-label="Filter cameras" value={filter} onChange={e=>setFilter(e.target.value)} className="min-h-[44px] rounded-md border border-[#9B8050]/35 bg-[#101214] px-3 text-sm"><option value="all">All cameras</option><option value="visible">Uncovered</option><option value="suspended">Covered</option><option value="unverified">Playback unverified</option></select><select aria-label="Sort cameras" value={sort} onChange={e=>setSort(e.target.value)} className="min-h-[44px] rounded-md border border-[#9B8050]/35 bg-[#101214] px-3 text-sm"><option value="id">Camera ID</option><option value="name">Location</option><option value="popular">Most selected</option></select></div>
-      {selected&&<div className="mt-4 overflow-hidden rounded-lg border border-[#9B8050]/35 bg-black"><div className="flex items-center justify-between gap-3 border-b border-white/15 p-3"><div><p className="font-mono text-xs text-[#B7A27B]">{selected.id} · PREVIEW</p><p className="text-sm text-white">{selected.place}</p></div><button className={button} onClick={()=>setPreview(null)}><X size={16}/> Close</button></div>{activePreview?<iframe key={selected.id} src={selected.embed} title={selected.place+' provider preview'} className="aspect-video w-full border-0" allow="autoplay; encrypted-media; picture-in-picture" referrerPolicy="strict-origin-when-cross-origin"/>:<div className="flex aspect-video items-center justify-center text-[#D8C7A3]">BROADCAST SUSPENDED</div>}<p className="p-3 text-xs text-white/60">On-demand provider preview. Player loading does not prove live playback.</p></div>}
-      <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{cameras.map(c=>{const individual=!!state?.disabled.includes(c.id),blocked=!!state&&(state.blackout||individual);return <article key={c.id} className={'min-w-0 rounded-lg border bg-[#101214] p-4 '+(blocked?'border-red-500/30':'border-white/15')}>
-        <div className="flex flex-wrap items-center justify-between gap-2"><span className="font-mono text-xs tracking-widest text-[#C0A36A]">{c.id}</span><span className={'rounded-full px-2 py-1 text-[11px] font-medium '+(!state?'bg-amber-950 text-amber-200':blocked?'bg-red-950 text-red-200':'bg-emerald-950 text-emerald-200')}>{!state?'Unknown':state.blackout?'Master covered':individual?'Covered':'Uncovered'}</span></div>
-        <h5 className="mt-3 text-lg font-medium text-[#E4D5B4]">{c.place}</h5><p className="min-h-[42px] text-sm text-white/75">{c.name}</p><p className="mt-1 text-xs text-white/50">{c.region} · {c.provider}</p>
-        <div className="mt-3 rounded border border-white/10 bg-[#191B20] p-2 text-xs text-white/70">{c.providerNote}{c.verifiedAt&&<span className="block text-white/50">Last verified: {c.verifiedAt}</span>}</div>
-        <div className="mt-3 grid grid-cols-2 gap-2 text-xs text-white/55"><span>Selections <strong className="block text-base text-[#D8C7A3]">{display('camera_select',c.id)}</strong></span><span>Est. minutes <strong className="block text-base text-[#D8C7A3]">{minutes(c.id)}</strong></span><span>Retries <strong className="text-[#D8C7A3]">{display('camera_retry',c.id)}</strong></span><span>Stops <strong className="text-[#D8C7A3]">{display('camera_stop',c.id)}</strong></span><span>Source clicks <strong className="text-[#D8C7A3]">{display('camera_source',c.id)}</strong></span></div>
-        <div className="mt-4 grid grid-cols-2 gap-2"><button aria-label={(individual?'Restore ':'Blackout ')+c.id} disabled={!state||busy} className={button+' '+(individual?'border-emerald-600/50 text-emerald-300':'border-red-500/40 text-red-300')} onClick={()=>void control(individual?'restore-camera':'suspend-camera',c.id)}>{individual?<Eye size={15}/>:<EyeOff size={15}/>} {individual?'Restore':'Blackout'}</button><button className={button} disabled={!state||blocked} onClick={()=>setPreview(preview===c.id?null:c.id)}><Video size={15}/> Preview</button></div><a href={c.source} target="_blank" rel="noopener noreferrer" className="mt-3 flex min-h-[28px] items-center gap-2 text-xs text-[#D8C7A3] hover:underline"><ExternalLink size={14}/> Open provider source</a>
+    <div className={panel+' p-4 sm:p-5'}><div className="flex flex-wrap items-center justify-between gap-2"><h4 className="flex items-center gap-2 font-editorial text-xl text-[#D8C7A3]"><Video size={20}/> Camera directory</h4><p className="text-xs text-white/55 tabular-nums">Last control change: {state?time(state.updated):'—'}</p></div>
+      <div className="mt-4 grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto_auto]"><label className="flex min-h-[42px] items-center gap-2 rounded-sm border border-[#9B8050]/30 bg-[#0C0E12] px-3"><Search size={15} className="shrink-0 text-[#B7A27B]"/><input aria-label="Search cameras" className="min-w-0 w-full bg-transparent text-xs outline-none" placeholder="Search camera, place or provider" value={query} onChange={e=>setQuery(e.target.value)}/></label><select aria-label="Filter cameras" value={filter} onChange={e=>setFilter(e.target.value)} className="min-h-[42px] rounded-sm border border-[#9B8050]/30 bg-[#0C0E12] px-3 text-xs"><option value="all">All cameras</option><option value="visible">Uncovered</option><option value="suspended">Covered</option><option value="unverified">Playback unverified</option></select><select aria-label="Sort cameras" value={sort} onChange={e=>setSort(e.target.value)} className="min-h-[42px] rounded-sm border border-[#9B8050]/30 bg-[#0C0E12] px-3 text-xs"><option value="id">Camera ID</option><option value="name">Location</option><option value="popular">Most selected</option></select></div>
+      {selected&&<div className="mt-4 overflow-hidden rounded-sm border border-[#9B8050]/35 bg-black"><div className="flex items-center justify-between gap-3 border-b border-white/10 p-3"><div><p className="font-mono text-xs text-[#B7A27B]">{selected.id} · PREVIEW</p><p className="text-sm text-white">{selected.place}</p></div><button className={button} onClick={()=>setPreview(null)}><X size={15}/> Close</button></div>{activePreview?<iframe key={selected.id} src={selected.embed} title={selected.place+' provider preview'} className="aspect-video w-full border-0" allow="autoplay; encrypted-media; picture-in-picture" referrerPolicy="strict-origin-when-cross-origin"/>:<div className="flex aspect-video items-center justify-center text-[#D8C7A3]">BROADCAST SUSPENDED</div>}<p className="p-3 text-xs text-white/60">On-demand provider preview. Player loading does not prove live playback.</p></div>}
+      <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{cameras.map(c=>{const individual=!!state?.disabled.includes(c.id),blocked=!!state&&(state.blackout||individual);return <article key={c.id} className={'min-w-0 rounded-sm border bg-[#0F1115] p-4 '+(blocked?'border-[#B32632]/40':'border-white/10')}>
+        <div className="flex flex-wrap items-center justify-between gap-2"><span className="font-mono text-xs tracking-widest text-[#C0A36A]">{c.id}</span><span className={'inline-flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-wider '+(!state?'text-[#E6C07B]':blocked?'text-[#D8707A]':'text-[#8FB996]')}><span className="h-1.5 w-1.5 bg-current" aria-hidden="true"/>{!state?'Unknown':state.blackout?'Master covered':individual?'Covered':'Uncovered'}</span></div>
+        <h5 className="mt-2.5 text-lg font-editorial text-[#E4D5B4]">{c.place}</h5><p className="min-h-[38px] text-xs text-white/75">{c.name}</p><p className="mt-1 text-[11px] text-white/50">{c.region} · {c.provider}</p>
+        <p className="mt-3 pt-2 border-t border-white/8 text-[11px] text-white/60">{c.providerNote}{c.verifiedAt&&<span className="block text-white/45">Last verified: {c.verifiedAt}</span>}</p>
+        <div className="mt-3 grid grid-cols-2 gap-2 text-xs text-white/55 tabular-nums"><span>Selections <strong className="block text-base font-mono text-[#D8C7A3]">{display('camera_select',c.id)}</strong></span><span>Est. minutes <strong className="block text-base font-mono text-[#D8C7A3]">{minutes(c.id)}</strong></span><span>Retries <strong className="font-mono text-[#D8C7A3]">{display('camera_retry',c.id)}</strong></span><span>Stops <strong className="font-mono text-[#D8C7A3]">{display('camera_stop',c.id)}</strong></span><span>Source clicks <strong className="font-mono text-[#D8C7A3]">{display('camera_source',c.id)}</strong></span></div>
+        <div className="mt-4 grid grid-cols-2 gap-2"><button aria-label={(individual?'Restore ':'Blackout ')+c.id} disabled={!state||busy} className={button+' '+(individual?'border-[#8FB996]/45 text-[#8FB996]':'border-[#B32632]/45 text-[#E8A5AC]')} onClick={()=>void control(individual?'restore-camera':'suspend-camera',c.id)}>{individual?<Eye size={14}/>:<EyeOff size={14}/>} {individual?'Restore':'Blackout'}</button><button className={button} disabled={!state||blocked} onClick={()=>setPreview(preview===c.id?null:c.id)}><Video size={14}/> Preview</button></div><a href={c.source} target="_blank" rel="noopener noreferrer" className="mt-3 flex min-h-[28px] items-center gap-1.5 text-xs text-[#C0A36A] hover:underline"><ExternalLink size={13}/> Open provider source</a>
       </article>;})}</div>{!cameras.length&&<p className="py-8 text-center text-sm text-white/60">No matching cameras.</p>}
     </div>
     <section className={panel+' p-4 sm:p-5'} aria-label="Camera engagement"><div className="flex flex-wrap items-center justify-between gap-3"><h4 className="flex items-center gap-2 font-editorial text-xl text-[#D8C7A3]"><BarChart3 size={20}/> Broadcast Intelligence</h4><select aria-label="Analytics reporting period" className="min-h-[44px] rounded-md border border-[#9B8050]/35 bg-[#101214] px-3 text-sm" value={range} onChange={e=>setRange(e.target.value as keyof typeof ranges)}>{Object.entries(ranges).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></div>

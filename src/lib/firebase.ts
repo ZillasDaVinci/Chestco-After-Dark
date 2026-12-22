@@ -10,6 +10,10 @@ export const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({ prompt: 'select_account' });
 
 export const INITIAL_ADMIN_EMAIL = 'zillaswheelsndeals@gmail.com';
+export const ADMIN_EMAILS = [
+  'zillaswheelsndeals@gmail.com',
+  'thewhisperafterdark@gmail.com',
+] as const;
 
 export enum OperationType {
   CREATE = 'create',
@@ -108,9 +112,7 @@ export function formatAuthError(error: unknown): string {
 }
 
 export function isVerifiedAdminEmail(email?: string | null, emailVerified?: boolean | null): boolean {
-  return Boolean(
-    emailVerified &&
-      email &&
-      email.toLowerCase() === INITIAL_ADMIN_EMAIL.toLowerCase()
-  );
+  if (!emailVerified || !email) return false;
+  const normalized = email.trim().toLowerCase();
+  return ADMIN_EMAILS.some((adminEmail) => adminEmail.toLowerCase() === normalized);
 }

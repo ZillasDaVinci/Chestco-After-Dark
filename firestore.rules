@@ -428,7 +428,10 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
     function chatLead() {
-      return isVerifiedUser() && request.auth.token.email == 'zillaswheelsndeals@gmail.com';
+      return isVerifiedUser() && (
+        request.auth.token.email == 'zillaswheelsndeals@gmail.com' ||
+        request.auth.token.email == 'thewhisperafterdark@gmail.com'
+      );
     }
     function chatProfileExists() {
       return exists(/databases/$(database)/documents/users/$(request.auth.uid));
@@ -474,6 +477,7 @@ service cloud.firestore {
       }
     }
     match /chatRate/{uid} {
+      allow read: if isAdmin();
       allow create, update: if isValidId(uid) && isOwner(uid) && incoming().keys().hasOnly(['lastAt'])
         && incoming().lastAt == request.time
         && (!exists(/databases/$(database)/documents/chatRate/$(uid)) || request.time >= existing().lastAt + duration.value(3,'s'));
@@ -505,8 +509,8 @@ service cloud.firestore {
         && audit.actorUid == request.auth.uid && audit.createdAt == request.time;
     }
     match /dmDirectory/{uid} {
-      allow get: if isOwner(uid) || dmMember();
-      allow list: if dmMember() && request.query.limit <= 30;
+      allow get: if isOwner(uid) || dmMember() || isAdmin();
+      allow list: if isAdmin() || (dmMember() && request.query.limit <= 30);
       allow create, update: if isValidId(uid) && isOwner(uid) && chatMember()
         && incoming().keys().hasAll(['uid','username','usernameLower','avatarUrl','lead','badges','policyVersion','updatedAt'])
         && incoming().keys().hasOnly(['uid','username','usernameLower','avatarUrl','lead','badges','policyVersion','updatedAt'])
@@ -525,6 +529,7 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/dmSuspensions/$(uid)).data.active == true;
     }
     match /dmRate/{uid} {
+      allow read: if isAdmin();
       allow create, update: if isOwner(uid) && incoming().keys().hasOnly(['lastAt'])
         && incoming().lastAt == request.time
         && (!exists(/databases/$(database)/documents/dmRate/$(uid)) || request.time >= existing().lastAt + duration.value(3,'s'));

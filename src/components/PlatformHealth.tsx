@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { apiUrl, withBase } from '../lib/assets';
+import { workerApiUrl, withBase } from '../lib/assets';
 import { Activity, AlertTriangle, ExternalLink, RefreshCw } from 'lucide-react';
 
 type ProbeState = 'checking' | 'online' | 'degraded' | 'unavailable';
@@ -45,7 +45,7 @@ async function check(name: string, url: string, validate: (response: Response) =
   }
 }
 
-const tone = (state: ProbeState) => state === 'online' ? 'text-emerald-300' : state === 'checking' ? 'text-[#D8C7A3]' : 'text-amber-300';
+const tone = (state: ProbeState) => state === 'online' ? 'text-[#8FB996]' : state === 'checking' ? 'text-[#D8C7A3]' : 'text-[#E6C07B]';
 
 export const PlatformHealth: React.FC = () => {
   const [refresh, setRefresh] = useState(0);
@@ -74,7 +74,7 @@ export const PlatformHealth: React.FC = () => {
         const data = await r.json();
         return Number.isInteger(data?.stats?.readyRecordings)&&data.stats.readyRecordings>0;
       }, controller.signal),
-      check('Cloudflare Worker', apiUrl('/api/health'), async r => {
+      check('Cloudflare Worker', workerApiUrl('/api/health'), async r => {
         const data = await r.json();
         return data.provider === 'Cloudflare Workers AI' && typeof data.aiConfigured === 'boolean';
       }, controller.signal),
@@ -139,20 +139,20 @@ export const PlatformHealth: React.FC = () => {
       {probes.map(p => <div key={p.name} className="rounded-lg border border-[#9B8050]/30 bg-[#15171B] p-4 sm:p-5 min-w-0">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-lg font-medium text-[#E4D5B4]">{p.name}</p>
-          <span className={'inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-mono uppercase '+(p.state==='online'?'border-emerald-500/50 bg-emerald-950/50':p.state==='checking'?'border-[#9B8050]/35':'border-amber-500/50 bg-amber-950/50')+' '+tone(p.state)}><span className="h-2 w-2 rounded-full bg-current" aria-hidden="true"/>{p.state}</span>
+          <span className={'inline-flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-wider '+tone(p.state)}><span className="h-1.5 w-1.5 bg-current" aria-hidden="true"/>{p.state}</span>
         </div>
         <p className="text-xs text-[#E5E5E5]/60 mt-2">{p.detail}</p>
-        {typeof p.ms === 'number' && <p className="mt-3 rounded-md border border-white/10 bg-[#101214] p-3 text-xs text-white/60"><strong className="font-mono text-lg text-[#F0E4CC]">{p.ms} ms</strong> observed browser response</p>}
+        {typeof p.ms === 'number' && <p className="mt-3 pt-2 border-t border-white/8 text-xs text-white/60 tabular-nums"><strong className="font-mono text-sm text-[#F0E4CC]">{p.ms} ms</strong> response time</p>}
       </div>)}
     </div>
-    <div className="rounded-lg border border-[#9B8050]/30 bg-[#15171B] p-4 sm:p-5 space-y-3">
+    <div className="rounded-sm border border-[#9B8050]/25 bg-[#15171B] p-4 sm:p-5 space-y-3">
       <h4 className="text-xl font-editorial text-[#D8C7A3]">Automated monitoring history</h4>
       <p className="text-xs text-[#E5E5E5]/60">Scheduled checks run approximately every six hours, checking public routes, archive artwork, SEO/RSS, rotating podcast audio and citation links, and camera provider HTTP reachability. A run links to a detailed summary and downloadable report; a passing run is not continuous uptime.</p>
       {runError && <p role="alert" className="text-xs text-amber-300 flex items-center gap-2"><AlertTriangle className="w-3.5 h-3.5" />{runError}</p>}
-      {runs.length ? <div className="space-y-2">{runs.map(run => <a key={run.html_url} href={run.html_url}
-        target="_blank" rel="noopener noreferrer" className="rounded-md border border-white/10 bg-[#101214] p-3 flex flex-wrap items-center justify-between gap-2 text-sm hover:border-[#9B8050]/50 hover:text-[#E5E5E5] text-[#D8C7A3]">
-        <span>Run #{run.run_number} · {new Date(run.created_at).toLocaleString()}</span>
-        <span className={"flex gap-2 items-center font-mono rounded-full border px-3 py-1 text-xs "+(run.conclusion==="success"?"border-emerald-500/50 text-emerald-300":run.conclusion==="failure"?"border-red-500/50 text-red-300":"border-[#9B8050]/35 text-[#D8C7A3]")}>{run.conclusion || run.status}<ExternalLink className="w-3 h-3" /></span>
+      {runs.length ? <div className="divide-y divide-white/8">{runs.map(run => <a key={run.html_url} href={run.html_url}
+        target="_blank" rel="noopener noreferrer" className="py-3 flex flex-wrap items-center justify-between gap-2 text-sm hover:text-[#E5E5E5] text-[#D8C7A3]">
+        <span className="tabular-nums">Run #{run.run_number} · {new Date(run.created_at).toLocaleString()}</span>
+        <span className={"flex gap-1.5 items-center font-mono uppercase tracking-wider text-xs "+(run.conclusion==="success"?"text-[#8FB996]":run.conclusion==="failure"?"text-[#D8707A]":"text-[#D8C7A3]")}>{run.conclusion || run.status}<ExternalLink className="w-3 h-3" /></span>
       </a>)}</div> : !runError && <p className="text-xs text-[#E5E5E5]/55">No monitoring runs returned.</p>}
     </div>
     <div className="rounded-lg border border-[#9B8050]/30 bg-[#15171B] p-4 sm:p-5 space-y-3">

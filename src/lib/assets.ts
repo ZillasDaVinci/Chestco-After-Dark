@@ -28,6 +28,37 @@ export function apiUrl(path: string): string {
   return RAW_API_BASE ? `${RAW_API_BASE}${normalizedPath}` : normalizedPath;
 }
 
+export const DEFAULT_WORKER_BASE = 'https://chestco-ai-archivist.zillaswheelsndeals.workers.dev';
+
+const PRODUCTION_WORKER_HOSTS = new Set([
+  'chestcoafterdark.com',
+  'www.chestcoafterdark.com',
+  'zillasdavinci.github.io',
+]);
+
+/**
+ * Resolves Cloudflare Worker endpoints (/api/analytics, /api/visitor-intelligence,
+ * /api/installations, /api/google/*, /api/health).
+ * - When VITE_API_BASE_URL is set (GitHub Pages production deploy), calls it directly.
+ * - On production domains, calls the Cloudflare Worker directly.
+ * - On local/preview hosts served by server.ts, routes through same-origin /api/worker
+ *   so live analytics and broadcast controls avoid cross-origin Worker blocks.
+ */
+export function workerApiUrl(path: string): string {
+  const normalizedPath = path.startsWith('/') ? path : `/${path}`;
+  if (RAW_API_BASE) {
+    return `${RAW_API_BASE}${normalizedPath}`;
+  }
+  if (typeof window !== 'undefined') {
+    const host = window.location.hostname.toLowerCase();
+    if (!PRODUCTION_WORKER_HOSTS.has(host)) {
+      return `/api/worker${normalizedPath}`;
+    }
+  }
+  return `${DEFAULT_WORKER_BASE}${normalizedPath}`;
+}
+
+
 /**
  * Optional origin for externally hosted prerecorded audio (e.g. Cloudflare R2 free tier or GitHub Releases).
  * Leave unset to stream directly from public/audio/ under Vite's base path (GitHub Pages).

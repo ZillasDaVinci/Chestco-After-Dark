@@ -83,6 +83,98 @@ app.get('/api/health', (_req, res) => {
   });
 });
 
+// Strict same-origin proxy for allowlisted Cloudflare Worker endpoints so preview
+// environments (where the Worker's CORS allowlist rejects non-production origins)
+// still display real live analytics and broadcast status. Auth is enforced by the Worker.
+const WORKER_ORIGIN = (
+  process.env.CLOUDFLARE_WORKER_URL || 'https://chestco-ai-archivist.zillaswheelsndeals.workers.dev'
+)
+  .trim()
+  .replace(/\/+$/, '');
+const ALLOWED_WORKER_PATHS = new Set([
+  '/api/health',
+  '/api/analytics',
+  '/api/visitor-intelligence',
+  '/api/visitor-intelligence/summary',
+  '/api/installations',
+  '/api/installations/summary',
+  '/api/google/search',
+  '/api/google/start',
+]);
+
+app.all('/api/worker/*', async (req, res) => {
+  const targetPath = req.path.replace(/^\/api\/worker/, '');
+  if (!ALLOWED_WORKER_PATHS.has(targetPath)) {
+    res.status(404).json({ error: 'Worker endpoint not allowlisted.' });
+    return;
+  }
+  if (!['GET', 'POST'].includes(req.method)) {
+    res.status(405).json({ error: 'Method not allowed.' });
+    return;
+  }
+
+  // Enforce strict same-origin on this preview proxy
+  const reqOrigin = req.headers.origin;
+  const reqHost = (req.headers['x-forwarded-host'] || req.headers.host || '').toString().split(',')[0].trim();
+  if (reqOrigin) {
+    try {
+      const originHost = new URL(reqOrigin).host;
+      if (!reqHost || originHost !== reqHost) {
+        res.status(403).json({ error: 'Cross-origin proxy request denied.' });
+        return;
+      }
+    } catch {
+      res.status(403).json({ error: 'Invalid origin header.' });
+      return;
+    }
+  }
+
+  const queryIndex = req.originalUrl.indexOf('?');
+  const search = queryIndex >= 0 ? req.originalUrl.slice(queryIndex) : '';
+  const upstreamUrl = `${WORKER_ORIGIN}${targetPath}${search}`;
+
+  const upstreamHeaders: Record<string, string> = {
+    Origin: 'https://chestcoafterdark.com',
+    Accept: 'application/json',
+  };
+  if (typeof req.headers.authorization === 'string' && req.headers.authorization.trim()) {
+    upstreamHeaders.Authorization = req.headers.authorization.trim();
+  }
+
+  let body: string | undefined;
+  if (req.method === 'POST') {
+    body = JSON.stringify(req.body ?? {});
+    if (Buffer.byteLength(body, 'utf8') > 65536) {
+      res.status(413).json({ error: 'Payload too large.' });
+      return;
+    }
+    upstreamHeaders['Content-Type'] = 'application/json';
+  }
+
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 20000);
+  try {
+    const upstream = await fetch(upstreamUrl, {
+      method: req.method,
+      headers: upstreamHeaders,
+      body,
+      signal: controller.signal,
+    });
+    const text = await upstream.text();
+    const contentType = upstream.headers.get('content-type') || 'application/json; charset=utf-8';
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('Content-Type', contentType);
+    res.status(upstream.status).send(text);
+  } catch (err) {
+    const isAbort = err instanceof Error && err.name === 'AbortError';
+    res.status(isAbort ? 504 : 502).json({
+      error: isAbort ? 'Upstream Cloudflare Worker timed out.' : 'Unable to reach Cloudflare Worker.',
+    });
+  } finally {
+    clearTimeout(timeout);
+  }
+});
+
 // THE ARCHIVIST — Source-grounded AI research assistant (fast routing + multi-turn support)
 app.post('/api/archivist', async (req, res) => {
   try {

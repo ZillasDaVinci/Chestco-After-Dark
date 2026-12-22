@@ -33,7 +33,7 @@ function owner(user:User) {
 }
 export function dmError(e:unknown):string {
   const code=typeof e==='object' && e && 'code' in e ? String(e.code) : '';
-  if(code.includes('permission-denied'))return 'Access denied or messaging is not activated yet. Check your verified profile, recipient availability, blocking or moderation status.';
+  if(code.includes('permission-denied'))return 'Access denied or messaging is not activated yet. Check your verified profile, recipient availability, blocking, moderation status, or wait 3 seconds between messages.';
   if(code.includes('unavailable')||code.includes('failed-precondition'))return 'Messaging service is unavailable. Reconnect and try again.';
   if(code.includes('resource-exhausted'))return 'Messaging capacity has temporarily been reached. Please try again later.';
   return e instanceof Error && !code ? e.message : 'Messaging request failed. Please try again.';
@@ -84,6 +84,10 @@ export function watchMail(uid:string,next:(p:Page<MailItem>)=>void,error:(e:unkn
   return onSnapshot(query(accounts(uid,'mail'),orderBy('createdAt','desc'),limit(PAGE_SIZE)),{includeMetadataChanges:true},s=>{
     if(!s.metadata.fromCache && !s.metadata.hasPendingWrites)next(page<MailItem>(s.docs,PAGE_SIZE));
   },error);
+}
+export async function refreshMail(uid:string) {
+  const s=await getDocsFromServer(query(accounts(uid,'mail'),orderBy('createdAt','desc'),limit(PAGE_SIZE)));
+  return page<MailItem>(s.docs,PAGE_SIZE);
 }
 export async function olderMail(uid:string,cursor:Cursor) {
   const s=await getDocsFromServer(query(accounts(uid,'mail'),orderBy('createdAt','desc'),startAfter(cursor),limit(PAGE_SIZE)));

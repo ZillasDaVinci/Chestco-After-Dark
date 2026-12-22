@@ -10,9 +10,10 @@ import type {AccountCollections} from '../lib/investigatorProgression';
 import { CommunityAdmin } from './CommunityAdmin';
 import { Shield, Mail, Calendar, Compass } from 'lucide-react';
 type Entry = { id: string; title: string; description: string; date: string; reference: string };
-const panel = 'rounded-lg border border-[#9B8050]/30 bg-[#15171B] p-5 space-y-4';
-const button = 'min-h-[44px] rounded-md border border-[#9B8050]/40 px-4 py-2 text-[#E8D9B9] hover:bg-[#9B8050]/15 disabled:opacity-50';
-const input = 'w-full rounded-md bg-[#101214] border border-[#9B8050]/40 p-3 text-white';
+const panel = 'rounded-sm border border-[#9B8050]/25 bg-[#15171B] p-5 space-y-4';
+const button = 'min-h-[40px] rounded-sm border border-[#9B8050]/30 bg-[#0F1115] px-3.5 py-2 text-xs font-medium text-[#D8C7A3]/85 hover:text-[#E5E5E5] hover:border-[#9B8050]/55 disabled:opacity-50 transition-colors cursor-pointer';
+const activeBtn = 'min-h-[40px] rounded-sm border border-[#B32632]/70 bg-[#8B0000] px-3.5 py-2 text-xs font-medium text-[#E5E5E5] transition-colors cursor-pointer';
+const input = 'w-full rounded-sm bg-[#0F1115] border border-[#9B8050]/35 p-3 text-sm text-white';
 export function CommunityHub({accountCollections=null}:{accountCollections?:AccountCollections|null}) {
  const [user,setUser]=useState<User|null>(auth.currentUser);
  useEffect(()=>onAuthStateChanged(auth,setUser),[]);
@@ -27,9 +28,14 @@ export function CommunityHub({accountCollections=null}:{accountCollections?:Acco
  useEffect(()=>{let active=true;setEntries([]);if(tab!=='badges'&&tab!=='network'&&tab!=='participation') listPublishedCommunity(tab).then(s=>{if(active)setEntries(s.docs.map(d=>({id:d.id,...d.data()} as Entry)));}).catch(()=>{if(active)setMessage('Published records could not be loaded.');});return()=>{active=false;};},[tab]);
  async function run(action:()=>Promise<unknown>, success:string){setBusy(true);setMessage('');try{await action();setMessage(success);}catch(e){setMessage(e instanceof Error?e.message:'Please try again.');}finally{setBusy(false);}}
  return <section className="space-y-5">
- <header className="rounded-lg border border-[#9B8050]/30 bg-gradient-to-br from-[#25241F] via-[#17191D] to-[#101214] p-6"><p className="text-xs font-mono tracking-widest text-[#C0A36A]">COMMUNITY OPERATIONS</p><h2 className="font-editorial text-3xl text-[#E4D5B4]">After Dark Community</h2></header>
- <nav className="flex flex-wrap gap-2">{([{id:'newsletter',label:'Dispatch',Icon:Mail},{id:'challenge',label:'Investigations',Icon:Compass},{id:'event',label:'Events',Icon:Calendar},{id:'badges',label:'Badges',Icon:Shield},{id:'network',label:'Investigator Network',Icon:Compass},{id:'participation',label:'Community Participation',Icon:Shield}] as const).map(({id,label,Icon})=><button key={id} className={button} aria-pressed={tab===id} onClick={()=>{setTab(id);setMessage('');}}><Icon size={16} className="inline mr-2"/>{label}</button>)}</nav>
- <button className={button} disabled={busy} onClick={()=>run(signInWithGoogle,'Signed in.')}>Sign in with Google</button>
+ <header className="rounded-sm border border-[#9B8050]/25 bg-gradient-to-br from-[#25241F] via-[#17191D] to-[#101214] p-5 sm:p-6 flex flex-wrap items-end justify-between gap-4">
+   <div>
+     <p className="text-[11px] font-mono tracking-[0.2em] text-[#C0A36A]">COMMUNITY OPERATIONS</p>
+     <h2 className="font-editorial text-3xl sm:text-4xl text-[#E4D5B4] mt-1">After Dark Community</h2>
+   </div>
+   {!user && <button className={button} disabled={busy} onClick={()=>run(signInWithGoogle,'Signed in.')}>Sign in with Google</button>}
+ </header>
+ <nav className="flex flex-wrap gap-1.5" aria-label="Community sections">{([{id:'newsletter',label:'Dispatch',Icon:Mail},{id:'challenge',label:'Investigations',Icon:Compass},{id:'event',label:'Events',Icon:Calendar},{id:'badges',label:'Badges',Icon:Shield},{id:'network',label:'Investigator Network',Icon:Compass},{id:'participation',label:'Participation',Icon:Shield}] as const).map(({id,label,Icon})=><button key={id} className={tab===id?activeBtn:button} aria-pressed={tab===id} onClick={()=>{setTab(id);setMessage('');}}><Icon size={14} className="inline mr-1.5 -mt-0.5"/>{label}</button>)}</nav>
  {tab==='newsletter'&&(user?.emailVerified&&!user.isAnonymous?<NewsletterPreference key={user.uid} user={user}/>:
    <section className={panel}><h3 className="text-xl text-[#D8C7A3]">The After Dark Dispatch</h3><p>Sign in with Google to subscribe to future weekly research updates. Email delivery is not connected yet.</p></section>)}
  {tab==='badges'&&<InvestigatorProgression user={user} accountCollections={accountCollections} initialOpen/>}

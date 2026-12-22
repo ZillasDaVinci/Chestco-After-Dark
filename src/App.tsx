@@ -768,7 +768,7 @@ function AppInner() {
 
         {/* Zone 3: Live feeds, TikTok videos and Archivist */}
         <div className="flex items-center gap-0.5 sm:gap-2 shrink-0">
-          {(user?.emailVerified&&!user.isAnonymous||notificationOpen)&&<Suspense fallback={null}><NotificationCenter user={user} cases={allCases} accountCollections={collectionScope} dashboardRequest={dashboardRequest} onDashboardSummary={setDashboardCommunity} open={notificationOpen} onOpen={()=>{setQuickMenuOpen(false);setNotificationOpen(true);}} onClose={()=>setNotificationOpen(false)} onNavigate={(action,caseId)=>{if(action==='community')openSubView('community');else if(action==='case'){const target=allCases.find(c=>c.id===caseId);if(target)void openCaseFile(target);}else navigateTab('profile');}}/></Suspense>}
+          {(user?.emailVerified&&!user.isAnonymous||notificationOpen)&&<Suspense fallback={null}><NotificationCenter user={user} cases={allCases} accountCollections={collectionScope} dashboardRequest={dashboardRequest} onDashboardSummary={setDashboardCommunity} open={notificationOpen} onOpen={()=>{setQuickMenuOpen(false);setNotificationOpen(true);}} onClose={()=>setNotificationOpen(false)} onNavigate={(action,caseId,category)=>{if(category==='messages')openDashboardSection('messaging');else if(action==='community')openSubView('community');else if(action==='case'){const target=allCases.find(c=>c.id===caseId);if(target)void openCaseFile(target);}else navigateTab('profile');}}/></Suspense>}
           <a
             href="./feed-lab.html"
             aria-label="Live Feeds"
@@ -1321,37 +1321,40 @@ function AppInner() {
               authLoading={authLoading}
             />
 
-            <InvestigatorDashboard user={user} cases={allCases} accountCollections={collectionScope} community={dashboardScope} onOpenCase={openCaseFile} onSection={openDashboardSection} onNotifications={()=>setNotificationOpen(true)} onCommunity={()=>openSubView('community')} onArchive={()=>navigateTab('archive')} onRefreshCommunity={()=>setDashboardRequest(r=>r+1)} />
-
-            {(!user?.emailVerified||user.isAnonymous)&&<section className="rounded-lg border border-[#9B8050]/30 bg-[#15171B] p-5 flex flex-wrap gap-3 items-center justify-between"><div><h3 className="text-xl font-editorial text-[#D8C7A3]">Notifications</h3><p className="mt-1 text-sm text-[#E5E5E5]/70">Research updates, achievements and community announcements.</p></div><button type="button" className="min-h-[44px] px-4 py-2 border border-[#9B8050]/40 text-[#D8C7A3] rounded-md hover:bg-[#9B8050]/15" onClick={()=>setNotificationOpen(true)}>Open notifications</button></section>}
-
-            <div id="profile-messaging" tabIndex={-1} className="scroll-mt-24"><MessagingCenter key={user?.uid || 'guest'} user={user} profile={userProfile} openRequest={sectionRequests.messaging} /></div>
-
-            <div id="profile-progression" tabIndex={-1} className="scroll-mt-24"><InvestigatorProgression user={user} accountCollections={collectionScope} openRequest={sectionRequests.progression} sharedCommunity={dashboardScope?.community??null} sharedLoading={dashboardScope?.loading} sharedError={dashboardScope?.error} onRefreshCommunity={()=>setDashboardRequest(r=>r+1)} /></div>
-
-            <div id="profile-workspace" tabIndex={-1} className="scroll-mt-24"><InvestigatorWorkspace key={'workspace:'+ (user?.uid || 'guest')} user={user} cases={allCases} requestedCaseId={workspaceCaseId} onOpenCase={openCaseFile} openRequest={sectionRequests.workspace} /></div>
-
             {isAdmin && (
-              <div className="p-5 bg-[#8B0000]/12 border border-[#B32632]/45 rounded-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div>
+              <div className="p-5 bg-gradient-to-br from-[#231214] via-[#171215] to-[#101214] border border-[#B32632]/45 rounded-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div className="min-w-0">
+                  <p className="text-[11px] font-mono uppercase tracking-[0.2em] text-[#C0A36A] mb-1">
+                    Verified Administrator Access
+                  </p>
                   <h3 className="text-2xl font-editorial text-[#E5E5E5] flex items-center gap-2">
-                    <Shield className="w-5 h-5 text-[#B32632]" />
+                    <Shield className="w-5 h-5 text-[#B32632] shrink-0" />
                     Administrator Research Portal
                   </h3>
-                  <p className="text-xs text-[#E5E5E5]/75 mt-1">
-                    Moderate submissions, run grounded historical research drafts, link TikTok episodes, write scripts, and export backups.
+                  <p className="text-xs text-[#E5E5E5]/70 mt-1">
+                    Moderate submissions, inspect analytics, manage live broadcasts, run research drafts, and export backups.
                   </p>
                 </div>
                 <button
                   onClick={() => openSubView('admin')}
-                  className="min-h-[42px] px-5 bg-[#8B0000] hover:bg-[#B32632] text-xs font-medium text-[#E5E5E5] rounded-sm cursor-pointer whitespace-nowrap"
+                  className="min-h-[42px] px-5 bg-[#8B0000] hover:bg-[#B32632] text-xs font-medium text-[#E5E5E5] rounded-sm cursor-pointer whitespace-nowrap shrink-0 transition-colors"
                 >
                   Open Admin Dashboard
                 </button>
               </div>
             )}
 
+            <div id="profile-messaging" tabIndex={-1} className="scroll-mt-24"><MessagingCenter key={user?.uid || 'guest'} user={user} profile={userProfile} openRequest={sectionRequests.messaging} /></div>
+
             <AppUpdatePanel />
+
+            <InvestigatorDashboard user={user} cases={allCases} accountCollections={collectionScope} community={dashboardScope} onOpenCase={openCaseFile} onSection={openDashboardSection} onNotifications={()=>setNotificationOpen(true)} onCommunity={()=>openSubView('community')} onArchive={()=>navigateTab('archive')} onRefreshCommunity={()=>setDashboardRequest(r=>r+1)} />
+
+            {(!user?.emailVerified||user.isAnonymous)&&<section className="rounded-lg border border-[#9B8050]/30 bg-[#15171B] p-5 flex flex-wrap gap-3 items-center justify-between"><div><h3 className="text-xl font-editorial text-[#D8C7A3]">Notifications</h3><p className="mt-1 text-sm text-[#E5E5E5]/70">Research updates, achievements and community announcements.</p></div><button type="button" className="min-h-[44px] px-4 py-2 border border-[#9B8050]/40 text-[#D8C7A3] rounded-md hover:bg-[#9B8050]/15" onClick={()=>setNotificationOpen(true)}>Open notifications</button></section>}
+
+            <div id="profile-progression" tabIndex={-1} className="scroll-mt-24"><InvestigatorProgression user={user} accountCollections={collectionScope} openRequest={sectionRequests.progression} sharedCommunity={dashboardScope?.community??null} sharedLoading={dashboardScope?.loading} sharedError={dashboardScope?.error} onRefreshCommunity={()=>setDashboardRequest(r=>r+1)} /></div>
+
+            <div id="profile-workspace" tabIndex={-1} className="scroll-mt-24"><InvestigatorWorkspace key={'workspace:'+ (user?.uid || 'guest')} user={user} cases={allCases} requestedCaseId={workspaceCaseId} onOpenCase={openCaseFile} openRequest={sectionRequests.workspace} /></div>
 
             {/* Saved Collections */}
             <section id="profile-saved" tabIndex={-1} className="space-y-3 scroll-mt-24">

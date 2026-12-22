@@ -6,12 +6,12 @@ import {auth,isVerifiedAdminEmail} from '../lib/firebase';
 import type {CaseFile} from '../types';
 import {caseRevision,keyFor,loadWorkspace,type Workspace} from '../lib/investigatorWorkspace';
 import {deriveProgression,summarizeWorkspace,WORKSPACE_CHANGE,type AccountCollections} from '../lib/investigatorProgression';
-import {NOTICE_CATEGORIES,MAX_RECEIPTS,REFRESH_INTERVAL_MS,noticeKey,parseNoticeState,emptyNoticeState,observeNotices,changeDisposition,changePreference,displayRows,unreadNotices,achievementNotices,watchNotices,combineNotices,type Notice,type NoticeState,type Category,type Disposition} from '../lib/notifications';
+import {NOTICE_CATEGORIES,DM_UNREAD_EVENT,MAX_RECEIPTS,REFRESH_INTERVAL_MS,noticeKey,parseNoticeState,emptyNoticeState,observeNotices,changeDisposition,changePreference,displayRows,unreadNotices,achievementNotices,watchNotices,mailNotices,combineNotices,type Notice,type NoticeState,type Category,type Disposition} from '../lib/notifications';
 import {emptyRemote,fetchNotifications,publishAnnouncement,retractAnnouncement} from '../lib/notificationService';
 
 import type {DashboardCommunity} from '../lib/investigatorDashboard';
 
-type Props={dashboardRequest?:number;onDashboardSummary?:(summary:DashboardCommunity)=>void;user:User|null;cases:CaseFile[];accountCollections:AccountCollections|null;open:boolean;onOpen:()=>void;onClose:()=>void;onNavigate:(action:Notice['action'],caseId?:string)=>void};
+type Props={dashboardRequest?:number;onDashboardSummary?:(summary:DashboardCommunity)=>void;user:User|null;cases:CaseFile[];accountCollections:AccountCollections|null;open:boolean;onOpen:()=>void;onClose:()=>void;onNavigate:(action:Notice['action'],caseId?:string,category?:Category)=>void};
 const button='min-h-[44px] rounded border border-[#9B8050]/45 px-3 py-2 text-sm text-[#D8C7A3] hover:bg-[#9B8050]/15 disabled:opacity-50 focus-visible:outline focus-visible:outline-2';
 const input='w-full rounded border border-[#9B8050]/45 bg-[#08090B] p-3 text-sm text-[#E5E5E5]';
 const bellStyle='relative shrink-0 w-10 h-11 flex items-center justify-center text-[#D8C7A3] hover:text-white focus-visible:outline focus-visible:outline-2';
@@ -92,8 +92,14 @@ function SignedNotificationCenter({user,cases,accountCollections,open,onOpen,onC
     try{const next=parseNoticeState(localStorage.getItem(noticeKey(uid)));latest.current=next;setState(next);setStorageError(false);}catch{setStorageError(true);}
    }
   };
-  reload();window.addEventListener('storage',onStorage);window.addEventListener(WORKSPACE_CHANGE,reload);
-  return()=>{window.removeEventListener('storage',onStorage);window.removeEventListener(WORKSPACE_CHANGE,reload);};
+  const onDmUnread=(e:Event)=>{
+   const detail=(e as CustomEvent<{uid?:string;rows?:Array<{id:string;direction?:unknown;folder?:unknown;read?:unknown}>}>).detail;
+   if(!detail||detail.uid!==uid||!Array.isArray(detail.rows))return;
+   const liveMail=mailNotices(detail.rows);
+   setRemote(prev=>({...prev,messages:liveMail}));
+  };
+  reload();window.addEventListener('storage',onStorage);window.addEventListener(WORKSPACE_CHANGE,reload);window.addEventListener(DM_UNREAD_EVENT,onDmUnread);
+  return()=>{window.removeEventListener('storage',onStorage);window.removeEventListener(WORKSPACE_CHANGE,reload);window.removeEventListener(DM_UNREAD_EVENT,onDmUnread);};
  },[uid]);
  // Initial verified session and user-changed preferences; no repeating timer or guest reads.
  useEffect(()=>{void refresh(true);},[prefsKey,refresh]);
@@ -106,7 +112,7 @@ function SignedNotificationCenter({user,cases,accountCollections,open,onOpen,onC
   updateState(before=>changeDisposition(observeNotices(before,notices,new Date().toISOString()),ids,status));
  }
  function navigate(n:Notice){
-  setDisposition([n.id],'read');onClose();onNavigate(n.action,n.caseId);
+  setDisposition([n.id],'read');onClose();onNavigate(n.action,n.caseId,n.category);
  }
  function setPref(category:Category,enabled:boolean){updateState(before=>changePreference(before,category,enabled));}
  async function publish(e:React.FormEvent){
@@ -127,7 +133,7 @@ function SignedNotificationCenter({user,cases,accountCollections,open,onOpen,onC
    <div className="flex flex-wrap items-center gap-2 justify-between"><p className="text-sm font-medium text-[#D8C7A3]">{unread.length} unread{loading?' · Checking updates…':''}</p><button type="button" className={button} disabled={loading} onClick={()=>{if(Date.now()-lastAttempt.current<30000){setRequestError('Please wait 30 seconds between manual refreshes.');return;}void refresh(true);}}><RefreshCw size={15} className="inline mr-1"/>Refresh</button></div>
    <p role="status" className="text-xs text-[#E5E5E5]/70">{requestError|| (lastChecked?'Last checked '+new Date(lastChecked).toLocaleString():'Remote notifications not checked yet.')}{remote.errors.length?' Unavailable: '+remote.errors.join(', ')+'.':''}{remote.limited?' Some sources reached their record limit; additional records may be missing.':''}{workspace===null?' Local workspace unavailable.':''}</p>
    <div className="flex flex-wrap gap-2" aria-label="Notification folders">{([['all','All'],['unread','Unread'],['archived','Archived']] as const).map(([id,label])=><button type="button" key={id} aria-pressed={box===id} className={button+(box===id?' bg-[#9B8050]/20':'')} onClick={()=>setBox(id)}>{label}</button>)}<button type="button" className={button} aria-expanded={settings} onClick={()=>setSettings(v=>!v)}><Settings size={15} className="inline mr-1"/>Preferences</button></div>
-   {settings&&<fieldset className="rounded border border-[#9B8050]/30 p-3 space-y-2"><legend className="text-[#D8C7A3]">Notification preferences</legend>{NOTICE_CATEGORIES.map(c=><label key={c.id} className="flex items-center gap-3 min-h-[40px] text-sm"><input type="checkbox" className="w-5 h-5 accent-[#9B8050]" checked={prefs[c.id]} disabled={loading} onChange={e=>setPref(c.id,e.target.checked)}/>{c.label}{c.id==='messages'&&<span className="text-xs text-[#E5E5E5]/60">(when enabled)</span>}</label>)}<p className="text-xs text-[#E5E5E5]/70">Disabling a category hides its notifications and prevents unnecessary remote checks. Message alerts are off by default and require an active messaging profile and backend permissions.</p></fieldset>}
+   {settings&&<fieldset className="rounded border border-[#9B8050]/30 p-3 space-y-2"><legend className="text-[#D8C7A3]">Notification preferences</legend>{NOTICE_CATEGORIES.map(c=><label key={c.id} className="flex items-center gap-3 min-h-[40px] text-sm"><input type="checkbox" className="w-5 h-5 accent-[#9B8050]" checked={prefs[c.id]} disabled={loading} onChange={e=>setPref(c.id,e.target.checked)}/>{c.label}</label>)}<p className="text-xs text-[#E5E5E5]/70">Disabling a category hides its notifications and prevents unnecessary remote checks. Private message alerts are on by default when messaging is enabled, and never store message text or sender details here.</p></fieldset>}
    {box!=='archived'&&<button type="button" className={button} disabled={!unread.length} onClick={()=>setDisposition(unread.map(n=>n.id),'read')}><Check size={14} className="inline mr-1"/>Mark all read</button>}
    {rows.length===0&&<div className="border border-[#9B8050]/20 rounded p-6 text-center text-sm text-[#E5E5E5]/70">{loading?'Checking notifications…':box==='archived'?'No archived notifications.':box==='unread'?'No unread notifications in the available records.':'No current notifications in the available records.'}</div>}
    <ul className="space-y-2">{rows.map(({notice:n,receipt:r})=><li key={r.id} className={'rounded border p-3 space-y-2 '+(r.status==='unread'?'border-[#9B8050]/60 bg-[#9B8050]/10':'border-[#9B8050]/20 bg-[#0D0F12]')}>
