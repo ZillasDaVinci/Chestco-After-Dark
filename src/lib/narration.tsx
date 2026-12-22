@@ -21,6 +21,7 @@ import {
   saveNarrationResume,
   type NarrationResumeEntry,
 } from './offlineArchive';
+import { trackVisitor } from './visitorIntelligence';
 
 export type NarrationVoice = 'am_michael' | 'af_heart';
 export type NarrationDockMode = 'default' | 'chat';
@@ -699,6 +700,7 @@ export const AudioNarrationProvider: React.FC<{ children: React.ReactNode }> = (
         setIsPlaying(false);
         setIsBuffering(false);
         setCurrentTime(audio.duration || entry.durationSec || 0);
+        trackVisitor('podcast_complete');
         if (activeTrackRef.current) {
           clearNarrationResume(activeTrackRef.current.id);
         }
@@ -730,6 +732,7 @@ export const AudioNarrationProvider: React.FC<{ children: React.ReactNode }> = (
         setIsLoading(false);
         setIsPlaying(true);
         setAutoplayBlocked(false);
+        trackVisitor('podcast_start');
         return true;
       } catch (playErr) {
         if (requestIdRef.current !== myReq) return true;

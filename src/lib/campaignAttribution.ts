@@ -11,30 +11,44 @@ export function measurementAllowed(){
   return (navigator as Navigator&{globalPrivacyControl?:boolean}).globalPrivacyControl!==true
     && navigator.doNotTrack!=='1' && (window as Window&{doNotTrack?:string}).doNotTrack!=='1';
 }
-export function parseCampaign(search:string,referrer='',now=Date.now(),allowed=true):Touch {
+const sourceAliases:Record<string,string>={tt:'tiktok',tiktok_bio:'tiktok','tiktok-bio':'tiktok',tiktok_video:'tiktok',ig:'instagram',insta:'instagram',fb:'facebook',yt:'youtube'};
+export function parseCampaign(search:string,referrer='',now=Date.now(),allowed=true,userAgent=''):Touch {
   const q=new URLSearchParams(search),ref=q.get('ref');
   const code=validCode(ref)?ref:'';
   if(!allowed)return {source:'unknown',medium:'unknown',campaign:'unknown',code,at:now};
   const tag=(name:string)=>q.get('utm_'+name)?.trim().toLowerCase()||'';
-  let source=tag('source')?bucket(tag('source'),sources):'direct';
-  if(!tag('source')&&referrer){
+  const rawSource=tag('source')||(q.get('src')||q.get('from')||'').trim().toLowerCase();
+  const normSource=sourceAliases[rawSource]||rawSource;
+  let source=normSource?bucket(normSource,sources):'direct';
+  if(!normSource&&referrer){
     try{
-      const host=new URL(referrer).hostname;
+      const host=new URL(referrer).hostname.toLowerCase();
       if(!['chestcoafterdark.com','www.chestcoafterdark.com','zillasdavinci.github.io'].includes(host)){
-        source=sources.find(s=>knownHost(host,s+'.com'))||(knownHost(host,'youtu.be')?'youtube':'other');
+        source=sources.find(s=>knownHost(host,s+'.com'))
+          ||(knownHost(host,'tiktokv.com')||knownHost(host,'bytedance.com')?'tiktok'
+          :knownHost(host,'youtu.be')?'youtube'
+          :knownHost(host,'fb.com')?'facebook':'other');
       }
     }catch{source='other';}
   }
+  if(source==='direct'&&userAgent){
+    if(/\b(tiktok|musical_ly|bytedancewebview|bytelocale|trill)\b/i.test(userAgent))source='tiktok';
+    else if(/\binstagram\b/i.test(userAgent))source='instagram';
+    else if(/\b(fban|fbav|fb_iab)\b/i.test(userAgent))source='facebook';
+  }
   const medium=tag('medium')?bucket(['cpc','ppc','paid_social'].includes(tag('medium'))?'paid':tag('medium'),media):
     ['google','bing'].includes(source)?'organic':source==='direct'?'direct':source==='other'?'referral':'social';
+  const rawCampaign=tag('campaign');
+  const normCampaign=(rawCampaign==='tiktok_bio'||rawCampaign==='tiktok-bio'||rawCampaign==='bio')?'archive':rawCampaign;
   return {source:code?'investigator':source,medium:code?'referral':medium,
-    campaign:tag('campaign')?bucket(tag('campaign'),campaigns):code?'archive_invite':'none',code,at:now};
+    campaign:normCampaign?bucket(normCampaign,campaigns):code?'archive_invite':'none',code,at:now};
 }
 let memory:Touch|null=null;
 const maxAge=24*60*60*1000;
 export function captureFirstCampaign(){
   const now=Date.now(),allowed=measurementAllowed();
-  const next=parseCampaign(location.search,document.referrer,now,allowed);
+  const ua=typeof navigator!=='undefined'?navigator.userAgent||'':'';
+  const next=parseCampaign(location.search,document.referrer,now,allowed,ua);
   try{
     localStorage.removeItem('chestco-pending-referral-v1');
     localStorage.removeItem('chestco-campaign-first-touch-v1');

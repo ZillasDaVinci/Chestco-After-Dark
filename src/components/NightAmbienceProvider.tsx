@@ -30,6 +30,7 @@ import {
 } from '../lib/nightAmbience';
 import { useNarration } from '../lib/narration';
 import { AmbienceSessionTracker, normalizeAmbiencePage } from '../lib/ambienceTelemetry';
+import { trackVisitor } from '../lib/visitorIntelligence';
 
 const SESSION_KEY = 'chestco_night_ambience';
 const MIX_STORAGE_KEY = 'chestco_soundscape_mix_v1';
@@ -648,6 +649,7 @@ export const FloatingAmbienceButton: React.FC<FloatingAmbienceButtonProps> = ({
 
   const handleShareMix = async () => {
     const url = getShareMixUrl();
+    trackVisitor('share_click');
     setFallbackShareUrl(null);
     if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
       try {

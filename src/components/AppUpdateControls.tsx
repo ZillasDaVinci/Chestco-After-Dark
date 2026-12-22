@@ -1,6 +1,7 @@
 import React, {createContext,useCallback,useContext,useEffect,useRef,useState} from 'react';
 import {RefreshCw,Download} from 'lucide-react';
 import {refreshCurrentApp} from '../lib/manualAppRefresh';
+import {useAdminCockpit} from './CockpitGauges';
 declare const __CHESTCO_BUILD__: string;
 const BUILD=__CHESTCO_BUILD__;
 const ACK='chestco-app-release-ack-v1';
@@ -120,6 +121,26 @@ export function AppUpdateNotice(){
 }
 export function AppUpdatePanel(){
   const u=useUpdate();
+  const cockpit=useAdminCockpit();
+  if(cockpit){
+    return <section aria-label="App updates" className="relative overflow-hidden p-4 sm:p-5 bg-gradient-to-br from-[#0B151F] via-[#080F17] to-[#05090E] border border-[#1E3B4D] rounded-sm space-y-3.5">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#163142] pb-3">
+        <div>
+          <p className="text-[10px] font-mono uppercase tracking-[0.2em] text-[#34D8F8]">Firmware &amp; Release Channel</p>
+          <h3 className="font-editorial text-2xl text-[#EAF7FF] mt-0.5">App updates</h3>
+        </div>
+        <div className="px-2.5 py-1 bg-[#04080D] border border-[#1A394C] rounded-[2px] font-mono text-[11px] tabular-nums text-[#6EE7FF]">
+          BUILD · {BUILD.slice(0,8).toUpperCase()}
+        </div>
+      </div>
+      <p className="text-xs font-mono text-[#8FB1C6] leading-relaxed">Current version {BUILD.slice(0,8)}. Check for new application files without reinstalling. Your phone or computer decides when the home-screen icon changes.</p>
+      {u.status&&<p role="status" className="text-xs font-mono text-[#2EF2A8] bg-[#04120E] border border-[#1F5E48] px-3 py-2 rounded-[2px]">{u.status}</p>}
+      <div className="flex flex-wrap gap-2">
+        <button type="button" disabled={u.busy} onClick={()=>void u.check()} className="min-h-[42px] bg-[#04080D] hover:bg-[#0D2130] border border-[#25546D] hover:border-[#34D8F8] px-4 font-mono text-xs uppercase tracking-wider text-[#7CEBFF] rounded-[2px] flex items-center gap-2 disabled:opacity-50 cursor-pointer transition-colors"><RefreshCw className={`w-4 h-4 ${u.busy?'animate-spin':''}`}/>Check for Updates</button>
+        <button type="button" disabled={u.busy} onClick={()=>void u.apply()} className="min-h-[42px] bg-[#0B2A38] hover:bg-[#103D52] border border-[#34D8F8] px-4 font-mono text-xs uppercase tracking-wider text-[#EAF7FF] rounded-[2px] disabled:opacity-50 cursor-pointer transition-colors">{u.different?'Update Now':'Refresh App & Icon'}</button>
+      </div>
+    </section>;
+  }
   return <section aria-label="App updates" className="p-4 sm:p-5 bg-[#15171B] border border-[#9B8050]/25 rounded-sm space-y-3">
     <h3 className="font-editorial text-xl text-[#D8C7A3]">App updates</h3>
     <p className="text-xs text-[#E5E5E5]/65">Current version {BUILD.slice(0,8)}. Check for new application files without reinstalling. Your phone or computer decides when the home-screen icon changes.</p>

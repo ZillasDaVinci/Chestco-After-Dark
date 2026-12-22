@@ -23,6 +23,7 @@ import {
   type ReactionEmoji,
   type ReactionRecord,
 } from './ChatMediaControls';
+import {useAdminCockpit} from './CockpitGauges';
 
 type Filter = 'chats'|'unread'|'archived'|'trash'|'drafts'|'blocked';
 type Conversation = {
@@ -77,11 +78,22 @@ function millis(item: MailItem) {
   return item.createdAt?.toMillis?.() ?? 0;
 }
 
-export const MessagingCenter: React.FC<{user: User | null; profile: UserProfileData; openRequest?: number}> = ({
+export const MessagingCenter: React.FC<{user: User | null; profile: UserProfileData; openRequest?: number; cockpitTheme?: boolean}> = ({
   user,
   profile,
   openRequest = 0,
+  cockpitTheme,
 }) => {
+  const cockpit = useAdminCockpit(cockpitTheme);
+  const btn = cockpit
+    ? 'inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-[2px] border border-[#25546D] bg-[#04080D] px-3 py-1.5 font-mono text-xs uppercase tracking-wider text-[#7CEBFF] hover:border-[#34D8F8] hover:bg-[#0D2130] disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer'
+    : btnCls;
+  const primary = cockpit
+    ? 'inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-[2px] border border-[#34D8F8] bg-[#0B2A38] hover:bg-[#103D52] px-4 py-2 font-mono text-xs uppercase tracking-wider text-[#EAF7FF] disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer'
+    : primaryCls;
+  const fieldInput = cockpit
+    ? 'w-full min-w-0 rounded-[2px] border border-[#25546D] bg-[#04080D] px-3 py-2 font-mono text-sm text-[#EAF7FF] placeholder:text-[#5B8196] focus:outline-none focus:border-[#34D8F8]'
+    : inputCls;
   const uid = user?.uid || '';
   const verified = Boolean(user?.emailVerified && !user?.isAnonymous);
 
@@ -655,18 +667,33 @@ export const MessagingCenter: React.FC<{user: User | null; profile: UserProfileD
 
   return (
     <section
-      className="rounded-lg border border-[#9B8050]/25 bg-[#15171B] overflow-hidden"
+      className={
+        cockpit
+          ? 'rounded-sm border border-[#1E3B4D] bg-gradient-to-br from-[#0B151F] via-[#080F17] to-[#05090E] overflow-hidden'
+          : 'rounded-lg border border-[#9B8050]/25 bg-[#15171B] overflow-hidden'
+      }
       aria-label="Investigator Messenger"
     >
       {/* Top Banner Header */}
-      <div className="p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3 border-b border-[#9B8050]/15">
+      <div className={`p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3 border-b ${cockpit ? 'border-[#163142]' : 'border-[#9B8050]/15'}`}>
         <div className="flex gap-3 items-center min-w-0">
-          <span className="grid h-10 w-10 place-items-center shrink-0 rounded-md bg-[#8B0000]/25 border border-[#B32632]/35 text-[#E4D5B4]">
+          <span
+            className={
+              cockpit
+                ? 'grid h-10 w-10 place-items-center shrink-0 rounded-[2px] bg-[#04080D] border border-[#25546D] text-[#34D8F8]'
+                : 'grid h-10 w-10 place-items-center shrink-0 rounded-md bg-[#8B0000]/25 border border-[#B32632]/35 text-[#E4D5B4]'
+            }
+          >
             <Mail size={20} />
           </span>
           <div className="min-w-0">
-            <h3 className="font-editorial text-2xl text-[#E4D5B4]">Investigator Messenger</h3>
-            <p className="text-xs text-white/65 mt-0.5 truncate">
+            {cockpit && (
+              <p className="text-[10px] font-mono uppercase tracking-[0.2em] text-[#34D8F8]">
+                Direct Comms · Encrypted Relay
+              </p>
+            )}
+            <h3 className={`font-editorial text-2xl ${cockpit ? 'text-[#EAF7FF]' : 'text-[#E4D5B4]'}`}>Investigator Messenger</h3>
+            <p className={`text-xs mt-0.5 truncate ${cockpit ? 'font-mono text-[#8FB1C6]' : 'text-white/65'}`}>
               {verified && user?.email
                 ? `Messages for ${directory ? `@${directory.username} · ` : ''}${user.email}`
                 : 'Direct messages between verified investigators'}
@@ -677,7 +704,7 @@ export const MessagingCenter: React.FC<{user: User | null; profile: UserProfileD
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
-              className={btnCls}
+              className={btn}
               disabled={refreshing}
               onClick={() => void refreshInbox()}
               title={lastRefreshed ? 'Last refreshed ' + lastRefreshed : 'Refresh messages from server'}
@@ -687,7 +714,7 @@ export const MessagingCenter: React.FC<{user: User | null; profile: UserProfileD
             </button>
             <button
               type="button"
-              className={primaryCls}
+              className={primary}
               aria-expanded={open}
               onClick={() => setOpen((v) => !v)}
             >
@@ -708,18 +735,18 @@ export const MessagingCenter: React.FC<{user: User | null; profile: UserProfileD
       </div>
 
       {!verified && (
-        <p className="p-4 text-sm text-[#D8C7A3]/85">
+        <p className={`p-4 text-sm ${cockpit ? 'font-mono text-[#8FB1C6]' : 'text-[#D8C7A3]/85'}`}>
           Sign in with a verified ChestCo. profile to access your private inbox.
         </p>
       )}
 
       {verified && !connected && (
-        <div className="p-4 text-sm text-[#D8C7A3]/85 space-y-2">
+        <div className={`p-4 text-sm space-y-2 ${cockpit ? 'font-mono text-[#8FB1C6]' : 'text-[#D8C7A3]/85'}`}>
           <p role="status">
             {connectionError || (delayed ? 'Waiting for Firebase. Check your connection and retry.' : 'Connecting to your messages…')}
           </p>
           {(connectionError || delayed) && (
-            <button type="button" className={btnCls} onClick={() => setRetry((n) => n + 1)}>
+            <button type="button" className={btn} onClick={() => setRetry((n) => n + 1)}>
               Reconnect
             </button>
           )}
@@ -730,12 +757,12 @@ export const MessagingCenter: React.FC<{user: User | null; profile: UserProfileD
         <div className="p-3 sm:p-5 space-y-3">
           {/* Enable Messaging Gate */}
           {!directory ? (
-            <div className="rounded-sm border border-[#9B8050]/35 bg-[#08090B]/60 p-4 space-y-3">
+            <div className={cockpit ? 'rounded-[2px] border border-[#1E3B4D] bg-[#04080D] p-4 space-y-3' : 'rounded-sm border border-[#9B8050]/35 bg-[#08090B]/60 p-4 space-y-3'}>
               <div className="flex gap-2">
-                <Shield size={17} className="shrink-0 text-[#C0A36A] mt-0.5" />
+                <Shield size={17} className={`shrink-0 mt-0.5 ${cockpit ? 'text-[#34D8F8]' : 'text-[#C0A36A]'}`} />
                 <p className="text-xs leading-relaxed text-white/75">{DM_NOTICE}</p>
               </div>
-              <h4 className="font-editorial text-xl text-[#E4D5B4]">Enable direct messaging</h4>
+              <h4 className={`font-editorial text-xl ${cockpit ? 'text-[#EAF7FF]' : 'text-[#E4D5B4]'}`}>Enable direct messaging</h4>
               <p className="text-xs leading-relaxed text-white/70">
                 Your username and avatar will be discoverable by other enabled, verified members. Your email address is never included in the directory.
               </p>
@@ -746,7 +773,7 @@ export const MessagingCenter: React.FC<{user: User | null; profile: UserProfileD
               )}
               <label className="flex items-start gap-2 text-sm text-white/80">
                 <input
-                  className="mt-1 accent-[#9B8050]"
+                  className={cockpit ? 'mt-1 accent-[#34D8F8]' : 'mt-1 accent-[#9B8050]'}
                   type="checkbox"
                   checked={consent}
                   onChange={(e) => setConsent(e.target.checked)}
@@ -755,7 +782,7 @@ export const MessagingCenter: React.FC<{user: User | null; profile: UserProfileD
               </label>
               <button
                 type="button"
-                className={primaryCls}
+                className={primary}
                 disabled={busy || !consent}
                 onClick={() => toggleDirectory(true)}
               >
@@ -764,20 +791,20 @@ export const MessagingCenter: React.FC<{user: User | null; profile: UserProfileD
             </div>
           ) : (
             <div className="flex flex-wrap items-center gap-2 text-xs">
-              <span className="text-[#D8C7A3] font-medium">@{directory.username}</span>
+              <span className={cockpit ? 'font-mono text-[#6EE7FF] font-medium' : 'text-[#D8C7A3] font-medium'}>@{directory.username}</span>
               {lastRefreshed && <span className="font-mono text-white/40">· Updated {lastRefreshed}</span>}
               <button
                 type="button"
-                className="text-white/55 hover:text-[#D8C7A3] underline underline-offset-2 ml-1 cursor-pointer"
+                className={cockpit ? 'font-mono text-[#7EA3B8] hover:text-[#6EE7FF] underline underline-offset-2 ml-1 cursor-pointer' : 'text-white/55 hover:text-[#D8C7A3] underline underline-offset-2 ml-1 cursor-pointer'}
                 onClick={() => setShowNotice((v) => !v)}
               >
                 Privacy notice
               </button>
               <div className="ml-auto flex flex-wrap gap-1.5">
-                <button type="button" className={btnCls} disabled={busy} onClick={() => toggleDirectory(true)}>
+                <button type="button" className={btn} disabled={busy} onClick={() => toggleDirectory(true)}>
                   Sync identity
                 </button>
-                <button type="button" className={btnCls} disabled={busy} onClick={() => toggleDirectory(false)}>
+                <button type="button" className={btn} disabled={busy} onClick={() => toggleDirectory(false)}>
                   Disable
                 </button>
               </div>
@@ -785,8 +812,8 @@ export const MessagingCenter: React.FC<{user: User | null; profile: UserProfileD
           )}
 
           {showNotice && directory && (
-            <div className="rounded-sm bg-[#08090B]/60 border border-[#9B8050]/20 p-3 flex gap-2">
-              <Shield size={15} className="shrink-0 text-[#C0A36A] mt-0.5" />
+            <div className={cockpit ? 'rounded-[2px] bg-[#04080D] border border-[#193446] p-3 flex gap-2' : 'rounded-sm bg-[#08090B]/60 border border-[#9B8050]/20 p-3 flex gap-2'}>
+              <Shield size={15} className={`shrink-0 mt-0.5 ${cockpit ? 'text-[#34D8F8]' : 'text-[#C0A36A]'}`} />
               <p className="text-xs leading-relaxed text-white/75">{DM_NOTICE}</p>
             </div>
           )}
@@ -803,20 +830,26 @@ export const MessagingCenter: React.FC<{user: User | null; profile: UserProfileD
           )}
 
           {/* Main Texting Container (matches LiveChat.tsx aesthetic) */}
-          <div className="overflow-hidden rounded-2xl border border-[#9B8050]/35 bg-[#0D1015] shadow-[0_20px_55px_rgba(0,0,0,.3)] grid grid-cols-1 md:grid-cols-[290px_1fr] min-h-[500px]">
+          <div className={cockpit ? 'overflow-hidden rounded-[2px] border border-[#1E3B4D] bg-[#04080D] shadow-[0_20px_55px_rgba(0,0,0,.45)] grid grid-cols-1 md:grid-cols-[290px_1fr] min-h-[500px]' : 'overflow-hidden rounded-2xl border border-[#9B8050]/35 bg-[#0D1015] shadow-[0_20px_55px_rgba(0,0,0,.3)] grid grid-cols-1 md:grid-cols-[290px_1fr] min-h-[500px]'}>
             {/* Left Pane: Conversations List */}
             <aside
-              className={`border-b md:border-b-0 md:border-r border-white/10 bg-[#14171D] flex flex-col min-w-0 ${
+              className={`border-b md:border-b-0 md:border-r flex flex-col min-w-0 ${
+                cockpit ? 'border-[#163142] bg-[#070E15]' : 'border-white/10 bg-[#14171D]'
+              } ${
                 selectedPeerUid || newChatOpen ? 'hidden md:flex' : 'flex'
               }`}
             >
-              <div className="p-3 border-b border-white/10 bg-[#1B1D23] flex items-center justify-between gap-2">
-                <span className="font-editorial text-xl text-[#F1E6D1]">Chats</span>
+              <div className={`p-3 border-b flex items-center justify-between gap-2 ${cockpit ? 'border-[#163142] bg-[#0A1520]' : 'border-white/10 bg-[#1B1D23]'}`}>
+                <span className={`font-editorial text-xl ${cockpit ? 'text-[#EAF7FF]' : 'text-[#F1E6D1]'}`}>Chats</span>
                 <div className="flex items-center gap-1.5">
                   <button
                     type="button"
                     aria-label="Refresh chats"
-                    className="grid h-9 w-9 place-items-center rounded-full border border-[#9B8050]/30 text-[#D8C7A3] hover:bg-[#9B8050]/15 disabled:opacity-40 cursor-pointer"
+                    className={
+                      cockpit
+                        ? 'grid h-9 w-9 place-items-center rounded-[2px] border border-[#25546D] text-[#7CEBFF] hover:bg-[#0D2130] disabled:opacity-40 cursor-pointer'
+                        : 'grid h-9 w-9 place-items-center rounded-full border border-[#9B8050]/30 text-[#D8C7A3] hover:bg-[#9B8050]/15 disabled:opacity-40 cursor-pointer'
+                    }
                     disabled={refreshing}
                     onClick={() => void refreshInbox()}
                   >
@@ -824,7 +857,11 @@ export const MessagingCenter: React.FC<{user: User | null; profile: UserProfileD
                   </button>
                   <button
                     type="button"
-                    className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#B79A68] hover:bg-[#E4C58B] px-3 text-xs font-semibold text-[#141414] disabled:opacity-40 cursor-pointer"
+                    className={
+                      cockpit
+                        ? 'inline-flex h-9 items-center gap-1.5 rounded-[2px] border border-[#34D8F8] bg-[#0B2A38] hover:bg-[#103D52] px-3 font-mono text-xs font-semibold text-[#EAF7FF] disabled:opacity-40 cursor-pointer'
+                        : 'inline-flex h-9 items-center gap-1.5 rounded-full bg-[#B79A68] hover:bg-[#E4C58B] px-3 text-xs font-semibold text-[#141414] disabled:opacity-40 cursor-pointer'
+                    }
                     disabled={!directory || busy}
                     onClick={() => {
                       setNewChatOpen(true);
@@ -841,7 +878,7 @@ export const MessagingCenter: React.FC<{user: User | null; profile: UserProfileD
               </div>
 
               {/* Filter tabs */}
-              <div className="flex gap-1 overflow-x-auto px-2.5 py-2 border-b border-white/5 [scrollbar-width:none]">
+              <div className={`flex gap-1 overflow-x-auto px-2.5 py-2 border-b [scrollbar-width:none] ${cockpit ? 'border-[#132938]' : 'border-white/5'}`}>
                 {([
                   ['chats', 'Chats'],
                   ['unread', unreadTotal ? `Unread (${unreadTotal})` : 'Unread'],
@@ -858,10 +895,14 @@ export const MessagingCenter: React.FC<{user: User | null; profile: UserProfileD
                       setFilter(id);
                       setNewChatOpen(false);
                     }}
-                    className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-medium transition-colors cursor-pointer ${
-                      filter === id
-                        ? 'bg-[#9B8050]/25 text-[#F1E6D1]'
-                        : 'text-white/55 hover:text-white/85 hover:bg-white/5'
+                    className={`shrink-0 px-2.5 py-1 text-[11px] font-medium transition-colors cursor-pointer ${
+                      cockpit
+                        ? filter === id
+                          ? 'rounded-[2px] font-mono bg-[#0B2A38] border border-[#34D8F8]/60 text-[#EAF7FF]'
+                          : 'rounded-[2px] font-mono text-[#7EA3B8] hover:text-[#EAF7FF] hover:bg-[#0D1E2C]'
+                        : filter === id
+                        ? 'rounded-full bg-[#9B8050]/25 text-[#F1E6D1]'
+                        : 'rounded-full text-white/55 hover:text-white/85 hover:bg-white/5'
                     }`}
                   >
                     {label}
@@ -962,7 +1003,9 @@ export const MessagingCenter: React.FC<{user: User | null; profile: UserProfileD
                           onClick={() => openChat(c.peerUid, c.peerName)}
                           className={`w-full text-left flex items-center gap-3 px-3.5 py-3 transition-colors cursor-pointer ${
                             active
-                              ? 'bg-[#9B8050]/20 border-l-2 border-[#C0A36A]'
+                              ? cockpit
+                                ? 'bg-[#0B2333] border-l-2 border-[#34D8F8]'
+                                : 'bg-[#9B8050]/20 border-l-2 border-[#C0A36A]'
                               : c.unreadCount > 0
                               ? 'bg-[#8B0000]/12 hover:bg-[#9B8050]/10'
                               : 'hover:bg-white/5'
@@ -971,7 +1014,7 @@ export const MessagingCenter: React.FC<{user: User | null; profile: UserProfileD
                           <Avatar name={c.peerName} />
                           <div className="flex-1 min-w-0">
                             <div className="flex items-center justify-between gap-2">
-                              <span className={`text-sm truncate ${c.unreadCount > 0 ? 'font-semibold text-[#FFF2D9]' : 'font-medium text-[#E4D5B4]'}`}>
+                              <span className={`text-sm truncate ${c.unreadCount > 0 ? (cockpit ? 'font-semibold text-[#EAF7FF]' : 'font-semibold text-[#FFF2D9]') : (cockpit ? 'font-medium text-[#B8D7E8]' : 'font-medium text-[#E4D5B4]')}`}>
                                 @{c.peerName}
                               </span>
                               <span className="text-[10px] font-mono text-white/45 shrink-0">
@@ -980,11 +1023,11 @@ export const MessagingCenter: React.FC<{user: User | null; profile: UserProfileD
                             </div>
                             <div className="flex items-center justify-between gap-2 mt-0.5">
                               <span className="text-xs text-white/55 truncate">
-                                {c.hasStarred && <Star className="inline h-3 w-3 mr-1 text-[#C0A36A]" />}
+                                {c.hasStarred && <Star className={`inline h-3 w-3 mr-1 ${cockpit ? 'text-[#34D8F8]' : 'text-[#C0A36A]'}`} />}
                                 {previewText}
                               </span>
                               {c.unreadCount > 0 && (
-                                <span className="shrink-0 min-w-[18px] h-[18px] px-1 rounded-full bg-[#B32632] text-white text-[10px] font-mono font-semibold grid place-items-center tabular-nums">
+                                <span className={`shrink-0 min-w-[18px] h-[18px] px-1 rounded-full text-white text-[10px] font-mono font-semibold grid place-items-center tabular-nums ${cockpit ? 'bg-[#DC2626]' : 'bg-[#B32632]'}`}>
                                   {c.unreadCount}
                                 </span>
                               )}
@@ -1012,17 +1055,17 @@ export const MessagingCenter: React.FC<{user: User | null; profile: UserProfileD
               }`}
             >
               {newChatOpen ? (
-                <div className="flex-1 flex flex-col bg-[radial-gradient(ellipse_at_top,#202129_0%,#101217_58%,#0C0E12_100%)]">
-                  <div className="flex items-center gap-3 border-b border-white/10 bg-[#1B1D23] px-4 py-3">
+                <div className={`flex-1 flex flex-col ${cockpit ? 'bg-[radial-gradient(ellipse_at_top,#0C1D2B_0%,#071018_58%,#04080D_100%)]' : 'bg-[radial-gradient(ellipse_at_top,#202129_0%,#101217_58%,#0C0E12_100%)]'}`}>
+                  <div className={`flex items-center gap-3 border-b px-4 py-3 ${cockpit ? 'border-[#163142] bg-[#0A1520]' : 'border-white/10 bg-[#1B1D23]'}`}>
                     <button
                       type="button"
-                      className="md:hidden grid h-9 w-9 place-items-center rounded-full text-[#D8C7A3] hover:bg-white/10 cursor-pointer"
+                      className={`md:hidden grid h-9 w-9 place-items-center rounded-full hover:bg-white/10 cursor-pointer ${cockpit ? 'text-[#7CEBFF]' : 'text-[#D8C7A3]'}`}
                       aria-label="Back to chats"
                       onClick={() => setNewChatOpen(false)}
                     >
                       <ArrowLeft size={18} />
                     </button>
-                    <h4 className="font-editorial text-xl text-[#F1E6D1] flex-1">Start a new chat</h4>
+                    <h4 className={`font-editorial text-xl flex-1 ${cockpit ? 'text-[#EAF7FF]' : 'text-[#F1E6D1]'}`}>Start a new chat</h4>
                     <button
                       type="button"
                       className="grid h-9 w-9 place-items-center rounded-full text-white/60 hover:text-white hover:bg-white/10 cursor-pointer"
@@ -1039,7 +1082,7 @@ export const MessagingCenter: React.FC<{user: User | null; profile: UserProfileD
                     <div className="flex gap-2">
                       <input
                         id="dm-search"
-                        className={inputCls}
+                        className={fieldInput}
                         type="search"
                         placeholder="Search username (min 2 chars)…"
                         value={lookup}
@@ -1052,7 +1095,7 @@ export const MessagingCenter: React.FC<{user: User | null; profile: UserProfileD
                           }
                         }}
                       />
-                      <button type="button" className={primaryCls} onClick={search} disabled={busy || !directory}>
+                      <button type="button" className={primary} onClick={search} disabled={busy || !directory}>
                         <Search size={15} />
                         <span className="sr-only sm:not-sr-only">Search</span>
                       </button>
@@ -1066,34 +1109,38 @@ export const MessagingCenter: React.FC<{user: User | null; profile: UserProfileD
                           key={r.uid}
                           type="button"
                           onClick={() => openChat(r.uid, r.username)}
-                          className="w-full flex items-center gap-3 p-3 rounded-xl border border-[#9B8050]/25 bg-[#15171B] hover:border-[#C0A36A]/60 text-left transition-colors cursor-pointer"
+                          className={
+                            cockpit
+                              ? 'w-full flex items-center gap-3 p-3 rounded-[2px] border border-[#1E3B4D] bg-[#0A131C] hover:border-[#34D8F8] text-left transition-colors cursor-pointer'
+                              : 'w-full flex items-center gap-3 p-3 rounded-xl border border-[#9B8050]/25 bg-[#15171B] hover:border-[#C0A36A]/60 text-left transition-colors cursor-pointer'
+                          }
                         >
                           <Avatar entry={r} name={r.username} />
                           <div className="min-w-0 flex-1">
-                            <p className="text-sm font-medium text-[#E4D5B4] truncate">@{r.username}</p>
-                            <p className="text-[11px] text-[#C0A36A]">
+                            <p className={`text-sm font-medium truncate ${cockpit ? 'text-[#EAF7FF]' : 'text-[#E4D5B4]'}`}>@{r.username}</p>
+                            <p className={`text-[11px] ${cockpit ? 'font-mono text-[#6EE7FF]' : 'text-[#C0A36A]'}`}>
                               {r.lead ? 'Lead Investigator · Administrator' : 'Verified Investigator'}
                               {r.badges?.length ? ' · ' + r.badges.join(' · ') : ''}
                             </p>
                           </div>
-                          <span className="text-xs text-[#D8C7A3]">Message →</span>
+                          <span className={`text-xs ${cockpit ? 'font-mono text-[#7CEBFF]' : 'text-[#D8C7A3]'}`}>Message →</span>
                         </button>
                       ))}
                     </div>
                   </div>
                 </div>
               ) : !selectedPeerUid ? (
-                <div className="flex-1 grid place-items-center bg-[radial-gradient(ellipse_at_top,#202129_0%,#101217_58%,#0C0E12_100%)] p-8 text-center">
+                <div className={`flex-1 grid place-items-center p-8 text-center ${cockpit ? 'bg-[radial-gradient(ellipse_at_top,#0C1D2B_0%,#071018_58%,#04080D_100%)]' : 'bg-[radial-gradient(ellipse_at_top,#202129_0%,#101217_58%,#0C0E12_100%)]'}`}>
                   <div className="space-y-3 max-w-xs">
-                    <MessageCircle size={36} className="mx-auto text-[#B7A27B]/55" />
-                    <h4 className="font-editorial text-2xl text-[#E4D5B4]">Your Messages</h4>
-                    <p className="text-xs text-white/55 leading-relaxed">
+                    <MessageCircle size={36} className={`mx-auto ${cockpit ? 'text-[#34D8F8]/55' : 'text-[#B7A27B]/55'}`} />
+                    <h4 className={`font-editorial text-2xl ${cockpit ? 'text-[#EAF7FF]' : 'text-[#E4D5B4]'}`}>Your Messages</h4>
+                    <p className={`text-xs leading-relaxed ${cockpit ? 'font-mono text-[#7EA3B8]' : 'text-white/55'}`}>
                       Pick a conversation on the left or start a new chat to text with another verified investigator.
                     </p>
                     {directory && (
                       <button
                         type="button"
-                        className={primaryCls}
+                        className={primary}
                         onClick={() => {
                           setNewChatOpen(true);
                           setLookup('');
@@ -1109,7 +1156,7 @@ export const MessagingCenter: React.FC<{user: User | null; profile: UserProfileD
               ) : (
                 <>
                   {/* Thread Header (matches LiveChat.tsx) */}
-                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 bg-[#1B1D23] px-3 py-3 sm:px-4">
+                  <div className={`flex flex-wrap items-center justify-between gap-2 border-b px-3 py-3 sm:px-4 ${cockpit ? 'border-[#163142] bg-[#0A1520]' : 'border-white/10 bg-[#1B1D23]'}`}>
                     <div className="flex items-center gap-2.5 min-w-0">
                       <button
                         type="button"
@@ -1202,7 +1249,11 @@ export const MessagingCenter: React.FC<{user: User | null; profile: UserProfileD
                   {/* Texting Bubbles Area (matches LiveChat.tsx!) */}
                   <div
                     ref={threadRef}
-                    className="flex-1 h-[min(56dvh,460px)] min-h-[260px] overflow-y-auto overscroll-contain bg-[radial-gradient(ellipse_at_top,#202129_0%,#101217_58%,#0C0E12_100%)] px-3 py-5 sm:px-5"
+                    className={`flex-1 h-[min(56dvh,460px)] min-h-[260px] overflow-y-auto overscroll-contain px-3 py-5 sm:px-5 ${
+                      cockpit
+                        ? 'bg-[radial-gradient(ellipse_at_top,#0C1D2B_0%,#071018_58%,#04080D_100%)]'
+                        : 'bg-[radial-gradient(ellipse_at_top,#202129_0%,#101217_58%,#0C0E12_100%)]'
+                    }`}
                     role="log"
                     aria-live="polite"
                     aria-label={`Conversation with @${activeConversation?.peerName || selectedPeerName}`}
@@ -1291,7 +1342,7 @@ export const MessagingCenter: React.FC<{user: User | null; profile: UserProfileD
                                         (mine ? 'justify-end' : 'justify-start')
                                       }
                                     >
-                                      <strong className={mine ? 'text-[#E9C98E]' : 'text-[#D8C7A3]'}>
+                                      <strong className={mine ? (cockpit ? 'text-[#6EE7FF]' : 'text-[#E9C98E]') : (cockpit ? 'text-[#9ED8F0]' : 'text-[#D8C7A3]')}>
                                         @{mine ? directory?.username || profile.username || 'you' : m.peerName}
                                       </strong>
                                     </div>
@@ -1302,7 +1353,11 @@ export const MessagingCenter: React.FC<{user: User | null; profile: UserProfileD
                                     className={
                                       'text-left min-w-0 rounded-2xl px-3.5 py-2.5 shadow-md transition-opacity cursor-pointer ' +
                                       (mine
-                                        ? 'rounded-br-sm border border-[#A58B59]/40 bg-[#51402B] text-[#FFF2D9]'
+                                        ? cockpit
+                                          ? 'rounded-br-sm border border-[#34D8F8]/45 bg-[#0B2A3A] text-[#EAF7FF]'
+                                          : 'rounded-br-sm border border-[#A58B59]/40 bg-[#51402B] text-[#FFF2D9]'
+                                        : cockpit
+                                        ? 'rounded-bl-sm border border-[#1E3B4D] bg-[#0D1A25] text-[#E6F4FC]'
                                         : 'rounded-bl-sm border border-white/10 bg-[#262A33] text-[#F0F0F2]')
                                     }
                                   >
@@ -1440,7 +1495,7 @@ export const MessagingCenter: React.FC<{user: User | null; profile: UserProfileD
 
                   {/* Bottom Texting Composer (EXACT match to LiveChat.tsx!) */}
                   <form
-                    className="flex items-end gap-2 border-t border-white/10 bg-[#1B1D23] p-3 sm:p-3.5"
+                    className={`flex items-end gap-2 border-t p-3 sm:p-3.5 ${cockpit ? 'border-[#163142] bg-[#0A1520]' : 'border-white/10 bg-[#1B1D23]'}`}
                     onSubmit={(e) => {
                       e.preventDefault();
                       sendText();
@@ -1454,7 +1509,11 @@ export const MessagingCenter: React.FC<{user: User | null; profile: UserProfileD
                       <span className="sr-only">Message @{activeConversation?.peerName || selectedPeerName}</span>
                       <input
                         type="text"
-                        className="min-h-[46px] w-full rounded-3xl border border-white/15 bg-[#0E1015] px-4 py-2.5 text-base text-[#F0EDE7] outline-none placeholder:text-white/35 focus:border-[#C4A56F] disabled:opacity-50"
+                        className={
+                          cockpit
+                            ? 'min-h-[46px] w-full rounded-[2px] border border-[#25546D] bg-[#04080D] px-4 py-2.5 text-base text-[#EAF7FF] outline-none placeholder:text-[#5B8196] focus:border-[#34D8F8] disabled:opacity-50'
+                            : 'min-h-[46px] w-full rounded-3xl border border-white/15 bg-[#0E1015] px-4 py-2.5 text-base text-[#F0EDE7] outline-none placeholder:text-white/35 focus:border-[#C4A56F] disabled:opacity-50'
+                        }
                         maxLength={2000}
                         autoComplete="off"
                         enterKeyHint="send"
@@ -1477,12 +1536,16 @@ export const MessagingCenter: React.FC<{user: User | null; profile: UserProfileD
                       aria-label="Send message"
                       aria-busy={busy}
                       title={cooldownSecs > 0 ? `Wait ${cooldownSecs}s` : 'Send message'}
-                      className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-[#B79A68] text-[#141414] transition hover:bg-[#E4C58B] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E6BD63] disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
+                      className={
+                        cockpit
+                          ? 'grid h-11 w-11 shrink-0 place-items-center rounded-[2px] border border-[#34D8F8] bg-[#0B2A38] text-[#EAF7FF] transition hover:bg-[#103D52] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#34D8F8] disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer'
+                          : 'grid h-11 w-11 shrink-0 place-items-center rounded-full bg-[#B79A68] text-[#141414] transition hover:bg-[#E4C58B] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E6BD63] disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer'
+                      }
                     >
                       {cooldownSecs > 0 ? <span className="font-mono text-xs">{cooldownSecs}s</span> : <Send size={18} />}
                     </button>
                   </form>
-                  <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/5 bg-[#1B1D23] px-4 pb-2.5 pt-1 text-[11px] text-white/50">
+                  <div className={`flex flex-wrap items-center justify-between gap-2 border-t px-4 pb-2.5 pt-1 text-[11px] ${cockpit ? 'border-[#132938] bg-[#0A1520] font-mono text-[#6E92A8]' : 'border-white/5 bg-[#1B1D23] text-white/50'}`}>
                     <span>Texting as @{directory?.username || profile.username}</span>
                     <div className="flex items-center gap-3">
                       {text.trim() && (
@@ -1490,7 +1553,7 @@ export const MessagingCenter: React.FC<{user: User | null; profile: UserProfileD
                           type="button"
                           onClick={saveCurrentDraft}
                           disabled={busy}
-                          className="inline-flex items-center gap-1 text-[#D8C7A3] hover:underline cursor-pointer"
+                          className={`inline-flex items-center gap-1 hover:underline cursor-pointer ${cockpit ? 'text-[#6EE7FF]' : 'text-[#D8C7A3]'}`}
                         >
                           <FilePenLine size={11} /> Save draft
                         </button>

@@ -6,6 +6,7 @@ import { analyticsCsv, platformCSVRows } from '../lib/installIntelligence';
 import type { PlatformReport } from '../lib/installIntelligence';
 import type { ListenerMetric } from '../lib/ambienceGeo';
 import { AmbienceAnalyticsPanel } from './AmbienceAnalyticsPanel';
+import { TikTokTrafficTracker } from './TikTokTrafficTracker';
 import {
   CockpitDigitalReadout,
   CockpitLedBar,
@@ -15,6 +16,7 @@ import {
 
 type Metric = { event: string; dimension: string; count: number; total: number };
 type Summary = {
+  funnel?: { newBrowsers: number; converted: number };
   ambienceGeo?: ListenerMetric[];
   rows: Metric[];
   trend: { day: string; count: number }[];
@@ -289,8 +291,33 @@ export function AdvancedVisitorIntelligence({
   const lcpSec = avgSec('lcp_ms');
   const engagedAvgSec = sessions > 0 ? total('engaged_seconds') / sessions : 0;
 
+  const pageViews = count('page_view');
+  const dossierViews = count('dossier_view');
+  const citationClicks = count('citation_click');
+  const shareClicks = count('share_click');
+  const installClicks = count('install_click');
+  const installAccepted = count('install_accepted');
+
+  const pagesPerSession = sessions > 0 ? pageViews / sessions : 0;
+  const dossiersPerSession = sessions > 0 ? dossierViews / sessions : 0;
+  const citationRate = dossierViews > 0 ? citationClicks / dossierViews : 0;
+  const shareRate = sessions > 0 ? shareClicks / sessions : 0;
+  const installAcceptRate = installClicks > 0 ? installAccepted / installClicks : 0;
+  const newBrowsers = data?.funnel?.newBrowsers ?? 0;
+  const convertedBrowsers = data?.funnel?.converted ?? 0;
+  const firstDayConversion = newBrowsers > 0 ? Math.min(1, convertedBrowsers / newBrowsers) : 0;
+
   return (
     <div className="space-y-6">
+      {data && (
+        <TikTokTrafficTracker
+          rows={data.rows}
+          totalSessions={sessions}
+          range={range}
+          cases={cases}
+        />
+      )}
+
       <AmbienceAnalyticsPanel
         key={user.uid + ':' + refresh}
         range={range}
@@ -337,8 +364,8 @@ export function AdvancedVisitorIntelligence({
               {/* Primary flight-deck telemetry gauges */}
               <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
                 <Stat title="Detected Sessions" value={format(sessions)} tone="cyan" tag="SYS" />
-                <Stat title="Page / View Opens" value={format(count('page_view'))} tone="emerald" tag="NAV" />
-                <Stat title="Dossier Views" value={format(count('dossier_view'))} tone="amber" tag="CASE" />
+                <Stat title="Page / View Opens" value={format(pageViews)} tone="emerald" tag="NAV" />
+                <Stat title="Dossier Views" value={format(dossierViews)} tone="amber" tag="CASE" />
                 <CockpitRadialGauge
                   label="Engaged / Session"
                   tag="DWELL"
@@ -349,6 +376,63 @@ export function AdvancedVisitorIntelligence({
                   maxLabel="300s"
                   sub="Active foreground dwell"
                 />
+              </div>
+
+              {/* Engagement Depth & Conversion Telemetry */}
+              <div className="space-y-2.5">
+                <h4 className="text-[11px] font-mono uppercase tracking-[0.18em] text-[#6BFFCA]">
+                  Engagement Depth &amp; Conversion Ratios
+                </h4>
+                <div className="grid grid-cols-2 lg:grid-cols-3 gap-3">
+                  <CockpitRadialGauge
+                    label="First-Day Signup Rate"
+                    tag="CONV"
+                    valueText={newBrowsers > 0 ? line(firstDayConversion * 100) + '%' : '—'}
+                    ratio={firstDayConversion}
+                    tone="emerald"
+                    minLabel="0%"
+                    maxLabel="100%"
+                    sub={`${convertedBrowsers} signups / ${newBrowsers} new browsers`}
+                  />
+                  <CockpitRadialGauge
+                    label="Install Accept Rate"
+                    tag="PWA"
+                    valueText={installClicks > 0 ? line(installAcceptRate * 100) + '%' : '—'}
+                    ratio={Math.min(1, installAcceptRate)}
+                    tone="cyan"
+                    minLabel="0%"
+                    maxLabel="100%"
+                    sub={`${installAccepted} accepted / ${installClicks} clicks`}
+                  />
+                  <CockpitRadialGauge
+                    label="Citation Click Rate"
+                    tag="SRC"
+                    valueText={dossierViews > 0 ? line(citationRate * 100) + '%' : '—'}
+                    ratio={Math.min(1, citationRate)}
+                    tone="amber"
+                    minLabel="0%"
+                    maxLabel="100%"
+                    sub={`${citationClicks} citations / ${dossierViews} dossiers`}
+                  />
+                  <Stat
+                    title="Pages / Session"
+                    value={sessions > 0 ? line(pagesPerSession) : '—'}
+                    tone="cyan"
+                    tag="DEPTH"
+                  />
+                  <Stat
+                    title="Dossiers / Session"
+                    value={sessions > 0 ? line(dossiersPerSession) : '—'}
+                    tone="amber"
+                    tag="READ"
+                  />
+                  <Stat
+                    title="Share Rate / Session"
+                    value={sessions > 0 ? line(shareRate * 100) + '%' : '—'}
+                    tone="emerald"
+                    tag="VIRAL"
+                  />
+                </div>
               </div>
 
               {/* App Installation Funnel */}

@@ -509,7 +509,7 @@ export const IntelligenceOverview: React.FC<Props> = ({
       </p>
 
       {/* Primary Deck Counters */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
         {metric(
           'Website Visits',
           analytics?.totals?.visitsAvailable ? num(analytics.totals.visits) : '—',
@@ -527,6 +527,16 @@ export const IntelligenceOverview: React.FC<Props> = ({
           visitor ? num(sum('session_start')) : '—',
           'First-party events',
           'amber'
+        )}
+        {metric(
+          'TikTok Visits',
+          visitor
+            ? num(
+                visitor.rows.find((r) => r.event === 'source' && r.dimension === 'tiktok')?.count ?? 0
+              )
+            : '—',
+          'From @chestcoafterdark',
+          'cyan'
         )}
         {metric(
           'New Installed Units',

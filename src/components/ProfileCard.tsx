@@ -199,8 +199,23 @@ export const ProfileCard: React.FC<ProfileCardProps> = ({
     }
   };
 
+  const cockpit = isAdmin && Boolean(user?.emailVerified && !user?.isAnonymous);
+
   return (
-    <div className="p-5 sm:p-6 bg-[#15171B] border border-[#9B8050]/25 rounded-sm space-y-5">
+    <div
+      className={
+        cockpit
+          ? 'p-5 sm:p-6 bg-gradient-to-br from-[#0D1A24] via-[#091118] to-[#05090E] border border-[#1E3B4D] rounded-sm space-y-5'
+          : 'p-5 sm:p-6 bg-[#15171B] border border-[#9B8050]/25 rounded-sm space-y-5'
+      }
+    >
+      {cockpit && (
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#173040] text-[10px] font-mono uppercase tracking-[0.2em]">
+          <span className="text-[#34D8F8]">COMMAND PROFILE · DIGITAL FLIGHT DECK</span>
+          <span className="text-[#6BFFCA]">CLEARANCE: LEAD ARCHIVIST</span>
+        </div>
+      )}
+
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-5">
         <div className="flex items-center gap-4 min-w-0">
           {/* Interactive Avatar Upload Trigger */}
@@ -209,14 +224,22 @@ export const ProfileCard: React.FC<ProfileCardProps> = ({
               src={effectiveAvatar}
               alt={effectiveDisplayName}
               referrerPolicy="no-referrer"
-              className="w-16 h-16 sm:w-20 sm:h-20 rounded-full border border-[#9B8050]/50 object-cover bg-[#08090B]"
+              className={
+                cockpit
+                  ? 'w-16 h-16 sm:w-20 sm:h-20 rounded-sm border-2 border-[#34D8F8]/70 object-cover bg-[#04080D] shadow-[0_0_20px_rgba(52,216,248,0.18)]'
+                  : 'w-16 h-16 sm:w-20 sm:h-20 rounded-full border border-[#9B8050]/50 object-cover bg-[#08090B]'
+              }
             />
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
               disabled={processingPhoto || saving}
               aria-label="Upload profile picture"
-              className="absolute -bottom-1 -right-1 w-8 h-8 rounded-full bg-[#8B0000] hover:bg-[#B32632] border-2 border-[#15171B] text-[#E5E5E5] flex items-center justify-center cursor-pointer transition-colors disabled:opacity-60"
+              className={
+                cockpit
+                  ? 'absolute -bottom-1.5 -right-1.5 w-8 h-8 rounded-[2px] bg-[#0B2230] hover:bg-[#13384E] border border-[#34D8F8] text-[#7CEBFF] flex items-center justify-center cursor-pointer transition-colors disabled:opacity-60'
+                  : 'absolute -bottom-1 -right-1 w-8 h-8 rounded-full bg-[#8B0000] hover:bg-[#B32632] border-2 border-[#15171B] text-[#E5E5E5] flex items-center justify-center cursor-pointer transition-colors disabled:opacity-60'
+              }
             >
               {processingPhoto ? (
                 <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -234,15 +257,33 @@ export const ProfileCard: React.FC<ProfileCardProps> = ({
           </div>
 
           <div className="min-w-0">
-            <h2 className="text-2xl sm:text-3xl font-editorial text-[#E5E5E5] truncate">
+            <h2
+              className={
+                cockpit
+                  ? 'text-2xl sm:text-3xl font-editorial text-[#EAF7FF] truncate'
+                  : 'text-2xl sm:text-3xl font-editorial text-[#E5E5E5] truncate'
+              }
+            >
               {effectiveDisplayName}
             </h2>
             {profile.username && (
-              <p className="text-sm font-medium text-[#D8C7A3] truncate">
+              <p
+                className={
+                  cockpit
+                    ? 'text-sm font-mono font-medium text-[#6EE7FF] truncate'
+                    : 'text-sm font-medium text-[#D8C7A3] truncate'
+                }
+              >
                 @{profile.username}
               </p>
             )}
-            <p className="text-xs text-[#E5E5E5]/65 mt-0.5 leading-snug">
+            <p
+              className={
+                cockpit
+                  ? 'text-xs font-mono text-[#89B0C7] mt-0.5 leading-snug'
+                  : 'text-xs text-[#E5E5E5]/65 mt-0.5 leading-snug'
+              }
+            >
               {user
                 ? `${user.email}${isAdmin && user.emailVerified && !user.isAnonymous ? ' · Lead Investigator · Administrator' : ''}`
                 : 'Sign in with Google to sync your profile, collections, and submissions across devices.'}
@@ -258,7 +299,11 @@ export const ProfileCard: React.FC<ProfileCardProps> = ({
                 setError('');
                 setEditing(true);
               }}
-              className="min-h-[42px] px-4 py-2 text-xs font-medium bg-[#08090B] hover:bg-[#1D2026] border border-[#9B8050]/40 text-[#D8C7A3] hover:text-[#E5E5E5] rounded-sm flex items-center gap-1.5 cursor-pointer"
+              className={
+                cockpit
+                  ? 'min-h-[42px] px-4 py-2 text-xs font-mono uppercase tracking-wider bg-[#04080D] hover:bg-[#34D8F8]/15 border border-[#25546D] text-[#7CEBFF] rounded-[2px] flex items-center gap-1.5 cursor-pointer'
+                  : 'min-h-[42px] px-4 py-2 text-xs font-medium bg-[#08090B] hover:bg-[#1D2026] border border-[#9B8050]/40 text-[#D8C7A3] hover:text-[#E5E5E5] rounded-sm flex items-center gap-1.5 cursor-pointer'
+              }
             >
               <Edit3 className="w-3.5 h-3.5" />
               Edit Profile
@@ -269,7 +314,11 @@ export const ProfileCard: React.FC<ProfileCardProps> = ({
             <button
               type="button"
               onClick={onSignOut}
-              className="min-h-[42px] px-4 py-2 text-xs bg-[#08090B] hover:bg-[#1D2026] border border-white/15 text-[#E5E5E5] rounded-sm flex items-center gap-2 cursor-pointer"
+              className={
+                cockpit
+                  ? 'min-h-[42px] px-4 py-2 text-xs font-mono uppercase tracking-wider bg-[#04080D] hover:bg-[#14222D] border border-[#1E3B4D] text-[#DDF6FF] rounded-[2px] flex items-center gap-2 cursor-pointer'
+                  : 'min-h-[42px] px-4 py-2 text-xs bg-[#08090B] hover:bg-[#1D2026] border border-white/15 text-[#E5E5E5] rounded-sm flex items-center gap-2 cursor-pointer'
+              }
             >
               <LogOut className="w-3.5 h-3.5" /> Sign Out
             </button>
@@ -298,8 +347,14 @@ export const ProfileCard: React.FC<ProfileCardProps> = ({
       )}
 
       {savedBanner && !editing && (
-        <div className="flex items-center gap-2 text-xs text-[#D8C7A3] pt-1">
-          <Check className="w-4 h-4 text-[#9B8050]" />
+        <div
+          className={
+            cockpit
+              ? 'flex items-center gap-2 text-xs font-mono text-[#6BFFCA] pt-1'
+              : 'flex items-center gap-2 text-xs text-[#D8C7A3] pt-1'
+          }
+        >
+          <Check className={cockpit ? 'w-4 h-4 text-[#2EF2A8]' : 'w-4 h-4 text-[#9B8050]'} />
           <span>{user ? 'Profile saved to your account.' : 'Profile saved on this device.'}</span>
         </div>
       )}
@@ -310,12 +365,21 @@ export const ProfileCard: React.FC<ProfileCardProps> = ({
 
       {/* Expandable Username & Avatar Editor */}
       {editing && (
-        <form onSubmit={handleSave} className="pt-5 border-t border-white/10 space-y-4">
+        <form
+          onSubmit={handleSave}
+          className={
+            cockpit
+              ? 'pt-5 border-t border-[#173040] space-y-4'
+              : 'pt-5 border-t border-white/10 space-y-4'
+          }
+        >
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <label className="block space-y-1.5">
-              <span className="text-xs font-medium text-[#D8C7A3]">Username</span>
+              <span className={cockpit ? 'text-xs font-mono text-[#6EE7FF]' : 'text-xs font-medium text-[#D8C7A3]'}>
+                Username
+              </span>
               <div className="relative">
-                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-[#9B8050]">
+                <span className={cockpit ? 'absolute left-3 top-1/2 -translate-y-1/2 text-sm font-mono text-[#34D8F8]' : 'absolute left-3 top-1/2 -translate-y-1/2 text-sm text-[#9B8050]'}>
                   @
                 </span>
                 <input
@@ -326,23 +390,33 @@ export const ProfileCard: React.FC<ProfileCardProps> = ({
                   maxLength={32}
                   autoCapitalize="none"
                   autoCorrect="off"
-                  className="w-full min-h-[42px] bg-[#08090B] border border-white/15 focus:border-[#B32632] rounded-sm pl-7 pr-3 text-sm text-[#E5E5E5] placeholder:text-[#E5E5E5]/35 focus:outline-none"
+                  className={
+                    cockpit
+                      ? 'w-full min-h-[42px] bg-[#04080D] border border-[#1E445A] focus:border-[#34D8F8] rounded-[2px] pl-7 pr-3 font-mono text-sm text-[#EAF7FF] placeholder:text-[#527387] focus:outline-none'
+                      : 'w-full min-h-[42px] bg-[#08090B] border border-white/15 focus:border-[#B32632] rounded-sm pl-7 pr-3 text-sm text-[#E5E5E5] placeholder:text-[#E5E5E5]/35 focus:outline-none'
+                  }
                 />
               </div>
-              <span className="block text-[11px] text-[#E5E5E5]/50">
+              <span className={cockpit ? 'block text-[11px] font-mono text-[#6E92A8]' : 'block text-[11px] text-[#E5E5E5]/50'}>
                 2–32 characters · letters, numbers, . _ -
               </span>
             </label>
 
             <label className="block space-y-1.5">
-              <span className="text-xs font-medium text-[#D8C7A3]">Display Name</span>
+              <span className={cockpit ? 'text-xs font-mono text-[#6EE7FF]' : 'text-xs font-medium text-[#D8C7A3]'}>
+                Display Name
+              </span>
               <input
                 type="text"
                 value={displayNameInput}
                 onChange={(e) => setDisplayNameInput(e.target.value)}
                 placeholder="Your name or handle"
                 maxLength={120}
-                className="w-full min-h-[42px] bg-[#08090B] border border-white/15 focus:border-[#B32632] rounded-sm px-3 text-sm text-[#E5E5E5] placeholder:text-[#E5E5E5]/35 focus:outline-none"
+                className={
+                  cockpit
+                    ? 'w-full min-h-[42px] bg-[#04080D] border border-[#1E445A] focus:border-[#34D8F8] rounded-[2px] px-3 font-mono text-sm text-[#EAF7FF] placeholder:text-[#527387] focus:outline-none'
+                    : 'w-full min-h-[42px] bg-[#08090B] border border-white/15 focus:border-[#B32632] rounded-sm px-3 text-sm text-[#E5E5E5] placeholder:text-[#E5E5E5]/35 focus:outline-none'
+                }
               />
             </label>
           </div>
@@ -352,7 +426,11 @@ export const ProfileCard: React.FC<ProfileCardProps> = ({
               type="button"
               onClick={() => fileInputRef.current?.click()}
               disabled={processingPhoto}
-              className="min-h-[40px] px-3.5 text-xs font-medium bg-[#08090B] hover:bg-[#1D2026] border border-[#9B8050]/40 text-[#D8C7A3] rounded-sm inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+              className={
+                cockpit
+                  ? 'min-h-[40px] px-3.5 text-xs font-mono bg-[#04080D] hover:bg-[#34D8F8]/15 border border-[#25546D] text-[#7CEBFF] rounded-[2px] inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50'
+                  : 'min-h-[40px] px-3.5 text-xs font-medium bg-[#08090B] hover:bg-[#1D2026] border border-[#9B8050]/40 text-[#D8C7A3] rounded-sm inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50'
+              }
             >
               {processingPhoto ? (
                 <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -373,7 +451,7 @@ export const ProfileCard: React.FC<ProfileCardProps> = ({
               </button>
             )}
 
-            <span className="text-[11px] text-[#E5E5E5]/45">
+            <span className={cockpit ? 'text-[11px] font-mono text-[#6E92A8]' : 'text-[11px] text-[#E5E5E5]/45'}>
               {user
                 ? 'Synced securely to your account.'
                 : 'Stored on this device until you sign in.'}
@@ -390,7 +468,11 @@ export const ProfileCard: React.FC<ProfileCardProps> = ({
             <button
               type="submit"
               disabled={saving || processingPhoto}
-              className="min-h-[42px] px-5 text-xs font-medium bg-[#8B0000] hover:bg-[#B32632] text-[#E5E5E5] rounded-sm inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+              className={
+                cockpit
+                  ? 'min-h-[42px] px-5 text-xs font-mono uppercase tracking-wider bg-[#0B2A38] hover:bg-[#103D52] border border-[#34D8F8] text-[#EAF7FF] rounded-[2px] inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50'
+                  : 'min-h-[42px] px-5 text-xs font-medium bg-[#8B0000] hover:bg-[#B32632] text-[#E5E5E5] rounded-sm inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50'
+              }
             >
               {saving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}
               {saving ? 'Saving...' : 'Save Profile'}
@@ -404,7 +486,11 @@ export const ProfileCard: React.FC<ProfileCardProps> = ({
                 setDisplayNameInput(profile.displayName || user?.displayName || '');
                 setAvatarDraft(profile.avatarUrl || '');
               }}
-              className="min-h-[42px] px-4 text-xs text-[#D8C7A3] hover:text-[#E5E5E5] bg-[#08090B] border border-white/15 rounded-sm inline-flex items-center gap-1.5 cursor-pointer"
+              className={
+                cockpit
+                  ? 'min-h-[42px] px-4 text-xs font-mono text-[#89B0C7] hover:text-[#EAF7FF] bg-[#04080D] border border-[#1E3B4D] rounded-[2px] inline-flex items-center gap-1.5 cursor-pointer'
+                  : 'min-h-[42px] px-4 text-xs text-[#D8C7A3] hover:text-[#E5E5E5] bg-[#08090B] border border-white/15 rounded-sm inline-flex items-center gap-1.5 cursor-pointer'
+              }
             >
               <X className="w-3.5 h-3.5" />
               Cancel

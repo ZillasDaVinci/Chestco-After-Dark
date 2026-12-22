@@ -155,6 +155,7 @@ export const NewspaperArchiveView: React.FC<NewspaperArchiveViewProps> = ({ case
                     href={doc.sourceUrl}
                     target="_blank"
                     rel="noopener noreferrer"
+                    data-visitor-event="citation_click"
                     className="inline-flex items-center gap-1 text-xs font-medium text-[#D8C7A3] hover:text-[#E5E5E5]"
                   >
                     Open Source <ExternalLink className="w-3.5 h-3.5" />

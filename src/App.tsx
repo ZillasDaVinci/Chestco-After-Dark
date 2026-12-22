@@ -61,6 +61,7 @@ import { SplashScreen } from './components/SplashScreen';
 import { MoonPhaseBadge } from './components/MoonPhaseBadge';
 import { FloatingAmbienceButton, NightAmbienceProvider, useNightAmbience } from './components/NightAmbienceProvider';
 import { AppUpdateProvider, AppUpdateNotice, AppUpdatePanel, AppRefreshMenuItem } from './components/AppUpdateControls';
+import { AdminCockpitContext } from './components/CockpitGauges';
 import {
   OfflineIndicator,
   PWAInstallBanner,
@@ -1405,6 +1406,7 @@ function AppInner() {
           <SubmitSightingView user={user} onRequireSignIn={handleSignIn} />
         ) : (
           /* ================= PROFILE / COLLECTIONS / ADMIN ENTRY ================= */
+          <AdminCockpitContext.Provider value={isAdmin}>
           <div className="space-y-8 max-w-4xl mx-auto pb-10">
             <ProfileCard
               key={user?.uid||'guest'}
@@ -1419,47 +1421,53 @@ function AppInner() {
             />
 
             {isAdmin && (
-              <div className="p-5 bg-gradient-to-br from-[#231214] via-[#171215] to-[#101214] border border-[#B32632]/45 rounded-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="relative overflow-hidden p-5 sm:p-6 bg-gradient-to-br from-[#2B0A0F] via-[#190609] to-[#0C0305] border border-[#EF4444]/70 rounded-sm shadow-[0_0_28px_rgba(220,38,38,0.18)] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div className="absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-[#EF4444] via-[#FF6B78] to-[#991B1B]" />
                 <div className="min-w-0">
-                  <p className="text-[11px] font-mono uppercase tracking-[0.2em] text-[#C0A36A] mb-1">
-                    Verified Administrator Access
-                  </p>
-                  <h3 className="text-2xl font-editorial text-[#E5E5E5] flex items-center gap-2">
-                    <Shield className="w-5 h-5 text-[#B32632] shrink-0" />
+                  <div className="flex items-center gap-2 mb-1.5">
+                    <span className="h-2 w-2 rounded-full bg-[#FF4D5A] shadow-[0_0_8px_#FF4D5A] animate-pulse shrink-0" />
+                    <p className="text-[10px] font-mono uppercase tracking-[0.22em] text-[#FF7A85]">
+                      Verified Administrator Command Bridge · Red Clearance
+                    </p>
+                  </div>
+                  <h3 className="text-2xl font-editorial text-[#FFF1F2] flex items-center gap-2">
+                    <Shield className="w-5 h-5 text-[#FF4D5A] shrink-0" />
                     Administrator Research Portal
                   </h3>
-                  <p className="text-xs text-[#E5E5E5]/70 mt-1">
-                    Moderate submissions, inspect analytics, manage live broadcasts, run research drafts, and export backups.
+                  <p className="text-xs font-mono text-[#E8B4BA] mt-1 leading-relaxed">
+                    Moderate submissions, inspect cockpit telemetry &amp; TikTok traffic, manage live broadcasts, run research drafts, and export backups.
                   </p>
                 </div>
                 <button
                   onClick={() => openSubView('admin')}
-                  className="min-h-[42px] px-5 bg-[#8B0000] hover:bg-[#B32632] text-xs font-medium text-[#E5E5E5] rounded-sm cursor-pointer whitespace-nowrap shrink-0 transition-colors"
+                  className="min-h-[44px] px-5 bg-[#B91C1C] hover:bg-[#DC2626] border border-[#FCA5A5]/70 font-mono text-xs font-semibold uppercase tracking-wider text-white rounded-[2px] shadow-[0_0_16px_rgba(220,38,38,0.35)] cursor-pointer whitespace-nowrap shrink-0 transition-colors"
                 >
-                  Open Admin Dashboard
+                  Open Command Center
                 </button>
               </div>
             )}
 
-            <div id="profile-messaging" tabIndex={-1} className="scroll-mt-24"><MessagingCenter key={user?.uid || 'guest'} user={user} profile={userProfile} openRequest={sectionRequests.messaging} /></div>
+            <div id="profile-messaging" tabIndex={-1} className="scroll-mt-24"><MessagingCenter key={user?.uid || 'guest'} user={user} profile={userProfile} openRequest={sectionRequests.messaging} cockpitTheme={isAdmin} /></div>
 
             <AppUpdatePanel />
 
-            <OfflineManagerPanel onOpenCase={openCaseFile} />
+            <OfflineManagerPanel onOpenCase={openCaseFile} cockpitTheme={isAdmin} />
 
-            <FullArchive>{files => <InvestigatorDashboard user={user} cases={files} accountCollections={collectionScope} community={dashboardScope} onOpenCase={openCaseFile} onSection={openDashboardSection} onNotifications={()=>setNotificationOpen(true)} onCommunity={()=>openSubView('community')} onArchive={()=>navigateTab('archive')} onRefreshCommunity={()=>setDashboardRequest(r=>r+1)} />}</FullArchive>
+            <FullArchive>{files => <InvestigatorDashboard user={user} cases={files} accountCollections={collectionScope} community={dashboardScope} cockpitTheme={isAdmin} onOpenCase={openCaseFile} onSection={openDashboardSection} onNotifications={()=>setNotificationOpen(true)} onCommunity={()=>openSubView('community')} onArchive={()=>navigateTab('archive')} onRefreshCommunity={()=>setDashboardRequest(r=>r+1)} />}</FullArchive>
 
             {(!user?.emailVerified||user.isAnonymous)&&<section className="rounded-lg border border-[#9B8050]/30 bg-[#15171B] p-5 flex flex-wrap gap-3 items-center justify-between"><div><h3 className="text-xl font-editorial text-[#D8C7A3]">Notifications</h3><p className="mt-1 text-sm text-[#E5E5E5]/70">Research updates, achievements and community announcements.</p></div><button type="button" className="min-h-[44px] px-4 py-2 border border-[#9B8050]/40 text-[#D8C7A3] rounded-md hover:bg-[#9B8050]/15" onClick={()=>setNotificationOpen(true)}>Open notifications</button></section>}
 
-            <div id="profile-progression" tabIndex={-1} className="scroll-mt-24"><InvestigatorProgression user={user} accountCollections={collectionScope} openRequest={sectionRequests.progression} sharedCommunity={dashboardScope?.community??null} sharedLoading={dashboardScope?.loading} sharedError={dashboardScope?.error} onRefreshCommunity={()=>setDashboardRequest(r=>r+1)} /></div>
+            <div id="profile-progression" tabIndex={-1} className="scroll-mt-24"><InvestigatorProgression user={user} accountCollections={collectionScope} openRequest={sectionRequests.progression} sharedCommunity={dashboardScope?.community??null} sharedLoading={dashboardScope?.loading} sharedError={dashboardScope?.error} onRefreshCommunity={()=>setDashboardRequest(r=>r+1)} cockpitTheme={isAdmin} /></div>
 
-            <div id="profile-workspace" tabIndex={-1} className="scroll-mt-24"><FullArchive>{files => <InvestigatorWorkspace key={'workspace:'+ (user?.uid || 'guest')} user={user} cases={files} requestedCaseId={workspaceCaseId} onOpenCase={openCaseFile} openRequest={sectionRequests.workspace} />}</FullArchive></div>
+            <div id="profile-workspace" tabIndex={-1} className="scroll-mt-24"><FullArchive>{files => <InvestigatorWorkspace key={'workspace:'+ (user?.uid || 'guest')} user={user} cases={files} requestedCaseId={workspaceCaseId} onOpenCase={openCaseFile} openRequest={sectionRequests.workspace} cockpitTheme={isAdmin} />}</FullArchive></div>
 
             {/* Saved Collections */}
             <section id="profile-saved" tabIndex={-1} className="space-y-3 scroll-mt-24">
-              <h3 className="text-2xl font-editorial text-[#D8C7A3]">Saved Case Files</h3>
+              <h3 className={isAdmin ? 'text-xs font-mono uppercase tracking-[0.18em] text-[#6EE7FF]' : 'text-2xl font-editorial text-[#D8C7A3]'}>
+                Saved Case Files
+              </h3>
               {savedCases.length === 0 ? (
-                <p className="text-sm text-[#E5E5E5]/60 p-5 bg-[#15171B] border border-[#9B8050]/15 rounded-sm">
+                <p className={isAdmin ? 'text-xs font-mono text-[#7EA3B8] p-5 bg-[#0A1016] border border-[#1E3B4D] rounded-sm' : 'text-sm text-[#E5E5E5]/60 p-5 bg-[#15171B] border border-[#9B8050]/15 rounded-sm'}>
                   {user
                     ? (collectionScope ? 'You have not bookmarked any case files yet.' : 'Saved collections are not available yet.')
                     : 'Sign in to save personal collections across devices.'}
@@ -1472,10 +1480,18 @@ function AppInner() {
                       <button
                         key={sc.caseId}
                         onClick={() => cf && openCaseFile(cf)}
-                        className="text-left p-4 bg-[#15171B] hover:bg-[#1D2026] border border-[#9B8050]/20 rounded-sm cursor-pointer"
+                        className={
+                          isAdmin
+                            ? 'text-left p-4 bg-[#0A1016] hover:bg-[#0D1A24] border border-[#1E3B4D] hover:border-[#34D8F8]/60 rounded-sm cursor-pointer'
+                            : 'text-left p-4 bg-[#15171B] hover:bg-[#1D2026] border border-[#9B8050]/20 rounded-sm cursor-pointer'
+                        }
                       >
-                        <p className="text-xs font-mono text-[#9B8050]">{sc.caseNumber} · {sc.municipality}</p>
-                        <p className="text-lg font-editorial text-[#E5E5E5]">{sc.title}</p>
+                        <p className={isAdmin ? 'text-[11px] font-mono text-[#6EE7FF]' : 'text-xs font-mono text-[#9B8050]'}>
+                          {sc.caseNumber} · {sc.municipality}
+                        </p>
+                        <p className={isAdmin ? 'text-lg font-editorial text-[#EAF7FF]' : 'text-lg font-editorial text-[#E5E5E5]'}>
+                          {sc.title}
+                        </p>
                       </button>
                     );
                   })}
@@ -1484,26 +1500,40 @@ function AppInner() {
             </section>
 
             {/* Quick Preferences & Legal */}
-            <section className="p-5 bg-[#15171B] border border-[#9B8050]/20 rounded-sm space-y-3 text-xs text-[#E5E5E5]/75">
+            <section
+              className={
+                isAdmin
+                  ? 'p-5 bg-[#0A1016] border border-[#1E3B4D] rounded-sm space-y-3 text-xs font-mono text-[#8FB1C6]'
+                  : 'p-5 bg-[#15171B] border border-[#9B8050]/20 rounded-sm space-y-3 text-xs text-[#E5E5E5]/75'
+              }
+            >
               <div className="flex items-center justify-between">
                 <span>Reduced Animations</span>
                 <button
                   onClick={() => setReducedMotion((v) => !v)}
-                  className="px-3 py-1.5 bg-[#08090B] border border-[#9B8050]/35 text-[#D8C7A3] rounded-sm cursor-pointer"
+                  className={
+                    isAdmin
+                      ? 'px-3 py-1.5 bg-[#04080D] border border-[#25546D] text-[#7CEBFF] rounded-[2px] cursor-pointer'
+                      : 'px-3 py-1.5 bg-[#08090B] border border-[#9B8050]/35 text-[#D8C7A3] rounded-sm cursor-pointer'
+                  }
                 >
                   {reducedMotion ? 'On' : 'Off'}
                 </button>
               </div>
-              <div className="flex items-center justify-between pt-2 border-t border-white/10">
+              <div className={isAdmin ? 'flex items-center justify-between pt-2 border-t border-[#142D3C]' : 'flex items-center justify-between pt-2 border-t border-white/10'}>
                 <span>Intro Sequence</span>
                 <button
                   onClick={() => setShowSplash(true)}
-                  className="px-3 py-1.5 bg-[#08090B] border border-[#9B8050]/35 text-[#D8C7A3] rounded-sm cursor-pointer"
+                  className={
+                    isAdmin
+                      ? 'px-3 py-1.5 bg-[#04080D] border border-[#25546D] text-[#7CEBFF] rounded-[2px] cursor-pointer'
+                      : 'px-3 py-1.5 bg-[#08090B] border border-[#9B8050]/35 text-[#D8C7A3] rounded-sm cursor-pointer'
+                  }
                 >
                   Replay Intro
                 </button>
               </div>
-              <p className="pt-2 border-t border-white/10 leading-relaxed">
+              <p className={isAdmin ? 'pt-2 border-t border-[#142D3C] leading-relaxed text-[#6E92A8]' : 'pt-2 border-t border-white/10 leading-relaxed'}>
                 ChestCo. After Dark ({ARCHIVE_CONSTANTS.tiktokHandle}) is an independent research archive. Citations to museums, libraries, government databases, or historical societies never imply endorsement. Paranormal claims are presented strictly as documented folklore or attributed testimony—never as scientifically established fact.
               </p>
             </section>
@@ -1516,6 +1546,7 @@ function AppInner() {
               sharedCommunity={dashboardScope?.community ?? null}
             />
           </div>
+          </AdminCockpitContext.Provider>
         )}
         </Suspense>
       </main>

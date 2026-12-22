@@ -13,19 +13,32 @@
   function attribution() {
     const q = new URLSearchParams(location.search);
     const known = ['tiktok','google','bing','facebook','instagram','youtube','reddit'];
+    const alias = {tt:'tiktok',tiktok_bio:'tiktok','tiktok-bio':'tiktok',tiktok_video:'tiktok',ig:'instagram',insta:'instagram',fb:'facebook',yt:'youtube'};
     let source = 'direct';
-    const tagged = (q.get('utm_source') || '').toLowerCase();
+    const rawTag = (q.get('utm_source') || q.get('src') || q.get('from') || '').trim().toLowerCase();
+    const tagged = alias[rawTag] || rawTag;
     if (/^i_[0-9a-f]{32}$/.test(q.get('ref')||'')) source='investigator';
     else if (tagged) source = known.includes(tagged) ? tagged : 'other';
     else if (document.referrer) {
       try { const host = new URL(document.referrer).hostname.toLowerCase();
         if (!['chestcoafterdark.com','www.chestcoafterdark.com','zillasdavinci.github.io'].includes(host)) {
-          source = known.find(x => host===x+'.com'||host.endsWith('.'+x+'.com')||(x==='google'&&/(^|\.)google\.[a-z.]+$/.test(host))) || (host==='youtu.be'?'youtube':host==='t.co'?'other':'other');
+          source = known.find(x => host===x+'.com'||host.endsWith('.'+x+'.com')||(x==='google'&&/(^|\.)google\.[a-z.]+$/.test(host)))
+            || (host==='tiktokv.com'||host.endsWith('.tiktokv.com')||host==='bytedance.com'||host.endsWith('.bytedance.com') ? 'tiktok'
+            : host==='youtu.be' ? 'youtube'
+            : host==='fb.com'||host.endsWith('.fb.com') ? 'facebook'
+            : 'other');
         }
       } catch { source = 'other'; }
     }
-    const campaignRaw = (q.get('utm_campaign') || '').toLowerCase();
-    const campaign = !campaignRaw ? (source==='investigator'?'archive_invite':'none') : ['archive_invite','case_share','achievement','archive','haunted-history','podcast','app','live-cameras','investigation'].includes(campaignRaw) ? campaignRaw : 'other';
+    if (source === 'direct') {
+      const ua = (typeof navigator !== 'undefined' && navigator.userAgent) ? navigator.userAgent : '';
+      if (/\b(tiktok|musical_ly|bytedancewebview|bytelocale|trill)\b/i.test(ua)) source = 'tiktok';
+      else if (/\binstagram\b/i.test(ua)) source = 'instagram';
+      else if (/\b(fban|fbav|fb_iab)\b/i.test(ua)) source = 'facebook';
+    }
+    const campaignRaw = (q.get('utm_campaign') || '').trim().toLowerCase();
+    const campaignNorm = (campaignRaw === 'tiktok_bio' || campaignRaw === 'tiktok-bio' || campaignRaw === 'bio') ? 'archive' : campaignRaw;
+    const campaign = !campaignNorm ? (source==='investigator'?'archive_invite':'none') : ['archive_invite','case_share','achievement','archive','haunted-history','podcast','app','live-cameras','investigation'].includes(campaignNorm) ? campaignNorm : 'other';
     return {source,campaign};
   }
   // A static case or podcast can be the landing page before Google sign-in.

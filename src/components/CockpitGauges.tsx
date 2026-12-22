@@ -1,4 +1,4 @@
-import React, { useId, useState } from 'react';
+import React, { createContext, useContext, useId, useState } from 'react';
 
 export type GaugeTone = 'cyan' | 'emerald' | 'amber' | 'crimson';
 
@@ -664,3 +664,15 @@ export const CockpitDigitalHeatmap: React.FC<{
     </div>
   );
 };
+
+/**
+ * Context allowing profile-page panels (including zero-prop widgets like AppUpdatePanel)
+ * to automatically adopt the digital cockpit style exclusively on the administrator's profile.
+ */
+export const AdminCockpitContext = createContext<boolean>(false);
+
+export const useAdminCockpit = (override?: boolean): boolean => {
+  const fromContext = useContext(AdminCockpitContext);
+  return override ?? fromContext;
+};
+
