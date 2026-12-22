@@ -59,7 +59,6 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import { CaseCoverPlate } from './components/CaseCoverPlate';
 import { SplashScreen } from './components/SplashScreen';
 import { MoonPhaseBadge } from './components/MoonPhaseBadge';
-import { InvestigatorFieldPass } from './components/InvestigatorFieldPass';
 import { FloatingAmbienceButton, NightAmbienceProvider, useNightAmbience } from './components/NightAmbienceProvider';
 import { AppUpdateProvider, AppUpdateNotice, AppUpdatePanel, AppRefreshMenuItem } from './components/AppUpdateControls';
 import {
@@ -113,6 +112,9 @@ const CommunityHub = React.lazy(() => import('./components/CommunityHub').then(m
 
 const ProfileCard = React.lazy(() =>
   import('./components/ProfileCard').then((m) => ({ default: m.ProfileCard }))
+);
+const InvestigatorFieldPass = React.lazy(() =>
+  import('./components/InvestigatorFieldPass').then((m) => ({ default: m.InvestigatorFieldPass }))
 );
 const InvestigatorDashboard = React.lazy(() => import('./components/InvestigatorDashboard').then(m => ({default:m.InvestigatorDashboard})));
 const InvestigatorProgression = React.lazy(() => import('./components/InvestigatorProgression').then(m => ({default:m.InvestigatorProgression})));

@@ -64,8 +64,8 @@ jobs:
               await app.getByRole('button',{name:/^read cada-0001$/i}).first().click();
               await app.getByRole('heading',{name:/^Paoli Battlefield & Memorial Grounds$/i}).waitFor({state:'visible'});
               await app.getByRole('button',{name:'Open archive menu'}).click();
-              await app.getByRole('button',{name:'After Dark Live — Community Chat'}).click();
-              await app.getByRole('heading',{name:'After Dark Live',exact:true}).waitFor({state:'visible'});
+              await app.getByRole('button',{name:'LIVE! Chat'}).click();
+              await app.getByRole('heading',{name:'LIVE! Chat',exact:true}).waitFor({state:'visible'});
               await app.getByRole('button',{name:'Sign in with Google'}).waitFor({state:'visible'});
               if(await app.getByRole('button',{name:'Send message',exact:true}).count())throw Error('Unexpected anonymous chat send control');
               await app.getByRole('button',{name:'Open archive menu'}).click();
