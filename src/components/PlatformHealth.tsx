@@ -272,7 +272,7 @@ export const PlatformHealth: React.FC = () => {
 
     void Promise.allSettled([...checks, workflow, deployments, evidence])
       .then((results) => {
-        if (!active) return;
+        if(!active)return;
         const count = checks.length;
         setProbes(
           results.slice(0, count).map((r, i): Probe =>
@@ -362,7 +362,7 @@ export const PlatformHealth: React.FC = () => {
           sub={checkedAt ? `Checked ${checkedAt}` : 'Awaiting scan'}
         />
         <CockpitRadialGauge
-          label="Tab Navigation Load"
+          label="Browser performance sample"
           tag="NAV"
           valueText={session?.navigationMs !== null && session ? `${session.navigationMs}ms` : '—'}
           ratio={session?.navigationMs ? Math.min(1, session.navigationMs / 3000) : 0}
@@ -460,7 +460,7 @@ export const PlatformHealth: React.FC = () => {
       {/* Live Release Intelligence */}
       <div className="rounded-sm border border-[#1E3B4D] bg-[#0A1016] p-4 sm:p-5 space-y-3">
         <h4 className="text-xs font-mono uppercase tracking-[0.16em] text-[#6EE7FF]">
-          Live Release Intelligence
+          Live release intelligence
         </h4>
         {releaseError && (
           <p role="status" className="text-xs font-mono text-[#FFD479]">
@@ -537,7 +537,7 @@ export const PlatformHealth: React.FC = () => {
       {/* Incident Review Queue */}
       <div className="rounded-sm border border-[#1E3B4D] bg-[#0A1016] p-4 sm:p-5 space-y-3">
         <h4 className="text-xs font-mono uppercase tracking-[0.16em] text-[#FF8591]">
-          Incident Review Queue
+          Incident review queue
         </h4>
         {[...runs, ...deployRuns]
           .filter((r) => r.status === 'completed' && r.conclusion === 'failure')

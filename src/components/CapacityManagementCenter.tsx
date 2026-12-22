@@ -124,7 +124,7 @@ const emptyLive = (): LiveConn => ({
 });
 
 export function CapacityManagementCenter({ user }: { user: User }) {
-  const allowed = isVerifiedAdminEmail(user.email, user.emailVerified) && !user.isAnonymous;
+  const allowed = isVerifiedAdminEmail(user.email,user.emailVerified) && !user.isAnonymous;
   if (!allowed)
     return (
       <p role="alert" className="text-sm font-mono text-[#FFD479]">
@@ -559,7 +559,7 @@ function CapacityPanel({ user }: { user: User }) {
           </span>
         </div>
         <p className="mt-2.5 text-xs text-[#8FB1C6]">
-          Enter current figures from the Firebase, GitHub Pages, or Cloudflare consoles to calibrate each quota dial locally in your browser.
+          Provider-wide quotas are not connected. Enter current figures from the Firebase, GitHub Pages, or Cloudflare consoles to calibrate each quota dial locally in your browser.
         </p>
         {quotaNotice && (
           <p role="status" className="mt-2.5 text-xs font-mono text-[#6BFFCA]">
