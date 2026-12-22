@@ -2,6 +2,7 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useR
 import { Volume2, VolumeX } from 'lucide-react';
 import { NightAmbienceEngine } from '../lib/nightAmbience';
 import { useNarration } from '../lib/narration';
+import { AmbienceSessionTracker, normalizeAmbiencePage } from '../lib/ambienceTelemetry';
 
 const SESSION_KEY = 'chestco_night_ambience';
 
@@ -9,6 +10,7 @@ interface NightAmbienceContextValue {
   ambienceOn: boolean;
   toggleAmbience: () => void;
   setAmbienceOn: (enabled: boolean) => void;
+  reportCurrentView: (view: string) => void;
 }
 
 const NightAmbienceContext = createContext<NightAmbienceContextValue | null>(null);
@@ -34,35 +36,51 @@ export const NightAmbienceProvider: React.FC<{ children: React.ReactNode }> = ({
   const [ambienceOn, setAmbienceOnState] = useState<boolean>(readDefaultEnabled);
   const ambienceOnRef = useRef(ambienceOn);
   const engineRef = useRef<NightAmbienceEngine | null>(null);
+  const trackerRef = useRef<AmbienceSessionTracker | null>(null);
   const { isPlaying: narrationPlaying } = useNarration();
+
+  if (!trackerRef.current && typeof window !== 'undefined') {
+    trackerRef.current = new AmbienceSessionTracker('splash');
+  }
 
   useEffect(() => {
     ambienceOnRef.current = ambienceOn;
   }, [ambienceOn]);
 
-  const startEngine = useCallback((): boolean => {
-    if (!engineRef.current) {
-      engineRef.current = new NightAmbienceEngine();
-    }
-    const started = engineRef.current.start();
-    engineRef.current.setDucked(narrationPlaying);
-    ambienceOnRef.current = started;
-    setAmbienceOnState(started);
-    writeSessionPref(started);
-    return started;
-  }, [narrationPlaying]);
+  const startEngine = useCallback(
+    (isExplicitUnmute = false): boolean => {
+      if (!engineRef.current) {
+        engineRef.current = new NightAmbienceEngine();
+      }
+      const started = engineRef.current.start();
+      engineRef.current.setDucked(narrationPlaying);
+      ambienceOnRef.current = started;
+      setAmbienceOnState(started);
+      writeSessionPref(started);
+      if (started) {
+        if (isExplicitUnmute) {
+          trackerRef.current?.recordUnmuted();
+        } else if (engineRef.current.isAudioUnlocked()) {
+          trackerRef.current?.recordAudioUnlocked();
+        }
+      }
+      return started;
+    },
+    [narrationPlaying]
+  );
 
   const stopEngine = useCallback(() => {
     engineRef.current?.stop();
     ambienceOnRef.current = false;
     setAmbienceOnState(false);
     writeSessionPref(false);
+    trackerRef.current?.recordMuted();
   }, []);
 
   const setAmbienceOn = useCallback(
     (enabled: boolean) => {
       if (enabled) {
-        startEngine();
+        startEngine(true);
       } else {
         stopEngine();
       }
@@ -74,13 +92,27 @@ export const NightAmbienceProvider: React.FC<{ children: React.ReactNode }> = ({
     if (ambienceOnRef.current) {
       stopEngine();
     } else {
-      startEngine();
+      startEngine(true);
     }
   }, [startEngine, stopEngine]);
 
-  // Gently lower night ambience while voice narration is speaking
+  const reportCurrentView = useCallback((view: string) => {
+    const tracker = trackerRef.current;
+    if (!tracker) return;
+    if (view === 'admin') {
+      tracker.setPaused(true);
+      return;
+    }
+    tracker.setPaused(false);
+    tracker.setPage(normalizeAmbiencePage(view));
+  }, []);
+
+  // Gently lower night ambience while voice narration is speaking, and mark narration usage
   useEffect(() => {
     engineRef.current?.setDucked(narrationPlaying);
+    if (narrationPlaying) {
+      trackerRef.current?.recordNarrationPlayed();
+    }
   }, [narrationPlaying]);
 
   // Default ON: attempt immediate playback on load, and unlock seamlessly on the first
@@ -92,6 +124,9 @@ export const NightAmbienceProvider: React.FC<{ children: React.ReactNode }> = ({
       engineRef.current = new NightAmbienceEngine();
     }
     engineRef.current.start();
+    if (engineRef.current.isAudioUnlocked()) {
+      trackerRef.current?.recordAudioUnlocked();
+    }
 
     const unlockOnGesture = (event: Event) => {
       const target = event.target as HTMLElement | null;
@@ -104,9 +139,13 @@ export const NightAmbienceProvider: React.FC<{ children: React.ReactNode }> = ({
         engineRef.current = new NightAmbienceEngine();
       }
       engineRef.current.resume();
-      if (engineRef.current.isAudioUnlocked()) {
-        cleanup();
-      }
+      // Give Web Audio a brief tick to settle into 'running' state
+      window.setTimeout(() => {
+        if (engineRef.current?.isAudioUnlocked()) {
+          trackerRef.current?.recordAudioUnlocked();
+          cleanup();
+        }
+      }, 150);
     };
 
     const cleanup = () => {
@@ -126,17 +165,50 @@ export const NightAmbienceProvider: React.FC<{ children: React.ReactNode }> = ({
     return cleanup;
   }, []);
 
+  // Track active listening duration, single-page ASMR dwell, and background tab listening
+  useEffect(() => {
+    let lastTickMs = Date.now();
+    const interval = window.setInterval(() => {
+      const now = Date.now();
+      const deltaSec = Math.round((now - lastTickMs) / 1000);
+      lastTickMs = now;
+      if (ambienceOnRef.current && engineRef.current?.isAudioUnlocked() && deltaSec > 0) {
+        trackerRef.current?.recordListeningTick(deltaSec, document.visibilityState === 'hidden');
+      }
+    }, 10_000);
+
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') {
+        void trackerRef.current?.flush(true);
+      } else {
+        lastTickMs = Date.now();
+      }
+    };
+    const onPageHide = () => {
+      void trackerRef.current?.flush(true);
+    };
+
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('pagehide', onPageHide);
+    return () => {
+      window.clearInterval(interval);
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('pagehide', onPageHide);
+    };
+  }, []);
+
   // Dispose cleanly only when the entire application unmounts
   useEffect(() => {
     return () => {
+      void trackerRef.current?.flush(true);
       engineRef.current?.dispose();
       engineRef.current = null;
     };
   }, []);
 
   const value = useMemo(
-    () => ({ ambienceOn, toggleAmbience, setAmbienceOn }),
-    [ambienceOn, toggleAmbience, setAmbienceOn]
+    () => ({ ambienceOn, toggleAmbience, setAmbienceOn, reportCurrentView }),
+    [ambienceOn, toggleAmbience, setAmbienceOn, reportCurrentView]
   );
 
   return <NightAmbienceContext.Provider value={value}>{children}</NightAmbienceContext.Provider>;

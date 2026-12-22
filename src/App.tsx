@@ -59,7 +59,7 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import { CaseCoverPlate } from './components/CaseCoverPlate';
 import { SplashScreen } from './components/SplashScreen';
 import { MoonPhaseBadge } from './components/MoonPhaseBadge';
-import { FloatingAmbienceButton, NightAmbienceProvider } from './components/NightAmbienceProvider';
+import { FloatingAmbienceButton, NightAmbienceProvider, useNightAmbience } from './components/NightAmbienceProvider';
 import { AppUpdateProvider, AppUpdateNotice, AppUpdatePanel, AppRefreshMenuItem } from './components/AppUpdateControls';
 import {
   OfflineIndicator,
@@ -279,6 +279,11 @@ function AppInner() {
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [searchOpen]);
+
+  const { reportCurrentView } = useNightAmbience();
+  useEffect(() => {
+    reportCurrentView(showSplash ? 'splash' : subView || activeTab);
+  }, [showSplash, subView, activeTab, reportCurrentView]);
 
   useEffect(() => {
     if (subView === 'admin') { trackVisitor('pause'); return; }

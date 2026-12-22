@@ -216,6 +216,56 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["messageId", "uid", "emoji", "updatedAt"]
+    },
+    "AmbienceSession": {
+      "title": "AmbienceSession",
+      "description": "Anonymous aggregate telemetry for night ambience audio usage, mutes, and long single-page ASMR listening sessions.",
+      "type": "object",
+      "properties": {
+        "day": { "type": "string", "maxLength": 10, "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "hourEt": { "type": "integer" },
+        "topPage": {
+          "type": "string",
+          "enum": ["splash", "home", "archive", "case-detail", "map", "submit", "profile", "chat", "community", "archivist", "tiktok", "newspapers", "gallery", "municipalities", "live-cameras", "investigation-game", "podcast", "other"]
+        },
+        "pagesVisited": { "type": "integer" },
+        "audioStarted": { "type": "boolean" },
+        "muted": { "type": "boolean" },
+        "instantMute": { "type": "boolean" },
+        "timeToMuteSec": { "type": "integer" },
+        "unmuted": { "type": "boolean" },
+        "listenSec": { "type": "integer" },
+        "maxSinglePageListenSec": { "type": "integer" },
+        "asmrDetected": { "type": "boolean" },
+        "deepAsmr": { "type": "boolean" },
+        "splashLinger": { "type": "boolean" },
+        "tabBackgrounded": { "type": "boolean" },
+        "narrationUsed": { "type": "boolean" },
+        "device": { "type": "string", "enum": ["mobile", "desktop"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "day",
+        "hourEt",
+        "topPage",
+        "pagesVisited",
+        "audioStarted",
+        "muted",
+        "instantMute",
+        "timeToMuteSec",
+        "unmuted",
+        "listenSec",
+        "maxSinglePageListenSec",
+        "asmrDetected",
+        "deepAsmr",
+        "splashLinger",
+        "tabBackgrounded",
+        "narrationUsed",
+        "device",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -286,6 +336,10 @@
     "/dmThreads/{threadKey}/reactions/{reactionId}": {
       "schema": { "$ref": "#/entities/DmReaction" },
       "description": "Emoji reactions on direct messages scoped strictly to thread participants."
+    },
+    "/ambienceSessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/AmbienceSession" },
+      "description": "Admin-readable, privacy-preserving session telemetry for night ambience and ASMR listening analytics."
     }
   }
 }

@@ -777,5 +777,78 @@ service cloud.firestore {
       allow delete: if isDmThreadMember(threadKey) && isValidId(reactionId)
         && existing().uid == request.auth.uid;
     }
+
+    // Night Ambience & ASMR Listener Telemetry (write-only for visitors, read-only for verified admins)
+    function isValidAmbienceSessionId(id) {
+      return id is string && id.size() >= 20 && id.size() <= 40 && id.matches('^amb_[a-zA-Z0-9]{16,32}$');
+    }
+
+    function isValidAmbienceSession(data) {
+      return data.keys().hasAll([
+          'day', 'hourEt', 'topPage', 'pagesVisited', 'audioStarted',
+          'muted', 'instantMute', 'timeToMuteSec', 'unmuted',
+          'listenSec', 'maxSinglePageListenSec', 'asmrDetected', 'deepAsmr',
+          'splashLinger', 'tabBackgrounded', 'narrationUsed', 'device',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'day', 'hourEt', 'topPage', 'pagesVisited', 'audioStarted',
+          'muted', 'instantMute', 'timeToMuteSec', 'unmuted',
+          'listenSec', 'maxSinglePageListenSec', 'asmrDetected', 'deepAsmr',
+          'splashLinger', 'tabBackgrounded', 'narrationUsed', 'device',
+          'createdAt', 'updatedAt'
+        ])
+        && data.day is string && data.day.size() == 10 && data.day.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && data.hourEt is int && data.hourEt >= 0 && data.hourEt <= 23
+        && data.topPage is string && data.topPage in [
+          'splash', 'home', 'archive', 'case-detail', 'map', 'submit',
+          'profile', 'chat', 'community', 'archivist', 'tiktok',
+          'newspapers', 'gallery', 'municipalities', 'live-cameras',
+          'investigation-game', 'podcast', 'other'
+        ]
+        && data.pagesVisited is int && data.pagesVisited >= 1 && data.pagesVisited <= 200
+        && data.audioStarted is bool
+        && data.muted is bool
+        && data.instantMute is bool
+        && data.timeToMuteSec is int && data.timeToMuteSec >= 0 && data.timeToMuteSec <= 86400
+        && data.unmuted is bool
+        && data.listenSec is int && data.listenSec >= 0 && data.listenSec <= 86400
+        && data.maxSinglePageListenSec is int && data.maxSinglePageListenSec >= 0 && data.maxSinglePageListenSec <= 86400
+        && data.maxSinglePageListenSec <= data.listenSec + 5
+        && data.asmrDetected is bool
+        && data.deepAsmr is bool
+        && data.splashLinger is bool
+        && data.tabBackgrounded is bool
+        && data.narrationUsed is bool
+        && data.device is string && data.device in ['mobile', 'desktop']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /ambienceSessions/{sessionId} {
+      allow get: if isValidId(sessionId) && isAdmin();
+      allow list: if isAdmin() && request.query.limit <= 500;
+      allow create: if isValidAmbienceSessionId(sessionId)
+        && isValidAmbienceSession(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidAmbienceSessionId(sessionId)
+        && isValidAmbienceSession(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().day == existing().day
+        && incoming().hourEt == existing().hourEt
+        && incoming().device == existing().device
+        && incoming().listenSec >= existing().listenSec
+        && incoming().maxSinglePageListenSec >= existing().maxSinglePageListenSec
+        && incoming().pagesVisited >= existing().pagesVisited
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'topPage', 'pagesVisited', 'audioStarted', 'muted', 'instantMute',
+          'timeToMuteSec', 'unmuted', 'listenSec', 'maxSinglePageListenSec',
+          'asmrDetected', 'deepAsmr', 'splashLinger', 'tabBackgrounded',
+          'narrationUsed', 'updatedAt'
+        ]);
+      allow delete: if isValidId(sessionId) && isAdmin();
+    }
   }
 }
