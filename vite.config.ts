@@ -34,7 +34,7 @@ export default defineConfig(({command}) => {
               'import.meta.env.VITE_AUDIO_BASE_URL': '""',
             },
           });
-          const {catalog} = await import('data:text/javascript;base64,' +
+          const {catalog}: typeof import('./src/data/caseCatalog') = await import('data:text/javascript;base64,' +
             Buffer.from(result.outputFiles[0].contents).toString('base64'));
           if (!catalog.cases.length || new Set(catalog.cases.map(c => c.id)).size !== catalog.cases.length)
             throw Error('Invalid archive index');

@@ -863,22 +863,33 @@ function AppInner() {
         {/* Sub-views take priority over tabs */}
         <Suspense fallback={<ViewFallback />}>
         {subView === 'case-detail' && selectedCase ? (
-          <FullArchive>{files => (
-            <CaseFileDetail
-              caseFile={files.find(c => c.id === selectedCase.id)!}
-              allCases={files}
-              isSaved={savedCases.some((s) => s.caseId === selectedCase.id)}
-              onToggleSave={handleToggleSave}
-              onOpenWorkspace={(c)=>{navigateTab('profile');setWorkspaceCaseId(c.id);}}
-              onBack={() => {
-                setSubView(null);
-                setSelectedCase(null);
-              }}
-              onOpenCase={openCaseFile}
-              user={user}
-              onRequireSignIn={handleSignIn}
-            />
-          )}</FullArchive>
+          <FullArchive>{files => {
+            const dossier = files.find(c => c.id === selectedCase.id);
+            if (!dossier) return (
+              <div role="status" className="p-5 text-[#D8C7A3]">
+                This case is unavailable.{' '}
+                <button type="button" className="underline min-h-[44px]" onClick={() => navigateTab('archive')}>
+                  Return to the archive
+                </button>
+              </div>
+            );
+            return (
+              <CaseFileDetail
+                caseFile={dossier}
+                allCases={files}
+                isSaved={savedCases.some((s) => s.caseId === selectedCase.id)}
+                onToggleSave={handleToggleSave}
+                onOpenWorkspace={(c)=>{navigateTab('profile');setWorkspaceCaseId(c.id);}}
+                onBack={() => {
+                  setSubView(null);
+                  setSelectedCase(null);
+                }}
+                onOpenCase={openCaseFile}
+                user={user}
+                onRequireSignIn={handleSignIn}
+              />
+            );
+          }}</FullArchive>
         ) : subView === 'archivist' ? (
           <FullArchive>{files => (
             <ArchivistPanel
