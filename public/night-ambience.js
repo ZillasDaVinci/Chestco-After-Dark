@@ -1,4 +1,4 @@
-/* ChestCo. After Dark — Standalone Night Ambience Audio Toggle for static website pages (default ON) */
+/* ChestCo. After Dark — Standalone Night Ambience Audio Toggle for static website pages (iOS-safe) */
 (function () {
   if (typeof window === 'undefined' || typeof document === 'undefined') return;
   // On the main React SPA, NightAmbienceProvider renders and manages the floating button.
@@ -15,6 +15,26 @@
   var disposeTimer = null;
   var running = false;
   var desiredOn = true;
+  var createdBeforeGesture = false;
+  var renderFn = null;
+
+  function configureIOSAudioSession() {
+    try {
+      if (navigator && navigator.audioSession && navigator.audioSession.type !== 'playback') {
+        navigator.audioSession.type = 'playback';
+      }
+    } catch (_) {}
+  }
+
+  function isAudioUnlocked() {
+    return Boolean(running && ctx && ctx.state === 'running');
+  }
+
+  function syncUI() {
+    if (typeof renderFn === 'function') {
+      renderFn(desiredOn && isAudioUnlocked());
+    }
+  }
 
   function readDefaultEnabled() {
     try {
@@ -54,8 +74,19 @@
     }
   }
 
+  function kickIOSUnlock(audioCtx) {
+    try {
+      var b = audioCtx.createBuffer(1, 1, 22050);
+      var s = audioCtx.createBufferSource();
+      s.buffer = b;
+      s.connect(audioCtx.destination);
+      s.start(0);
+    } catch (_) {}
+  }
+
   function disposeEngine() {
     running = false;
+    createdBeforeGesture = false;
     if (cricketTimer !== null) {
       window.clearTimeout(cricketTimer);
       cricketTimer = null;
@@ -72,37 +103,70 @@
     var c = ctx;
     ctx = null;
     if (c && c.state !== 'closed') {
+      c.onstatechange = null;
       try { c.close(); } catch (_) {}
     }
+    syncUI();
   }
 
-  function startEngine() {
+  function startEngine(fromUserGesture) {
+    configureIOSAudioSession();
     if (disposeTimer !== null) {
       window.clearTimeout(disposeTimer);
       disposeTimer = null;
     }
     if (running && ctx && ctx.state !== 'closed') {
-      if (ctx.state === 'suspended') {
+      if (ctx.state === 'running') {
+        createdBeforeGesture = false;
+        syncUI();
+        return true;
+      }
+      if (fromUserGesture && createdBeforeGesture) {
+        disposeEngine();
+      } else {
+        kickIOSUnlock(ctx);
         try {
           ctx.resume().then(function () {
             if (!running || !ctx || !masterGain) return;
             var now = ctx.currentTime;
             masterGain.gain.cancelScheduledValues(now);
             masterGain.gain.setValueAtTime(Math.max(0.0001, masterGain.gain.value), now);
-            masterGain.gain.exponentialRampToValueAtTime(0.24, now + 0.9);
+            masterGain.gain.exponentialRampToValueAtTime(0.24, now + 0.6);
+            syncUI();
           });
         } catch (_) {}
+        syncUI();
+        return true;
       }
-      return true;
     }
     disposeEngine();
     var AudioCtx = window.AudioContext || window.webkitAudioContext;
     if (!AudioCtx) return false;
     try {
       ctx = new AudioCtx();
+      createdBeforeGesture = !fromUserGesture;
+      var activeCtx = ctx;
+      activeCtx.onstatechange = function () {
+        if (ctx !== activeCtx) return;
+        if (activeCtx.state === 'running' && running && masterGain) {
+          createdBeforeGesture = false;
+          var now = activeCtx.currentTime;
+          try {
+            masterGain.gain.cancelScheduledValues(now);
+            masterGain.gain.setValueAtTime(Math.max(0.0001, masterGain.gain.value), now);
+            masterGain.gain.exponentialRampToValueAtTime(0.24, now + 0.6);
+          } catch (_) {}
+        }
+        syncUI();
+      };
+
+      if (fromUserGesture) {
+        kickIOSUnlock(ctx);
+      }
+
       masterGain = ctx.createGain();
       masterGain.gain.setValueAtTime(0.0001, ctx.currentTime);
-      masterGain.gain.exponentialRampToValueAtTime(0.24, ctx.currentTime + 1.2);
+      masterGain.gain.exponentialRampToValueAtTime(0.24, ctx.currentTime + 0.9);
       masterGain.connect(ctx.destination);
 
       var sampleRate = ctx.sampleRate;
@@ -144,8 +208,10 @@
       windLfo.start();
       running = true;
 
-      if (ctx.state === 'suspended') {
-        try { ctx.resume(); } catch (_) {}
+      if (ctx.state !== 'running') {
+        try {
+          ctx.resume().then(syncUI).catch(function () {});
+        } catch (_) {}
       }
 
       var schedule = function () {
@@ -156,6 +222,7 @@
         cricketTimer = window.setTimeout(schedule, 1500 + Math.random() * 2600);
       };
       cricketTimer = window.setTimeout(schedule, 700);
+      syncUI();
       return true;
     } catch (_) {
       disposeEngine();
@@ -164,12 +231,16 @@
   }
 
   function stopEngine() {
-    if (!running) return;
+    if (!running) {
+      syncUI();
+      return;
+    }
     running = false;
     if (cricketTimer !== null) {
       window.clearTimeout(cricketTimer);
       cricketTimer = null;
     }
+    syncUI();
     if (ctx && masterGain) {
       try {
         masterGain.gain.cancelScheduledValues(ctx.currentTime);
@@ -226,62 +297,50 @@
     btn.appendChild(iconWrap);
     btn.appendChild(dot);
 
-    function render(isOn) {
-      btn.setAttribute('aria-pressed', isOn ? 'true' : 'false');
-      btn.setAttribute('aria-label', isOn ? 'Turn off night ambience audio' : 'Turn on night ambience audio');
-      btn.title = isOn
-        ? 'Night ambience: On (wind & crickets) — click to mute'
-        : 'Night ambience: Off — click to unmute';
-      iconWrap.innerHTML = isOn ? ICON_ON : ICON_OFF;
-    }
+    renderFn = function (isPlaying) {
+      btn.setAttribute('aria-pressed', isPlaying ? 'true' : 'false');
+      btn.setAttribute('aria-label', isPlaying ? 'Turn off night ambience audio' : 'Turn on night ambience audio');
+      btn.title = isPlaying
+        ? 'Night ambience: Playing — click to mute'
+        : 'Night ambience: Tap to enable sound';
+      iconWrap.innerHTML = isPlaying ? ICON_ON : ICON_OFF;
+    };
 
     desiredOn = readDefaultEnabled();
 
     btn.addEventListener('click', function () {
-      if (desiredOn) {
+      if (desiredOn && isAudioUnlocked()) {
         desiredOn = false;
         stopEngine();
         writePref(false);
-        render(false);
+        syncUI();
       } else {
         desiredOn = true;
-        var ok = startEngine();
+        var ok = startEngine(true);
         writePref(ok);
-        render(ok);
+        syncUI();
       }
     });
 
-    render(desiredOn);
     document.body.appendChild(btn);
 
-    // Default ON: attempt immediate playback and unlock cleanly on first gesture if suspended
     if (desiredOn) {
-      startEngine();
-      var unlock = function (ev) {
-        if (ev.target && ev.target.closest && ev.target.closest('#chestco-ambience-fab')) return;
-        if (!desiredOn) {
-          cleanup();
-          return;
-        }
-        startEngine();
-        if (ctx && ctx.state === 'running') {
-          cleanup();
-        }
-      };
-      var cleanup = function () {
-        window.removeEventListener('pointerdown', unlock, true);
-        window.removeEventListener('touchstart', unlock, true);
-        window.removeEventListener('click', unlock, true);
-        window.removeEventListener('keydown', unlock, true);
-      };
-      if (!ctx || ctx.state !== 'running') {
-        window.addEventListener('pointerdown', unlock, { capture: true, passive: true });
-        window.addEventListener('touchstart', unlock, { capture: true, passive: true });
-        window.addEventListener('click', unlock, { capture: true, passive: true });
-        window.addEventListener('keydown', unlock, { capture: true, passive: true });
-      }
+      startEngine(false);
+    } else {
+      syncUI();
     }
 
+    var unlock = function (ev) {
+      if (ev.target && ev.target.closest && ev.target.closest('#chestco-ambience-fab')) return;
+      if (!desiredOn || isAudioUnlocked()) return;
+      startEngine(true);
+    };
+
+    window.addEventListener('touchend', unlock, { capture: true, passive: true });
+    window.addEventListener('click', unlock, { capture: true, passive: true });
+    window.addEventListener('pointerup', unlock, { capture: true, passive: true });
+    window.addEventListener('keydown', unlock, { capture: true, passive: true });
+    document.addEventListener('visibilitychange', syncUI);
     window.addEventListener('pagehide', disposeEngine);
   }
 

@@ -5,6 +5,7 @@ import {
   Moon,
   SlidersHorizontal,
   Timer,
+  Trees,
   Volume2,
   VolumeX,
   Wind,
@@ -25,7 +26,10 @@ const MIX_STORAGE_KEY = 'chestco_soundscape_mix_v1';
 export type SleepTimerMinutes = 15 | 30 | 60;
 
 interface NightAmbienceContextValue {
+  /** User preference (default ON unless explicitly muted). */
   ambienceOn: boolean;
+  /** True only when Web Audio is genuinely running and outputting sound (honest on iOS). */
+  audioUnlocked: boolean;
   mix: SoundscapeMix;
   sleepMinutes: SleepTimerMinutes | null;
   sleepRemainingSec: number | null;
@@ -69,6 +73,7 @@ function readStoredMix(): SoundscapeMix {
       crickets: pick(parsed.crickets, DEFAULT_SOUNDSCAPE_MIX.crickets),
       rain: pick(parsed.rain, DEFAULT_SOUNDSCAPE_MIX.rain),
       fireplace: pick(parsed.fireplace, DEFAULT_SOUNDSCAPE_MIX.fireplace),
+      woods: pick(parsed.woods, DEFAULT_SOUNDSCAPE_MIX.woods),
     };
   } catch {
     return { ...DEFAULT_SOUNDSCAPE_MIX };
@@ -92,6 +97,7 @@ function formatCountdown(seconds: number): string {
 
 export const NightAmbienceProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [ambienceOn, setAmbienceOnState] = useState<boolean>(readDefaultEnabled);
+  const [audioUnlocked, setAudioUnlocked] = useState<boolean>(false);
   const [mix, setMixState] = useState<SoundscapeMix>(readStoredMix);
   const [sleepMinutes, setSleepMinutes] = useState<SleepTimerMinutes | null>(null);
   const [sleepEndsAt, setSleepEndsAt] = useState<number | null>(null);
@@ -115,28 +121,39 @@ export const NightAmbienceProvider: React.FC<{ children: React.ReactNode }> = ({
     mixRef.current = mix;
   }, [mix]);
 
+  const ensureEngine = useCallback(() => {
+    if (!engineRef.current) {
+      engineRef.current = new NightAmbienceEngine(mixRef.current, (unlocked) => {
+        setAudioUnlocked(unlocked);
+        if (unlocked) {
+          trackerRef.current?.recordAudioUnlocked();
+        }
+      });
+    }
+    return engineRef.current;
+  }, []);
+
   const startEngine = useCallback(
-    (isExplicitUnmute = false): boolean => {
-      if (!engineRef.current) {
-        engineRef.current = new NightAmbienceEngine(mixRef.current);
-      } else {
-        engineRef.current.setMix(mixRef.current);
-      }
-      const started = engineRef.current.start();
-      engineRef.current.setDucked(narrationPlaying);
+    (isExplicitUnmute = false, fromUserGesture = false): boolean => {
+      const engine = ensureEngine();
+      engine.setMix(mixRef.current);
+      const started = engine.start(fromUserGesture);
+      engine.setDucked(narrationPlaying);
       ambienceOnRef.current = started;
       setAmbienceOnState(started);
       writeSessionPref(started);
+      const unlocked = engine.isAudioUnlocked();
+      setAudioUnlocked(unlocked);
       if (started) {
         if (isExplicitUnmute) {
           trackerRef.current?.recordUnmuted();
-        } else if (engineRef.current.isAudioUnlocked()) {
+        } else if (unlocked) {
           trackerRef.current?.recordAudioUnlocked();
         }
       }
       return started;
     },
-    [narrationPlaying]
+    [ensureEngine, narrationPlaying]
   );
 
   const stopEngine = useCallback((smoothSleepFade = false) => {
@@ -147,6 +164,7 @@ export const NightAmbienceProvider: React.FC<{ children: React.ReactNode }> = ({
     }
     ambienceOnRef.current = false;
     setAmbienceOnState(false);
+    setAudioUnlocked(false);
     writeSessionPref(false);
     setSleepMinutes(null);
     setSleepEndsAt(null);
@@ -157,7 +175,7 @@ export const NightAmbienceProvider: React.FC<{ children: React.ReactNode }> = ({
   const setAmbienceOn = useCallback(
     (enabled: boolean) => {
       if (enabled) {
-        startEngine(true);
+        startEngine(true, true);
       } else {
         stopEngine(false);
       }
@@ -165,11 +183,16 @@ export const NightAmbienceProvider: React.FC<{ children: React.ReactNode }> = ({
     [startEngine, stopEngine]
   );
 
+  /**
+   * Smart iOS-friendly toggle:
+   * - If audio is genuinely playing, mutes it.
+   * - If audio is muted OR waiting on iOS autoplay unlock, starts/unlocks it immediately on FIRST tap!
+   */
   const toggleAmbience = useCallback(() => {
-    if (ambienceOnRef.current) {
+    if (ambienceOnRef.current && engineRef.current?.isAudioUnlocked()) {
       stopEngine(false);
     } else {
-      startEngine(true);
+      startEngine(true, true);
     }
   }, [startEngine, stopEngine]);
 
@@ -180,12 +203,12 @@ export const NightAmbienceProvider: React.FC<{ children: React.ReactNode }> = ({
       setMixState(next);
       writeStoredMix(next);
 
-      if (!ambienceOnRef.current) {
-        // Adjusting a soundscape channel automatically wakes the ambience smoothly
-        startEngine(true);
+      if (!ambienceOnRef.current || !engineRef.current?.isAudioUnlocked()) {
+        // Adjusting a soundscape slider inside a user gesture immediately wakes audio on iOS & desktop
+        startEngine(true, true);
       } else {
-        engineRef.current?.setMix(next);
-        engineRef.current?.resume();
+        engineRef.current.setMix(next);
+        engineRef.current.resume();
       }
     },
     [startEngine]
@@ -208,8 +231,8 @@ export const NightAmbienceProvider: React.FC<{ children: React.ReactNode }> = ({
         setSleepRemainingSec(null);
         return;
       }
-      if (!ambienceOnRef.current) {
-        startEngine(true);
+      if (!ambienceOnRef.current || !engineRef.current?.isAudioUnlocked()) {
+        startEngine(true, true);
       }
       const totalSec = minutes * 60;
       setSleepMinutes(minutes);
@@ -254,54 +277,48 @@ export const NightAmbienceProvider: React.FC<{ children: React.ReactNode }> = ({
     }
   }, [narrationPlaying]);
 
-  // Default ON: attempt immediate playback on load, and unlock seamlessly on the first
-  // user interaction if the browser's autoplay policy suspends Web Audio initially.
+  // Default ON: attempt immediate playback on load, and unlock reliably on the very first
+  // iOS-blessed user gesture (touchend / click / pointerup / keydown) whenever blocked or interrupted.
   useEffect(() => {
-    if (!readDefaultEnabled()) return;
-
-    if (!engineRef.current) {
-      engineRef.current = new NightAmbienceEngine(mixRef.current);
-    }
-    engineRef.current.start();
-    if (engineRef.current.isAudioUnlocked()) {
-      trackerRef.current?.recordAudioUnlocked();
+    if (readDefaultEnabled()) {
+      const engine = ensureEngine();
+      engine.start(false);
+      setAudioUnlocked(engine.isAudioUnlocked());
     }
 
     const unlockOnGesture = (event: Event) => {
       const target = event.target as HTMLElement | null;
+      // Let the floating button's own click handler handle direct button taps cleanly
       if (target?.closest('[data-ambience-toggle="true"]')) return;
-      if (!ambienceOnRef.current) {
-        cleanup();
-        return;
-      }
-      if (!engineRef.current) {
-        engineRef.current = new NightAmbienceEngine(mixRef.current);
-      }
-      engineRef.current.resume();
+      if (!ambienceOnRef.current) return;
+      const engine = ensureEngine();
+      if (engine.isAudioUnlocked()) return;
+
+      engine.resume();
+      setAudioUnlocked(engine.isAudioUnlocked());
       window.setTimeout(() => {
-        if (engineRef.current?.isAudioUnlocked()) {
+        const unlocked = Boolean(engineRef.current?.isAudioUnlocked());
+        setAudioUnlocked(unlocked);
+        if (unlocked) {
           trackerRef.current?.recordAudioUnlocked();
-          cleanup();
         }
-      }, 150);
+      }, 120);
     };
 
-    const cleanup = () => {
-      window.removeEventListener('pointerdown', unlockOnGesture, true);
-      window.removeEventListener('touchstart', unlockOnGesture, true);
+    // Keep lightweight capture listeners active so iOS interruptions (locking screen, switching apps)
+    // also seamlessly unlock on the next tap without requiring mute/unmute.
+    window.addEventListener('touchend', unlockOnGesture, { capture: true, passive: true });
+    window.addEventListener('click', unlockOnGesture, { capture: true, passive: true });
+    window.addEventListener('pointerup', unlockOnGesture, { capture: true, passive: true });
+    window.addEventListener('keydown', unlockOnGesture, { capture: true, passive: true });
+
+    return () => {
+      window.removeEventListener('touchend', unlockOnGesture, true);
       window.removeEventListener('click', unlockOnGesture, true);
+      window.removeEventListener('pointerup', unlockOnGesture, true);
       window.removeEventListener('keydown', unlockOnGesture, true);
     };
-
-    if (!engineRef.current.isAudioUnlocked()) {
-      window.addEventListener('pointerdown', unlockOnGesture, { capture: true, passive: true });
-      window.addEventListener('touchstart', unlockOnGesture, { capture: true, passive: true });
-      window.addEventListener('click', unlockOnGesture, { capture: true, passive: true });
-      window.addEventListener('keydown', unlockOnGesture, { capture: true, passive: true });
-    }
-
-    return cleanup;
-  }, []);
+  }, [ensureEngine]);
 
   // Track active listening duration, single-page ASMR dwell, and background tab listening
   useEffect(() => {
@@ -323,6 +340,8 @@ export const NightAmbienceProvider: React.FC<{ children: React.ReactNode }> = ({
         sampleTick(false);
         void trackerRef.current?.flush(true);
       } else {
+        // Re-sync actual hardware AudioContext state when returning on iOS
+        setAudioUnlocked(Boolean(engineRef.current?.isAudioUnlocked()));
         sampleTick(true);
         void trackerRef.current?.flush(true);
       }
@@ -353,6 +372,7 @@ export const NightAmbienceProvider: React.FC<{ children: React.ReactNode }> = ({
   const value = useMemo(
     () => ({
       ambienceOn,
+      audioUnlocked,
       mix,
       sleepMinutes,
       sleepRemainingSec,
@@ -365,6 +385,7 @@ export const NightAmbienceProvider: React.FC<{ children: React.ReactNode }> = ({
     }),
     [
       ambienceOn,
+      audioUnlocked,
       mix,
       sleepMinutes,
       sleepRemainingSec,
@@ -415,6 +436,7 @@ export const FloatingAmbienceButton: React.FC<FloatingAmbienceButtonProps> = ({
 }) => {
   const {
     ambienceOn,
+    audioUnlocked,
     mix,
     sleepMinutes,
     sleepRemainingSec,
@@ -428,6 +450,10 @@ export const FloatingAmbienceButton: React.FC<FloatingAmbienceButtonProps> = ({
   const containerRef = useRef<HTMLDivElement | null>(null);
   const longPressTimerRef = useRef<number | null>(null);
   const longPressFiredRef = useRef(false);
+
+  // Honest playing state: never show "playing" on iOS until Web Audio is genuinely unlocked
+  const isActuallyPlaying = ambienceOn && audioUnlocked;
+  const isWaitingForTap = ambienceOn && !audioUnlocked;
 
   // Close mixer on outside click or Escape key
   useEffect(() => {
@@ -489,7 +515,7 @@ export const FloatingAmbienceButton: React.FC<FloatingAmbienceButtonProps> = ({
     : 'bottom-full mb-2.5 left-0';
 
   const channels: Array<{
-    key: 'wind' | 'crickets' | 'rain' | 'fireplace';
+    key: 'wind' | 'crickets' | 'rain' | 'fireplace' | 'woods';
     label: string;
     icon: React.ReactNode;
   }> = [
@@ -497,6 +523,7 @@ export const FloatingAmbienceButton: React.FC<FloatingAmbienceButtonProps> = ({
     { key: 'crickets', label: 'Crickets', icon: <Moon className="w-3.5 h-3.5 text-[#D8C7A3]" /> },
     { key: 'rain', label: 'Distant Rain', icon: <CloudRain className="w-3.5 h-3.5 text-[#88A8C2]" /> },
     { key: 'fireplace', label: 'Crackling Hearth', icon: <Flame className="w-3.5 h-3.5 text-[#D98A4E]" /> },
+    { key: 'woods', label: 'Deep Woods & Owl', icon: <Trees className="w-3.5 h-3.5 text-[#84A98C]" /> },
   ];
 
   return (
@@ -516,7 +543,11 @@ export const FloatingAmbienceButton: React.FC<FloatingAmbienceButtonProps> = ({
                 Night Soundscape
               </p>
               <p className="text-xs text-[#E5E5E5]/65 mt-0.5">
-                {ambienceOn ? 'Live procedural audio mix' : 'Muted — move any slider to resume'}
+                {isActuallyPlaying
+                  ? 'Live procedural audio mix'
+                  : isWaitingForTap
+                  ? 'Tap any control to start sound'
+                  : 'Muted — move any slider to resume'}
               </p>
             </div>
             <button
@@ -536,7 +567,8 @@ export const FloatingAmbienceButton: React.FC<FloatingAmbienceButtonProps> = ({
                 Math.abs(mix.wind - preset.mix.wind) < 0.05 &&
                 Math.abs(mix.crickets - preset.mix.crickets) < 0.05 &&
                 Math.abs(mix.rain - preset.mix.rain) < 0.05 &&
-                Math.abs(mix.fireplace - preset.mix.fireplace) < 0.05;
+                Math.abs(mix.fireplace - preset.mix.fireplace) < 0.05 &&
+                Math.abs(mix.woods - preset.mix.woods) < 0.05;
               return (
                 <button
                   key={preset.id}
@@ -645,7 +677,7 @@ export const FloatingAmbienceButton: React.FC<FloatingAmbienceButtonProps> = ({
       {/* Floating Compact Dual Control (Mute/Unmute + Mixer/Timer Toggle) */}
       <div
         className={`flex items-center rounded-full backdrop-blur-md transition-all duration-200 ${
-          ambienceOn
+          isActuallyPlaying
             ? 'bg-[#1A150E]/75 hover:bg-[#221B11]/90 border border-[#C0A36A]/75 opacity-85 hover:opacity-100 shadow-[0_6px_22px_rgba(0,0,0,0.65),0_0_16px_rgba(192,163,106,0.2)]'
             : 'bg-[#0D0F14]/65 hover:bg-[#151820]/85 border border-[#9B8050]/45 hover:border-[#D8C7A3]/75 opacity-75 hover:opacity-100 shadow-[0_6px_18px_rgba(0,0,0,0.55)]'
         }`}
@@ -658,24 +690,30 @@ export const FloatingAmbienceButton: React.FC<FloatingAmbienceButtonProps> = ({
           onPointerUp={clearLongPress}
           onPointerLeave={clearLongPress}
           onPointerCancel={clearLongPress}
-          aria-pressed={ambienceOn}
-          aria-label={ambienceOn ? 'Turn off night ambience audio' : 'Turn on night ambience audio'}
+          aria-pressed={isActuallyPlaying}
+          aria-label={
+            isActuallyPlaying
+              ? 'Turn off night ambience audio'
+              : 'Turn on night ambience audio'
+          }
           title={
-            ambienceOn
-              ? 'Night ambience: On — click to mute, hold to mix'
-              : 'Night ambience: Off — click to unmute, hold to mix'
+            isActuallyPlaying
+              ? 'Night ambience: Playing — tap to mute, hold to mix'
+              : isWaitingForTap
+              ? 'Tap to enable night ambience audio'
+              : 'Night ambience: Off — tap to unmute, hold to mix'
           }
           className={`relative w-11 h-11 rounded-full flex items-center justify-center cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D8C7A3] ${
-            ambienceOn ? 'text-[#E4D5B4]' : 'text-[#D8C7A3]/80 hover:text-[#E5E5E5]'
+            isActuallyPlaying ? 'text-[#E4D5B4]' : 'text-[#D8C7A3]/80 hover:text-[#E5E5E5]'
           }`}
         >
-          {ambienceOn && !reducedMotion && (
+          {isActuallyPlaying && !reducedMotion && (
             <span
               aria-hidden="true"
               className="pointer-events-none absolute inset-0 rounded-full border border-[#C0A36A]/45 animate-ping [animation-duration:2.8s]"
             />
           )}
-          {ambienceOn ? (
+          {isActuallyPlaying ? (
             <Volume2 className="w-[18px] h-[18px] relative z-10" aria-hidden="true" />
           ) : (
             <VolumeX className="w-[18px] h-[18px] relative z-10" aria-hidden="true" />

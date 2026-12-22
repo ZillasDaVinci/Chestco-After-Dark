@@ -4,6 +4,7 @@ export interface SoundscapeMix {
   crickets: number; // 0..1
   rain: number; // 0..1
   fireplace: number; // 0..1
+  woods: number; // 0..1 (rustling forest canopy, distant Great Horned Owl & nocturnal creek)
 }
 
 export const DEFAULT_SOUNDSCAPE_MIX: SoundscapeMix = {
@@ -12,6 +13,7 @@ export const DEFAULT_SOUNDSCAPE_MIX: SoundscapeMix = {
   crickets: 0.65,
   rain: 0,
   fireplace: 0,
+  woods: 0,
 };
 
 export interface SoundscapePreset {
@@ -24,22 +26,22 @@ export const SOUNDSCAPE_PRESETS: SoundscapePreset[] = [
   {
     id: 'chester-midnight',
     label: 'Chester Midnight',
-    mix: { wind: 0.75, crickets: 0.65, rain: 0, fireplace: 0 },
+    mix: { wind: 0.75, crickets: 0.65, rain: 0, fireplace: 0, woods: 0 },
   },
   {
     id: 'rainy-graveyard',
     label: 'Rainy Graveyard',
-    mix: { wind: 0.4, crickets: 0.15, rain: 0.8, fireplace: 0 },
+    mix: { wind: 0.35, crickets: 0.05, rain: 0.85, fireplace: 0, woods: 0.15 },
   },
   {
     id: 'haunted-hearth',
     label: 'Haunted Hearth',
-    mix: { wind: 0.25, crickets: 0, rain: 0.35, fireplace: 0.82 },
+    mix: { wind: 0.2, crickets: 0, rain: 0.35, fireplace: 0.88, woods: 0 },
   },
   {
     id: 'deep-woods',
     label: 'Deep Woods',
-    mix: { wind: 0.55, crickets: 0.85, rain: 0.2, fireplace: 0 },
+    mix: { wind: 0.15, crickets: 0.3, rain: 0, fireplace: 0, woods: 0.92 },
   },
 ];
 
@@ -49,14 +51,30 @@ function clamp01(value: number): number {
 }
 
 /**
- * Procedural 4-channel midnight soundscape synthesizer:
+ * On iOS 17+ Safari/PWA, setting navigator.audioSession.type = 'playback' allows
+ * Web Audio to play reliably even when the iPhone hardware mute switch is on.
+ */
+function configureIOSAudioSession() {
+  try {
+    const nav = navigator as unknown as { audioSession?: { type: string } };
+    if (nav?.audioSession && nav.audioSession.type !== 'playback') {
+      nav.audioSession.type = 'playback';
+    }
+  } catch {
+    // Ignore on browsers without AudioSession API
+  }
+}
+
+/**
+ * Procedural 5-channel midnight soundscape synthesizer:
  *   1) Midnight Wind (brown noise + slowly drifting bandpass gust LFO)
  *   2) Distant Crickets (organic Chester County night chirps)
  *   3) Distant Rain (pink noise rain bed + gentle squall modulation)
  *   4) Crackling Fireplace (warm low hearth rumble + procedural wood crackles)
+ *   5) Deep Woods & Owl (rustling oak/hemlock canopy, distant Great Horned Owl hoots & night frogs)
  *
- * Uses Web Audio API only — zero external audio downloads, smooth narration ducking,
- * live channel mixing, and gentle ASMR sleep-timer fade-out.
+ * Uses Web Audio API only — zero external audio downloads, iOS Safari/PWA gesture-safe
+ * audio unlock, smooth narration ducking, live channel mixing, and ASMR sleep fade-out.
  */
 export class NightAmbienceEngine {
   private ctx: AudioContext | null = null;
@@ -65,20 +83,25 @@ export class NightAmbienceEngine {
   private cricketGain: GainNode | null = null;
   private rainGain: GainNode | null = null;
   private fireplaceGain: GainNode | null = null;
+  private woodsGain: GainNode | null = null;
 
   private sources: AudioScheduledSourceNode[] = [];
   private cricketTimer: number | null = null;
   private crackleTimer: number | null = null;
+  private owlTimer: number | null = null;
+  private frogTimer: number | null = null;
   private disposeTimer: number | null = null;
 
   private running = false;
   private ducked = false;
+  private createdBeforeGesture = false;
   private mix: SoundscapeMix = { ...DEFAULT_SOUNDSCAPE_MIX };
+  private onStateChange: ((unlocked: boolean) => void) | null = null;
 
   private static readonly MAX_MASTER_GAIN = 0.34;
   private static readonly DUCK_MULTIPLIER = 0.24;
 
-  constructor(initialMix?: Partial<SoundscapeMix>) {
+  constructor(initialMix?: Partial<SoundscapeMix>, onStateChange?: (unlocked: boolean) => void) {
     if (initialMix) {
       this.mix = {
         master: clamp01(initialMix.master ?? DEFAULT_SOUNDSCAPE_MIX.master),
@@ -86,8 +109,14 @@ export class NightAmbienceEngine {
         crickets: clamp01(initialMix.crickets ?? DEFAULT_SOUNDSCAPE_MIX.crickets),
         rain: clamp01(initialMix.rain ?? DEFAULT_SOUNDSCAPE_MIX.rain),
         fireplace: clamp01(initialMix.fireplace ?? DEFAULT_SOUNDSCAPE_MIX.fireplace),
+        woods: clamp01(initialMix.woods ?? DEFAULT_SOUNDSCAPE_MIX.woods),
       };
     }
+    this.onStateChange = onStateChange ?? null;
+  }
+
+  public setOnStateChange(cb: ((unlocked: boolean) => void) | null) {
+    this.onStateChange = cb;
   }
 
   public isRunning(): boolean {
@@ -98,27 +127,69 @@ export class NightAmbienceEngine {
     return { ...this.mix };
   }
 
+  private notifyState() {
+    this.onStateChange?.(this.isAudioUnlocked());
+  }
+
   private computeMasterTarget(): number {
     const base = Math.max(0.0001, this.mix.master * NightAmbienceEngine.MAX_MASTER_GAIN);
     return this.ducked ? Math.max(0.0001, base * NightAmbienceEngine.DUCK_MULTIPLIER) : base;
   }
 
-  public start(): boolean {
+  private kickIOSHardwareUnlock(ctx: AudioContext) {
+    try {
+      const unlockBuf = ctx.createBuffer(1, 1, 22050);
+      const unlockSrc = ctx.createBufferSource();
+      unlockSrc.buffer = unlockBuf;
+      unlockSrc.connect(ctx.destination);
+      unlockSrc.start(0);
+    } catch {
+      // Ignore if context is closing
+    }
+  }
+
+  /**
+   * Starts (or restarts cleanly on iOS inside a user gesture) the procedural soundscape.
+   * Pass `fromUserGesture = true` whenever invoked from a click/touchend/keydown handler.
+   */
+  public start(fromUserGesture = false): boolean {
     if (this.disposeTimer !== null) {
       window.clearTimeout(this.disposeTimer);
       this.disposeTimer = null;
     }
+
+    configureIOSAudioSession();
+
     if (this.running && this.ctx && this.ctx.state !== 'closed') {
-      if (this.ctx.state === 'suspended') {
-        void this.ctx.resume().catch(() => {
-          /* ignore resume errors */
-        });
+      if (this.ctx.state === 'running') {
+        this.createdBeforeGesture = false;
+        this.applyMixToNodes(0.25);
+        this.notifyState();
+        return true;
       }
-      this.applyMixToNodes(0.35);
-      return true;
+
+      if (fromUserGesture && this.createdBeforeGesture) {
+        this.dispose();
+      } else {
+        this.kickIOSHardwareUnlock(this.ctx);
+        void this.ctx
+          .resume()
+          .then(() => {
+            if (!this.running || !this.ctx || !this.masterGain) return;
+            const now = this.ctx.currentTime;
+            this.masterGain.gain.cancelScheduledValues(now);
+            this.masterGain.gain.setValueAtTime(Math.max(0.0001, this.masterGain.gain.value), now);
+            this.masterGain.gain.exponentialRampToValueAtTime(this.computeMasterTarget(), now + 0.6);
+            this.notifyState();
+          })
+          .catch(() => {
+            /* ignore resume errors */
+          });
+        this.notifyState();
+        return true;
+      }
     }
 
-    // Ensure any previous closing context is fully cleaned up before creating a new one
     this.dispose();
 
     const AudioCtx =
@@ -129,11 +200,33 @@ export class NightAmbienceEngine {
     try {
       const ctx = new AudioCtx();
       this.ctx = ctx;
+      this.createdBeforeGesture = !fromUserGesture;
+
+      ctx.onstatechange = () => {
+        if (this.ctx !== ctx) return;
+        if (ctx.state === 'running' && this.running && this.masterGain) {
+          this.createdBeforeGesture = false;
+          const now = ctx.currentTime;
+          try {
+            this.masterGain.gain.cancelScheduledValues(now);
+            this.masterGain.gain.setValueAtTime(Math.max(0.0001, this.masterGain.gain.value), now);
+            this.masterGain.gain.exponentialRampToValueAtTime(this.computeMasterTarget(), now + 0.7);
+          } catch {
+            // Ignore scheduling errors
+          }
+        }
+        this.notifyState();
+      };
+
+      if (fromUserGesture) {
+        this.kickIOSHardwareUnlock(ctx);
+      }
+
       const now = ctx.currentTime;
 
       const master = ctx.createGain();
       master.gain.setValueAtTime(0.0001, now);
-      master.gain.exponentialRampToValueAtTime(this.computeMasterTarget(), now + 1.1);
+      master.gain.exponentialRampToValueAtTime(this.computeMasterTarget(), now + 0.9);
       master.connect(ctx.destination);
       this.masterGain = master;
 
@@ -150,7 +243,7 @@ export class NightAmbienceEngine {
         brownData[i] = lastBrown * 2.8;
       }
 
-      // Soft pink noise buffer (5s seamless loop) for distant rain
+      // Soft pink noise buffer (5s seamless loop) for distant rain & rustling canopy leaves
       const pinkLen = sampleRate * 5;
       const pinkBuffer = ctx.createBuffer(1, pinkLen, sampleRate);
       const pinkData = pinkBuffer.getChannelData(0);
@@ -202,7 +295,7 @@ export class NightAmbienceEngine {
       this.sources.push(windSrc, windLfo);
       this.windGain = windGain;
 
-      // 2) Crickets bus (individual chirps scheduled dynamically)
+      // 2) Crickets bus
       const cricketGain = ctx.createGain();
       cricketGain.gain.setValueAtTime(this.mix.crickets, now);
       cricketGain.connect(master);
@@ -241,7 +334,7 @@ export class NightAmbienceEngine {
       this.sources.push(rainSrc, rainLfo);
       this.rainGain = rainGain;
 
-      // 4) Crackling Fireplace channel (warm hearth bed + procedural crackles)
+      // 4) Crackling Fireplace channel
       const hearthSrc = ctx.createBufferSource();
       hearthSrc.buffer = brownBuffer;
       hearthSrc.loop = true;
@@ -265,12 +358,78 @@ export class NightAmbienceEngine {
       this.sources.push(hearthSrc);
       this.fireplaceGain = fireplaceGain;
 
+      // 5) Deep Woods & Owl channel (high-mid rustling tree canopy + distant Great Horned Owl + creek frogs)
+      const woodsGain = ctx.createGain();
+      woodsGain.gain.setValueAtTime(this.mix.woods * 0.68, now);
+      woodsGain.connect(master);
+      this.woodsGain = woodsGain;
+
+      // Rustling forest leaves bed (higher, airier shimmer than open-field wind)
+      const canopySrc = ctx.createBufferSource();
+      canopySrc.buffer = pinkBuffer;
+      canopySrc.loop = true;
+
+      const canopyFilter = ctx.createBiquadFilter();
+      canopyFilter.type = 'bandpass';
+      canopyFilter.frequency.setValueAtTime(1180, now);
+      canopyFilter.Q.setValueAtTime(1.15, now);
+
+      const canopyGain = ctx.createGain();
+      canopyGain.gain.setValueAtTime(0.18, now);
+
+      // Slow organic gust swells through tree branches
+      const canopyLfo = ctx.createOscillator();
+      canopyLfo.type = 'sine';
+      canopyLfo.frequency.setValueAtTime(0.16, now);
+      const canopyLfoDepth = ctx.createGain();
+      canopyLfoDepth.gain.setValueAtTime(0.11, now);
+      canopyLfo.connect(canopyLfoDepth);
+      canopyLfoDepth.connect(canopyGain.gain);
+
+      canopySrc.connect(canopyFilter);
+      canopyFilter.connect(canopyGain);
+      canopyGain.connect(woodsGain);
+      canopySrc.start();
+      canopyLfo.start();
+      this.sources.push(canopySrc, canopyLfo);
+
+      // Quiet babbling valley creek bed under the trees
+      const creekSrc = ctx.createBufferSource();
+      creekSrc.buffer = brownBuffer;
+      creekSrc.loop = true;
+
+      const creekFilter = ctx.createBiquadFilter();
+      creekFilter.type = 'bandpass';
+      creekFilter.frequency.setValueAtTime(620, now);
+      creekFilter.Q.setValueAtTime(2.4, now);
+
+      const creekLfo = ctx.createOscillator();
+      creekLfo.type = 'sine';
+      creekLfo.frequency.setValueAtTime(0.32, now);
+      const creekLfoDepth = ctx.createGain();
+      creekLfoDepth.gain.setValueAtTime(140, now);
+      creekLfo.connect(creekLfoDepth);
+      creekLfoDepth.connect(creekFilter.frequency);
+
+      const creekGain = ctx.createGain();
+      creekGain.gain.setValueAtTime(0.14, now);
+
+      creekSrc.connect(creekFilter);
+      creekFilter.connect(creekGain);
+      creekGain.connect(woodsGain);
+      creekSrc.start();
+      creekLfo.start();
+      this.sources.push(creekSrc, creekLfo);
+
       this.running = true;
 
-      if (ctx.state === 'suspended') {
-        void ctx.resume().catch(() => {
-          /* ignore resume errors */
-        });
+      if (ctx.state !== 'running') {
+        void ctx
+          .resume()
+          .then(() => this.notifyState())
+          .catch(() => {
+            /* ignore autoplay block until user gesture */
+          });
       }
 
       // Schedule organic distant Chester County cricket phrases
@@ -295,6 +454,29 @@ export class NightAmbienceEngine {
       };
       this.crackleTimer = window.setTimeout(scheduleCrackle, 240);
 
+      // Schedule distant Great Horned Owl calls for Deep Woods channel
+      const scheduleOwl = () => {
+        if (!this.running || !this.ctx || !this.woodsGain) return;
+        if (this.ctx.state === 'running' && this.mix.woods > 0.05) {
+          this.playDistantOwlCall(this.ctx, this.woodsGain);
+        }
+        const nextMs = 6500 + Math.random() * 8500;
+        this.owlTimer = window.setTimeout(scheduleOwl, nextMs);
+      };
+      this.owlTimer = window.setTimeout(scheduleOwl, 1200);
+
+      // Schedule subtle distant hollow tree-frog / night valley calls for Deep Woods channel
+      const scheduleFrog = () => {
+        if (!this.running || !this.ctx || !this.woodsGain) return;
+        if (this.ctx.state === 'running' && this.mix.woods > 0.05) {
+          this.playNightFrogCall(this.ctx, this.woodsGain);
+        }
+        const nextMs = 3800 + Math.random() * 5200;
+        this.frogTimer = window.setTimeout(scheduleFrog, nextMs);
+      };
+      this.frogTimer = window.setTimeout(scheduleFrog, 2600);
+
+      this.notifyState();
       return true;
     } catch {
       this.dispose();
@@ -303,14 +485,28 @@ export class NightAmbienceEngine {
   }
 
   public setMix(partial: Partial<SoundscapeMix>) {
+    const prevWoods = this.mix.woods;
     this.mix = {
       master: partial.master !== undefined ? clamp01(partial.master) : this.mix.master,
       wind: partial.wind !== undefined ? clamp01(partial.wind) : this.mix.wind,
       crickets: partial.crickets !== undefined ? clamp01(partial.crickets) : this.mix.crickets,
       rain: partial.rain !== undefined ? clamp01(partial.rain) : this.mix.rain,
       fireplace: partial.fireplace !== undefined ? clamp01(partial.fireplace) : this.mix.fireplace,
+      woods: partial.woods !== undefined ? clamp01(partial.woods) : this.mix.woods,
     };
     this.applyMixToNodes(0.08);
+
+    // Give immediate atmospheric owl cue when switching into Deep Woods from 0
+    if (
+      prevWoods <= 0.05 &&
+      this.mix.woods > 0.45 &&
+      this.running &&
+      this.ctx &&
+      this.ctx.state === 'running' &&
+      this.woodsGain
+    ) {
+      this.playDistantOwlCall(this.ctx, this.woodsGain);
+    }
   }
 
   private applyMixToNodes(timeConstant: number) {
@@ -332,19 +528,24 @@ export class NightAmbienceEngine {
       if (this.fireplaceGain) {
         this.fireplaceGain.gain.setTargetAtTime(this.mix.fireplace * 0.62, now, timeConstant);
       }
+      if (this.woodsGain) {
+        this.woodsGain.gain.setTargetAtTime(this.mix.woods * 0.68, now, timeConstant);
+      }
     } catch {
       // Ignore gain scheduling errors on closing contexts
     }
   }
 
-  /**
-   * Unlocks a suspended AudioContext inside a user gesture and ensures gain is audible.
-   */
   public resume(): boolean {
+    configureIOSAudioSession();
     if (!this.running || !this.ctx || this.ctx.state === 'closed') {
-      return this.start();
+      return this.start(true);
     }
-    if (this.ctx.state === 'suspended') {
+    if (this.ctx.state !== 'running') {
+      if (this.createdBeforeGesture) {
+        return this.start(true);
+      }
+      this.kickIOSHardwareUnlock(this.ctx);
       void this.ctx
         .resume()
         .then(() => {
@@ -352,10 +553,11 @@ export class NightAmbienceEngine {
           const now = this.ctx.currentTime;
           this.masterGain.gain.cancelScheduledValues(now);
           this.masterGain.gain.setValueAtTime(Math.max(0.0001, this.masterGain.gain.value), now);
-          this.masterGain.gain.exponentialRampToValueAtTime(this.computeMasterTarget(), now + 0.8);
+          this.masterGain.gain.exponentialRampToValueAtTime(this.computeMasterTarget(), now + 0.6);
+          this.notifyState();
         })
         .catch(() => {
-          /* ignore resume errors */
+          this.start(true);
         });
     }
     return true;
@@ -365,9 +567,6 @@ export class NightAmbienceEngine {
     return Boolean(this.running && this.ctx && this.ctx.state === 'running');
   }
 
-  /**
-   * Gently lowers night ambience while voice narration is playing, and restores afterward.
-   */
   public setDucked(ducked: boolean) {
     this.ducked = ducked;
     if (!this.running || !this.ctx || !this.masterGain) return;
@@ -439,6 +638,90 @@ export class NightAmbienceEngine {
     src.stop(now + durSec + 0.01);
   }
 
+  /**
+   * Distant Pennsylvania Great Horned Owl cadence ("hoo ... hoo-hoo ... hoo")
+   * with soft valley low-pass filtering and slight pitch drop for realism.
+   */
+  private playDistantOwlCall(ctx: AudioContext, dest: AudioNode) {
+    const now = ctx.currentTime + 0.08;
+    const baseFreq = 335 + Math.random() * 48;
+    const vol = 0.075 + Math.random() * 0.035;
+    // [offsetSec, durationSec, pitchMultiplier, gainScale]
+    const notes: Array<[number, number, number, number]> = [
+      [0.0, 0.36, 1.0, 0.85],
+      [0.72, 0.17, 1.03, 0.7],
+      [0.95, 0.19, 1.01, 0.8],
+      [1.34, 0.56, 0.94, 1.0],
+    ];
+
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(640, now);
+    lp.connect(dest);
+
+    for (const [offset, dur, mult, gScale] of notes) {
+      const start = now + offset;
+      const osc = ctx.createOscillator();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(baseFreq * mult * 1.02, start);
+      osc.frequency.exponentialRampToValueAtTime(baseFreq * mult * 0.95, start + dur);
+
+      // Subtle warm overtone for breathy woodland resonance
+      const osc2 = ctx.createOscillator();
+      osc2.type = 'triangle';
+      osc2.frequency.setValueAtTime(baseFreq * mult * 2.0, start);
+      const ovGain = ctx.createGain();
+      ovGain.gain.setValueAtTime(0.08, start);
+
+      const env = ctx.createGain();
+      env.gain.setValueAtTime(0.0001, start);
+      env.gain.linearRampToValueAtTime(vol * gScale, start + 0.06);
+      env.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+
+      osc.connect(env);
+      osc2.connect(ovGain);
+      ovGain.connect(env);
+      env.connect(lp);
+
+      osc.start(start);
+      osc2.start(start);
+      osc.stop(start + dur + 0.04);
+      osc2.stop(start + dur + 0.04);
+    }
+  }
+
+  /** Subtle distant woodland creek bullfrog / night resonance pulse. */
+  private playNightFrogCall(ctx: AudioContext, dest: AudioNode) {
+    const now = ctx.currentTime;
+    const baseFreq = 148 + Math.random() * 26;
+    const croaks = 1 + Math.floor(Math.random() * 2);
+
+    for (let i = 0; i < croaks; i++) {
+      const start = now + i * 0.52;
+      const dur = 0.28 + Math.random() * 0.12;
+      const osc = ctx.createOscillator();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(baseFreq, start);
+      osc.frequency.exponentialRampToValueAtTime(baseFreq * 0.84, start + dur);
+
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(290, start);
+      bp.Q.setValueAtTime(3.2, start);
+
+      const env = ctx.createGain();
+      env.gain.setValueAtTime(0.0001, start);
+      env.gain.linearRampToValueAtTime(0.045, start + 0.04);
+      env.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+
+      osc.connect(bp);
+      bp.connect(env);
+      env.connect(dest);
+      osc.start(start);
+      osc.stop(start + dur + 0.03);
+    }
+  }
+
   /** Smooth multi-second fade-out used by the ASMR Sleep Timer before muting. */
   public fadeOutAndStop(durationSec = 6) {
     this.stopWithFade(Math.max(0.35, durationSec));
@@ -448,9 +731,7 @@ export class NightAmbienceEngine {
     this.stopWithFade(0.35);
   }
 
-  private stopWithFade(fadeSec: number) {
-    if (!this.running) return;
-    this.running = false;
+  private clearAllTimers() {
     if (this.cricketTimer !== null) {
       window.clearTimeout(this.cricketTimer);
       this.cricketTimer = null;
@@ -459,12 +740,30 @@ export class NightAmbienceEngine {
       window.clearTimeout(this.crackleTimer);
       this.crackleTimer = null;
     }
+    if (this.owlTimer !== null) {
+      window.clearTimeout(this.owlTimer);
+      this.owlTimer = null;
+    }
+    if (this.frogTimer !== null) {
+      window.clearTimeout(this.frogTimer);
+      this.frogTimer = null;
+    }
     if (this.disposeTimer !== null) {
       window.clearTimeout(this.disposeTimer);
       this.disposeTimer = null;
     }
+  }
+
+  private stopWithFade(fadeSec: number) {
+    if (!this.running) {
+      this.notifyState();
+      return;
+    }
+    this.running = false;
+    this.clearAllTimers();
     const ctx = this.ctx;
     const master = this.masterGain;
+    this.notifyState();
     if (ctx && master) {
       try {
         master.gain.cancelScheduledValues(ctx.currentTime);
@@ -484,18 +783,8 @@ export class NightAmbienceEngine {
 
   public dispose() {
     this.running = false;
-    if (this.cricketTimer !== null) {
-      window.clearTimeout(this.cricketTimer);
-      this.cricketTimer = null;
-    }
-    if (this.crackleTimer !== null) {
-      window.clearTimeout(this.crackleTimer);
-      this.crackleTimer = null;
-    }
-    if (this.disposeTimer !== null) {
-      window.clearTimeout(this.disposeTimer);
-      this.disposeTimer = null;
-    }
+    this.createdBeforeGesture = false;
+    this.clearAllTimers();
     for (const src of this.sources) {
       try {
         src.stop();
@@ -508,13 +797,16 @@ export class NightAmbienceEngine {
     this.cricketGain = null;
     this.rainGain = null;
     this.fireplaceGain = null;
+    this.woodsGain = null;
     this.masterGain = null;
     const ctx = this.ctx;
     this.ctx = null;
     if (ctx && ctx.state !== 'closed') {
+      ctx.onstatechange = null;
       void ctx.close().catch(() => {
         /* ignore close errors */
       });
     }
+    this.notifyState();
   }
 }
