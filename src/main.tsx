@@ -3,38 +3,112 @@ import App from './App.tsx';
 import './index.css';
 import { startInstallTelemetry } from './lib/installTelemetry';
 
+// Clean any one-time iOS cache-busting query param (_u) without altering SPA state
+try {
+  const curUrl = new URL(window.location.href);
+  if (curUrl.searchParams.has('_u')) {
+    curUrl.searchParams.delete('_u');
+    window.history.replaceState({}, '', curUrl.pathname + curUrl.search + curUrl.hash);
+  }
+} catch {
+  // ignore URL cleanup errors
+}
+
 startInstallTelemetry();
 
 createRoot(document.getElementById('root')!).render(<App />);
 
-// Check for a new deployed service worker on launch and foreground return.
+// Register and aggressively keep the service worker updated on iOS Safari, iOS Home-Screen PWAs, and desktop.
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   let checking = false;
   let reloading = false;
   let previousController = navigator.serviceWorker.controller;
+
+  const triggerReloadOnce = () => {
+    if (reloading) return;
+    reloading = true;
+    try {
+      const nextUrl = new URL(window.location.href);
+      nextUrl.searchParams.set('_u', Date.now().toString(36));
+      window.location.replace(nextUrl.toString());
+    } catch {
+      window.location.reload();
+    }
+  };
+
   navigator.serviceWorker.addEventListener('controllerchange', () => {
     const next = navigator.serviceWorker.controller;
-    if (previousController && next && next !== previousController && !reloading) {
-      reloading = true;
-      window.location.reload();
+    if (previousController && next && next !== previousController) {
+      triggerReloadOnce();
     }
     previousController = next;
   });
+
+  const activateWaitingWorker = (registration: ServiceWorkerRegistration) => {
+    if (registration.waiting) {
+      try {
+        registration.waiting.postMessage({ type: 'SKIP_WAITING' });
+      } catch {
+        // ignore postMessage failure
+      }
+    }
+  };
+
+  const watchRegistration = (registration: ServiceWorkerRegistration) => {
+    activateWaitingWorker(registration);
+    registration.addEventListener('updatefound', () => {
+      const installing = registration.installing;
+      if (!installing) return;
+      installing.addEventListener('statechange', () => {
+        if (installing.state === 'installed' && navigator.serviceWorker.controller) {
+          try {
+            installing.postMessage({ type: 'SKIP_WAITING' });
+          } catch {
+            // ignore postMessage failure
+          }
+        }
+      });
+    });
+  };
+
+  const swUrl = `${import.meta.env.BASE_URL}sw.js`;
+  const registrationPromise = navigator.serviceWorker
+    .register(swUrl, {
+      scope: import.meta.env.BASE_URL,
+      // Critical for iOS Safari / standalone PWAs: never serve a stale HTTP-cached sw.js
+      updateViaCache: 'none',
+    })
+    .then((reg) => {
+      watchRegistration(reg);
+      return reg;
+    })
+    .catch(() => navigator.serviceWorker.getRegistration());
+
   const checkForUpdate = async () => {
     if (checking || reloading || !navigator.onLine || document.visibilityState !== 'visible') return;
     checking = true;
     try {
-      const registration = await navigator.serviceWorker.getRegistration();
-      if (registration) await registration.update();
+      const registration = (await registrationPromise) || (await navigator.serviceWorker.getRegistration());
+      if (registration) {
+        activateWaitingWorker(registration);
+        await registration.update();
+        activateWaitingWorker(registration);
+      }
     } catch {
       // Keep the existing offline-capable app when the network is unavailable.
     } finally {
       checking = false;
     }
   };
+
   void checkForUpdate();
-  void navigator.serviceWorker.ready.then(checkForUpdate);
-  window.addEventListener('pageshow', checkForUpdate);
-  window.addEventListener('online', checkForUpdate);
-  document.addEventListener('visibilitychange', checkForUpdate);
+  window.addEventListener('pageshow', () => void checkForUpdate());
+  window.addEventListener('focus', () => void checkForUpdate());
+  window.addEventListener('online', () => void checkForUpdate());
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') void checkForUpdate();
+  });
+  window.setInterval(() => {
+    if (document.visibilityState === 'visible') void checkForUpdate();
+  }, 60_000);
 }

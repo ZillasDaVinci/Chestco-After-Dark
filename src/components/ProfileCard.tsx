@@ -1,11 +1,16 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
+  Bell,
+  BellOff,
   Camera,
   Check,
   Edit3,
   Loader2,
   LogIn,
   LogOut,
+  Mail,
+  Phone,
+  ShieldCheck,
   Trash2,
   X,
 } from 'lucide-react';
@@ -13,6 +18,7 @@ import { User } from 'firebase/auth';
 import { UserProfileData } from '../types';
 import { ARCHIVE_CONSTANTS } from '../data/archiveMedia';
 import { PWAInstallButton } from './PWAControls';
+import { CONTACT_EMAIL_REGEX, CONTACT_PHONE_REGEX } from '../lib/pushNotifications';
 
 interface ProfileCardProps {
   user: User | null;
@@ -116,6 +122,9 @@ export const ProfileCard: React.FC<ProfileCardProps> = ({
     profile.displayName || user?.displayName || ''
   );
   const [avatarDraft, setAvatarDraft] = useState(profile.avatarUrl || '');
+  const [contactEmailInput, setContactEmailInput] = useState(profile.contactEmail || '');
+  const [phoneNumberInput, setPhoneNumberInput] = useState(profile.phoneNumber || '');
+  const [enrolledInput, setEnrolledInput] = useState(Boolean(profile.notificationsEnrolled));
   const [processingPhoto, setProcessingPhoto] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -128,8 +137,20 @@ export const ProfileCard: React.FC<ProfileCardProps> = ({
       setUsernameInput(profile.username || '');
       setDisplayNameInput(profile.displayName || user?.displayName || '');
       setAvatarDraft(profile.avatarUrl || '');
+      setContactEmailInput(profile.contactEmail || '');
+      setPhoneNumberInput(profile.phoneNumber || '');
+      setEnrolledInput(Boolean(profile.notificationsEnrolled));
     }
-  }, [editing, profile.avatarUrl, profile.displayName, profile.username, user?.displayName]);
+  }, [
+    editing,
+    profile.avatarUrl,
+    profile.contactEmail,
+    profile.displayName,
+    profile.notificationsEnrolled,
+    profile.phoneNumber,
+    profile.username,
+    user?.displayName,
+  ]);
 
   const effectiveAvatar =
     (editing ? avatarDraft : profile.avatarUrl) ||
@@ -176,9 +197,26 @@ export const ProfileCard: React.FC<ProfileCardProps> = ({
 
     const cleanedUsername = usernameInput.trim().replace(/^@+/, '');
     const cleanedDisplay = displayNameInput.trim().slice(0, 120);
+    const cleanedEmail = contactEmailInput.trim().slice(0, 254);
+    const cleanedPhone = phoneNumberInput.trim().slice(0, 24);
 
     if (cleanedUsername && !USERNAME_REGEX.test(cleanedUsername)) {
       setError('Username must be 2–32 characters using only letters, numbers, dots, underscores, or hyphens.');
+      return;
+    }
+
+    if (cleanedEmail && !CONTACT_EMAIL_REGEX.test(cleanedEmail)) {
+      setError('Please enter a valid contact email address or leave it blank.');
+      return;
+    }
+
+    if (cleanedPhone && !CONTACT_PHONE_REGEX.test(cleanedPhone)) {
+      setError('Please enter a valid phone number (7–24 digits/symbols like (610) 555-0199) or leave it blank.');
+      return;
+    }
+
+    if (enrolledInput && !cleanedEmail && !cleanedPhone) {
+      setError('Add a contact email or phone number to enroll in notification contacts, or uncheck enrollment.');
       return;
     }
 
@@ -188,12 +226,47 @@ export const ProfileCard: React.FC<ProfileCardProps> = ({
         username: cleanedUsername,
         displayName: cleanedDisplay || user?.displayName || cleanedUsername || 'Researcher',
         avatarUrl: avatarDraft,
+        contactEmail: cleanedEmail,
+        phoneNumber: cleanedPhone,
+        notificationsEnrolled: enrolledInput,
       });
       setEditing(false);
       setSavedBanner(true);
       window.setTimeout(() => setSavedBanner(false), 2400);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not save profile changes.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleQuickEnrollmentToggle = async () => {
+    setError('');
+    const currentlyEnrolled = Boolean(profile.notificationsEnrolled);
+    if (!currentlyEnrolled) {
+      const hasContact = Boolean((profile.contactEmail || '').trim() || (profile.phoneNumber || '').trim());
+      if (!hasContact) {
+        // Open editor with enrollment pre-checked and account email suggested if available
+        if (!contactEmailInput && user?.email) {
+          setContactEmailInput(user.email);
+        }
+        setEnrolledInput(true);
+        setEditing(true);
+        return;
+      }
+    }
+
+    setSaving(true);
+    try {
+      await onSaveProfile({
+        ...profile,
+        displayName: profile.displayName || user?.displayName || 'Researcher',
+        notificationsEnrolled: !currentlyEnrolled,
+      });
+      setSavedBanner(true);
+      window.setTimeout(() => setSavedBanner(false), 2400);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not update notification enrollment.');
     } finally {
       setSaving(false);
     }
@@ -363,6 +436,105 @@ export const ProfileCard: React.FC<ProfileCardProps> = ({
         <p className="text-xs text-[#F2A6AC] pt-1">{error}</p>
       )}
 
+      {/* Contact Information & Strict Opt-In Notification Enrollment Summary */}
+      {!editing && (
+        <div
+          className={
+            cockpit
+              ? 'pt-4 border-t border-[#173040] flex flex-col sm:flex-row sm:items-center justify-between gap-3'
+              : 'pt-4 border-t border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3'
+          }
+        >
+          <div className="space-y-1.5 min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <span
+                className={
+                  cockpit
+                    ? 'text-[10px] font-mono uppercase tracking-[0.18em] text-[#6EE7FF]'
+                    : 'text-[10px] font-mono uppercase tracking-[0.18em] text-[#D8C7A3]'
+                }
+              >
+                Contact Info &amp; Notification Enrollment
+              </span>
+              <span
+                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-[2px] font-mono text-[10px] uppercase tracking-wider border ${
+                  profile.notificationsEnrolled
+                    ? 'border-emerald-500/50 bg-emerald-950/40 text-emerald-300'
+                    : cockpit
+                      ? 'border-[#1E3B4D] bg-[#04080D] text-[#7EA3B8]'
+                      : 'border-[#9B8050]/35 bg-[#08090B] text-[#E5E5E5]/60'
+                }`}
+              >
+                {profile.notificationsEnrolled ? (
+                  <>
+                    <Bell className="w-3 h-3" aria-hidden="true" />
+                    Enrolled in Push Contacts
+                  </>
+                ) : (
+                  <>
+                    <BellOff className="w-3 h-3" aria-hidden="true" />
+                    Not Enrolled · Private
+                  </>
+                )}
+              </span>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
+              <span
+                className={
+                  cockpit
+                    ? 'inline-flex items-center gap-1.5 font-mono text-[#D4ECF7]'
+                    : 'inline-flex items-center gap-1.5 text-[#E5E5E5]/80'
+                }
+              >
+                <Mail className="w-3.5 h-3.5 text-[#9B8050] shrink-0" aria-hidden="true" />
+                {profile.contactEmail ? profile.contactEmail : 'No contact email added'}
+              </span>
+              <span
+                className={
+                  cockpit
+                    ? 'inline-flex items-center gap-1.5 font-mono text-[#D4ECF7]'
+                    : 'inline-flex items-center gap-1.5 text-[#E5E5E5]/80'
+                }
+              >
+                <Phone className="w-3.5 h-3.5 text-[#9B8050] shrink-0" aria-hidden="true" />
+                {profile.phoneNumber ? profile.phoneNumber : 'No phone number added'}
+              </span>
+            </div>
+            <p className={cockpit ? 'text-[11px] font-mono text-[#6E92A8]' : 'text-[11px] text-[#E5E5E5]/50'}>
+              {profile.notificationsEnrolled
+                ? 'Your saved contact info is enrolled for ChestCo. After Dark Push, Text/SMS, and Email dispatches. Opt out anytime.'
+                : 'Your phone number and email remain private and are only shared with the Push Contacts List if you enroll.'}
+            </p>
+          </div>
+
+          <button
+            type="button"
+            disabled={saving}
+            onClick={() => void handleQuickEnrollmentToggle()}
+            className={`min-h-[38px] px-3.5 py-1.5 text-xs font-mono uppercase tracking-wider rounded-[2px] border inline-flex items-center gap-1.5 cursor-pointer shrink-0 transition-colors disabled:opacity-50 ${
+              profile.notificationsEnrolled
+                ? 'bg-[#08090B] hover:bg-red-950/40 border-red-500/45 text-red-200'
+                : cockpit
+                  ? 'bg-[#0B2A38] hover:bg-[#103D52] border-[#34D8F8]/75 text-[#EAF7FF]'
+                  : 'bg-[#8B0000]/85 hover:bg-[#B32632] border-[#B32632] text-[#E5E5E5]'
+            }`}
+          >
+            {profile.notificationsEnrolled ? (
+              <>
+                <BellOff className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Opt Out</span>
+              </>
+            ) : (
+              <>
+                <Bell className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Enroll in Notifications</span>
+              </>
+            )}
+          </button>
+        </div>
+      )}
+
       {/* Expandable Username & Avatar Editor */}
       {editing && (
         <form
@@ -418,6 +590,92 @@ export const ProfileCard: React.FC<ProfileCardProps> = ({
                     : 'w-full min-h-[42px] bg-[#08090B] border border-white/15 focus:border-[#B32632] rounded-sm px-3 text-sm text-[#E5E5E5] placeholder:text-[#E5E5E5]/35 focus:outline-none'
                 }
               />
+            </label>
+          </div>
+
+          {/* Contact Information (Private unless explicitly enrolled below) */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <label className="block space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className={cockpit ? 'text-xs font-mono text-[#6EE7FF]' : 'text-xs font-medium text-[#D8C7A3]'}>
+                  Contact Email
+                </span>
+                {user?.email && contactEmailInput !== user.email && (
+                  <button
+                    type="button"
+                    onClick={() => setContactEmailInput(user.email || '')}
+                    className={
+                      cockpit
+                        ? 'text-[10px] font-mono text-[#34D8F8] hover:underline cursor-pointer'
+                        : 'text-[10px] font-mono text-[#D8C7A3] hover:underline cursor-pointer'
+                    }
+                  >
+                    Use account email
+                  </button>
+                )}
+              </div>
+              <input
+                type="email"
+                value={contactEmailInput}
+                onChange={(e) => setContactEmailInput(e.target.value)}
+                placeholder={user?.email || 'you@example.com'}
+                maxLength={254}
+                autoComplete="email"
+                className={
+                  cockpit
+                    ? 'w-full min-h-[42px] bg-[#04080D] border border-[#1E445A] focus:border-[#34D8F8] rounded-[2px] px-3 font-mono text-sm text-[#EAF7FF] placeholder:text-[#527387] focus:outline-none'
+                    : 'w-full min-h-[42px] bg-[#08090B] border border-white/15 focus:border-[#B32632] rounded-sm px-3 text-sm text-[#E5E5E5] placeholder:text-[#E5E5E5]/35 focus:outline-none'
+                }
+              />
+            </label>
+
+            <label className="block space-y-1.5">
+              <span className={cockpit ? 'text-xs font-mono text-[#6EE7FF]' : 'text-xs font-medium text-[#D8C7A3]'}>
+                Phone Number (Text / SMS)
+              </span>
+              <input
+                type="tel"
+                value={phoneNumberInput}
+                onChange={(e) => setPhoneNumberInput(e.target.value)}
+                placeholder="(610) 555-0199"
+                maxLength={24}
+                autoComplete="tel"
+                className={
+                  cockpit
+                    ? 'w-full min-h-[42px] bg-[#04080D] border border-[#1E445A] focus:border-[#34D8F8] rounded-[2px] px-3 font-mono text-sm text-[#EAF7FF] placeholder:text-[#527387] focus:outline-none'
+                    : 'w-full min-h-[42px] bg-[#08090B] border border-white/15 focus:border-[#B32632] rounded-sm px-3 text-sm text-[#E5E5E5] placeholder:text-[#E5E5E5]/35 focus:outline-none'
+                }
+              />
+              <span className={cockpit ? 'block text-[11px] font-mono text-[#6E92A8]' : 'block text-[11px] text-[#E5E5E5]/50'}>
+                Optional · Never shared publicly
+              </span>
+            </label>
+          </div>
+
+          {/* Explicit Strict Opt-In Enrollment Gate */}
+          <div
+            className={
+              cockpit
+                ? 'rounded-[2px] border border-[#1E445A] bg-[#04080D] p-3.5 space-y-1.5'
+                : 'rounded-sm border border-[#9B8050]/35 bg-[#08090B] p-3.5 space-y-1.5'
+            }
+          >
+            <label className="flex items-start gap-2.5 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={enrolledInput}
+                onChange={(e) => setEnrolledInput(e.target.checked)}
+                className="mt-0.5 w-4 h-4 accent-[#B32632]"
+              />
+              <span className="space-y-1">
+                <span className={cockpit ? 'block text-xs font-mono font-semibold text-[#EAF7FF]' : 'block text-xs font-semibold text-[#E5E5E5]'}>
+                  Enroll in Push, Text/SMS &amp; Email Notifications
+                </span>
+                <span className={cockpit ? 'block text-[11px] font-mono text-[#89B0C7] leading-relaxed' : 'block text-[11px] text-[#E5E5E5]/65 leading-relaxed'}>
+                  <ShieldCheck className="w-3.5 h-3.5 inline mr-1 text-emerald-400 align-text-bottom" aria-hidden="true" />
+                  Strict Opt-In Only: Your contact email and phone number are ONLY pulled into the ChestCo. After Dark Push Contacts List when this box is checked. Unchecking immediately removes your contact info from the list.
+                </span>
+              </span>
             </label>
           </div>
 
@@ -485,6 +743,9 @@ export const ProfileCard: React.FC<ProfileCardProps> = ({
                 setUsernameInput(profile.username || '');
                 setDisplayNameInput(profile.displayName || user?.displayName || '');
                 setAvatarDraft(profile.avatarUrl || '');
+                setContactEmailInput(profile.contactEmail || '');
+                setPhoneNumberInput(profile.phoneNumber || '');
+                setEnrolledInput(Boolean(profile.notificationsEnrolled));
               }}
               className={
                 cockpit

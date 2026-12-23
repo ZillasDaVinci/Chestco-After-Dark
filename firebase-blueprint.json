@@ -80,6 +80,9 @@
         "username": { "type": "string", "maxLength": 32, "pattern": "^$|^[a-zA-Z0-9_.-]{2,32}$" },
         "avatarUrl": { "type": "string", "maxLength": 40000, "pattern": "^$|^data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$|^https://.*" },
         "email": { "type": "string", "maxLength": 254 },
+        "contactEmail": { "type": "string", "maxLength": 254 },
+        "phoneNumber": { "type": "string", "maxLength": 24, "pattern": "^$|^[0-9+().\\-\\s]{7,24}$" },
+        "notificationsEnrolled": { "type": "boolean" },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
@@ -343,6 +346,24 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["campaignId", "deviceId", "delivered", "nativePushShown", "clicked", "dismissed", "platform", "createdAt", "updatedAt"]
+    },
+    "PushContact": {
+      "title": "PushContact",
+      "description": "Strict opt-in-only member contact record pulled exclusively when a user enrolls in notifications. Deleted immediately on opt-out.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "username": { "type": "string", "maxLength": 32, "pattern": "^$|^[a-zA-Z0-9_.-]{2,32}$" },
+        "contactEmail": { "type": "string", "maxLength": 254 },
+        "phoneNumber": { "type": "string", "maxLength": 24, "pattern": "^$|^[0-9+().\\-\\s]{7,24}$" },
+        "enrolled": { "type": "boolean" },
+        "smsOptIn": { "type": "boolean" },
+        "emailOptIn": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "contactEmail", "phoneNumber", "enrolled", "smsOptIn", "emailOptIn", "createdAt", "updatedAt"]
     }
   },
   "firestore": {
@@ -429,6 +450,10 @@
     "/pushInteractions/{interactionId}": {
       "schema": { "$ref": "#/entities/PushInteraction" },
       "description": "Per-device delivery, click, and dismissal receipts for live push campaigns (admin-readable analytics)."
+    },
+    "/pushContacts/{userId}": {
+      "schema": { "$ref": "#/entities/PushContact" },
+      "description": "Opt-in-only member contact directory (email & phone) isolated to owner and verified admins; records only exist while enrolled."
     }
   }
 }

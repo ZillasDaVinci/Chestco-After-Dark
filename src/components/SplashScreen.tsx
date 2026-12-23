@@ -1,5 +1,5 @@
-import React from 'react';
-import { ArrowRight, Eye } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { ArrowRight, Eye, Monitor } from 'lucide-react';
 import { ARCHIVE_CONSTANTS } from '../data/archiveMedia';
 import { MoonPhaseBadge } from './MoonPhaseBadge';
 import { useNightAmbience } from './NightAmbienceProvider';
@@ -10,6 +10,7 @@ interface SplashScreenProps {
   onToggleReducedMotion: () => void;
   nightVision?: boolean;
   onToggleNightVision?: () => void;
+  screenSaverMode?: boolean;
   caseCount?: number;
 }
 
@@ -38,9 +39,59 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({
   onToggleReducedMotion,
   nightVision = false,
   onToggleNightVision,
+  screenSaverMode = false,
   caseCount = 28,
 }) => {
   const { ambienceOn, audioUnlocked, setAmbienceOn } = useNightAmbience();
+  const [wakeLocked, setWakeLocked] = useState(false);
+
+  // Keep the screen awake while idle in Screen Saver Mode (supported on iOS 16.4+, Android, desktop)
+  useEffect(() => {
+    if (!screenSaverMode) {
+      setWakeLocked(false);
+      return;
+    }
+    type WakeLockSentinelLike = { release: () => Promise<void>; addEventListener?: (type: string, cb: () => void) => void };
+    type NavWithWakeLock = Navigator & { wakeLock?: { request: (type: 'screen') => Promise<WakeLockSentinelLike> } };
+    const nav = navigator as NavWithWakeLock;
+    if (!nav.wakeLock?.request) return;
+
+    let active = true;
+    let sentinel: WakeLockSentinelLike | null = null;
+
+    const acquire = async () => {
+      if (!active || document.visibilityState !== 'visible') return;
+      try {
+        sentinel = await nav.wakeLock!.request('screen');
+        if (!active) {
+          void sentinel.release().catch(() => undefined);
+          return;
+        }
+        setWakeLocked(true);
+        sentinel.addEventListener?.('release', () => {
+          if (active) setWakeLocked(false);
+        });
+      } catch {
+        if (active) setWakeLocked(false);
+      }
+    };
+
+    void acquire();
+    const onVis = () => {
+      if (document.visibilityState === 'visible') void acquire();
+    };
+    document.addEventListener('visibilitychange', onVis);
+
+    return () => {
+      active = false;
+      document.removeEventListener('visibilitychange', onVis);
+      if (sentinel) {
+        void sentinel.release().catch(() => undefined);
+        sentinel = null;
+      }
+      setWakeLocked(false);
+    };
+  }, [screenSaverMode]);
 
   const handleEnterClick = () => {
     // Power on & unlock Web Audio synchronously inside the button tap (satisfies iOS Safari audio policy)
@@ -159,6 +210,13 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({
       </div>
 
       <div className="relative z-10 flex flex-col items-center text-center max-w-md w-full shrink-0 my-auto">
+        {screenSaverMode && (
+          <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-[#C0A36A]/45 bg-[#12141A]/85 px-3.5 py-1.5 backdrop-blur-md text-[10px] font-mono uppercase tracking-[0.2em] text-[#E4D5B4] shadow-lg shadow-black/50">
+            <Monitor className="w-3.5 h-3.5 text-[#D8C7A3]" aria-hidden="true" />
+            <span>Screen Saver Mode{wakeLocked ? ' · Screen Awake' : ''}</span>
+          </div>
+        )}
+
         {/* Official badge logo */}
         <div className="w-36 h-36 sm:w-44 sm:h-44 rounded-[26%] overflow-hidden shadow-2xl shadow-black/95 mb-6 bg-[#08090B]">
           <img
@@ -198,7 +256,7 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({
             onClick={handleEnterClick}
             className="w-full max-w-[260px] min-h-[50px] px-8 py-3 bg-[#8B0000] hover:bg-[#B32632] active:scale-[0.99] text-[#E5E5E5] text-sm font-medium tracking-wider uppercase rounded-sm transition-all duration-150 cursor-pointer border border-[#B32632]/70 shadow-xl shadow-black/60 inline-flex items-center justify-center gap-2.5"
           >
-            <span>Enter the Archives</span>
+            <span>{screenSaverMode ? 'Return to Archive' : 'Enter the Archives'}</span>
             <ArrowRight className="w-4 h-4 shrink-0" />
           </button>
 

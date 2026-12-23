@@ -1,5 +1,10 @@
-// Handles native OS/PWA push notification clicks so tapping any alert brings the user
-// directly into ChestCo. After Dark and opens their Notification Center.
+// Handles immediate SW activation on iOS/desktop updates and native OS/PWA push notification clicks.
+self.addEventListener('message', function (event) {
+  if (event && event.data && event.data.type === 'SKIP_WAITING') {
+    self.skipWaiting();
+  }
+});
+
 self.addEventListener('notificationclick', function (event) {
   event.notification.close();
   var data = (event.notification && event.notification.data) || {};

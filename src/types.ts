@@ -228,6 +228,9 @@ export interface UserProfileData {
   displayName?: string;
   username?: string;
   avatarUrl?: string;
+  contactEmail?: string;
+  phoneNumber?: string;
+  notificationsEnrolled?: boolean;
 }
 
 export type NavTab = 'home' | 'archive' | 'map' | 'submit' | 'profile';

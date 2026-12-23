@@ -13,6 +13,7 @@ import {
   Home as HomeIcon,
   Image as ImageIcon,
   Map as MapIcon,
+  Monitor,
   Newspaper,
   Menu,
   Search,
@@ -64,6 +65,7 @@ import {
   optOutOfPushAlerts,
   PUSH_PERMISSION_EVENT,
   recordPushInteraction,
+  syncUserPushContactRecord,
 } from './lib/pushNotifications';
 import { AudioNarrationProvider } from './lib/narration';
 import { ErrorBoundary } from './components/ErrorBoundary';
@@ -237,9 +239,27 @@ function AppInner() {
     }
     return { open: false, campaignId: null };
   });
+  const initialScreenSaver = useMemo(() => {
+    try {
+      return new URLSearchParams(window.location.search).get('screensaver') === '1';
+    } catch {
+      return false;
+    }
+  }, []);
+  const [screenSaverMode, setScreenSaverMode] = useState<boolean>(initialScreenSaver);
   const [showSplash, setShowSplash] = useState(
-    () => !initialPushRoute.open && !restoredView && window.location.hash !== '#archive-home'
+    () => initialScreenSaver || (!initialPushRoute.open && !restoredView && window.location.hash !== '#archive-home')
   );
+  useEffect(() => {
+    if (!initialScreenSaver) return;
+    try {
+      const cleanUrl = new URL(window.location.href);
+      cleanUrl.searchParams.delete('screensaver');
+      window.history.replaceState({}, '', cleanUrl.pathname + cleanUrl.search + cleanUrl.hash);
+    } catch {
+      // ignore history errors
+    }
+  }, [initialScreenSaver]);
   const [reducedMotion, setReducedMotion] = useState(false);
   const [nightVision, setNightVision] = useState<boolean>(() => {
     try {
@@ -260,13 +280,13 @@ function AppInner() {
   }, [nightVision]);
 
   useEffect(() => {
-    const syncOpt = () => setPushOptedOut(isPushOptedOut());
-    window.addEventListener(PUSH_PERMISSION_EVENT, syncOpt);
-    window.addEventListener('storage', syncOpt);
-    return () => {
-      window.removeEventListener(PUSH_PERMISSION_EVENT, syncOpt);
-      window.removeEventListener('storage', syncOpt);
+    const syncNightVision = (ev: StorageEvent) => {
+      if (ev.key === 'chestco_night_vision_v1') {
+        setNightVision(ev.newValue === '1');
+      }
     };
+    window.addEventListener('storage', syncNightVision);
+    return () => window.removeEventListener('storage', syncNightVision);
   }, []);
 
   const [quickMenuOpen, setQuickMenuOpen] = useState(false);
@@ -426,6 +446,36 @@ function AppInner() {
     window.addEventListener('focus',resume);
     return ()=>{document.removeEventListener('visibilitychange',resume);window.removeEventListener('focus',resume);};
   },[user,userProfile.username,subView]);
+
+  useEffect(() => {
+    const syncOpt = (ev?: Event) => {
+      const optedOutNow = isPushOptedOut();
+      setPushOptedOut(optedOutNow);
+      const detail = (ev as CustomEvent<{ optedOut?: boolean }> | undefined)?.detail;
+      if (
+        optedOutNow &&
+        detail?.optedOut === true &&
+        user &&
+        user.emailVerified &&
+        userProfile.notificationsEnrolled
+      ) {
+        const nextProfile: UserProfileData = { ...userProfile, notificationsEnrolled: false };
+        persistLocalProfile(nextProfile, user.uid);
+        setProfileRecord({ uid: user.uid, data: nextProfile });
+        void updateDoc(doc(db, 'users', user.uid), {
+          notificationsEnrolled: false,
+          updatedAt: serverTimestamp(),
+        }).catch(() => undefined);
+        void syncUserPushContactRecord(user, nextProfile).catch(() => undefined);
+      }
+    };
+    window.addEventListener(PUSH_PERMISSION_EVENT, syncOpt);
+    window.addEventListener('storage', syncOpt);
+    return () => {
+      window.removeEventListener(PUSH_PERMISSION_EVENT, syncOpt);
+      window.removeEventListener('storage', syncOpt);
+    };
+  }, [user, userProfile]);
   const [collections, setCollections] = useState<AccountCollections|null>(null);
   const collectionScope = collections?.uid === user?.uid ? collections : null;
   const savedCases = collectionScope?.saved ?? [];
@@ -469,7 +519,11 @@ function AppInner() {
       displayName: (next.displayName || '').trim().slice(0, 120),
       username: (next.username || '').trim().replace(/^@+/, '').slice(0, 32),
       avatarUrl: (next.avatarUrl || '').slice(0, 40000),
+      contactEmail: (next.contactEmail || '').trim().slice(0, 254),
+      phoneNumber: (next.phoneNumber || '').trim().slice(0, 24),
+      notificationsEnrolled: Boolean(next.notificationsEnrolled),
     };
+    const wasEnrolled = Boolean(userProfile.notificationsEnrolled);
 
     if (user && user.emailVerified) {
       try {
@@ -480,6 +534,9 @@ function AppInner() {
             displayName: sanitized.displayName || user.displayName || 'Researcher',
             username: sanitized.username || '',
             avatarUrl: sanitized.avatarUrl || '',
+            contactEmail: sanitized.contactEmail || '',
+            phoneNumber: sanitized.phoneNumber || '',
+            notificationsEnrolled: sanitized.notificationsEnrolled,
             updatedAt: serverTimestamp(),
           });
         } else {
@@ -489,14 +546,33 @@ function AppInner() {
             displayName: sanitized.displayName || user.displayName || 'Researcher',
             username: sanitized.username || '',
             avatarUrl: sanitized.avatarUrl || '',
+            contactEmail: sanitized.contactEmail || '',
+            phoneNumber: sanitized.phoneNumber || '',
+            notificationsEnrolled: sanitized.notificationsEnrolled,
             createdAt: serverTimestamp(),
             updatedAt: serverTimestamp(),
           });
         }
+        // Strictly sync /pushContacts/{uid} ONLY when enrolled; delete immediately when not enrolled
+        await syncUserPushContactRecord(user, sanitized);
+        if (sanitized.notificationsEnrolled && isPushOptedOut()) {
+          void optInToPushAlerts();
+        } else if (!sanitized.notificationsEnrolled && wasEnrolled) {
+          void optOutOfPushAlerts();
+        }
         if(auth.currentUser?.uid===user.uid)setSyncedProfile(user.uid);
         recordActivity(user.uid,Boolean(sanitized.username));
         persistLocalProfile(sanitized, user.uid);
-        if(auth.currentUser?.uid===user.uid){setProfileRecord({uid:user.uid,data:sanitized});showToast('Profile saved to your account.');}
+        if(auth.currentUser?.uid===user.uid){
+          setProfileRecord({uid:user.uid,data:sanitized});
+          showToast(
+            sanitized.notificationsEnrolled
+              ? 'Profile saved & enrolled in notification contacts.'
+              : wasEnrolled
+                ? 'Profile saved & removed from push contacts list.'
+                : 'Profile saved to your account.',
+          );
+        }
       } catch (err) {
         console.error('Profile save failed:', err);
         persistLocalProfile(sanitized, user.uid);
@@ -506,7 +582,11 @@ function AppInner() {
     } else {
       persistLocalProfile(sanitized);
       if(!auth.currentUser)setProfileRecord({uid:null,data:sanitized});
-      showToast('Profile saved on this device.');
+      showToast(
+        sanitized.notificationsEnrolled
+          ? 'Saved locally. Sign in with Google to enroll your contact info in notifications.'
+          : 'Profile saved on this device.',
+      );
     }
   };
 
@@ -541,6 +621,9 @@ function AppInner() {
               displayName: data.displayName || nextUser.displayName || 'Researcher',
               username: data.username || '',
               avatarUrl: data.avatarUrl || '',
+              contactEmail: data.contactEmail || '',
+              phoneNumber: data.phoneNumber || '',
+              notificationsEnrolled: Boolean(data.notificationsEnrolled),
             };
             if(auth.currentUser?.uid===nextUser.uid){setProfileRecord({uid:nextUser.uid,data:loaded});persistLocalProfile(loaded, nextUser.uid);}
             if(auth.currentUser?.uid===nextUser.uid){setSyncedProfile(nextUser.uid);clearTouch();recordActivity(nextUser.uid,Boolean(loaded.username));}
@@ -557,6 +640,9 @@ function AppInner() {
               displayName: (guest.displayName || nextUser.displayName || 'Researcher').slice(0, 120),
               username: (guest.username || '').slice(0, 32),
               avatarUrl: (guest.avatarUrl || '').slice(0, 40000),
+              contactEmail: (guest.contactEmail || '').slice(0, 254),
+              phoneNumber: (guest.phoneNumber || '').slice(0, 24),
+              notificationsEnrolled: Boolean(guest.notificationsEnrolled),
             };
             await registerProfile(nextUser, {
               uid: nextUser.uid,
@@ -564,9 +650,15 @@ function AppInner() {
               displayName: seeded.displayName,
               username: seeded.username,
               avatarUrl: seeded.avatarUrl,
+              contactEmail: seeded.contactEmail,
+              phoneNumber: seeded.phoneNumber,
+              notificationsEnrolled: seeded.notificationsEnrolled,
               createdAt: serverTimestamp(),
               updatedAt: serverTimestamp(),
             });
+            if (seeded.notificationsEnrolled) {
+              void syncUserPushContactRecord(nextUser, seeded);
+            }
             if(auth.currentUser?.uid===nextUser.uid){setProfileRecord({uid:nextUser.uid,data:seeded});persistLocalProfile(seeded, nextUser.uid);}
             if(auth.currentUser?.uid===nextUser.uid)setSyncedProfile(nextUser.uid);
             recordActivity(nextUser.uid,Boolean(seeded.username));
@@ -814,15 +906,32 @@ function AppInner() {
       .slice(0, 8);
   }, [allCases, searchQuery]);
 
+  const { ambienceOn, audioUnlocked, setAmbienceOn } = useNightAmbience();
+
+  const openScreenSaverMode = () => {
+    setQuickMenuOpen(false);
+    setSearchOpen(false);
+    setNotificationOpen(false);
+    if (ambienceOn && !audioUnlocked) {
+      setAmbienceOn(true);
+    }
+    setScreenSaverMode(true);
+    setShowSplash(true);
+  };
+
   if (showSplash) {
     return (
       <div className={reducedMotion ? 'reduced-motion' : ''}>
         <SplashScreen
-          onEnter={() => setShowSplash(false)}
+          onEnter={() => {
+            setScreenSaverMode(false);
+            setShowSplash(false);
+          }}
           reducedMotion={reducedMotion}
           onToggleReducedMotion={() => setReducedMotion((v) => !v)}
           nightVision={nightVision}
           onToggleNightVision={() => setNightVision((v) => !v)}
+          screenSaverMode={screenSaverMode}
           caseCount={allCases.length}
         />
         <Suspense fallback={null}>
@@ -839,7 +948,7 @@ function AppInner() {
     <div className={`min-h-screen bg-[#08090B] text-[#E5E5E5] flex flex-col pt-[calc(56px+var(--header-top-pad))] ${reducedMotion ? 'reduced-motion' : ''}`}>
       {nightVision && <div className="night-vision-veil" aria-hidden="true" />}
       {/* Persistent Top Header (matches Featured Case File mist backdrop; extra top headroom in iOS installed PWA) */}
-      <header className={`fixed top-0 left-0 right-0 pt-header-safe bg-[#15171B] border-b border-[#9B8050]/25 ${quickMenuOpen ? 'z-50' : 'z-30'}`}>
+      <header className={`fixed top-0 left-0 right-0 pt-header-safe bg-[#15171B] border-b border-[#9B8050]/25 ${quickMenuOpen ? 'z-[65]' : 'z-30'}`}>
         <div className="absolute inset-0 overflow-hidden pointer-events-none" aria-hidden="true">
           <img
             src={ARCHIVE_CONSTANTS.heroMistBg}
@@ -855,8 +964,8 @@ function AppInner() {
             {quickMenuOpen ? <X size={22} /> : <Menu size={22} />}
           </button>
           {quickMenuOpen && <>
-            <button type="button" aria-label="Dismiss archive menu" onClick={() => setQuickMenuOpen(false)} className="fixed inset-0 top-[calc(56px+var(--header-top-pad))] bg-black/60 z-40 touch-none overscroll-none" />
-            <nav id="archive-quick-menu" aria-label="Explore archive" className="absolute top-full left-[max(0.5rem,env(safe-area-inset-left,0px))] sm:left-4 z-50 w-[min(320px,calc(100vw-16px))] max-h-[calc(100dvh-132px-var(--header-top-pad)-env(safe-area-inset-bottom,0px))] md:max-h-[calc(100dvh-76px-var(--header-top-pad))] overflow-y-auto overscroll-contain touch-pan-y ios-scroll bg-[#08090B] border border-[#9B8050]/50 rounded-b-lg shadow-xl p-3 pb-5">
+            <button type="button" aria-label="Dismiss archive menu" onClick={() => setQuickMenuOpen(false)} className="fixed inset-0 top-[calc(56px+var(--header-top-pad))] bg-black/60 z-[64] touch-none overscroll-none" />
+            <nav id="archive-quick-menu" aria-label="Explore archive" className="absolute top-full left-[max(0.5rem,env(safe-area-inset-left,0px))] sm:left-4 z-[66] w-[min(320px,calc(100vw-16px))] max-h-[calc(100dvh-132px-var(--header-top-pad)-env(safe-area-inset-bottom,0px))] md:max-h-[calc(100dvh-76px-var(--header-top-pad))] overflow-y-auto overscroll-contain touch-pan-y ios-scroll bg-[#08090B] border border-[#9B8050]/50 rounded-b-lg shadow-xl p-3 pb-5">
               <p className="px-3 py-2 text-xs uppercase tracking-widest text-[#D8C7A3]">Explore ChestCo. After Dark</p>
               <AppRefreshMenuItem />
               <button type="button" onClick={()=>{setQuickMenuOpen(false);openSubView('chat');}} className="block w-full text-left px-3 py-2.5 text-sm text-[#D8C7A3] hover:bg-[#9B8050]/15 rounded">LIVE! Chat</button>
@@ -879,6 +988,19 @@ function AppInner() {
               </button>
               <button
                 type="button"
+                onClick={openScreenSaverMode}
+                className="flex w-full items-center justify-between text-left px-3 py-2.5 text-sm text-[#D8C7A3] hover:bg-[#9B8050]/15 rounded cursor-pointer"
+              >
+                <span className="inline-flex items-center gap-2">
+                  <Monitor className="w-4 h-4 text-[#9B8050] shrink-0" aria-hidden="true" />
+                  <span>Screen Saver Mode</span>
+                </span>
+                <span className="font-mono text-[10px] uppercase tracking-wider px-1.5 py-0.5 rounded-sm border border-[#9B8050]/40">
+                  IDLE
+                </span>
+              </button>
+              <button
+                type="button"
                 aria-pressed={!pushOptedOut}
                 onClick={() => {
                   if (pushOptedOut) {
@@ -893,7 +1015,11 @@ function AppInner() {
                   } else {
                     void optOutOfPushAlerts().then(() => {
                       setPushOptedOut(true);
-                      showToast('Opted out of push alerts on this device.');
+                      if (user && user.emailVerified && userProfile.notificationsEnrolled) {
+                        void handleSaveProfile({ ...userProfile, notificationsEnrolled: false }).catch(() => undefined);
+                      } else {
+                        showToast('Opted out of push alerts on this device.');
+                      }
                     });
                   }
                 }}
@@ -973,8 +1099,7 @@ function AppInner() {
         {/* Zone 3: Notifications, Games (mobile), Live feeds, TikTok videos and Archivist */}
         <div className="flex items-center gap-0.5 sm:gap-2 shrink-0">
           <Suspense fallback={null}>
-            <NotificationCenter
-              user={user}
+            <NotificationCenter user={user}
               cases={allCases}
               accountCollections={collectionScope}
               dashboardRequest={dashboardRequest}
@@ -1078,13 +1203,29 @@ function AppInner() {
           activeTab === 'home' && !subView
             ? 'top-[calc(118px+var(--header-top-pad))]'
             : 'top-[calc(66px+var(--header-top-pad))]'
-        } right-3.5 md:right-5 z-[39] w-11 h-11 rounded-full backdrop-blur-md flex items-center justify-center transition-all duration-200 cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D8C7A3] ${
+        } right-3.5 md:right-5 z-[54] w-11 h-11 rounded-full backdrop-blur-md flex items-center justify-center transition-all duration-200 cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D8C7A3] ${
           nightVision
             ? 'bg-[#2A0507]/85 border border-[#FF4D4D]/80 text-[#FF5E5E] shadow-[0_6px_22px_rgba(0,0,0,0.7),0_0_18px_rgba(255,60,60,0.3)]'
             : 'bg-[#0D0F14]/70 hover:bg-[#1A150E]/90 border border-[#C0A36A]/55 hover:border-[#FF5E5E]/70 text-[#E4D5B4] hover:text-[#FF6B6B] shadow-[0_6px_20px_rgba(0,0,0,0.65)]'
         }`}
       >
         <Eye className="w-[19px] h-[19px]" aria-hidden="true" />
+      </button>
+
+      {/* Floating Screen Saver Mode icon — directly underneath the Eye icon on every non-splash page;
+          returns to the atmospheric Splash screen to idle and listen to ambient sounds */}
+      <button
+        type="button"
+        onClick={openScreenSaverMode}
+        aria-label="Enter Screen Saver Mode"
+        title="Screen Saver Mode (Ambient Splash Screen)"
+        className={`fixed ${
+          activeTab === 'home' && !subView
+            ? 'top-[calc(170px+var(--header-top-pad))]'
+            : 'top-[calc(118px+var(--header-top-pad))]'
+        } right-3.5 md:right-5 z-[54] w-11 h-11 rounded-full backdrop-blur-md flex items-center justify-center transition-all duration-200 cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D8C7A3] bg-[#0D0F14]/70 hover:bg-[#1A150E]/90 border border-[#C0A36A]/55 hover:border-[#E4D5B4] text-[#E4D5B4] hover:text-white shadow-[0_6px_20px_rgba(0,0,0,0.65)]`}
+      >
+        <Monitor className="w-[18px] h-[18px]" aria-hidden="true" />
       </button>
 
       {/* Slim Install Now bar — shown only when not yet installed */}
@@ -1893,7 +2034,7 @@ function AppInner() {
 
       {/* Mobile Search Modal */}
       {searchOpen && (
-        <div role="dialog" aria-modal="true" aria-label="Search archive" className="fixed inset-0 z-50 bg-black/80 p-4 flex items-start justify-center pt-[calc(4rem+var(--header-top-pad))]">
+        <div role="dialog" aria-modal="true" aria-label="Search archive" className="fixed inset-0 z-[70] bg-black/80 p-4 flex items-start justify-center pt-[calc(4rem+var(--header-top-pad))]">
           <div className="w-full max-w-md bg-[#15171B] border border-[#9B8050]/35 rounded-sm p-4 space-y-3">
             <div className="flex items-center justify-between">
               <span className="text-xs font-mono text-[#9B8050] uppercase">Search Archive</span>

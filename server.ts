@@ -763,6 +763,23 @@ async function startServer() {
   const isProd = process.env.NODE_ENV === 'production';
 
   if (!isProd) {
+    const devReleasePath = path.resolve(__dirname, 'dist', 'app-release.json');
+    const devFallbackId = `dev-${Date.now().toString(36)}`;
+    app.get('/app-release.json', (_req, res) => {
+      res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+      res.setHeader('Pragma', 'no-cache');
+      res.setHeader('Expires', '0');
+      if (fs.existsSync(devReleasePath)) {
+        res.sendFile(devReleasePath);
+        return;
+      }
+      res.json({
+        version: 'dev',
+        buildId: devFallbackId,
+        iconRevision: '5',
+        label: 'ChestCo. After Dark application update',
+      });
+    });
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
       server: { middlewareMode: true },
@@ -771,10 +788,35 @@ async function startServer() {
     app.use(vite.middlewares);
   } else {
     const distPath = path.resolve(__dirname, 'dist');
-    app.use(express.static(distPath));
+    const applyNoCacheHeaders = (res: express.Response) => {
+      res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+      res.setHeader('Pragma', 'no-cache');
+      res.setHeader('Expires', '0');
+    };
+    app.use(
+      express.static(distPath, {
+        setHeaders: (res, filePath) => {
+          const baseName = path.basename(filePath);
+          if (
+            filePath.endsWith('.html') ||
+            baseName === 'sw.js' ||
+            baseName === 'sw-push-click.js' ||
+            baseName === 'app-release.json' ||
+            baseName === 'manifest.webmanifest' ||
+            baseName === 'night-vision-toggle.js' ||
+            baseName === 'night-ambience.js'
+          ) {
+            applyNoCacheHeaders(res);
+          } else if (filePath.includes(`${path.sep}assets${path.sep}`)) {
+            res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+          }
+        },
+      }),
+    );
     app.get('*', (_req, res) => {
       const indexFile = path.resolve(distPath, 'index.html');
       if (fs.existsSync(indexFile)) {
+        applyNoCacheHeaders(res);
         res.sendFile(indexFile);
       } else {
         res.status(404).send('Build output not found. Run npm run build.');

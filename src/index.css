@@ -131,6 +131,8 @@
 .leaflet-container {
   background: #08090B;
   font-family: var(--font-sans);
+  isolation: isolate;
+  z-index: 0;
 }
 
 .chestco-dark-popup .leaflet-popup-content-wrapper {

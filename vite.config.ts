@@ -13,9 +13,13 @@ export default defineConfig(({command}) => {
   const base = rawBase.endsWith('/') ? rawBase : `${rawBase}/`;
 
   const release = (() => { try { return execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8',stdio:['ignore','pipe','ignore']}).trim(); } catch { return 'dev'; } })();
+  const buildId = `${release.slice(0, 8)}-${Date.now().toString(36)}`;
   return {
     base,
-    define: { __CHESTCO_BUILD__: JSON.stringify(release) },
+    define: {
+      __CHESTCO_BUILD__: JSON.stringify(release),
+      __CHESTCO_BUILD_ID__: JSON.stringify(buildId),
+    },
     plugins: [
       react(),
       {
@@ -49,11 +53,12 @@ export default defineConfig(({command}) => {
         },
       },
       { name: 'chestco-release', apply: 'build', generateBundle() {
-        this.emitFile({type:'asset',fileName:'app-release.json',source:JSON.stringify({version:release,iconRevision:'5',label:'ChestCo. After Dark application update'})});
+        this.emitFile({type:'asset',fileName:'app-release.json',source:JSON.stringify({version:release,buildId,iconRevision:'5',label:'ChestCo. After Dark application update'})});
       } },
       tailwindcss(),
       VitePWA({
         registerType: 'autoUpdate',
+        injectRegister: false,
         includeAssets: [
           'apple-touch-icon-v4.png',
           'pwa-192x192-v4.png',
@@ -96,6 +101,9 @@ export default defineConfig(({command}) => {
         },
         workbox: {
           importScripts: ['sw-push-click.js'],
+          skipWaiting: true,
+          clientsClaim: true,
+          cleanupOutdatedCaches: true,
           globPatterns: ['**/*.{js,css,html,ico,svg,woff,woff2,webmanifest}'],
           globIgnores: ['audio/**','**/manifest.webmanifest','**/feed-lab.html','**/app-release.json'],
           navigateFallback: `${base}index.html`,

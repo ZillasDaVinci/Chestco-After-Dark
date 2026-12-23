@@ -119,7 +119,7 @@ export const MoonPhaseBadge: React.FC<MoonPhaseBadgeProps> = ({ variant, onOpenA
       ref={wrapRef}
       className={
         isFloating
-          ? 'fixed top-[calc(66px+var(--header-top-pad))] right-3.5 md:right-5 z-[40] select-none'
+          ? 'fixed top-[calc(66px+var(--header-top-pad))] right-3.5 md:right-5 z-[55] select-none'
           : 'relative'
       }
     >

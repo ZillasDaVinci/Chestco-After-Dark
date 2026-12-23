@@ -1,5 +1,7 @@
-import { doc, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore';
+import { deleteDoc, doc, getDoc, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore';
+import type { User } from 'firebase/auth';
 import { db } from './firebase';
+import type { UserProfileData } from '../types';
 
 export type PushPermissionState = 'granted' | 'denied' | 'default' | 'unsupported';
 export type PushPlatform = 'ios' | 'android' | 'mac' | 'windows' | 'linux' | 'other';
@@ -453,3 +455,78 @@ export async function showNativeBrowserNotification(
 export function generatePushCampaignId(): string {
   return `cmp_${Date.now().toString(36)}_${randomAlnum(6)}`;
 }
+
+export interface PushContactRecord {
+  id: string;
+  uid: string;
+  displayName: string;
+  username?: string;
+  contactEmail: string;
+  phoneNumber: string;
+  enrolled: boolean;
+  smsOptIn: boolean;
+  emailOptIn: boolean;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export const CONTACT_EMAIL_REGEX = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+export const CONTACT_PHONE_REGEX = /^[0-9+().\-\s]{7,24}$/;
+
+/**
+ * Strictly enforces opt-in-only contact collection for the Admin Push Contacts List.
+ * - ONLY when profile.notificationsEnrolled === true AND at least one valid contact method
+ *   (contactEmail or phoneNumber) is present do we store/update /pushContacts/{uid}.
+ * - If not enrolled (or opted out / cleared), /pushContacts/{uid} is deleted immediately.
+ */
+export async function syncUserPushContactRecord(
+  user: User | null,
+  profile: UserProfileData,
+): Promise<'enrolled' | 'removed' | 'skipped'> {
+  if (!user || !user.emailVerified || user.isAnonymous) return 'skipped';
+
+  const contactEmail = (profile.contactEmail || '').trim().slice(0, 254);
+  const phoneNumber = (profile.phoneNumber || '').trim().slice(0, 24);
+  const validEmail = contactEmail && CONTACT_EMAIL_REGEX.test(contactEmail) ? contactEmail : '';
+  const validPhone = phoneNumber && CONTACT_PHONE_REGEX.test(phoneNumber) ? phoneNumber : '';
+  const enrolled = profile.notificationsEnrolled === true;
+  const ref = doc(db, 'pushContacts', user.uid);
+
+  if (!enrolled || (!validEmail && !validPhone)) {
+    try {
+      await deleteDoc(ref);
+    } catch {
+      // Document may not exist yet; safe to ignore
+    }
+    return 'removed';
+  }
+
+  const displayName = (profile.displayName || user.displayName || profile.username || 'Researcher')
+    .trim()
+    .slice(0, 120);
+  const username = (profile.username || '').trim().replace(/^@+/, '').slice(0, 32);
+
+  const payload = {
+    displayName,
+    username,
+    contactEmail: validEmail,
+    phoneNumber: validPhone,
+    enrolled: true,
+    smsOptIn: Boolean(validPhone),
+    emailOptIn: Boolean(validEmail),
+    updatedAt: serverTimestamp(),
+  };
+
+  const snap = await getDoc(ref);
+  if (snap.exists()) {
+    await updateDoc(ref, payload);
+  } else {
+    await setDoc(ref, {
+      uid: user.uid,
+      ...payload,
+      createdAt: serverTimestamp(),
+    });
+  }
+  return 'enrolled';
+}
+

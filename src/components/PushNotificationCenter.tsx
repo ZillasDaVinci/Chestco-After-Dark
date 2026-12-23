@@ -25,12 +25,14 @@ import {
   Mail,
   MessageSquare,
   MousePointerClick,
+  Phone,
   RefreshCw,
   Send,
   ShieldCheck,
   Smartphone,
   Sparkles,
   Trash2,
+  Users,
   XCircle,
 } from 'lucide-react';
 import type { CaseFile } from '../types';
@@ -43,6 +45,7 @@ import {
   showNativeBrowserNotification,
   type PushCampaignRecord,
   type PushChannel,
+  type PushContactRecord,
   type PushPermissionState,
   type PushPlatform,
 } from '../lib/pushNotifications';
@@ -134,6 +137,7 @@ export const PushNotificationCenter: React.FC<PushNotificationCenterProps> = ({ 
   const [campaigns, setCampaigns] = useState<PushCampaignRecord[]>([]);
   const [interactions, setInteractions] = useState<InteractionRow[]>([]);
   const [emailSubs, setEmailSubs] = useState<NewsletterRow[]>([]);
+  const [pushContacts, setPushContacts] = useState<PushContactRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [telemetryError, setTelemetryError] = useState('');
   const [statusMessage, setStatusMessage] = useState('');
@@ -202,11 +206,12 @@ export const PushNotificationCenter: React.FC<PushNotificationCenterProps> = ({ 
     setLoading(true);
     setTelemetryError('');
     try {
-      const [subSnap, campSnap, intSnap, emailSnap] = await Promise.all([
+      const [subSnap, campSnap, intSnap, emailSnap, contactSnap] = await Promise.all([
         getDocsFromServer(query(collection(db, 'pushSubscribers'), limit(500))),
         getDocsFromServer(query(collection(db, 'pushCampaigns'), limit(200))),
         getDocsFromServer(query(collection(db, 'pushInteractions'), limit(500))),
         getDocsFromServer(query(collection(db, 'newsletterSubscribers'), limit(500))),
+        getDocsFromServer(query(collection(db, 'pushContacts'), limit(500))),
       ]);
 
       setSubscribers(
@@ -240,6 +245,15 @@ export const PushNotificationCenter: React.FC<PushNotificationCenterProps> = ({ 
             ...(d.data() as Omit<NewsletterRow, 'id'>),
           }))
           .filter((r) => typeof r.email === 'string' && r.email.includes('@')),
+      );
+      setPushContacts(
+        contactSnap.docs
+          .map((d) => ({
+            id: d.id,
+            ...(d.data() as Omit<PushContactRecord, 'id'>),
+          }))
+          .filter((c) => c.enrolled === true && Boolean(c.contactEmail || c.phoneNumber))
+          .sort((a, b) => (toMs(b.updatedAt) || toMs(b.createdAt)) - (toMs(a.updatedAt) || toMs(a.createdAt))),
       );
     } catch (error) {
       setTelemetryError(
@@ -390,14 +404,69 @@ export const PushNotificationCenter: React.FC<PushNotificationCenterProps> = ({ 
     }
   };
 
+  const enrolledSmsContacts = useMemo(
+    () => pushContacts.filter((c) => c.enrolled && Boolean(c.phoneNumber?.trim())),
+    [pushContacts],
+  );
+
+  const enrolledEmailContacts = useMemo(
+    () => pushContacts.filter((c) => c.enrolled && Boolean(c.contactEmail?.trim())),
+    [pushContacts],
+  );
+
+  const allOptInEmails = useMemo(() => {
+    const seen = new Set<string>();
+    const out: string[] = [];
+    for (const c of enrolledEmailContacts) {
+      const normalized = c.contactEmail.trim();
+      const key = normalized.toLowerCase();
+      if (normalized && !seen.has(key)) {
+        seen.add(key);
+        out.push(normalized);
+      }
+    }
+    for (const s of emailSubs) {
+      const normalized = s.email.trim();
+      const key = normalized.toLowerCase();
+      if (normalized && !seen.has(key)) {
+        seen.add(key);
+        out.push(normalized);
+      }
+    }
+    return out;
+  }, [enrolledEmailContacts, emailSubs]);
+
   const exportEmailCsv = () => {
     const header = 'Email';
-    const rows = emailSubs.map((r) => `"${r.email.replace(/"/g, '""')}"`);
+    const rows = allOptInEmails.map((email) => `"${email.replace(/"/g, '""')}"`);
     const csv = [header, ...rows].join('\n');
     const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
     const a = document.createElement('a');
     a.href = url;
-    a.download = `chestco-email-subscribers-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.download = `chestco-optin-emails-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+
+  const exportEnrolledContactsCsv = () => {
+    const esc = (v: string) => `"${String(v || '').replace(/"/g, '""')}"`;
+    const header = 'DisplayName,Username,ContactEmail,PhoneNumber,SMSOptIn,EmailOptIn,Updated';
+    const rows = pushContacts.map((c) =>
+      [
+        esc(c.displayName),
+        esc(c.username || ''),
+        esc(c.contactEmail || ''),
+        esc(c.phoneNumber || ''),
+        c.smsOptIn ? 'Yes' : 'No',
+        c.emailOptIn ? 'Yes' : 'No',
+        esc(fmtDate(c.updatedAt || c.createdAt)),
+      ].join(','),
+    );
+    const csv = [header, ...rows].join('\n');
+    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `chestco-enrolled-push-contacts-${new Date().toISOString().slice(0, 10)}.csv`;
     a.click();
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
@@ -646,8 +715,8 @@ export const PushNotificationCenter: React.FC<PushNotificationCenterProps> = ({ 
   };
 
   const emailBccList = useMemo(
-    () => emailSubs.map((s) => s.email).slice(0, 100).join(','),
-    [emailSubs],
+    () => allOptInEmails.slice(0, 100).join(','),
+    [allOptInEmails],
   );
 
   const mailtoHref = useMemo(() => {
@@ -1103,7 +1172,7 @@ export const PushNotificationCenter: React.FC<PushNotificationCenterProps> = ({ 
             <div className="flex items-center justify-between gap-2">
               <h5 className="text-xs font-mono uppercase tracking-[0.2em] text-[#34D8F8] flex items-center gap-1.5">
                 <MessageSquare className="w-3.5 h-3.5" aria-hidden="true" />
-                2. Text / SMS Message
+                2. Text / SMS ({enrolledSmsContacts.length} Enrolled)
               </h5>
               <span className="text-[11px] font-mono text-[#6E92A8] tabular-nums">
                 {smsText.length}/320 · {smsSegments} SMS seg
@@ -1133,6 +1202,21 @@ export const PushNotificationCenter: React.FC<PushNotificationCenterProps> = ({ 
                 <MessageSquare className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>Open in Messages App</span>
               </a>
+              {enrolledSmsContacts.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    void copyText(
+                      'sms-numbers',
+                      enrolledSmsContacts.map((c) => c.phoneNumber).join(', '),
+                    )
+                  }
+                  className="min-h-[36px] px-3 py-1.5 rounded-[2px] bg-[#04080D] border border-[#25546D] hover:border-[#34D8F8]/70 font-mono text-xs text-[#8FB1C6] hover:text-white inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  {copiedKey === 'sms-numbers' ? <Check className="w-3.5 h-3.5 text-[#6BFFCA]" /> : <Phone className="w-3.5 h-3.5" />}
+                  <span>{copiedKey === 'sms-numbers' ? 'Copied Numbers' : `Copy ${enrolledSmsContacts.length} Numbers`}</span>
+                </button>
+              )}
             </div>
           </div>
 
@@ -1141,7 +1225,7 @@ export const PushNotificationCenter: React.FC<PushNotificationCenterProps> = ({ 
             <div className="flex items-center justify-between gap-2">
               <h5 className="text-xs font-mono uppercase tracking-[0.2em] text-[#34D8F8] flex items-center gap-1.5">
                 <Mail className="w-3.5 h-3.5" aria-hidden="true" />
-                3. Email Dispatch ({emailSubs.length} Opt-In)
+                3. Email Dispatch ({allOptInEmails.length} Opt-In)
               </h5>
               <span className="text-[11px] font-mono text-[#6E92A8] tabular-nums">
                 {emailBody.length}/4000
@@ -1183,11 +1267,11 @@ export const PushNotificationCenter: React.FC<PushNotificationCenterProps> = ({ 
                 <Mail className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>Open Email Draft</span>
               </a>
-              {emailSubs.length > 0 && (
+              {allOptInEmails.length > 0 && (
                 <>
                   <button
                     type="button"
-                    onClick={() => void copyText('emails', emailSubs.map((s) => s.email).join(', '))}
+                    onClick={() => void copyText('emails', allOptInEmails.join(', '))}
                     className="min-h-[36px] px-3 py-1.5 rounded-[2px] bg-[#04080D] border border-[#25546D] hover:border-[#34D8F8]/70 font-mono text-xs text-[#8FB1C6] hover:text-white inline-flex items-center gap-1.5 cursor-pointer"
                   >
                     {copiedKey === 'emails' ? <Check className="w-3.5 h-3.5 text-[#6BFFCA]" /> : <Copy className="w-3.5 h-3.5" />}
@@ -1349,6 +1433,146 @@ export const PushNotificationCenter: React.FC<PushNotificationCenterProps> = ({ 
             </div>
           )}
         </div>
+      </section>
+
+      {/* Enrolled Push Contacts List (Strict Opt-In Only) */}
+      <section
+        aria-label="Enrolled push contacts list"
+        className="rounded-sm border border-[#1E3B4D] bg-[#07111A] p-5 space-y-4"
+      >
+        <div className="flex flex-wrap items-end justify-between gap-3 border-b border-[#1E3B4D] pb-4">
+          <div className="space-y-1">
+            <p className="text-[10px] font-mono text-[#6BFFCA] uppercase tracking-[0.22em] flex items-center gap-1.5">
+              <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
+              Strict Opt-In Directory · Enrolled Members Only
+            </p>
+            <h4 className="font-editorial text-2xl text-[#E5F4FA] flex items-center gap-2">
+              <Users className="w-5 h-5 text-[#34D8F8]" aria-hidden="true" />
+              Push Contacts List ({pushContacts.length})
+            </h4>
+            <p className="text-xs font-mono text-[#8FB1C6]">
+              Only members who added contact info in their profile AND explicitly enrolled in notifications appear here. Opting out removes them immediately.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap gap-2">
+            {enrolledSmsContacts.length > 0 && (
+              <button
+                type="button"
+                onClick={() =>
+                  void copyText(
+                    'contacts-phones',
+                    enrolledSmsContacts.map((c) => c.phoneNumber).join(', '),
+                  )
+                }
+                className="min-h-[36px] px-3 py-1.5 rounded-[2px] bg-[#04080D] border border-[#25546D] hover:border-[#34D8F8]/70 font-mono text-xs text-[#D4ECF7] inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                {copiedKey === 'contacts-phones' ? <Check className="w-3.5 h-3.5 text-[#6BFFCA]" /> : <Phone className="w-3.5 h-3.5 text-[#34D8F8]" />}
+                <span>{copiedKey === 'contacts-phones' ? 'Copied Phones' : `Copy SMS (${enrolledSmsContacts.length})`}</span>
+              </button>
+            )}
+            {enrolledEmailContacts.length > 0 && (
+              <button
+                type="button"
+                onClick={() =>
+                  void copyText(
+                    'contacts-emails',
+                    enrolledEmailContacts.map((c) => c.contactEmail).join(', '),
+                  )
+                }
+                className="min-h-[36px] px-3 py-1.5 rounded-[2px] bg-[#04080D] border border-[#25546D] hover:border-[#34D8F8]/70 font-mono text-xs text-[#D4ECF7] inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                {copiedKey === 'contacts-emails' ? <Check className="w-3.5 h-3.5 text-[#6BFFCA]" /> : <Mail className="w-3.5 h-3.5 text-[#34D8F8]" />}
+                <span>{copiedKey === 'contacts-emails' ? 'Copied Emails' : `Copy Emails (${enrolledEmailContacts.length})`}</span>
+              </button>
+            )}
+            {pushContacts.length > 0 && (
+              <button
+                type="button"
+                onClick={exportEnrolledContactsCsv}
+                className="min-h-[36px] px-3 py-1.5 rounded-[2px] bg-[#04080D] border border-[#25546D] hover:border-[#34D8F8]/70 font-mono text-xs text-[#7CEBFF] inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <Download className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Export Contacts CSV</span>
+              </button>
+            )}
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 font-mono">
+          <div className="rounded-[2px] border border-[#1E3B4D] bg-[#050C12] px-3.5 py-2.5">
+            <p className="text-[10px] uppercase tracking-wider text-[#6E92A8]">Enrolled Members</p>
+            <p className="text-2xl text-[#6BFFCA] tabular-nums mt-0.5">{loading ? '—' : pushContacts.length}</p>
+          </div>
+          <div className="rounded-[2px] border border-[#1E3B4D] bg-[#050C12] px-3.5 py-2.5">
+            <p className="text-[10px] uppercase tracking-wider text-[#6E92A8]">SMS Phone Numbers</p>
+            <p className="text-2xl text-[#E5F4FA] tabular-nums mt-0.5">{loading ? '—' : enrolledSmsContacts.length}</p>
+          </div>
+          <div className="rounded-[2px] border border-[#1E3B4D] bg-[#050C12] px-3.5 py-2.5">
+            <p className="text-[10px] uppercase tracking-wider text-[#6E92A8]">Enrolled Contact Emails</p>
+            <p className="text-2xl text-[#7CEBFF] tabular-nums mt-0.5">{loading ? '—' : enrolledEmailContacts.length}</p>
+          </div>
+        </div>
+
+        {loading ? (
+          <p className="py-6 text-center font-mono text-xs text-[#6E92A8]">Loading enrolled contacts...</p>
+        ) : pushContacts.length === 0 ? (
+          <div className="py-8 text-center border border-dashed border-[#1E3B4D] rounded-sm space-y-1">
+            <p className="font-editorial text-xl text-[#D4ECF7]">No Enrolled Push Contacts Yet</p>
+            <p className="text-xs font-mono text-[#6E92A8]">
+              When members add their phone number or email in their Profile and enroll in notifications, they appear here automatically.
+            </p>
+          </div>
+        ) : (
+          <div className="overflow-x-auto rounded-[2px] border border-[#1E3B4D]">
+            <table className="w-full text-left font-mono text-xs border-collapse">
+              <thead>
+                <tr className="bg-[#050C12] border-b border-[#1E3B4D] text-[10px] uppercase tracking-wider text-[#6E92A8]">
+                  <th className="py-2.5 px-3">Member</th>
+                  <th className="py-2.5 px-3">Contact Email</th>
+                  <th className="py-2.5 px-3">Phone Number</th>
+                  <th className="py-2.5 px-3">Channels</th>
+                  <th className="py-2.5 px-3">Updated</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#1E3B4D]/60">
+                {pushContacts.map((contact) => (
+                  <tr key={contact.id} className="hover:bg-[#0B1924]/70">
+                    <td className="py-2.5 px-3 text-[#E5F4FA]">
+                      <span className="block font-medium">{contact.displayName}</span>
+                      {contact.username && (
+                        <span className="text-[10px] text-[#6E92A8]">@{contact.username}</span>
+                      )}
+                    </td>
+                    <td className="py-2.5 px-3 text-[#D4ECF7] break-all">
+                      {contact.contactEmail || <span className="text-[#527387]">—</span>}
+                    </td>
+                    <td className="py-2.5 px-3 text-[#D4ECF7] whitespace-nowrap">
+                      {contact.phoneNumber || <span className="text-[#527387]">—</span>}
+                    </td>
+                    <td className="py-2.5 px-3">
+                      <div className="flex flex-wrap gap-1">
+                        {contact.smsOptIn && (
+                          <span className="px-1.5 py-0.5 rounded-[2px] bg-[#0C3144] border border-[#34D8F8]/50 text-[10px] text-[#7CEBFF]">
+                            SMS
+                          </span>
+                        )}
+                        {contact.emailOptIn && (
+                          <span className="px-1.5 py-0.5 rounded-[2px] bg-[#092C23] border border-[#6BFFCA]/50 text-[10px] text-[#6BFFCA]">
+                            EMAIL
+                          </span>
+                        )}
+                      </div>
+                    </td>
+                    <td className="py-2.5 px-3 text-[#8FB1C6] whitespace-nowrap">
+                      {fmtDate(contact.updatedAt || contact.createdAt)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </section>
 
       {/* Campaign History & Per-Campaign Analytics */}
