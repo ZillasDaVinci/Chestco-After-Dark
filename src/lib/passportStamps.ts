@@ -12,10 +12,11 @@ export interface PassportSiteStamp {
 export interface PassportState {
   readCaseIds: string[];
   siteStamps: Record<string, PassportSiteStamp>;
+  evidencePhotosCount?: number;
 }
 
 function emptyState(): PassportState {
-  return { readCaseIds: [], siteStamps: {} };
+  return { readCaseIds: [], siteStamps: {}, evidencePhotosCount: 0 };
 }
 
 export function readPassportState(): PassportState {
@@ -30,7 +31,8 @@ export function readPassportState(): PassportState {
       raw.siteStamps && typeof raw.siteStamps === 'object'
         ? (raw.siteStamps as Record<string, PassportSiteStamp>)
         : {};
-    return { readCaseIds, siteStamps };
+    const evidencePhotosCount = Math.max(0, Number(raw.evidencePhotosCount) || 0);
+    return { readCaseIds, siteStamps, evidencePhotosCount };
   } catch {
     return emptyState();
   }
@@ -79,6 +81,15 @@ export function removePassportSiteStamp(caseId: string): PassportState {
   const next: PassportState = { ...cur, siteStamps: nextStamps };
   writePassportState(next);
   return next;
+}
+
+export function recordEvidencePhotoSubmitted(): void {
+  if (typeof window === 'undefined') return;
+  const cur = readPassportState();
+  writePassportState({
+    ...cur,
+    evidencePhotosCount: (cur.evidencePhotosCount || 0) + 1,
+  });
 }
 
 export function getPassportEventName(): string {
@@ -201,6 +212,15 @@ export function evaluatePassportSeals(
       earned: fieldStampCount >= 1,
       progressText: `${Math.min(1, fieldStampCount)} / 1`,
       sealColor: 'crimson',
+    },
+    {
+      id: 'field-photographer',
+      title: 'Field Photographer',
+      subtitle: 'Evidence & Sketch Board',
+      requirement: 'Submit 1 public-roadway field photo or sketch to the Evidence Board',
+      earned: (state.evidencePhotosCount || 0) >= 1,
+      progressText: `${Math.min(1, state.evidencePhotosCount || 0)} / 1`,
+      sealColor: 'brass',
     },
     {
       id: 'master-archivist',

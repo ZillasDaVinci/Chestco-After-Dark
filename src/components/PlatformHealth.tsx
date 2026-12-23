@@ -1,7 +1,19 @@
 import React, { useEffect, useState } from 'react';
+import { collection, deleteDoc, doc, getDocs, limit, orderBy, query } from 'firebase/firestore';
+import { db } from '../lib/firebase';
 import { workerApiUrl, withBase } from '../lib/assets';
-import { Activity, AlertTriangle, ExternalLink, RefreshCw } from 'lucide-react';
+import { Activity, AlertTriangle, ExternalLink, RefreshCw, Trash2 } from 'lucide-react';
 import { CockpitDigitalReadout, CockpitLedBar, CockpitRadialGauge } from './CockpitGauges';
+
+type ClientErrorItem = {
+  id: string;
+  message: string;
+  source: string;
+  context: string;
+  route: string;
+  platform: string;
+  createdAt?: unknown;
+};
 
 type ProbeState = 'checking' | 'online' | 'degraded' | 'unavailable';
 type Probe = { name: string; state: ProbeState; detail: string; ms?: number };
@@ -153,6 +165,36 @@ export const PlatformHealth: React.FC = () => {
   const [releaseError, setReleaseError] = useState('');
   const [session, setSession] = useState<SessionSample | null>(null);
   const [deployError, setDeployError] = useState('');
+  const [clientErrors, setClientErrors] = useState<ClientErrorItem[]>([]);
+
+  useEffect(() => {
+    let alive = true;
+    void getDocs(query(collection(db, 'clientErrors'), orderBy('createdAt', 'desc'), limit(25)))
+      .then((snap) => {
+        if (!alive) return;
+        setClientErrors(
+          snap.docs.map((d) => ({
+            id: d.id,
+            ...(d.data() as Omit<ClientErrorItem, 'id'>),
+          })),
+        );
+      })
+      .catch(() => {
+        if (alive) setClientErrors([]);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [refresh]);
+
+  const dismissClientError = async (id: string) => {
+    try {
+      await deleteDoc(doc(db, 'clientErrors', id));
+      setClientErrors((prev) => prev.filter((e) => e.id !== id));
+    } catch {
+      // ignore
+    }
+  };
 
   useEffect(() => {
     const controller = new AbortController();
@@ -570,6 +612,50 @@ export const PlatformHealth: React.FC = () => {
         >
           Open scheduled service reports <ExternalLink size={13} />
         </a>
+      </div>
+
+      {/* Live Client Runtime Error Telemetry (Zero-PII) */}
+      <div className="rounded-sm border border-[#1E3B4D] bg-[#0A1016] p-4 sm:p-5 space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <h4 className="text-xs font-mono uppercase tracking-[0.16em] text-[#6EE7FF]">
+            Browser &amp; iOS Runtime Crash Telemetry ({clientErrors.length})
+          </h4>
+          <span className="text-[10px] font-mono text-[#7C9BB0]">Zero-PII · Auto-captured</span>
+        </div>
+        {clientErrors.length === 0 ? (
+          <p className="text-xs font-mono text-[#6BFFCA]">
+            NO CLIENT RUNTIME ERRORS RECORDED — iOS &amp; DESKTOP SESSIONS CLEAN.
+          </p>
+        ) : (
+          <div className="space-y-2 max-h-72 overflow-y-auto pr-1">
+            {clientErrors.map((err) => (
+              <div
+                key={err.id}
+                className="rounded-[2px] border border-[#FF5263]/35 bg-[#12080A] p-3 flex items-start justify-between gap-3"
+              >
+                <div className="space-y-1 min-w-0">
+                  <div className="flex flex-wrap items-center gap-2 text-[10px] font-mono text-[#FFD479]">
+                    <span className="uppercase px-1.5 py-0.5 rounded bg-[#1B1208] border border-[#FFD479]/35">
+                      {err.platform}
+                    </span>
+                    <span>{err.source}</span>
+                    <span className="text-[#8FB1C6]">{err.route}</span>
+                    {err.context && <span className="text-[#7C9BB0]">{err.context}</span>}
+                  </div>
+                  <p className="text-xs font-mono text-[#FFADB6] break-words">{err.message}</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => void dismissClientError(err.id)}
+                  className="p-1.5 text-[#8FB1C6] hover:text-[#FF8591] cursor-pointer shrink-0"
+                  title="Clear resolved error"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
     </section>
   );

@@ -106,7 +106,7 @@ export function InstallIntelligence({
   const totalDevices = Math.max(1, ...(data?.devices || []).map((d) => d.count));
 
   return (
-    <section className="p-4 sm:p-5 bg-[#0A1016] border border-[#1E3B4D] rounded-sm space-y-5">
+    <section className="p-4 sm:p-5 bg-[#0A1016] border border-[#1E3B4D] rounded-sm space-y-5 min-w-0 max-w-full overflow-hidden">
       <div className="border-b border-[#173040] pb-3">
         <div className="text-[10px] font-mono uppercase tracking-[0.2em] text-[#34D8F8]">
           FLEET DEPLOYMENT TELEMETRY · PWA UNITS

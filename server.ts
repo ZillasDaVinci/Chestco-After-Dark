@@ -14,7 +14,134 @@ const app = express();
 const PORT = Number(process.env.PORT) || 3000;
 
 app.set('trust proxy', 1);
-app.use(express.json({ limit: '6mb' }));
+app.disable('x-powered-by');
+
+// Security headers (never set X-Frame-Options so embedded AI Studio preview stays intact)
+app.use((_req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), payment=(), usb=(), geolocation=(self)');
+  res.setHeader('X-DNS-Prefetch-Control', 'off');
+  next();
+});
+
+// Tight global JSON body limit; /api/admin/ocr gets a dedicated 6mb parser below
+const defaultJsonParser = express.json({ limit: '128kb' });
+const ocrJsonParser = express.json({ limit: '6mb' });
+app.use((req, res, next) => {
+  if (req.path === '/api/admin/ocr') {
+    ocrJsonParser(req, res, next);
+    return;
+  }
+  defaultJsonParser(req, res, next);
+});
+
+// Outbound timeout + lightweight circuit breaker for AI & upstream proxy stability
+function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => {
+      const err = new Error(`${label} timed out after ${Math.round(ms / 1000)}s.`);
+      err.name = 'TimeoutError';
+      reject(err);
+    }, ms);
+    promise.then(
+      (val) => {
+        clearTimeout(timer);
+        resolve(val);
+      },
+      (err) => {
+        clearTimeout(timer);
+        reject(err);
+      },
+    );
+  });
+}
+
+function createCircuitBreaker(threshold: number, cooldownMs: number) {
+  let failures = 0;
+  let openUntil = 0;
+  return {
+    isOpen(): boolean {
+      if (openUntil && Date.now() < openUntil) return true;
+      if (openUntil && Date.now() >= openUntil) {
+        openUntil = 0;
+        failures = 0;
+      }
+      return false;
+    },
+    recordSuccess(): void {
+      failures = 0;
+      openUntil = 0;
+    },
+    recordFailure(): void {
+      failures += 1;
+      if (failures >= threshold) {
+        openUntil = Date.now() + cooldownMs;
+      }
+    },
+  };
+}
+
+const geminiBreaker = createCircuitBreaker(5, 30_000);
+const workerBreaker = createCircuitBreaker(5, 20_000);
+
+// Verify Firebase ID token belongs to a verified ChestCo. After Dark admin
+const ADMIN_EMAIL_ALLOWLIST = new Set([
+  'thewhisperafterdark@gmail.com',
+  'zillaswheelsndeals@gmail.com',
+]);
+
+let cachedFirebaseWebKey: string | null = null;
+function getFirebaseWebApiKey(): string | null {
+  if (cachedFirebaseWebKey !== null) return cachedFirebaseWebKey || null;
+  try {
+    const cfgPath = path.resolve(__dirname, 'firebase-applet-config.json');
+    const raw = fs.readFileSync(cfgPath, 'utf8');
+    const parsed = JSON.parse(raw) as { apiKey?: string };
+    cachedFirebaseWebKey = typeof parsed.apiKey === 'string' ? parsed.apiKey.trim() : '';
+  } catch {
+    cachedFirebaseWebKey = '';
+  }
+  return cachedFirebaseWebKey || null;
+}
+
+async function verifyAdminBearerToken(req: express.Request): Promise<{ ok: boolean; email?: string; error?: string }> {
+  const authHeader = typeof req.headers.authorization === 'string' ? req.headers.authorization.trim() : '';
+  const match = authHeader.match(/^Bearer\s+([A-Za-z0-9._\-]+)$/i);
+  if (!match) {
+    return { ok: false, error: 'Administrator sign-in token is required.' };
+  }
+  const webKey = getFirebaseWebApiKey();
+  if (!webKey) {
+    return { ok: false, error: 'Firebase verification config is unavailable.' };
+  }
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 10_000);
+  try {
+    const resp = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${encodeURIComponent(webKey)}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ idToken: match[1] }),
+      signal: controller.signal,
+    });
+    if (!resp.ok) {
+      return { ok: false, error: 'Invalid or expired administrator session.' };
+    }
+    const payload = (await resp.json()) as {
+      users?: Array<{ email?: string; emailVerified?: boolean }>;
+    };
+    const account = payload.users?.[0];
+    const email = (account?.email || '').toLowerCase();
+    if (!account?.emailVerified || !ADMIN_EMAIL_ALLOWLIST.has(email)) {
+      return { ok: false, error: 'Verified administrator access required.' };
+    }
+    return { ok: true, email };
+  } catch {
+    return { ok: false, error: 'Unable to verify administrator credentials.' };
+  } finally {
+    clearTimeout(timeout);
+  }
+}
 
 // Lightweight sliding-window rate limiter to protect paid Gemini API quota from bots/spam
 function createRateLimiter(maxRequests: number, windowMs: number) {
@@ -180,8 +307,13 @@ app.all('/api/worker/*', async (req, res) => {
     upstreamHeaders['Content-Type'] = 'application/json';
   }
 
+  if (workerBreaker.isOpen()) {
+    res.status(503).json({ error: 'Upstream worker temporarily cooling down. Please retry in a few seconds.' });
+    return;
+  }
+
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 20000);
+  const timeout = setTimeout(() => controller.abort(), 16000);
   try {
     const upstream = await fetch(upstreamUrl, {
       method: req.method,
@@ -189,12 +321,18 @@ app.all('/api/worker/*', async (req, res) => {
       body,
       signal: controller.signal,
     });
+    if (upstream.status >= 500) {
+      workerBreaker.recordFailure();
+    } else {
+      workerBreaker.recordSuccess();
+    }
     const text = await upstream.text();
     const contentType = upstream.headers.get('content-type') || 'application/json; charset=utf-8';
     res.setHeader('Cache-Control', 'no-store');
     res.setHeader('Content-Type', contentType);
     res.status(upstream.status).send(text);
   } catch (err) {
+    workerBreaker.recordFailure();
     const isAbort = err instanceof Error && err.name === 'AbortError';
     res.status(isAbort ? 504 : 502).json({
       error: isAbort ? 'Upstream Cloudflare Worker timed out.' : 'Unable to reach Cloudflare Worker.',
@@ -259,21 +397,32 @@ NON-NEGOTIABLE RULES:
       ? ['gemini-helium']
       : ['gemini-3.5-flash-lite', 'gemini-helium'];
 
+    if (geminiBreaker.isOpen()) {
+      res.status(503).json({ error: 'The Archivist is briefly cooling down after upstream timeouts. Please retry shortly.' });
+      return;
+    }
+
     let interaction: Awaited<ReturnType<typeof ai.interactions.create>> | null = null;
     let lastError: unknown = null;
 
     for (const model of candidateModels) {
       try {
-        interaction = await ai.interactions.create({
-          model,
-          input: prompt,
-          system_instruction: systemInstruction,
-          ...(useSearch ? { tools: [{ type: 'google_search' as const }] } : {}),
-          store: false,
-        });
+        interaction = await withTimeout(
+          ai.interactions.create({
+            model,
+            input: prompt,
+            system_instruction: systemInstruction,
+            ...(useSearch ? { tools: [{ type: 'google_search' as const }] } : {}),
+            store: false,
+          }),
+          22_000,
+          'Archivist AI request',
+        );
+        geminiBreaker.recordSuccess();
         break;
       } catch (err) {
         lastError = err;
+        geminiBreaker.recordFailure();
         console.warn(`Archivist model ${model} failed, trying fallback:`, err);
       }
     }
@@ -314,6 +463,11 @@ NON-NEGOTIABLE RULES:
 // ADMIN — Automated research draft pipeline with Google Search grounding
 app.post('/api/admin/research', adminAiLimiter, async (req, res) => {
   try {
+    const authCheck = await verifyAdminBearerToken(req);
+    if (!authCheck.ok) {
+      res.status(403).json({ error: authCheck.error || 'Administrator access required.' });
+      return;
+    }
     const { candidateName, municipality, notes } = req.body ?? {};
     if (typeof candidateName !== 'string' || candidateName.trim().length < 2 || candidateName.trim().length > 200) {
       res.status(400).json({ error: 'Candidate location or legend name is required.' });
@@ -343,13 +497,17 @@ NEVER invent citations, URLs, or paranormal accounts. If no credible folklore ex
 
     const prompt = `Research candidate: "${candidateName.trim()}"\nMunicipality (Chester County, PA): ${safeMunicipality}\nResearcher notes: ${safeNotes || 'None'}\n\nProvide a concise, source-grounded editorial dossier draft plus a bulleted list of verification flags for administrator review.`;
 
-    const interaction = await ai.interactions.create({
-      model: 'gemini-helium',
-      input: prompt,
-      system_instruction: systemInstruction,
-      tools: [{ type: 'google_search' as const }],
-      store: false,
-    });
+    const interaction = await withTimeout(
+      ai.interactions.create({
+        model: 'gemini-helium',
+        input: prompt,
+        system_instruction: systemInstruction,
+        tools: [{ type: 'google_search' as const }],
+        store: false,
+      }),
+      25_000,
+      'Admin research request',
+    );
 
     const citations: Array<{ url: string; title?: string }> = [];
     for (const step of interaction.steps ?? []) {
@@ -393,6 +551,11 @@ NEVER invent citations, URLs, or paranormal accounts. If no credible folklore ex
 // ADMIN — TikTok narration script & caption generator (strictly source-grounded)
 app.post('/api/admin/script', adminAiLimiter, async (req, res) => {
   try {
+    const authCheck = await verifyAdminBearerToken(req);
+    if (!authCheck.ok) {
+      res.status(403).json({ error: authCheck.error || 'Administrator access required.' });
+      return;
+    }
     const { caseFile, duration } = req.body ?? {};
     if (!caseFile || typeof caseFile.title !== 'string') {
       res.status(400).json({ error: 'Valid case file data is required.' });
@@ -424,13 +587,17 @@ app.post('/api/admin/script', adminAiLimiter, async (req, res) => {
       })),
     });
 
-    const interaction = await ai.interactions.create({
-      model: 'gemini-helium',
-      input: `Create a source-grounded ${targetSeconds}-second TikTok script for @chestcoafterdark based ONLY on this approved archive case file:\n${context}\n\nReturn:\n1. Hook (first 3 seconds)\n2. Narration Script (marked with estimated timestamps, calm atmospheric documentary tone)\n3. On-Screen Source Citations Checklist\n4. TikTok Caption & Hashtags (including #ChestcoAfterDark #ChesterCountyPA)\n5. Respectful reminder regarding private property / public access if applicable.\n\nNEVER add fictional details or unverified claims not present in the case file.`,
-      system_instruction:
-        'You are the lead documentary scriptwriter for @chestcoafterdark (Chestco. After Dark). Write grounded, respectful, cinematic historical scripts that clearly distinguish history from folklore.',
-      store: false,
-    });
+    const interaction = await withTimeout(
+      ai.interactions.create({
+        model: 'gemini-helium',
+        input: `Create a source-grounded ${targetSeconds}-second TikTok script for @chestcoafterdark based ONLY on this approved archive case file:\n${context}\n\nReturn:\n1. Hook (first 3 seconds)\n2. Narration Script (marked with estimated timestamps, calm atmospheric documentary tone)\n3. On-Screen Source Citations Checklist\n4. TikTok Caption & Hashtags (including #ChestcoAfterDark #ChesterCountyPA)\n5. Respectful reminder regarding private property / public access if applicable.\n\nNEVER add fictional details or unverified claims not present in the case file.`,
+        system_instruction:
+          'You are the lead documentary scriptwriter for @chestcoafterdark (Chestco. After Dark). Write grounded, respectful, cinematic historical scripts that clearly distinguish history from folklore.',
+        store: false,
+      }),
+      25_000,
+      'Script generator request',
+    );
 
     res.json({
       script: interaction.output_text || '',
@@ -446,6 +613,11 @@ app.post('/api/admin/script', adminAiLimiter, async (req, res) => {
 // OCR — Archival Document Scan Transcription (explicitly labeled machine-generated)
 app.post('/api/admin/ocr', adminAiLimiter, async (req, res) => {
   try {
+    const authCheck = await verifyAdminBearerToken(req);
+    if (!authCheck.ok) {
+      res.status(403).json({ error: authCheck.error || 'Administrator access required.' });
+      return;
+    }
     const { imageBase64, mimeType } = req.body ?? {};
     if (typeof imageBase64 !== 'string' || typeof mimeType !== 'string' || !/^image\/(png|jpeg|webp|gif)$/i.test(mimeType)) {
       res.status(400).json({ error: 'Valid base64 image (PNG, JPEG, WebP, or GIF) is required.' });
@@ -466,17 +638,21 @@ app.post('/api/admin/ocr', adminAiLimiter, async (req, res) => {
       return;
     }
 
-    const interaction = await ai.interactions.create({
-      model: 'gemini-helium',
-      input: [
-        { type: 'image', mime_type: mimeType, data: cleaned },
-        {
-          type: 'text',
-          text: 'Transcribe all visible historical text from this archival document scan accurately. Mark illegible words as [illegible]. Do not guess missing dates or fabricate unreadable names.',
-        },
-      ],
-      store: false,
-    });
+    const interaction = await withTimeout(
+      ai.interactions.create({
+        model: 'gemini-helium',
+        input: [
+          { type: 'image', mime_type: mimeType, data: cleaned },
+          {
+            type: 'text',
+            text: 'Transcribe all visible historical text from this archival document scan accurately. Mark illegible words as [illegible]. Do not guess missing dates or fabricate unreadable names.',
+          },
+        ],
+        store: false,
+      }),
+      25_000,
+      'OCR transcription request',
+    );
 
     res.json({
       transcription: interaction.output_text || '',
@@ -513,31 +689,35 @@ app.post('/api/tts', ttsLimiter, async (req, res) => {
       .trim()
       .slice(0, 3200);
 
-    const interaction = await audioAi.interactions.create({
-      model: 'gemini-3.8-flash-lite-tts',
-      input: [
-        {
-          type: 'text',
-          text: cleanedText,
-          annotations: [
+    const interaction = await withTimeout(
+      audioAi.interactions.create({
+        model: 'gemini-3.8-flash-lite-tts',
+        input: [
+          {
+            type: 'text',
+            text: cleanedText,
+            annotations: [
+              {
+                type: 'speech_metadata',
+                style: 'Calm, measured, authoritative historical documentary narrator with subtle atmospheric gravity.',
+              },
+            ],
+          },
+        ],
+        response_format: { type: 'audio' },
+        generation_config: {
+          speech_config: [
             {
-              type: 'speech_metadata',
-              style: 'Calm, measured, authoritative historical documentary narrator with subtle atmospheric gravity.',
+              language: 'en-US',
+              voice: selectedVoice,
             },
           ],
         },
-      ],
-      response_format: { type: 'audio' },
-      generation_config: {
-        speech_config: [
-          {
-            language: 'en-US',
-            voice: selectedVoice,
-          },
-        ],
-      },
-      store: false,
-    });
+        store: false,
+      }),
+      25_000,
+      'Voice narration request',
+    );
 
     const audioBase64 = interaction.output_audio?.data;
     if (!audioBase64) {
@@ -557,59 +737,6 @@ app.post('/api/tts', ttsLimiter, async (req, res) => {
     res.status(500).json({ error: `Narration failed: ${message}` });
   }
 });
-
-// Verify Firebase ID token belongs to a verified ChestCo. After Dark admin
-const ADMIN_EMAIL_ALLOWLIST = new Set([
-  'thewhisperafterdark@gmail.com',
-  'zillaswheelsndeals@gmail.com',
-]);
-
-let cachedFirebaseWebKey: string | null = null;
-function getFirebaseWebApiKey(): string | null {
-  if (cachedFirebaseWebKey !== null) return cachedFirebaseWebKey || null;
-  try {
-    const cfgPath = path.resolve(__dirname, 'firebase-applet-config.json');
-    const raw = fs.readFileSync(cfgPath, 'utf8');
-    const parsed = JSON.parse(raw) as { apiKey?: string };
-    cachedFirebaseWebKey = typeof parsed.apiKey === 'string' ? parsed.apiKey.trim() : '';
-  } catch {
-    cachedFirebaseWebKey = '';
-  }
-  return cachedFirebaseWebKey || null;
-}
-
-async function verifyAdminBearerToken(req: express.Request): Promise<{ ok: boolean; email?: string; error?: string }> {
-  const authHeader = typeof req.headers.authorization === 'string' ? req.headers.authorization.trim() : '';
-  const match = authHeader.match(/^Bearer\s+([A-Za-z0-9._\-]+)$/i);
-  if (!match) {
-    return { ok: false, error: 'Administrator sign-in token is required.' };
-  }
-  const webKey = getFirebaseWebApiKey();
-  if (!webKey) {
-    return { ok: false, error: 'Firebase verification config is unavailable.' };
-  }
-  try {
-    const resp = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${encodeURIComponent(webKey)}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ idToken: match[1] }),
-    });
-    if (!resp.ok) {
-      return { ok: false, error: 'Invalid or expired administrator session.' };
-    }
-    const payload = (await resp.json()) as {
-      users?: Array<{ email?: string; emailVerified?: boolean }>;
-    };
-    const account = payload.users?.[0];
-    const email = (account?.email || '').toLowerCase();
-    if (!account?.emailVerified || !ADMIN_EMAIL_ALLOWLIST.has(email)) {
-      return { ok: false, error: 'Verified administrator access required.' };
-    }
-    return { ok: true, email };
-  } catch {
-    return { ok: false, error: 'Unable to verify administrator credentials.' };
-  }
-}
 
 // ADMIN PUSH NOTIFICATION CENTER — AI Multi-Channel Message Generator (Push + SMS + Email)
 app.post('/api/admin/generate-push', adminAiLimiter, async (req, res) => {
@@ -702,18 +829,22 @@ app.post('/api/admin/generate-push', adminAiLimiter, async (req, res) => {
 
     for (const candidate of candidates) {
       try {
-        interaction = await ai.interactions.create({
-          model: candidate.model,
-          input: prompt,
-          system_instruction: systemInstruction,
-          ...(candidate.thinking ? { generation_config: { thinking_level: candidate.thinking } } : {}),
-          response_format: {
-            type: 'text',
-            mime_type: 'application/json',
-            schema,
-          },
-          store: false,
-        });
+        interaction = await withTimeout(
+          ai.interactions.create({
+            model: candidate.model,
+            input: prompt,
+            system_instruction: systemInstruction,
+            ...(candidate.thinking ? { generation_config: { thinking_level: candidate.thinking } } : {}),
+            response_format: {
+              type: 'text',
+              mime_type: 'application/json',
+              schema,
+            },
+            store: false,
+          }),
+          20_000,
+          'AI push generator request',
+        );
         if (interaction?.output_text?.trim()) break;
       } catch (err) {
         lastError = err;
@@ -779,6 +910,43 @@ async function startServer() {
         iconRevision: '5',
         label: 'ChestCo. After Dark application update',
       });
+    });
+    // Serve generated static /podcast/ and archive directory pages in dev preview so clicking Podcast works immediately
+    const distRoot = path.resolve(__dirname, 'dist');
+    const publicAudioRoot = path.resolve(__dirname, 'public', 'audio');
+    app.get('/podcast', (req, res, next) => {
+      if (req.path === '/podcast') {
+        res.redirect(302, '/podcast/');
+        return;
+      }
+      next();
+    });
+    app.get('/podcast/:file', (req, res, next) => {
+      const safeFile = path.basename(req.params.file || '');
+      const distFile = path.resolve(distRoot, 'podcast', safeFile);
+      if (distFile.startsWith(path.resolve(distRoot, 'podcast')) && fs.existsSync(distFile)) {
+        res.sendFile(distFile);
+        return;
+      }
+      const mp3Match = safeFile.match(/^(cada-\d{4})\.mp3$/i);
+      if (mp3Match) {
+        const fallbackAudio = path.resolve(publicAudioRoot, mp3Match[1].toUpperCase(), 'michael', 'overview.mp3');
+        if (fs.existsSync(fallbackAudio)) {
+          res.sendFile(fallbackAudio);
+          return;
+        }
+      }
+      next();
+    });
+    app.get(['/podcast/', '/cases/', '/cases/:id/', '/municipalities/', '/municipalities/:slug/', '/timeline/', '/timeline/:period/', '/statistics/', '/sources/', '/discoveries/', '/discover/', '/editorial/', '/privacy/', '/support/', '/roadmap/', '/status/'], (req, res, next) => {
+      const cleanPath = req.path.replace(/^\/+/, '');
+      const targetHtml = path.resolve(distRoot, cleanPath, 'index.html');
+      if (targetHtml.startsWith(distRoot) && fs.existsSync(targetHtml)) {
+        res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+        res.sendFile(targetHtml);
+        return;
+      }
+      next();
     });
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({

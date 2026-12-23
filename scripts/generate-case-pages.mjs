@@ -1,6 +1,7 @@
 import {build} from 'esbuild';
 import fs from 'node:fs';
 import path from 'node:path';
+import {renderPodcastPage} from './render-podcast-page.mjs';
 const origin='https://chestcoafterdark.com';
 const bundle=await build({stdin:{contents:"export {BADGES,REFERRAL_BADGES} from './src/lib/investigatorProgression'; export {INITIAL_CASE_FILES} from './src/data/caseFiles'; export {CHESTER_COUNTY_MUNICIPALITIES} from './src/data/municipalities';",resolveDir:process.cwd()},bundle:true,platform:'node',format:'esm',write:false,define:{'import.meta.env.BASE_URL':'"/"','import.meta.env.VITE_API_BASE_URL':'""','import.meta.env.VITE_AUDIO_BASE_URL':'""'}});
 const {BADGES,REFERRAL_BADGES,INITIAL_CASE_FILES,CHESTER_COUNTY_MUNICIPALITIES}=await import('data:text/javascript;base64,'+Buffer.from(bundle.outputFiles[0].text).toString('base64'));
@@ -77,7 +78,9 @@ const periodName=k=>k==='undated'?'Other dated or undated entries':k+'–'+(k+99
 page('/timeline/','Historical timelines','<ul>'+[...periods.keys()].sort().map(k=>'<li><a href="/timeline/'+k+'/">'+periodName(k)+'</a></li>').join('')+'</ul>',{'@type':'CollectionPage',name:'Historical timelines'});
 for(const [k,items] of periods)page('/timeline/'+k+'/',periodName(k),'<ul>'+items.sort((a,b)=>String(a.e.year).localeCompare(String(b.e.year))).map(({c,e})=>'<li><strong>'+esc(e.year)+' — '+esc(e.title)+'</strong> ('+esc(e.type)+'): '+esc(e.description)+' — '+caseLink(c)+'</li>').join('')+'</ul>',{'@type':'CollectionPage',name:periodName(k)});
 const episodes=cases.filter(c=>audioCases.has(c.caseNumber));
-page('/podcast/','ChestCo. After Dark podcast','<p>Complete case narration by Michael. <a href="/podcast/feed.xml">RSS feed</a></p>'+episodes.map(c=>'<section id="'+c.id+'"><h2>'+esc(c.title)+'</h2><p>'+esc(c.summary)+'</p><audio controls preload="none" aria-label="'+esc(c.title)+'" src="/podcast/'+c.id+'.mp3"></audio><p>'+caseLink(c)+'</p></section>').join(''),{'@type':'PodcastSeries',name:'ChestCo. After Dark',webFeed:origin+'/podcast/feed.xml'});
+fs.mkdirSync('dist/podcast',{recursive:true});
+fs.writeFileSync('dist/podcast/index.html',renderPodcastPage({origin,episodes,audioCases,safeUrl:safe}));
+urls.push(origin+'/podcast/');
 const stats={publishedCases:cases.length,municipalitiesRepresented:groups.size,municipalitiesInDirectory:CHESTER_COUNTY_MUNICIPALITIES.length,narratedSections:manifest.stats.totalSections,recordings:manifest.stats.readyRecordings,podcastEpisodes:episodes.length};
 page('/statistics/','Public archive statistics','<dl>'+Object.entries(stats).map(([k,v])=>'<dt>'+esc(k.replace(/([A-Z])/g,' $1'))+'</dt><dd>'+v+'</dd>').join('')+'</dl>',{'@type':'WebPage',name:'Public archive statistics'});
 fs.writeFileSync('dist/archive-index.json',JSON.stringify({stats,cases:cases.map(c=>({id:c.id,title:c.title,summary:c.summary,municipality:c.municipality,url:origin+'/cases/'+c.id+'/',sources:c.sources}))},null,2));
@@ -119,7 +122,7 @@ fs.writeFileSync('dist/sitemap.xml','<?xml version="1.0" encoding="UTF-8"?><urls
 const brand='<div class="archive-brand"><a href="/#archive-home"><img src="/assets/aistudio/927085F8-C40B-473C-93A2-3A8828E09501_b20f1b65.png" alt="" width="36" height="36"> ChestCo. After Dark</a><small>Where History Meets the Unknown</small></div>';
 const sharedStyle='<style>*,*::before,*::after{box-sizing:border-box}body{overflow-wrap:anywhere} .archive-brand{border-bottom:1px solid #9b8050;padding:12px 0;margin-bottom:18px}.archive-brand a{display:flex;align-items:center;gap:10px;font:600 22px Georgia;text-decoration:none;color:#e5e5e5}.archive-brand img{border-radius:50%;object-fit:cover}.archive-brand small{display:block;margin-top:6px;color:#d8c7a3}nav a{display:inline-block;padding:5px 2px}audio{max-width:100%}button{background:#171719;color:#d8c7a3;border:1px solid #9b8050;padding:10px;border-radius:4px}@media(max-width:600px){body{padding:16px;font-size:16px}h1{font-size:26px}}@media print{.archive-brand{color:black}button,nav{display:none}}</style>';
 for(const route of [...new Set([...urls.map(u=>new URL(u).pathname),'/support/','/status/'])]){
- if(route==='/')continue;
+ if(route==='/'||route==='/podcast/')continue;
  const file='dist'+route+'index.html';if(!fs.existsSync(file))throw Error('Missing public route '+route);
  let html=fs.readFileSync(file,'utf8');
  html=html.replace(/(<body[^>]*>|<main>|<h1>)/,m=>m==='<h1>'?brand+m:m+brand).replace('</html>',sharedStyle+'<footer><p><a href="/#archive-home">Return to main app</a> · <a href="/editorial/">Editorial standards</a> · <a href="/privacy/">Privacy information</a></p></footer></html>');

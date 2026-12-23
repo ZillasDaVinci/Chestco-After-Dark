@@ -237,11 +237,37 @@ export async function syncPushSubscriber(): Promise<{
   }
 }
 
+function restoreViewportAfterPushOptIn(): void {
+  if (typeof window === 'undefined' || typeof document === 'undefined') return;
+  try {
+    const active = document.activeElement as HTMLElement | null;
+    if (active && typeof active.blur === 'function') {
+      active.blur();
+    }
+    const vv = window.visualViewport;
+    if (vv && vv.scale > 1.01) {
+      const meta = document.querySelector('meta[name="viewport"]');
+      if (meta) {
+        const original = meta.getAttribute('content') || 'width=device-width, initial-scale=1.0, viewport-fit=cover';
+        meta.setAttribute('content', `${original.replace(/,?\s*maximum-scale=[^,]*/gi, '')}, maximum-scale=1.0`);
+        window.setTimeout(() => {
+          meta.setAttribute('content', original);
+          window.scrollTo(window.scrollX, window.scrollY);
+        }, 180);
+      }
+    }
+  } catch {
+    // non-fatal viewport safeguard
+  }
+}
+
 export async function requestBrowserPushPermission(): Promise<PushPermissionState> {
   setLocalPushOptOut(false);
+  restoreViewportAfterPushOptIn();
   if (typeof window === 'undefined' || !('Notification' in window)) {
     await syncPushSubscriber();
     emitPushPreferenceChanged('unsupported', false);
+    restoreViewportAfterPushOptIn();
     return 'unsupported';
   }
   try {
@@ -250,11 +276,13 @@ export async function requestBrowserPushPermission(): Promise<PushPermissionStat
       result === 'granted' || result === 'denied' || result === 'default' ? result : 'unsupported';
     await syncPushSubscriber();
     emitPushPreferenceChanged(state, false);
+    restoreViewportAfterPushOptIn();
     return state;
   } catch {
     const current = getBrowserPushPermission();
     await syncPushSubscriber();
     emitPushPreferenceChanged(current, false);
+    restoreViewportAfterPushOptIn();
     return current;
   }
 }
@@ -264,6 +292,7 @@ export async function optInToPushAlerts(): Promise<{
   optedOut: boolean;
 }> {
   setLocalPushOptOut(false);
+  restoreViewportAfterPushOptIn();
   let permission = getBrowserPushPermission();
   if (permission === 'default') {
     permission = await requestBrowserPushPermission();
@@ -271,6 +300,7 @@ export async function optInToPushAlerts(): Promise<{
   }
   await syncPushSubscriber();
   emitPushPreferenceChanged(permission, false);
+  restoreViewportAfterPushOptIn();
   return { permission, optedOut: false };
 }
 
@@ -282,6 +312,7 @@ export async function optOutOfPushAlerts(): Promise<{
   const permission = getBrowserPushPermission();
   emitPushPreferenceChanged(permission, true);
   await syncPushSubscriber();
+  restoreViewportAfterPushOptIn();
   return { permission, optedOut: true };
 }
 

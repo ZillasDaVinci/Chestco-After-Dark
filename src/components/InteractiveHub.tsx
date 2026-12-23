@@ -2,12 +2,15 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Award,
   BookOpen,
+  Camera,
   CheckCircle2,
   Compass,
   Dices,
   ExternalLink,
+  Flame,
   Gamepad2,
   GitBranch,
+  Headphones,
   MapPin,
   Moon,
   Plus,
@@ -16,6 +19,7 @@ import {
   Route,
   Scale,
   Shuffle,
+  Sparkles,
   Trash2,
   Volume2,
   XCircle,
@@ -34,8 +38,25 @@ import { MoonDiscSvg } from './MoonPhaseBadge';
 import { NearMeRadar } from './NearMeRadar';
 import { useNightAmbience } from './NightAmbienceProvider';
 
+const CaseOfTheNightTrivia = React.lazy(() =>
+  import('./CaseOfTheNightTrivia').then((m) => ({ default: m.CaseOfTheNightTrivia })),
+);
+const CarModeAudioPlaylist = React.lazy(() =>
+  import('./CarModeAudioPlaylist').then((m) => ({ default: m.CarModeAudioPlaylist })),
+);
+const HauntingHeatmapSlider = React.lazy(() =>
+  import('./HauntingHeatmapSlider').then((m) => ({ default: m.HauntingHeatmapSlider })),
+);
+const EvidenceSketchBoard = React.lazy(() =>
+  import('./EvidenceSketchBoard').then((m) => ({ default: m.EvidenceSketchBoard })),
+);
+
 export type InteractiveSection =
   | 'games'
+  | 'daily-trivia'
+  | 'car-audio'
+  | 'heatmap'
+  | 'evidence'
   | 'radar'
   | 'passport'
   | 'web'
@@ -158,12 +179,16 @@ interface InteractiveHubProps {
 
 const SECTION_TABS: Array<{ id: InteractiveSection; label: string; icon: React.ReactNode }> = [
   { id: 'games', label: 'Games Arcade', icon: <Gamepad2 className="w-4 h-4" /> },
+  { id: 'daily-trivia', label: 'Daily Trivia', icon: <Sparkles className="w-4 h-4" /> },
+  { id: 'roadtrip', label: 'Ghost Tour Builder', icon: <Route className="w-4 h-4" /> },
+  { id: 'car-audio', label: 'Car Audio Tour', icon: <Headphones className="w-4 h-4" /> },
+  { id: 'heatmap', label: 'Era Heatmap', icon: <Flame className="w-4 h-4" /> },
+  { id: 'evidence', label: 'Evidence Board', icon: <Camera className="w-4 h-4" /> },
   { id: 'radar', label: 'Near Me Radar', icon: <Radar className="w-4 h-4" /> },
   { id: 'passport', label: 'Field Passport', icon: <Award className="w-4 h-4" /> },
   { id: 'web', label: 'Connection Web', icon: <GitBranch className="w-4 h-4" /> },
   { id: 'quiz', label: 'Fact vs. Legend', icon: <Scale className="w-4 h-4" /> },
   { id: 'roulette', label: 'Case Roulette', icon: <Dices className="w-4 h-4" /> },
-  { id: 'roadtrip', label: 'Road Trip Planner', icon: <Route className="w-4 h-4" /> },
   { id: 'almanac', label: 'Moon Almanac', icon: <Moon className="w-4 h-4" /> },
 ];
 
@@ -232,6 +257,17 @@ function buildGoogleMapsRouteUrl(stops: CaseFile[]): string {
   }&travelmode=driving`;
 }
 
+function buildAppleMapsRouteUrl(stops: CaseFile[]): string {
+  const valid = stops.filter((s) => s.coordinates);
+  if (valid.length === 0) return 'https://maps.apple.com/?q=Chester+County+PA';
+  const last = valid[valid.length - 1].coordinates!;
+  const first = valid[0].coordinates!;
+  if (valid.length === 1) {
+    return `https://maps.apple.com/?ll=${first.lat.toFixed(5)},${first.lng.toFixed(5)}&q=${encodeURIComponent(valid[0].title)}`;
+  }
+  return `https://maps.apple.com/?saddr=${first.lat.toFixed(5)},${first.lng.toFixed(5)}&daddr=${last.lat.toFixed(5)},${last.lng.toFixed(5)}&dirflg=d`;
+}
+
 export const InteractiveHub: React.FC<InteractiveHubProps> = ({
   cases,
   onOpenCase,
@@ -239,6 +275,7 @@ export const InteractiveHub: React.FC<InteractiveHubProps> = ({
   reducedMotion = false,
 }) => {
   const [section, setSection] = useState<InteractiveSection>(initialSection);
+  const [audioTourQueueIds, setAudioTourQueueIds] = useState<string[] | undefined>(undefined);
   const { setAmbienceOn } = useNightAmbience();
 
   useEffect(() => {
@@ -719,6 +756,38 @@ export const InteractiveHub: React.FC<InteractiveHubProps> = ({
         />
       )}
 
+      {/* ================= 1A4. CASE OF THE NIGHT DAILY TRIVIA ================= */}
+      {section === 'daily-trivia' && (
+        <React.Suspense fallback={<p className="text-xs font-mono text-[#D8C7A3] py-6">Loading Case of the Night Daily Trivia...</p>}>
+          <CaseOfTheNightTrivia cases={cases} onOpenCase={onOpenCase} />
+        </React.Suspense>
+      )}
+
+      {/* ================= 1A5. CAR-MODE AUDIO PLAYLIST ================= */}
+      {section === 'car-audio' && (
+        <React.Suspense fallback={<p className="text-xs font-mono text-[#D8C7A3] py-6">Loading Car-Mode Archive Audio Deck...</p>}>
+          <CarModeAudioPlaylist
+            cases={cases}
+            initialQueueIds={audioTourQueueIds}
+            onOpenCase={onOpenCase}
+          />
+        </React.Suspense>
+      )}
+
+      {/* ================= 1A6. HAUNTING HEATMAP & ERA SLIDER ================= */}
+      {section === 'heatmap' && (
+        <React.Suspense fallback={<p className="text-xs font-mono text-[#D8C7A3] py-6">Loading 1725–2026 Haunting Heatmap...</p>}>
+          <HauntingHeatmapSlider cases={cases} onOpenCase={onOpenCase} />
+        </React.Suspense>
+      )}
+
+      {/* ================= 1A7. COMMUNITY EVIDENCE & SKETCH BOARD ================= */}
+      {section === 'evidence' && (
+        <React.Suspense fallback={<p className="text-xs font-mono text-[#D8C7A3] py-6">Loading Community Evidence &amp; Sketch Board...</p>}>
+          <EvidenceSketchBoard cases={cases} onOpenCase={onOpenCase} />
+        </React.Suspense>
+      )}
+
       {/* ================= 1B. FACT VS. LEGEND ARCHIVE QUIZ ================= */}
       {section === 'quiz' && (
         <section aria-label="Chester County Fact vs. Legend Folklore Quiz" className="space-y-6">
@@ -1037,20 +1106,38 @@ export const InteractiveHub: React.FC<InteractiveHubProps> = ({
                 <button
                   type="button"
                   onClick={() =>
+                    applyCuratedLoop((c) => /revolution|battle|paoli|brandywine|valley forge|1777/i.test(`${c.title} ${c.historicalPeriod} ${c.summary}`))
+                  }
+                  className="min-h-[40px] px-3 py-1.5 text-xs font-mono bg-[#0C0E12] hover:bg-[#1C1F26] border border-[#9B8050]/45 text-[#D8C7A3] rounded-sm cursor-pointer whitespace-nowrap"
+                >
+                  Revolutionary Spirits
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    applyCuratedLoop((c) => /tavern|inn|hotel|bar|stagecoach/i.test(`${c.title} ${c.category} ${c.summary}`))
+                  }
+                  className="min-h-[40px] px-3 py-1.5 text-xs font-mono bg-[#0C0E12] hover:bg-[#1C1F26] border border-[#9B8050]/45 text-[#D8C7A3] rounded-sm cursor-pointer whitespace-nowrap"
+                >
+                  Haunted Taverns
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    applyCuratedLoop((c) => /asylum|pennhurst|tunnel|cut|hospital|prison|railroad/i.test(`${c.title} ${c.category} ${c.summary}`))
+                  }
+                  className="min-h-[40px] px-3 py-1.5 text-xs font-mono bg-[#0C0E12] hover:bg-[#1C1F26] border border-[#9B8050]/45 text-[#D8C7A3] rounded-sm cursor-pointer whitespace-nowrap"
+                >
+                  Asylums &amp; Tunnels
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
                     applyCuratedLoop((c) => /west chester|chadds ford|kennett|birmingham|thornbury/i.test(c.municipality))
                   }
                   className="min-h-[40px] px-3 py-1.5 text-xs font-mono bg-[#0C0E12] hover:bg-[#1C1F26] border border-[#9B8050]/45 text-[#D8C7A3] rounded-sm cursor-pointer whitespace-nowrap"
                 >
                   Brandywine Loop
-                </button>
-                <button
-                  type="button"
-                  onClick={() =>
-                    applyCuratedLoop((c) => /phoenixville|valley forge|malvern|paoli|schuylkill|tredyffrin/i.test(c.municipality))
-                  }
-                  className="min-h-[40px] px-3 py-1.5 text-xs font-mono bg-[#0C0E12] hover:bg-[#1C1F26] border border-[#9B8050]/45 text-[#D8C7A3] rounded-sm cursor-pointer whitespace-nowrap"
-                >
-                  Northern &amp; Valley Loop
                 </button>
                 <button
                   type="button"
@@ -1197,9 +1284,30 @@ export const InteractiveHub: React.FC<InteractiveHubProps> = ({
                       className="min-h-[44px] px-5 py-2 bg-[#8B0000] hover:bg-[#B32632] text-sm font-medium text-white rounded-sm inline-flex items-center gap-2 whitespace-nowrap transition-colors"
                     >
                       <Compass className="w-4 h-4" />
-                      Open Route in Google Maps
+                      Google Maps Route
                       <ExternalLink className="w-3.5 h-3.5" />
                     </a>
+                    <a
+                      href={buildAppleMapsRouteUrl(orderedStops)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="min-h-[44px] px-4 py-2 bg-[#16191F] hover:bg-[#22262F] border border-[#9B8050]/50 text-xs font-mono text-[#EFE3C8] rounded-sm inline-flex items-center gap-2 whitespace-nowrap transition-colors"
+                    >
+                      <MapPin className="w-3.5 h-3.5 text-[#C0A36A]" />
+                      Apple Maps
+                      <ExternalLink className="w-3 h-3" />
+                    </a>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAudioTourQueueIds(orderedStops.map((s) => s.id));
+                        setSection('car-audio');
+                      }}
+                      className="min-h-[44px] px-4 py-2 bg-[#1B1712] hover:bg-[#272017] border border-[#C0A36A]/65 text-xs font-mono text-[#EFE3C8] rounded-sm inline-flex items-center gap-2 cursor-pointer whitespace-nowrap transition-colors"
+                    >
+                      <Headphones className="w-3.5 h-3.5 text-[#C0A36A]" />
+                      Start Car Audio Tour ({orderedStops.length})
+                    </button>
                     <span className="text-xs text-[#E5E5E5]/60">
                       Coordinates use public roads &amp; historical site markers.
                     </span>

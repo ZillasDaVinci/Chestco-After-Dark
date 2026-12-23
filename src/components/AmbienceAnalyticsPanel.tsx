@@ -256,7 +256,7 @@ export const AmbienceAnalyticsPanel: React.FC<AmbienceProps> = ({
 
   return (
     <section
-      className="bg-[#0A1016] border border-[#1E3B4D] rounded-sm p-4 sm:p-5 space-y-5"
+      className="bg-[#0A1016] border border-[#1E3B4D] rounded-sm p-4 sm:p-5 space-y-5 min-w-0 max-w-full overflow-hidden"
       aria-label="Night Ambience and ASMR Listener Tracker"
     >
       <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#173040] pb-4">

@@ -194,7 +194,7 @@ export const TikTokTrafficTracker: React.FC<TikTokTrafficTrackerProps> = ({
 
   return (
     <section
-      className="bg-[#0A1016] border border-[#1E3B4D] rounded-sm p-4 sm:p-5 space-y-5"
+      className="bg-[#0A1016] border border-[#1E3B4D] rounded-sm p-4 sm:p-5 space-y-5 min-w-0 max-w-full overflow-hidden"
       aria-label="TikTok Traffic and Link-in-Bio Tracker"
     >
       <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#173040] pb-4">

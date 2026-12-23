@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   addDoc,
   collection,
@@ -59,12 +59,19 @@ const CapacityManagementCenter = React.lazy(() => import('./CapacityManagementCe
 
 const PushNotificationCenter = React.lazy(() => import('./PushNotificationCenter').then(m => ({default:m.PushNotificationCenter})));
 
+const AdminSiteControls = React.lazy(() => import('./AdminSiteControls').then(m => ({default:m.AdminSiteControls})));
+const AdminMemberDirectory = React.lazy(() => import('./AdminMemberDirectory').then(m => ({default:m.AdminMemberDirectory})));
+const AdminContentAuditor = React.lazy(() => import('./AdminContentAuditor').then(m => ({default:m.AdminContentAuditor})));
+const AdminAuditLog = React.lazy(() => import('./AdminAuditLog').then(m => ({default:m.AdminAuditLog})));
+
 type AdminSection = 'command' | 'growth' | 'activity' | 'pipeline' | 'submissions' |
-  'broadcast' | 'push' | 'corrections' | 'tiktok' | 'analytics' | 'health' | 'operations' | 'backup' | 'communications' | 'capacity';
+  'broadcast' | 'push' | 'corrections' | 'tiktok' | 'analytics' | 'health' | 'operations' | 'backup' | 'communications' | 'capacity' |
+  'controls' | 'members' | 'auditor' | 'auditlog';
 const ADMIN_SECTION_KEY = 'chestco-admin-section-v1';
 const ADMIN_SECTIONS: AdminSection[] = [
   'command', 'growth', 'activity', 'pipeline', 'submissions', 'corrections',
   'tiktok', 'analytics', 'health', 'operations', 'backup', 'broadcast', 'push', 'communications', 'capacity',
+  'controls', 'members', 'auditor', 'auditlog',
 ];
 
 export const AdminDashboard: React.FC<AdminDashboardProps> = ({
@@ -93,6 +100,144 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [statusMsg, setStatusMsg] = useState('');
   const [journalWarning,setJournalWarning] = useState('');
   const [journalRefresh,setJournalRefresh] = useState(0);
+  // Sighting-to-Case-File Promoter state (Admin #3)
+  const [promotingSub, setPromotingSub] = useState<CommunitySubmission | null>(null);
+  const [promoteTitle, setPromoteTitle] = useState('');
+  const [promoteCaseNum, setPromoteCaseNum] = useState('');
+  const [promoteMuni, setPromoteMuni] = useState('West Chester');
+  const [promoteCategory, setPromoteCategory] = useState('Community Sighting');
+  const [promoteAccess, setPromoteAccess] = useState<CaseFile['accessStatus']>('Public');
+  const [promoteSummary, setPromoteSummary] = useState('');
+  const [promoteBusy, setPromoteBusy] = useState(false);
+  // Community Evidence Photos moderation queue
+  const [evidenceQueue, setEvidenceQueue] = useState<Array<{
+    id: string;
+    authorName: string;
+    locationName: string;
+    municipality: string;
+    caption: string;
+    timeOfDay: string;
+    imageDataUrl: string;
+    status: 'pending' | 'approved' | 'rejected';
+  }>>([]);
+
+  useEffect(() => {
+    if (tab !== 'submissions') return;
+    let active = true;
+    void getDocsFromServer(query(collection(db, 'evidencePhotos'), limit(50)))
+      .then((snap) => {
+        if (!active) return;
+        setEvidenceQueue(
+          snap.docs.map((d) => ({
+            id: d.id,
+            ...(d.data() as {
+              authorName: string;
+              locationName: string;
+              municipality: string;
+              caption: string;
+              timeOfDay: string;
+              imageDataUrl: string;
+              status: 'pending' | 'approved' | 'rejected';
+            }),
+          })),
+        );
+      })
+      .catch(() => {
+        if (active) setEvidenceQueue([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, [tab]);
+
+  const startPromoteSighting = (s: CommunitySubmission) => {
+    const nextNumber = cases.length + 1;
+    setPromotingSub(s);
+    setPromoteTitle(s.locationName.slice(0, 180));
+    setPromoteCaseNum(`CADA-${String(nextNumber).padStart(4, '0')}`);
+    setPromoteMuni(s.municipality || 'West Chester');
+    setPromoteCategory('Reported Sighting');
+    setPromoteAccess('Public');
+    setPromoteSummary(
+      `${s.description.trim().slice(0, 1400)}${s.encounterDate ? `\n\nReported Date: ${s.encounterDate}` : ''}`,
+    );
+  };
+
+  const handlePublishPromotedCase = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!promotingSub || !promoteTitle.trim()) return;
+    setPromoteBusy(true);
+    try {
+      const slug = promoteTitle
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-+|-+$/g, '')
+        .slice(0, 48);
+      const caseId = `${slug || 'case'}-${Date.now().toString(36).slice(-4)}`;
+      const safeNum = /^CADA-[0-9]{4}$/.test(promoteCaseNum.trim())
+        ? promoteCaseNum.trim()
+        : `CADA-${String(cases.length + 1).padStart(4, '0')}`;
+      await setDoc(doc(db, 'caseFiles', caseId), {
+        id: caseId,
+        caseNumber: safeNum,
+        title: promoteTitle.trim().slice(0, 200),
+        municipality: promoteMuni.trim().slice(0, 120),
+        category: promoteCategory.trim().slice(0, 80),
+        workflowStage: 'Editorial Review',
+        accessStatus: promoteAccess,
+        summary: promoteSummary.trim().slice(0, 7500),
+        historicalPeriod: promotingSub.encounterDate ? promotingSub.encounterDate.slice(0, 120) : 'Modern Era',
+        earliestAccount: promotingSub.encounterDate ? promotingSub.encounterDate.slice(0, 200) : 'Community Submission',
+        classifications: ['Reported Experience', 'Community Sighting'],
+        featured: false,
+        updatedBy: user.uid,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+      if (promotingSub.id) {
+        await updateDoc(doc(db, 'submissions', promotingSub.id), {
+          status: 'Approved',
+          updatedAt: serverTimestamp(),
+        });
+      }
+      const { logAdminAction } = await import('../lib/adminAudit');
+      await logAdminAction(user, {
+        action: 'sighting_promoted_to_case',
+        target: caseId,
+        details: `Promoted sighting "${promoteTitle.trim()}" as ${safeNum} (Editorial Review).`,
+        severity: 'info',
+      });
+      setStatusMsg(`Promoted sighting to Case File ${safeNum} (Editorial Review) in Firestore.`);
+      setPromotingSub(null);
+      await loadAdminQueues();
+      onRefreshArchive();
+    } catch (error) {
+      setStatusMsg(error instanceof Error ? error.message : 'Unable to promote sighting to Case File.');
+    } finally {
+      setPromoteBusy(false);
+    }
+  };
+
+  const updateEvidenceStatus = async (photoId: string, nextStatus: 'approved' | 'rejected') => {
+    try {
+      await updateDoc(doc(db, 'evidencePhotos', photoId), {
+        status: nextStatus,
+        updatedAt: serverTimestamp(),
+      });
+      setEvidenceQueue((prev) => prev.map((p) => (p.id === photoId ? { ...p, status: nextStatus } : p)));
+      const { logAdminAction } = await import('../lib/adminAudit');
+      await logAdminAction(user, {
+        action: `evidence_photo_${nextStatus}`,
+        target: photoId,
+        details: `Marked community evidence photo ${nextStatus}.`,
+        severity: 'info',
+      });
+      setStatusMsg(`Field evidence photo marked ${nextStatus}.`);
+    } catch (err) {
+      setStatusMsg(err instanceof Error ? err.message : 'Failed to update evidence photo status.');
+    }
+  };
+
   const journal = async (entry:ActivityInput) => {
     try {
       await recordAdminActivity(user,entry);
@@ -105,6 +250,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   };
   // Read-only Cloudflare reporting. The Firebase ID token is sent only to the Worker.
   const [installPlatformReport,setInstallPlatformReport] = useState<PlatformReport|null>(null);
+  const [firstPartyRegions, setFirstPartyRegions] = useState<Array<{ name: string; visits: number }>>([]);
+  const handleRegionsLoaded = useCallback((regions: Array<{ name: string; visits: number }>) => {
+    setFirstPartyRegions(regions);
+  }, []);
   const [analyticsRange, setAnalyticsRange] = useState<'24h' | '7d' | '30d' | '90d'>('7d');
   const [analytics, setAnalytics] = useState<any>(null);
   const [analyticsLoading, setAnalyticsLoading] = useState(false);
@@ -284,9 +433,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     setResearchBusy(true);
     setStatusMsg('Running Google Search-grounded historical research...');
     try {
+      const idToken = await user.getIdToken();
       const res = await fetch(apiUrl('/api/admin/research'), {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${idToken}`,
+        },
         body: JSON.stringify({
           candidateName: candName.trim(),
           municipality: candMuni,
@@ -358,9 +511,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     setScriptBusy(true);
     setScriptOutput('');
     try {
+      const idToken = await user.getIdToken();
       const res = await fetch(apiUrl('/api/admin/script'), {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${idToken}`,
+        },
         body: JSON.stringify({ caseFile: cf, duration: scriptDuration }),
       });
       const data = await res.json().catch(() => ({}));
@@ -441,7 +598,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   };
 
   return (
-    <div className="space-y-6 pb-12">
+    <div className="space-y-6 pb-12 w-full max-w-full min-w-0 overflow-x-hidden">
       <div className="rounded-sm border border-[#1E3B4D] bg-gradient-to-br from-[#0D1A24] via-[#091118] to-[#05090E] p-5 sm:p-6 flex flex-col sm:flex-row sm:items-end justify-between gap-4 shadow-[0_12px_36px_rgba(0,0,0,0.45)]">
         <div>
           <p className="text-[10px] font-mono text-[#34D8F8] uppercase tracking-[0.22em] mb-1.5">
@@ -487,8 +644,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             {
               group: 'Analytics & Live',
               items: [
+                ['controls', 'Site Controls & Queue'],
                 ['broadcast', 'Broadcast Control Center'],
                 ['push', 'Push Notification Center'],
+                ['members', 'Member Directory'],
                 ['communications', 'Communications Oversight'],
                 ['activity', 'Activity Journal'],
               ],
@@ -500,6 +659,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 ['pipeline', `Research Pipeline (${queuesAvailable ? drafts.length + INITIAL_RESEARCH_QUEUE.length : '—'})`],
                 ['submissions', `Moderation Queue (${queuesAvailable ? submissions.length : '—'})`],
                 ['corrections', `Corrections (${queuesAvailable ? corrections.length : '—'})`],
+                ['auditor', 'Content Auditor'],
                 ['tiktok', 'TikTok & Scripts'],
               ],
             },
@@ -507,6 +667,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               group: 'System',
               items: [
                 ['health', 'Platform Health'],
+                ['auditlog', 'Audit & Security Log'],
                 ['capacity', 'Capacity Management'],
                 ['backup', 'Import / Export'],
               ],
@@ -553,6 +714,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       />}
 
       {tab === 'broadcast' && <BroadcastCommandCenter user={user} />}
+      {tab === 'controls' && <React.Suspense fallback={<p role="status" className="text-sm font-mono text-[#7CEBFF]">Loading live site controls…</p>}><AdminSiteControls user={user} cases={cases} /></React.Suspense>}
+      {tab === 'members' && <React.Suspense fallback={<p role="status" className="text-sm font-mono text-[#7CEBFF]">Loading member directory…</p>}><AdminMemberDirectory user={user} /></React.Suspense>}
+      {tab === 'auditor' && <React.Suspense fallback={<p role="status" className="text-sm font-mono text-[#7CEBFF]">Loading content integrity auditor…</p>}><AdminContentAuditor cases={cases} /></React.Suspense>}
+      {tab === 'auditlog' && <React.Suspense fallback={<p role="status" className="text-sm font-mono text-[#7CEBFF]">Loading admin audit log…</p>}><AdminAuditLog /></React.Suspense>}
       {tab === 'push' && <React.Suspense fallback={<p role="status" className="text-sm font-mono text-[#7CEBFF]">Loading push notification center…</p>}><PushNotificationCenter key={user.uid} user={user} cases={cases} /></React.Suspense>}
       {tab === 'communications' && <React.Suspense fallback={<p role="status" className="text-sm text-[#D8C7A3]">Loading communications oversight…</p>}><CommunicationsOversight key={user.uid} user={user} /></React.Suspense>}
       {tab === 'activity' && <AdminActivity user={user} refresh={journalRefresh} />}
@@ -698,10 +863,150 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       Mark {st}
                     </button>
                   ))}
+                  <button
+                    type="button"
+                    onClick={() => startPromoteSighting(s)}
+                    className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-md border border-emerald-500/45 bg-emerald-950/35 px-3 py-2 text-sm text-emerald-200 hover:bg-emerald-900/45 cursor-pointer"
+                  >
+                    <FilePlus2 className="w-4 h-4" />
+                    Promote to Case File Draft
+                  </button>
                 </div>
               </div>
             ))
           )}
+
+          {/* One-Click Sighting-to-Case-File Composer */}
+          {promotingSub && (
+            <form
+              onSubmit={handlePublishPromotedCase}
+              className="p-5 bg-[#0D1318] border border-emerald-500/45 rounded-lg space-y-4"
+            >
+              <div className="flex items-center justify-between gap-2 border-b border-emerald-500/20 pb-2">
+                <div>
+                  <p className="text-[11px] font-mono uppercase tracking-[0.2em] text-emerald-300">
+                    One-Click Sighting-to-Case-File Publisher
+                  </p>
+                  <h4 className="text-xl font-editorial text-[#E5E5E5]">
+                    Create Case Draft from "{promotingSub.locationName}"
+                  </h4>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setPromotingSub(null)}
+                  className="text-xs font-mono text-[#E5E5E5]/65 hover:text-white cursor-pointer"
+                >
+                  Cancel
+                </button>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <input
+                  required
+                  value={promoteTitle}
+                  onChange={(e) => setPromoteTitle(e.target.value)}
+                  placeholder="Case Title"
+                  className="sm:col-span-2 px-3 py-2 bg-[#08090B] border border-[#9B8050]/35 rounded-sm text-sm text-[#E5E5E5]"
+                />
+                <input
+                  required
+                  value={promoteCaseNum}
+                  onChange={(e) => setPromoteCaseNum(e.target.value)}
+                  placeholder="CADA-0047"
+                  className="px-3 py-2 bg-[#08090B] border border-[#9B8050]/35 rounded-sm text-sm font-mono text-[#E5E5E5]"
+                />
+                <input
+                  required
+                  value={promoteMuni}
+                  onChange={(e) => setPromoteMuni(e.target.value)}
+                  placeholder="Municipality"
+                  className="px-3 py-2 bg-[#08090B] border border-[#9B8050]/35 rounded-sm text-sm text-[#E5E5E5]"
+                />
+                <input
+                  required
+                  value={promoteCategory}
+                  onChange={(e) => setPromoteCategory(e.target.value)}
+                  placeholder="Category"
+                  className="px-3 py-2 bg-[#08090B] border border-[#9B8050]/35 rounded-sm text-sm text-[#E5E5E5]"
+                />
+                <select
+                  value={promoteAccess}
+                  onChange={(e) => setPromoteAccess(e.target.value as CaseFile['accessStatus'])}
+                  className="px-3 py-2 bg-[#08090B] border border-[#9B8050]/35 rounded-sm text-sm text-[#E5E5E5]"
+                >
+                  <option value="Public">Public</option>
+                  <option value="Private Property">Private Property</option>
+                  <option value="Restricted">Restricted</option>
+                  <option value="By Appointment">By Appointment</option>
+                  <option value="Unknown">Unknown</option>
+                </select>
+              </div>
+              <textarea
+                rows={4}
+                required
+                value={promoteSummary}
+                onChange={(e) => setPromoteSummary(e.target.value)}
+                className="w-full px-3 py-2 bg-[#08090B] border border-[#9B8050]/35 rounded-sm text-sm text-[#E5E5E5]"
+              />
+              <div className="flex justify-end gap-2">
+                <button
+                  type="submit"
+                  disabled={promoteBusy}
+                  className="px-4 py-2 rounded-sm bg-emerald-700 hover:bg-emerald-600 text-white text-xs font-mono uppercase tracking-wider cursor-pointer disabled:opacity-50"
+                >
+                  {promoteBusy ? 'Publishing Draft...' : 'Save to caseFiles (Editorial Review)'}
+                </button>
+              </div>
+            </form>
+          )}
+
+          {/* Community Field Evidence & Sketch Board Moderation */}
+          <div className="pt-4 space-y-3">
+            <div className="flex items-center justify-between border-b border-[#9B8050]/25 pb-2">
+              <h4 className="text-xl font-editorial text-[#D8C7A3]">
+                Community Evidence &amp; Sketch Board Queue ({evidenceQueue.length})
+              </h4>
+            </div>
+            {evidenceQueue.length === 0 ? (
+              <p className="text-xs font-mono text-[#E5E5E5]/55">No community evidence photos awaiting moderation.</p>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                {evidenceQueue.map((item) => (
+                  <div key={item.id} className="p-4 bg-[#15171B] border border-[#9B8050]/30 rounded-lg space-y-3">
+                    <div className="flex items-center justify-between text-xs font-mono text-[#9B8050]">
+                      <span>{item.municipality} · {item.timeOfDay}</span>
+                      <span className="uppercase text-[#E8D9B9]">{item.status}</span>
+                    </div>
+                    <img
+                      src={item.imageDataUrl}
+                      alt={item.locationName}
+                      className="w-full h-44 object-cover rounded-sm border border-[#9B8050]/25 bg-black"
+                    />
+                    <div className="space-y-1">
+                      <p className="text-base font-editorial text-[#E5E5E5]">{item.locationName}</p>
+                      <p className="text-xs text-[#E5E5E5]/75">{item.caption}</p>
+                      <p className="text-[11px] font-mono text-[#9B8050]">Submitted by {item.authorName}</p>
+                    </div>
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        onClick={() => void updateEvidenceStatus(item.id, 'approved')}
+                        className="px-3 py-1.5 rounded-sm bg-emerald-950/50 border border-emerald-500/45 text-xs font-mono text-emerald-200 cursor-pointer"
+                      >
+                        Approve Public
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void updateEvidenceStatus(item.id, 'rejected')}
+                        className="px-3 py-1.5 rounded-sm bg-red-950/40 border border-red-500/40 text-xs font-mono text-red-200 cursor-pointer"
+                      >
+                        Reject
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
       )}
 
@@ -877,24 +1182,32 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             ? date.toLocaleTimeString(undefined, { hour: 'numeric' })
             : date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
         };
+        const filteredWarnings: string[] = Array.isArray(analytics?.warnings)
+          ? analytics.warnings.filter(
+              (warning: unknown): warning is string =>
+                typeof warning === 'string' &&
+                !/state\/region breakdown is not exposed/i.test(warning)
+            )
+          : [];
         return (
-          <div className="space-y-6">
-            <div className="rounded-sm border border-[#1E3B4D] bg-gradient-to-br from-[#0D1A24] via-[#091118] to-[#05090E] p-5 sm:p-6 space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
+          <div className="space-y-6 w-full max-w-full min-w-0">
+            <div className="rounded-sm border border-[#1E3B4D] bg-gradient-to-br from-[#0D1A24] via-[#091118] to-[#05090E] p-4 sm:p-6 space-y-3 overflow-hidden max-w-full">
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 min-w-0">
+                <div className="min-w-0">
                   <div className="flex items-center gap-2 text-[10px] font-mono tracking-[.22em] text-[#34D8F8]">
-                    <BarChart3 size={14} /> VISITOR TELEMETRY BRIDGE
+                    <BarChart3 size={14} className="shrink-0" />
+                    <span>VISITOR TELEMETRY BRIDGE</span>
                   </div>
                   <h3 className="mt-1.5 font-editorial text-2xl sm:text-4xl text-[#E5F4FA]">
                     Visitor Intelligence
                   </h3>
                 </div>
-                <div className="flex flex-wrap gap-2 items-center">
+                <div className="flex flex-wrap gap-2 items-center shrink-0">
                   <select
                     aria-label="Analytics reporting range"
                     value={analyticsRange}
                     onChange={(event) => setAnalyticsRange(event.target.value as typeof analyticsRange)}
-                    className="bg-[#04080D] text-[#D4ECF7] font-mono border border-[#25546D] rounded-[2px] px-3 min-h-[40px] text-xs"
+                    className="bg-[#04080D] text-[#D4ECF7] font-mono border border-[#25546D] rounded-[2px] px-3 min-h-[40px] text-xs max-w-full"
                   >
                     <option value="24h">Last 24 hours</option>
                     <option value="7d">Last 7 days</option>
@@ -905,14 +1218,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     type="button"
                     onClick={() => setAnalyticsRefresh((n) => n + 1)}
                     disabled={analyticsLoading}
-                    className="inline-flex min-h-[40px] items-center justify-center gap-2 rounded-[2px] bg-[#04080D] border border-[#25546D] px-3 py-1.5 font-mono text-xs text-[#7CEBFF] hover:bg-[#34D8F8]/15 disabled:opacity-40 cursor-pointer"
+                    className="inline-flex min-h-[40px] items-center justify-center gap-2 rounded-[2px] bg-[#04080D] border border-[#25546D] px-3 py-1.5 font-mono text-xs text-[#7CEBFF] hover:bg-[#34D8F8]/15 disabled:opacity-40 cursor-pointer whitespace-nowrap shrink-0"
                   >
                     {analyticsLoading ? 'SYNCING…' : 'REFRESH'}
                   </button>
                 </div>
               </div>
-              <p className="text-xs font-mono text-[#8FB1C6]">
-                Read-only aggregate telemetry from Cloudflare Web Analytics.
+              <p className="text-xs font-mono text-[#8FB1C6] break-words">
+                Read-only aggregate telemetry from Cloudflare Web Analytics &amp; First-Party Edge Geo.
                 {analytics?.updatedAt ? ` SYNC: ${new Date(analytics.updatedAt).toLocaleString()}.` : ''}
                 {analytics?.cached ? ' CACHED.' : ''}
               </p>
@@ -927,9 +1240,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   ACQUIRING CLOUDFLARE TELEMETRY…
                 </p>
               )}
-              {analytics?.warnings?.length > 0 && (
+              {filteredWarnings.length > 0 && (
                 <div className="text-xs font-mono text-[#FFD479] space-y-1">
-                  {analytics.warnings.map((warning: string, index: number) => (
+                  {filteredWarnings.map((warning: string, index: number) => (
                     <p key={index}>{warning}</p>
                   ))}
                 </div>
@@ -976,6 +1289,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             />
             <AdvancedVisitorIntelligence
               platformReport={installPlatformReport}
+              onRegionsLoaded={handleRegionsLoaded}
               user={user}
               range={analyticsRange}
               refresh={analyticsRefresh}
@@ -1018,9 +1332,16 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   )}
                 </div>
 
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 min-w-0">
                   {section('Countries', analytics.geography?.countries, (x) => formatCountryName(x.code), 'cyan')}
-                  {section('Regions', analytics.geography?.regions, (x) => formatRegionName(x.name), 'emerald')}
+                  {section(
+                    analytics.geography?.regions?.available ? 'Regions' : 'States / Regions (Cloudflare Edge)',
+                    analytics.geography?.regions?.available
+                      ? analytics.geography.regions
+                      : { available: true, items: firstPartyRegions },
+                    (x) => formatRegionName(x.name),
+                    'emerald'
+                  )}
                   {section('Devices', analytics.devices, (x) => x.type || 'Unknown', 'amber')}
                   {section('Browsers', analytics.browsers, (x) => x.name || 'Unknown', 'cyan')}
                   {section('Referrers', analytics.referrers, (x) => x.host || 'Direct / None', 'emerald')}

@@ -3,6 +3,8 @@ import App from './App.tsx';
 import './index.css';
 import { startInstallTelemetry } from './lib/installTelemetry';
 import { initFieldSaverListeners } from './lib/fieldSaver';
+import { installPwaSelfHealing } from './lib/pwaSelfHeal';
+import { installClientErrorTelemetry } from './lib/clientErrorTelemetry';
 
 // Clean any one-time iOS cache-busting query param (_u) without altering SPA state
 try {
@@ -15,6 +17,8 @@ try {
   // ignore URL cleanup errors
 }
 
+installPwaSelfHealing();
+installClientErrorTelemetry();
 startInstallTelemetry();
 initFieldSaverListeners();
 

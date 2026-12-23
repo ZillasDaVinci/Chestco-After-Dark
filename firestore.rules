@@ -486,9 +486,10 @@ service cloud.firestore {
         && (!exists(/databases/$(database)/documents/chatRate/$(uid)) || request.time >= existing().lastAt + duration.value(3,'s'));
     }
     match /chatMutes/{uid} {
-      allow get: if isValidId(uid) && (isOwner(uid) || chatLead());
-      allow create, update: if isValidId(uid) && chatLead() && incoming().keys().hasOnly(['muted']) && incoming().muted == true;
-      allow delete: if isValidId(uid) && chatLead();
+      allow get: if isValidId(uid) && (isOwner(uid) || chatLead() || isAdmin());
+      allow list: if (chatLead() || isAdmin()) && request.query.limit <= 200;
+      allow create, update: if isValidId(uid) && (chatLead() || isAdmin()) && incoming().keys().hasOnly(['muted']) && incoming().muted == true;
+      allow delete: if isValidId(uid) && (chatLead() || isAdmin());
     }
 
     // Batch 19: private messages. No user email or private profile fields are exposed.
@@ -1124,6 +1125,173 @@ service cloud.firestore {
         && incoming().diff(existing()).affectedKeys().hasOnly(['choice', 'updatedAt'])
         && getAfter(/databases/$(database)/documents/caseFieldPulse/$(existing().caseId)).data.updatedAt == request.time;
       allow delete: if isValidId(voteId) && isAdmin();
+    }
+
+    // =========================================================================
+    // Live Site Kill-Switches, Maintenance Mode & Breaking Banner
+    // =========================================================================
+    function isValidSiteControls(data) {
+      return data.keys().hasAll([
+          'maintenanceMode', 'maintenanceMessage', 'pauseArchivist', 'pauseChat',
+          'pauseSubmissions', 'breakingBannerActive', 'breakingBannerText',
+          'breakingBannerTone', 'updatedBy', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'maintenanceMode', 'maintenanceMessage', 'pauseArchivist', 'pauseChat',
+          'pauseSubmissions', 'breakingBannerActive', 'breakingBannerText',
+          'breakingBannerTone', 'updatedBy', 'updatedAt'
+        ])
+        && data.maintenanceMode is bool
+        && data.maintenanceMessage is string && data.maintenanceMessage.size() <= 280
+        && data.pauseArchivist is bool
+        && data.pauseChat is bool
+        && data.pauseSubmissions is bool
+        && data.breakingBannerActive is bool
+        && data.breakingBannerText is string && data.breakingBannerText.size() <= 220
+        && data.breakingBannerTone is string && data.breakingBannerTone in ['info', 'warning', 'breaking']
+        && data.updatedBy is string && data.updatedBy.size() > 0 && data.updatedBy.size() <= 128
+        && data.updatedAt is timestamp;
+    }
+
+    match /siteControls/public {
+      allow get: if true;
+      allow create, update: if isAdmin()
+        && isValidSiteControls(incoming())
+        && incoming().updatedBy == request.auth.uid
+        && incoming().updatedAt == request.time;
+      allow list, delete: if false;
+    }
+
+    // =========================================================================
+    // Immutable Admin Audit & Security Log
+    // =========================================================================
+    function isValidAdminAuditLog(data) {
+      return data.keys().hasAll(['actorUid', 'actorEmail', 'action', 'target', 'details', 'severity', 'createdAt'])
+        && data.keys().hasOnly(['actorUid', 'actorEmail', 'action', 'target', 'details', 'severity', 'createdAt'])
+        && data.actorUid is string && data.actorUid.size() > 0 && data.actorUid.size() <= 128
+        && data.actorEmail is string && data.actorEmail.size() > 0 && data.actorEmail.size() <= 120
+        && data.action is string && data.action.size() > 0 && data.action.size() <= 80
+        && data.target is string && data.target.size() > 0 && data.target.size() <= 140
+        && data.details is string && data.details.size() <= 400
+        && data.severity is string && data.severity in ['info', 'warning', 'critical']
+        && data.createdAt is timestamp;
+    }
+
+    match /adminAuditLogs/{logId} {
+      allow get: if isValidId(logId) && isAdmin();
+      allow list: if isAdmin() && request.query.limit <= 300;
+      allow create: if isValidId(logId) && isAdmin()
+        && isValidAdminAuditLog(incoming())
+        && incoming().actorUid == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    // =========================================================================
+    // Scheduled Push & Announcement Dispatch Queue
+    // =========================================================================
+    function isValidScheduledDispatch(data) {
+      return data.keys().hasAll(['title', 'body', 'priority', 'scheduledForIso', 'status', 'createdBy', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['title', 'body', 'priority', 'scheduledForIso', 'status', 'caseId', 'createdBy', 'createdAt', 'updatedAt'])
+        && data.title is string && data.title.size() > 0 && data.title.size() <= 140
+        && data.body is string && data.body.size() > 0 && data.body.size() <= 600
+        && data.priority is string && data.priority in ['normal', 'breaking']
+        && data.scheduledForIso is string && data.scheduledForIso.size() >= 10 && data.scheduledForIso.size() <= 40
+        && data.status is string && data.status in ['scheduled', 'published', 'cancelled']
+        && isOptionalString(data, 'caseId', 64)
+        && data.createdBy is string && data.createdBy.size() > 0 && data.createdBy.size() <= 128
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /scheduledDispatches/{dispatchId} {
+      allow get: if isValidId(dispatchId) && isAdmin();
+      allow list: if isAdmin() && request.query.limit <= 100;
+      allow create: if isValidId(dispatchId) && isAdmin()
+        && isValidScheduledDispatch(incoming())
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(dispatchId) && isAdmin()
+        && isValidScheduledDispatch(incoming())
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'body', 'priority', 'scheduledForIso', 'status', 'caseId', 'updatedAt']);
+      allow delete: if isValidId(dispatchId) && isAdmin();
+    }
+
+    // =========================================================================
+    // Zero-PII Client Runtime Error Telemetry (Admin Platform Health)
+    // =========================================================================
+    function isValidClientError(data) {
+      return data.keys().hasAll(['message', 'source', 'context', 'route', 'platform', 'createdAt'])
+        && data.keys().hasOnly(['message', 'source', 'context', 'route', 'platform', 'createdAt'])
+        && data.message is string && data.message.size() >= 4 && data.message.size() <= 280
+        && data.source is string && data.source in ['window-error', 'unhandled-rejection', 'boundary']
+        && data.context is string && data.context.size() <= 140
+        && data.route is string && data.route.size() > 0 && data.route.size() <= 80
+        && isValidPushPlatform(data.platform)
+        && data.createdAt is timestamp;
+    }
+
+    match /clientErrors/{errorId} {
+      allow get: if isValidId(errorId) && isAdmin();
+      allow list: if isAdmin() && request.query.limit <= 200;
+      allow create: if isValidId(errorId)
+        && isValidClientError(incoming())
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(errorId) && isAdmin();
+    }
+
+    // =========================================================================
+    // Community Evidence & Sketch Board (Moderated Field Photos)
+    // =========================================================================
+    function isValidEvidencePhoto(data) {
+      return data.keys().hasAll([
+          'uid', 'authorName', 'locationName', 'municipality', 'caption',
+          'timeOfDay', 'imageDataUrl', 'publicRoadwayConfirmed', 'status',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'authorName', 'caseId', 'locationName', 'municipality', 'caption',
+          'timeOfDay', 'imageDataUrl', 'publicRoadwayConfirmed', 'status',
+          'moderatorNote', 'createdAt', 'updatedAt'
+        ])
+        && data.uid is string && data.uid.size() > 0 && data.uid.size() <= 128
+        && data.authorName is string && data.authorName.size() > 0 && data.authorName.size() <= 80
+        && isOptionalString(data, 'caseId', 64)
+        && data.locationName is string && data.locationName.size() >= 2 && data.locationName.size() <= 140
+        && data.municipality is string && data.municipality.size() >= 2 && data.municipality.size() <= 100
+        && data.caption is string && data.caption.size() >= 6 && data.caption.size() <= 400
+        && data.timeOfDay is string && data.timeOfDay in ['Daylight', 'Dusk', 'Overcast', 'Historic Sketch']
+        && data.imageDataUrl is string && data.imageDataUrl.size() >= 64 && data.imageDataUrl.size() <= 180000
+        && data.imageDataUrl.matches('^data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$')
+        && data.publicRoadwayConfirmed is bool && data.publicRoadwayConfirmed == true
+        && data.status is string && data.status in ['pending', 'approved', 'rejected']
+        && isOptionalString(data, 'moderatorNote', 240)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /evidencePhotos/{photoId} {
+      allow get: if isValidId(photoId) && (existing().status == 'approved' || isOwner(existing().uid) || isAdmin());
+      allow list: if (existing().status == 'approved' && request.query.limit <= 100)
+        || (isAdmin() && request.query.limit <= 200);
+      allow create: if isValidId(photoId) && isVerifiedUser()
+        && isValidEvidencePhoto(incoming())
+        && incoming().uid == request.auth.uid
+        && incoming().status == 'pending'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(photoId) && isAdmin()
+        && isValidEvidencePhoto(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'moderatorNote', 'updatedAt']);
+      allow delete: if isValidId(photoId) && (isOwner(existing().uid) || isAdmin());
     }
   }
 }

@@ -207,12 +207,14 @@ export function AdvancedVisitorIntelligence({
   refresh,
   cases,
   platformReport,
+  onRegionsLoaded,
 }: {
   user: User;
   range: string;
   refresh: number;
   cases: { caseNumber: string; title: string }[];
   platformReport?: PlatformReport | null;
+  onRegionsLoaded?: (regions: Array<{ name: string; visits: number }>) => void;
 }) {
   const [data, setData] = useState<Summary | null>(null);
   const [loading, setLoading] = useState(true);
@@ -223,6 +225,7 @@ export function AdvancedVisitorIntelligence({
     setLoading(true);
     setError('');
     setData(null);
+    onRegionsLoaded?.([]);
     void (async () => {
       try {
         const token = await user.getIdToken();
@@ -241,7 +244,16 @@ export function AdvancedVisitorIntelligence({
         const payload = (await resp.json()) as Summary;
         if (!Array.isArray(payload.rows) || !Array.isArray(payload.trend) || typeof payload.detected !== 'number')
           throw Error('Advanced visitor reporting is not active.');
-        if (!ctrl.signal.aborted) setData(payload);
+        if (!ctrl.signal.aborted) {
+          setData(payload);
+          if (onRegionsLoaded) {
+            const regionItems = payload.rows
+              .filter((r) => r.event === 'region' && r.count > 0)
+              .sort((a, b) => b.count - a.count)
+              .map((r) => ({ name: r.dimension, visits: r.count }));
+            onRegionsLoaded(regionItems);
+          }
+        }
       } catch (e) {
         if (!ctrl.signal.aborted) setError(e instanceof Error ? e.message : 'Reporting unavailable.');
       } finally {
@@ -249,7 +261,7 @@ export function AdvancedVisitorIntelligence({
       }
     })();
     return () => ctrl.abort();
-  }, [user, range, refresh]);
+  }, [user, range, refresh, onRegionsLoaded]);
 
   const rows = (event: string) => data?.rows.filter((r) => r.event === event) || [];
   const count = (event: string) => rows(event).reduce((s, r) => s + r.count, 0);
@@ -317,7 +329,7 @@ export function AdvancedVisitorIntelligence({
   const returningRatio = sessions > 0 ? Math.min(1, returningSessions / sessions) : 0;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 w-full max-w-full min-w-0">
       {data && (
         <TikTokTrafficTracker
           rows={data.rows}
@@ -336,7 +348,7 @@ export function AdvancedVisitorIntelligence({
       />
 
       <section
-        className="bg-[#0A1016] border border-[#1E3B4D] rounded-sm p-4 sm:p-5 space-y-5"
+        className="bg-[#0A1016] border border-[#1E3B4D] rounded-sm p-4 sm:p-5 space-y-5 min-w-0 max-w-full overflow-hidden"
         aria-label="Advanced Visitor Intelligence"
       >
         <div className="flex flex-wrap justify-between items-start gap-3 border-b border-[#173040] pb-4">

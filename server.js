@@ -11,7 +11,120 @@ var __dirname = path.dirname(__filename);
 var app = express();
 var PORT = Number(process.env.PORT) || 3e3;
 app.set("trust proxy", 1);
-app.use(express.json({ limit: "6mb" }));
+app.disable("x-powered-by");
+app.use((_req, res, next) => {
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
+  res.setHeader("Permissions-Policy", "camera=(), microphone=(), payment=(), usb=(), geolocation=(self)");
+  res.setHeader("X-DNS-Prefetch-Control", "off");
+  next();
+});
+var defaultJsonParser = express.json({ limit: "128kb" });
+var ocrJsonParser = express.json({ limit: "6mb" });
+app.use((req, res, next) => {
+  if (req.path === "/api/admin/ocr") {
+    ocrJsonParser(req, res, next);
+    return;
+  }
+  defaultJsonParser(req, res, next);
+});
+function withTimeout(promise, ms, label) {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      const err = new Error(`${label} timed out after ${Math.round(ms / 1e3)}s.`);
+      err.name = "TimeoutError";
+      reject(err);
+    }, ms);
+    promise.then(
+      (val) => {
+        clearTimeout(timer);
+        resolve(val);
+      },
+      (err) => {
+        clearTimeout(timer);
+        reject(err);
+      }
+    );
+  });
+}
+function createCircuitBreaker(threshold, cooldownMs) {
+  let failures = 0;
+  let openUntil = 0;
+  return {
+    isOpen() {
+      if (openUntil && Date.now() < openUntil) return true;
+      if (openUntil && Date.now() >= openUntil) {
+        openUntil = 0;
+        failures = 0;
+      }
+      return false;
+    },
+    recordSuccess() {
+      failures = 0;
+      openUntil = 0;
+    },
+    recordFailure() {
+      failures += 1;
+      if (failures >= threshold) {
+        openUntil = Date.now() + cooldownMs;
+      }
+    }
+  };
+}
+var geminiBreaker = createCircuitBreaker(5, 3e4);
+var workerBreaker = createCircuitBreaker(5, 2e4);
+var ADMIN_EMAIL_ALLOWLIST = /* @__PURE__ */ new Set([
+  "thewhisperafterdark@gmail.com",
+  "zillaswheelsndeals@gmail.com"
+]);
+var cachedFirebaseWebKey = null;
+function getFirebaseWebApiKey() {
+  if (cachedFirebaseWebKey !== null) return cachedFirebaseWebKey || null;
+  try {
+    const cfgPath = path.resolve(__dirname, "firebase-applet-config.json");
+    const raw = fs.readFileSync(cfgPath, "utf8");
+    const parsed = JSON.parse(raw);
+    cachedFirebaseWebKey = typeof parsed.apiKey === "string" ? parsed.apiKey.trim() : "";
+  } catch {
+    cachedFirebaseWebKey = "";
+  }
+  return cachedFirebaseWebKey || null;
+}
+async function verifyAdminBearerToken(req) {
+  const authHeader = typeof req.headers.authorization === "string" ? req.headers.authorization.trim() : "";
+  const match = authHeader.match(/^Bearer\s+([A-Za-z0-9._\-]+)$/i);
+  if (!match) {
+    return { ok: false, error: "Administrator sign-in token is required." };
+  }
+  const webKey = getFirebaseWebApiKey();
+  if (!webKey) {
+    return { ok: false, error: "Firebase verification config is unavailable." };
+  }
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 1e4);
+  try {
+    const resp = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${encodeURIComponent(webKey)}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ idToken: match[1] }),
+      signal: controller.signal
+    });
+    if (!resp.ok) {
+      return { ok: false, error: "Invalid or expired administrator session." };
+    }
+    const payload = await resp.json();
+    const account = payload.users?.[0];
+    const email = (account?.email || "").toLowerCase();
+    if (!account?.emailVerified || !ADMIN_EMAIL_ALLOWLIST.has(email)) {
+      return { ok: false, error: "Verified administrator access required." };
+    }
+    return { ok: true, email };
+  } catch {
+    return { ok: false, error: "Unable to verify administrator credentials." };
+  } finally {
+    clearTimeout(timeout);
+  }
+}
 function createRateLimiter(maxRequests, windowMs) {
   const hits = /* @__PURE__ */ new Map();
   return (req, res, next) => {
@@ -46,7 +159,7 @@ app.use("/api", (req, res, next) => {
     res.setHeader("Access-Control-Allow-Origin", origin);
     res.setHeader("Vary", "Origin");
     res.setHeader("Access-Control-Allow-Methods", "GET,POST,OPTIONS");
-    res.setHeader("Access-Control-Allow-Headers", "Content-Type");
+    res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization");
   }
   if (req.method === "OPTIONS") {
     res.sendStatus(204);
@@ -143,8 +256,12 @@ app.all("/api/worker/*", async (req, res) => {
     }
     upstreamHeaders["Content-Type"] = "application/json";
   }
+  if (workerBreaker.isOpen()) {
+    res.status(503).json({ error: "Upstream worker temporarily cooling down. Please retry in a few seconds." });
+    return;
+  }
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 2e4);
+  const timeout = setTimeout(() => controller.abort(), 16e3);
   try {
     const upstream = await fetch(upstreamUrl, {
       method: req.method,
@@ -152,12 +269,18 @@ app.all("/api/worker/*", async (req, res) => {
       body,
       signal: controller.signal
     });
+    if (upstream.status >= 500) {
+      workerBreaker.recordFailure();
+    } else {
+      workerBreaker.recordSuccess();
+    }
     const text = await upstream.text();
     const contentType = upstream.headers.get("content-type") || "application/json; charset=utf-8";
     res.setHeader("Cache-Control", "no-store");
     res.setHeader("Content-Type", contentType);
     res.status(upstream.status).send(text);
   } catch (err) {
+    workerBreaker.recordFailure();
     const isAbort = err instanceof Error && err.name === "AbortError";
     res.status(isAbort ? 504 : 502).json({
       error: isAbort ? "Upstream Cloudflare Worker timed out." : "Unable to reach Cloudflare Worker."
@@ -204,20 +327,30 @@ ${question.trim()}`
     const prompt = promptParts.join("\n\n");
     const useSearch = Boolean(allowWebGrounding);
     const candidateModels = useSearch ? ["gemini-helium"] : ["gemini-3.5-flash-lite", "gemini-helium"];
+    if (geminiBreaker.isOpen()) {
+      res.status(503).json({ error: "The Archivist is briefly cooling down after upstream timeouts. Please retry shortly." });
+      return;
+    }
     let interaction = null;
     let lastError = null;
     for (const model of candidateModels) {
       try {
-        interaction = await ai.interactions.create({
-          model,
-          input: prompt,
-          system_instruction: systemInstruction,
-          ...useSearch ? { tools: [{ type: "google_search" }] } : {},
-          store: false
-        });
+        interaction = await withTimeout(
+          ai.interactions.create({
+            model,
+            input: prompt,
+            system_instruction: systemInstruction,
+            ...useSearch ? { tools: [{ type: "google_search" }] } : {},
+            store: false
+          }),
+          22e3,
+          "Archivist AI request"
+        );
+        geminiBreaker.recordSuccess();
         break;
       } catch (err) {
         lastError = err;
+        geminiBreaker.recordFailure();
         console.warn(`Archivist model ${model} failed, trying fallback:`, err);
       }
     }
@@ -253,6 +386,11 @@ ${question.trim()}`
 });
 app.post("/api/admin/research", adminAiLimiter, async (req, res) => {
   try {
+    const authCheck = await verifyAdminBearerToken(req);
+    if (!authCheck.ok) {
+      res.status(403).json({ error: authCheck.error || "Administrator access required." });
+      return;
+    }
     const { candidateName, municipality, notes } = req.body ?? {};
     if (typeof candidateName !== "string" || candidateName.trim().length < 2 || candidateName.trim().length > 200) {
       res.status(400).json({ error: "Candidate location or legend name is required." });
@@ -281,13 +419,17 @@ Municipality (Chester County, PA): ${safeMunicipality}
 Researcher notes: ${safeNotes || "None"}
 
 Provide a concise, source-grounded editorial dossier draft plus a bulleted list of verification flags for administrator review.`;
-    const interaction = await ai.interactions.create({
-      model: "gemini-helium",
-      input: prompt,
-      system_instruction: systemInstruction,
-      tools: [{ type: "google_search" }],
-      store: false
-    });
+    const interaction = await withTimeout(
+      ai.interactions.create({
+        model: "gemini-helium",
+        input: prompt,
+        system_instruction: systemInstruction,
+        tools: [{ type: "google_search" }],
+        store: false
+      }),
+      25e3,
+      "Admin research request"
+    );
     const citations = [];
     for (const step of interaction.steps ?? []) {
       if (step.type === "model_output") {
@@ -326,6 +468,11 @@ Provide a concise, source-grounded editorial dossier draft plus a bulleted list 
 });
 app.post("/api/admin/script", adminAiLimiter, async (req, res) => {
   try {
+    const authCheck = await verifyAdminBearerToken(req);
+    if (!authCheck.ok) {
+      res.status(403).json({ error: authCheck.error || "Administrator access required." });
+      return;
+    }
     const { caseFile, duration } = req.body ?? {};
     if (!caseFile || typeof caseFile.title !== "string") {
       res.status(400).json({ error: "Valid case file data is required." });
@@ -354,9 +501,10 @@ app.post("/api/admin/script", adminAiLimiter, async (req, res) => {
         publisher: s.publisher
       }))
     });
-    const interaction = await ai.interactions.create({
-      model: "gemini-helium",
-      input: `Create a source-grounded ${targetSeconds}-second TikTok script for @chestcoafterdark based ONLY on this approved archive case file:
+    const interaction = await withTimeout(
+      ai.interactions.create({
+        model: "gemini-helium",
+        input: `Create a source-grounded ${targetSeconds}-second TikTok script for @chestcoafterdark based ONLY on this approved archive case file:
 ${context}
 
 Return:
@@ -367,9 +515,12 @@ Return:
 5. Respectful reminder regarding private property / public access if applicable.
 
 NEVER add fictional details or unverified claims not present in the case file.`,
-      system_instruction: "You are the lead documentary scriptwriter for @chestcoafterdark (Chestco. After Dark). Write grounded, respectful, cinematic historical scripts that clearly distinguish history from folklore.",
-      store: false
-    });
+        system_instruction: "You are the lead documentary scriptwriter for @chestcoafterdark (Chestco. After Dark). Write grounded, respectful, cinematic historical scripts that clearly distinguish history from folklore.",
+        store: false
+      }),
+      25e3,
+      "Script generator request"
+    );
     res.json({
       script: interaction.output_text || "",
       duration: targetSeconds
@@ -382,6 +533,11 @@ NEVER add fictional details or unverified claims not present in the case file.`,
 });
 app.post("/api/admin/ocr", adminAiLimiter, async (req, res) => {
   try {
+    const authCheck = await verifyAdminBearerToken(req);
+    if (!authCheck.ok) {
+      res.status(403).json({ error: authCheck.error || "Administrator access required." });
+      return;
+    }
     const { imageBase64, mimeType } = req.body ?? {};
     if (typeof imageBase64 !== "string" || typeof mimeType !== "string" || !/^image\/(png|jpeg|webp|gif)$/i.test(mimeType)) {
       res.status(400).json({ error: "Valid base64 image (PNG, JPEG, WebP, or GIF) is required." });
@@ -399,17 +555,21 @@ app.post("/api/admin/ocr", adminAiLimiter, async (req, res) => {
       res.status(400).json({ error: "Image is too large (max ~3.5MB)." });
       return;
     }
-    const interaction = await ai.interactions.create({
-      model: "gemini-helium",
-      input: [
-        { type: "image", mime_type: mimeType, data: cleaned },
-        {
-          type: "text",
-          text: "Transcribe all visible historical text from this archival document scan accurately. Mark illegible words as [illegible]. Do not guess missing dates or fabricate unreadable names."
-        }
-      ],
-      store: false
-    });
+    const interaction = await withTimeout(
+      ai.interactions.create({
+        model: "gemini-helium",
+        input: [
+          { type: "image", mime_type: mimeType, data: cleaned },
+          {
+            type: "text",
+            text: "Transcribe all visible historical text from this archival document scan accurately. Mark illegible words as [illegible]. Do not guess missing dates or fabricate unreadable names."
+          }
+        ],
+        store: false
+      }),
+      25e3,
+      "OCR transcription request"
+    );
     res.json({
       transcription: interaction.output_text || "",
       disclaimer: "Machine-generated OCR transcription \u2014 verify against original archival scan."
@@ -436,31 +596,35 @@ app.post("/api/tts", ttsLimiter, async (req, res) => {
     }
     const selectedVoice = typeof voice === "string" && ALLOWED_TTS_VOICES.has(voice) ? voice : "Charon";
     const cleanedText = text.replace(/[#*_`>]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 3200);
-    const interaction = await audioAi.interactions.create({
-      model: "gemini-3.8-flash-lite-tts",
-      input: [
-        {
-          type: "text",
-          text: cleanedText,
-          annotations: [
+    const interaction = await withTimeout(
+      audioAi.interactions.create({
+        model: "gemini-3.8-flash-lite-tts",
+        input: [
+          {
+            type: "text",
+            text: cleanedText,
+            annotations: [
+              {
+                type: "speech_metadata",
+                style: "Calm, measured, authoritative historical documentary narrator with subtle atmospheric gravity."
+              }
+            ]
+          }
+        ],
+        response_format: { type: "audio" },
+        generation_config: {
+          speech_config: [
             {
-              type: "speech_metadata",
-              style: "Calm, measured, authoritative historical documentary narrator with subtle atmospheric gravity."
+              language: "en-US",
+              voice: selectedVoice
             }
           ]
-        }
-      ],
-      response_format: { type: "audio" },
-      generation_config: {
-        speech_config: [
-          {
-            language: "en-US",
-            voice: selectedVoice
-          }
-        ]
-      },
-      store: false
-    });
+        },
+        store: false
+      }),
+      25e3,
+      "Voice narration request"
+    );
     const audioBase64 = interaction.output_audio?.data;
     if (!audioBase64) {
       res.status(502).json({ error: "Voice service returned no audio stream." });
@@ -478,9 +642,145 @@ app.post("/api/tts", ttsLimiter, async (req, res) => {
     res.status(500).json({ error: `Narration failed: ${message}` });
   }
 });
+app.post("/api/admin/generate-push", adminAiLimiter, async (req, res) => {
+  try {
+    const authCheck = await verifyAdminBearerToken(req);
+    if (!authCheck.ok) {
+      res.status(403).json({ error: authCheck.error || "Administrator access required." });
+      return;
+    }
+    const {
+      topic,
+      tone,
+      caseContext,
+      caseTitle,
+      caseNumber,
+      caseMunicipality,
+      caseSummary,
+      audienceNote
+    } = req.body ?? {};
+    const safeTopic = typeof topic === "string" ? topic.trim().slice(0, 400) : "";
+    const safeTone = typeof tone === "string" ? tone.trim().slice(0, 80) : "Atmospheric Archive Alert";
+    const assembledCase = [
+      typeof caseNumber === "string" && caseNumber.trim() ? `Case Number: ${caseNumber.trim().slice(0, 40)}` : "",
+      typeof caseTitle === "string" && caseTitle.trim() ? `Title: ${caseTitle.trim().slice(0, 160)}` : "",
+      typeof caseMunicipality === "string" && caseMunicipality.trim() ? `Municipality: ${caseMunicipality.trim().slice(0, 100)}` : "",
+      typeof caseSummary === "string" && caseSummary.trim() ? `Summary: ${caseSummary.trim().slice(0, 900)}` : "",
+      typeof caseContext === "string" && caseContext.trim() ? caseContext.trim().slice(0, 1400) : ""
+    ].filter(Boolean).join("\n");
+    const safeAudience = typeof audienceNote === "string" ? audienceNote.trim().slice(0, 240) : "";
+    if (safeTopic.length < 3 && assembledCase.length < 3) {
+      res.status(400).json({ error: "Enter a topic or pick a Chester County case file to generate messages." });
+      return;
+    }
+    const ai = getGeminiClient();
+    if (!ai) {
+      res.status(503).json({
+        error: "GEMINI_API_KEY is required in Settings > Secrets to generate AI push messages."
+      });
+      return;
+    }
+    const schema = {
+      type: "object",
+      properties: {
+        pushTitle: { type: "string", description: "Short punchy push notification title (max 60 characters)." },
+        pushBody: { type: "string", description: "Compelling push notification body (max 155 characters)." },
+        smsText: {
+          type: "string",
+          description: "Concise SMS/text alert (max 160 characters) with chestcoafterdark.com call to action."
+        },
+        emailSubject: { type: "string", description: "Engaging email subject line (max 90 characters)." },
+        emailBody: {
+          type: "string",
+          description: "Formatted 2-3 paragraph email dispatch message ready for admin review before sending."
+        }
+      },
+      required: ["pushTitle", "pushBody", "smsText", "emailSubject", "emailBody"]
+    };
+    const prompt = [
+      "Write coordinated Push Notification, SMS/Text, and Email draft copy for ChestCo. After Dark (Chester County, PA historical & paranormal research archive).",
+      `TONE / STYLE: ${safeTone}`,
+      safeTopic ? `TOPIC / ANNOUNCEMENT: ${safeTopic}` : "",
+      assembledCase ? `CASE FILE CONTEXT:
+${assembledCase}` : "",
+      safeAudience ? `AUDIENCE FOCUS: ${safeAudience}` : "",
+      "RULES: Keep it moody, grounded, respectful of real Chester County history, never fabricate historical dates or unverified facts, and return valid JSON matching the schema."
+    ].filter(Boolean).join("\n\n");
+    const systemInstruction = "You are the editorial communications director for ChestCo. After Dark (chestcoafterdark.com). Craft crisp, atmospheric, high-CTR draft notifications for mobile push, SMS text, and email dispatches. Return strictly valid JSON matching the requested schema.";
+    const candidates = [
+      { model: "gemini-3.5-flash-lite" },
+      { model: "gemini-helium", thinking: "minimal" }
+    ];
+    let interaction = null;
+    let lastError = null;
+    for (const candidate of candidates) {
+      try {
+        interaction = await withTimeout(
+          ai.interactions.create({
+            model: candidate.model,
+            input: prompt,
+            system_instruction: systemInstruction,
+            ...candidate.thinking ? { generation_config: { thinking_level: candidate.thinking } } : {},
+            response_format: {
+              type: "text",
+              mime_type: "application/json",
+              schema
+            },
+            store: false
+          }),
+          2e4,
+          "AI push generator request"
+        );
+        if (interaction?.output_text?.trim()) break;
+      } catch (err) {
+        lastError = err;
+        console.warn(`Push AI generator model ${candidate.model} failed, trying fallback:`, err);
+      }
+    }
+    if (!interaction?.output_text?.trim()) {
+      throw lastError instanceof Error ? lastError : new Error("AI service returned an empty draft.");
+    }
+    const rawText = interaction.output_text.trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/i, "").trim();
+    let parsed = {};
+    try {
+      parsed = JSON.parse(rawText);
+    } catch {
+      res.status(502).json({ error: "AI returned an unreadable message format. Please try again." });
+      return;
+    }
+    res.json({
+      pushTitle: String(parsed.pushTitle || "").trim().slice(0, 140),
+      pushBody: String(parsed.pushBody || "").trim().slice(0, 600),
+      smsText: String(parsed.smsText || "").trim().slice(0, 320),
+      emailSubject: String(parsed.emailSubject || "").trim().slice(0, 160),
+      emailBody: String(parsed.emailBody || "").trim().slice(0, 4e3)
+    });
+  } catch (err) {
+    console.error("Push AI generator error:", err);
+    const message = err instanceof Error ? err.message : "Unexpected AI message generation error.";
+    res.status(500).json({ error: `AI message generator failed: ${message}` });
+  }
+});
 async function startServer() {
   const isProd = process.env.NODE_ENV === "production";
   if (!isProd) {
+    const devReleasePath = path.resolve(__dirname, "dist", "app-release.json");
+    const devFallbackId = `dev-${Date.now().toString(36)}`;
+    app.get("/app-release.json", (_req, res) => {
+      res.setHeader("Cache-Control", "no-cache, no-store, must-revalidate");
+      res.setHeader("Pragma", "no-cache");
+      res.setHeader("Expires", "0");
+      if (fs.existsSync(devReleasePath)) {
+        res.sendFile(devReleasePath);
+        return;
+      }
+      res.json({
+        version: "dev",
+        buildId: devFallbackId,
+        iconRevision: "5",
+        label: "ChestCo. After Dark application update"
+      });
+    });
     const { createServer: createViteServer } = await import("vite");
     const vite = await createViteServer({
       server: { middlewareMode: true },
@@ -489,10 +789,27 @@ async function startServer() {
     app.use(vite.middlewares);
   } else {
     const distPath = path.resolve(__dirname, "dist");
-    app.use(express.static(distPath));
+    const applyNoCacheHeaders = (res) => {
+      res.setHeader("Cache-Control", "no-cache, no-store, must-revalidate");
+      res.setHeader("Pragma", "no-cache");
+      res.setHeader("Expires", "0");
+    };
+    app.use(
+      express.static(distPath, {
+        setHeaders: (res, filePath) => {
+          const baseName = path.basename(filePath);
+          if (filePath.endsWith(".html") || baseName === "sw.js" || baseName === "sw-push-click.js" || baseName === "app-release.json" || baseName === "manifest.webmanifest" || baseName === "night-vision-toggle.js" || baseName === "night-ambience.js") {
+            applyNoCacheHeaders(res);
+          } else if (filePath.includes(`${path.sep}assets${path.sep}`)) {
+            res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
+          }
+        }
+      })
+    );
     app.get("*", (_req, res) => {
       const indexFile = path.resolve(distPath, "index.html");
       if (fs.existsSync(indexFile)) {
+        applyNoCacheHeaders(res);
         res.sendFile(indexFile);
       } else {
         res.status(404).send("Build output not found. Run npm run build.");

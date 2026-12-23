@@ -76,6 +76,7 @@ import {
   syncUserPushContactRecord,
 } from './lib/pushNotifications';
 import { AudioNarrationProvider } from './lib/narration';
+import { DEFAULT_SITE_CONTROLS, subscribeSiteControls, type SiteControlsState } from './lib/siteControls';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { CaseCoverPlate } from './components/CaseCoverPlate';
 import { SplashScreen } from './components/SplashScreen';
@@ -300,6 +301,12 @@ function AppInner() {
     }
   });
   const [pushOptedOut, setPushOptedOut] = useState<boolean>(() => isPushOptedOut());
+  const [siteControls, setSiteControls] = useState<SiteControlsState>(DEFAULT_SITE_CONTROLS);
+
+  useEffect(() => {
+    const unsub = subscribeSiteControls(setSiteControls);
+    return () => unsub();
+  }, []);
 
   useEffect(() => {
     document.documentElement.classList.toggle('night-vision-mode', nightVision);
@@ -1425,6 +1432,30 @@ function AppInner() {
       {subView !== 'archivist' && <PWAInstallBanner />}
       <AppUpdateNotice />
 
+      {/* Admin-Controlled Live Maintenance or Breaking Alert Banner */}
+      {siteControls.maintenanceMode && (
+        <div
+          role="status"
+          className="w-full bg-[#2B0C10] border-b border-[#B32632]/70 px-4 py-2.5 text-center text-xs font-mono text-[#FFD5D9]"
+        >
+          MAINTENANCE NOTICE: {siteControls.maintenanceMessage}
+        </div>
+      )}
+      {siteControls.breakingBannerActive && siteControls.breakingBannerText && (
+        <div
+          role="status"
+          className={`w-full border-b px-4 py-2 text-center text-xs font-mono ${
+            siteControls.breakingBannerTone === 'breaking'
+              ? 'bg-[#360D12] border-[#FF5A67]/60 text-[#FFE2E5]'
+              : siteControls.breakingBannerTone === 'warning'
+                ? 'bg-[#281E0C] border-amber-500/55 text-amber-100'
+                : 'bg-[#17140E] border-[#9B8050]/45 text-[#EFE3C8]'
+          }`}
+        >
+          {siteControls.breakingBannerText}
+        </div>
+      )}
+
       {/* Main Content Container */}
       <main
         className={`flex-1 w-full mx-auto ${
@@ -1464,13 +1495,23 @@ function AppInner() {
             );
           }}</FullArchive>
         ) : subView === 'archivist' ? (
-          <FullArchive>{files => (
-            <ArchivistPanel
-              cases={files}
-              onOpenCase={openCaseFile}
-              userAvatar={userProfile.avatarUrl || user?.photoURL || undefined}
-            />
-          )}</FullArchive>
+          siteControls.pauseArchivist && !isAdmin ? (
+            <div className="max-w-xl mx-auto my-12 p-6 bg-[#15171B] border border-[#9B8050]/35 rounded-sm text-center space-y-3">
+              <p className="text-xs font-mono uppercase tracking-widest text-[#9B8050]">Temporarily Paused</p>
+              <h2 className="text-2xl font-editorial text-[#F5EFE3]">The Archivist AI is briefly offline</h2>
+              <p className="text-sm text-[#E5E5E5]/75">
+                An archive administrator has temporarily paused AI inquiries for maintenance. All 46 Chester County case files remain open for browsing.
+              </p>
+            </div>
+          ) : (
+            <FullArchive>{files => (
+              <ArchivistPanel
+                cases={files}
+                onOpenCase={openCaseFile}
+                userAvatar={userProfile.avatarUrl || user?.photoURL || undefined}
+              />
+            )}</FullArchive>
+          )
         ) : subView === 'newspapers' ? (
           <FullArchive>{files => <NewspaperArchiveView cases={files} onOpenCase={openCaseFile} />}</FullArchive>
         ) : subView === 'gallery' ? (
@@ -1533,7 +1574,17 @@ function AppInner() {
             </div>
           </div>
         ) : subView === 'chat' ? (
-          <LiveChat />
+          siteControls.pauseChat && !isAdmin ? (
+            <div className="max-w-xl mx-auto my-12 p-6 bg-[#15171B] border border-[#9B8050]/35 rounded-sm text-center space-y-3">
+              <p className="text-xs font-mono uppercase tracking-widest text-[#9B8050]">Live Chat Paused</p>
+              <h2 className="text-2xl font-editorial text-[#F5EFE3]">Community Chat is temporarily paused</h2>
+              <p className="text-sm text-[#E5E5E5]/75">
+                Live Chat has been briefly paused by an archive moderator. Please check back shortly.
+              </p>
+            </div>
+          ) : (
+            <LiveChat />
+          )
         ) : subView === 'community' ? (
           <><CommunityHub accountCollections={collectionScope} /><FullArchive>{files => <ArchiveIntelligence cases={files} onOpenCase={openCaseFile}/>}</FullArchive></>
         ) : subView === 'tiktok' ? (
@@ -2027,7 +2078,17 @@ function AppInner() {
         ) : activeTab === 'map' ? (
           <FullArchive>{files => <InteractiveMap cases={files} onOpenCase={openCaseFile} />}</FullArchive>
         ) : activeTab === 'submit' ? (
-          <SubmitSightingView user={user} onRequireSignIn={handleSignIn} />
+          siteControls.pauseSubmissions && !isAdmin ? (
+            <div className="max-w-xl mx-auto my-12 p-6 bg-[#15171B] border border-[#9B8050]/35 rounded-sm text-center space-y-3">
+              <p className="text-xs font-mono uppercase tracking-widest text-[#9B8050]">Submissions Paused</p>
+              <h2 className="text-2xl font-editorial text-[#F5EFE3]">Sighting Submissions are temporarily paused</h2>
+              <p className="text-sm text-[#E5E5E5]/75">
+                Our archivists are currently reviewing a high volume of Chester County reports. New submissions will reopen shortly.
+              </p>
+            </div>
+          ) : (
+            <SubmitSightingView user={user} onRequireSignIn={handleSignIn} />
+          )
         ) : (
           /* ================= PROFILE / COLLECTIONS / ADMIN ENTRY ================= */
           <AdminCockpitContext.Provider value={isAdmin}>

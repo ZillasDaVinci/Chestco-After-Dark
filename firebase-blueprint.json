@@ -391,6 +391,91 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["caseId", "deviceId", "choice", "createdAt", "updatedAt"]
+    },
+    "SiteControls": {
+      "title": "SiteControls",
+      "description": "Publicly readable live site kill-switches, maintenance mode, and breaking alert banner controlled strictly by verified admins.",
+      "type": "object",
+      "properties": {
+        "maintenanceMode": { "type": "boolean" },
+        "maintenanceMessage": { "type": "string", "maxLength": 280 },
+        "pauseArchivist": { "type": "boolean" },
+        "pauseChat": { "type": "boolean" },
+        "pauseSubmissions": { "type": "boolean" },
+        "breakingBannerActive": { "type": "boolean" },
+        "breakingBannerText": { "type": "string", "maxLength": 220 },
+        "breakingBannerTone": { "type": "string", "enum": ["info", "warning", "breaking"] },
+        "updatedBy": { "type": "string", "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["maintenanceMode", "maintenanceMessage", "pauseArchivist", "pauseChat", "pauseSubmissions", "breakingBannerActive", "breakingBannerText", "breakingBannerTone", "updatedBy", "updatedAt"]
+    },
+    "AdminAuditLog": {
+      "title": "AdminAuditLog",
+      "description": "Immutable chronological security and governance audit log of sensitive administrator actions.",
+      "type": "object",
+      "properties": {
+        "actorUid": { "type": "string", "maxLength": 128 },
+        "actorEmail": { "type": "string", "maxLength": 120 },
+        "action": { "type": "string", "maxLength": 80 },
+        "target": { "type": "string", "maxLength": 140 },
+        "details": { "type": "string", "maxLength": 400 },
+        "severity": { "type": "string", "enum": ["info", "warning", "critical"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["actorUid", "actorEmail", "action", "target", "details", "severity", "createdAt"]
+    },
+    "ScheduledDispatch": {
+      "title": "ScheduledDispatch",
+      "description": "Admin-scheduled future push notification or site announcement queued for a Chester County date and time.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "maxLength": 140 },
+        "body": { "type": "string", "maxLength": 600 },
+        "priority": { "type": "string", "enum": ["normal", "breaking"] },
+        "scheduledForIso": { "type": "string", "maxLength": 40 },
+        "status": { "type": "string", "enum": ["scheduled", "published", "cancelled"] },
+        "caseId": { "type": "string", "maxLength": 64 },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "body", "priority", "scheduledForIso", "status", "createdBy", "createdAt", "updatedAt"]
+    },
+    "ClientErrorReport": {
+      "title": "ClientErrorReport",
+      "description": "Zero-PII runtime crash telemetry captured from mobile/desktop browsers for Admin Platform Health triage.",
+      "type": "object",
+      "properties": {
+        "message": { "type": "string", "maxLength": 280 },
+        "source": { "type": "string", "enum": ["window-error", "unhandled-rejection", "boundary"] },
+        "context": { "type": "string", "maxLength": 140 },
+        "route": { "type": "string", "maxLength": 80 },
+        "platform": { "type": "string", "enum": ["ios", "android", "mac", "windows", "linux", "other"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["message", "source", "context", "route", "platform", "createdAt"]
+    },
+    "EvidencePhoto": {
+      "title": "EvidencePhoto",
+      "description": "Moderated community public-roadway daylight/dusk field photograph and investigator notes for the Evidence & Sketch Board.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "authorName": { "type": "string", "maxLength": 80 },
+        "caseId": { "type": "string", "maxLength": 64 },
+        "locationName": { "type": "string", "maxLength": 140 },
+        "municipality": { "type": "string", "maxLength": 100 },
+        "caption": { "type": "string", "maxLength": 400 },
+        "timeOfDay": { "type": "string", "enum": ["Daylight", "Dusk", "Overcast", "Historic Sketch"] },
+        "imageDataUrl": { "type": "string", "maxLength": 180000 },
+        "publicRoadwayConfirmed": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected"] },
+        "moderatorNote": { "type": "string", "maxLength": 240 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "authorName", "locationName", "municipality", "caption", "timeOfDay", "imageDataUrl", "publicRoadwayConfirmed", "status", "createdAt", "updatedAt"]
     }
   },
   "firestore": {
@@ -489,6 +574,26 @@
     "/caseFieldPulseVotes/{voteId}": {
       "schema": { "$ref": "#/entities/CaseFieldPulseVote" },
       "description": "Anonymous per-device Field Pulse vote receipt keyed by {caseId}_{deviceId} (zero PII)."
+    },
+    "/siteControls/public": {
+      "schema": { "$ref": "#/entities/SiteControls" },
+      "description": "Global site kill-switches, maintenance mode, and live breaking banner state."
+    },
+    "/adminAuditLogs/{logId}": {
+      "schema": { "$ref": "#/entities/AdminAuditLog" },
+      "description": "Immutable chronological audit log of sensitive administrator actions."
+    },
+    "/scheduledDispatches/{dispatchId}": {
+      "schema": { "$ref": "#/entities/ScheduledDispatch" },
+      "description": "Admin-scheduled future push notifications and announcements queue."
+    },
+    "/clientErrors/{errorId}": {
+      "schema": { "$ref": "#/entities/ClientErrorReport" },
+      "description": "Zero-PII client runtime error reports surfaced in Admin Platform Health."
+    },
+    "/evidencePhotos/{photoId}": {
+      "schema": { "$ref": "#/entities/EvidencePhoto" },
+      "description": "Moderated community field photography and sketch board submissions."
     }
   }
 }

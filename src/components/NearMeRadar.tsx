@@ -1,5 +1,5 @@
-import React, { useMemo, useState } from 'react';
-import { BookOpen, Compass, ExternalLink, LocateFixed, MapPin, Navigation, ShieldAlert } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { BookOpen, Compass, ExternalLink, LocateFixed, MapPin, Navigation, ShieldAlert, X } from 'lucide-react';
 import type { CaseFile } from '../types';
 
 interface AnchorPoint {
@@ -77,6 +77,16 @@ export const NearMeRadar: React.FC<NearMeRadarProps> = ({
   const [radius, setRadius] = useState<RadiusMiles>(10);
   const [publicOnly, setPublicOnly] = useState(false);
   const [selectedCaseId, setSelectedCaseId] = useState<string | null>(null);
+  const [popupCaseId, setPopupCaseId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!popupCaseId) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setPopupCaseId(null);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [popupCaseId]);
 
   const requestGps = () => {
     if (typeof navigator === 'undefined' || !navigator.geolocation) {
@@ -143,6 +153,11 @@ export const NearMeRadar: React.FC<NearMeRadarProps> = ({
     }
     return list[0] || null;
   }, [inRangeSites, rankedSites, selectedCaseId]);
+
+  const popupSite = useMemo(() => {
+    if (!popupCaseId) return null;
+    return rankedSites.find((s) => s.caseFile.id === popupCaseId) || null;
+  }, [rankedSites, popupCaseId]);
 
   const radarBlips = useMemo(() => {
     const cx = 170;
@@ -283,79 +298,91 @@ export const NearMeRadar: React.FC<NearMeRadarProps> = ({
                 </radialGradient>
               </defs>
 
-              <circle cx="170" cy="170" r="146" fill="url(#radarBg)" stroke="rgba(155,128,80,0.45)" strokeWidth="1.2" />
-              <circle cx="170" cy="170" r="98" fill="none" stroke="rgba(155,128,80,0.22)" strokeWidth="1" strokeDasharray="3 4" />
-              <circle cx="170" cy="170" r="50" fill="none" stroke="rgba(155,128,80,0.22)" strokeWidth="1" strokeDasharray="3 4" />
+              <g pointerEvents="none">
+                <circle cx="170" cy="170" r="146" fill="url(#radarBg)" stroke="rgba(155,128,80,0.45)" strokeWidth="1.2" />
+                <circle cx="170" cy="170" r="98" fill="none" stroke="rgba(155,128,80,0.22)" strokeWidth="1" strokeDasharray="3 4" />
+                <circle cx="170" cy="170" r="50" fill="none" stroke="rgba(155,128,80,0.22)" strokeWidth="1" strokeDasharray="3 4" />
 
-              {/* Crosshairs */}
-              <line x1="170" y1="24" x2="170" y2="316" stroke="rgba(155,128,80,0.18)" strokeWidth="1" />
-              <line x1="24" y1="170" x2="316" y2="170" stroke="rgba(155,128,80,0.18)" strokeWidth="1" />
+                {/* Crosshairs */}
+                <line x1="170" y1="24" x2="170" y2="316" stroke="rgba(155,128,80,0.18)" strokeWidth="1" />
+                <line x1="24" y1="170" x2="316" y2="170" stroke="rgba(155,128,80,0.18)" strokeWidth="1" />
 
-              {/* Cardinal Labels */}
-              <text x="170" y="17" textAnchor="middle" fill="#D8C7A3" fontSize="10" fontFamily="JetBrains Mono, monospace">N</text>
-              <text x="170" y="333" textAnchor="middle" fill="#9B8050" fontSize="10" fontFamily="JetBrains Mono, monospace">S</text>
-              <text x="327" y="174" textAnchor="middle" fill="#9B8050" fontSize="10" fontFamily="JetBrains Mono, monospace">E</text>
-              <text x="13" y="174" textAnchor="middle" fill="#9B8050" fontSize="10" fontFamily="JetBrains Mono, monospace">W</text>
+                {/* Cardinal Labels */}
+                <text x="170" y="17" textAnchor="middle" fill="#D8C7A3" fontSize="10" fontFamily="JetBrains Mono, monospace">N</text>
+                <text x="170" y="333" textAnchor="middle" fill="#9B8050" fontSize="10" fontFamily="JetBrains Mono, monospace">S</text>
+                <text x="327" y="174" textAnchor="middle" fill="#9B8050" fontSize="10" fontFamily="JetBrains Mono, monospace">E</text>
+                <text x="13" y="174" textAnchor="middle" fill="#9B8050" fontSize="10" fontFamily="JetBrains Mono, monospace">W</text>
 
-              {/* Rotating Sweep Sector */}
-              {!reducedMotion && (
-                <g>
-                  <path
-                    d="M 170 170 L 170 26 A 144 144 0 0 1 255 54 Z"
-                    fill="rgba(179,38,50,0.14)"
-                  >
-                    <animateTransform
-                      attributeName="transform"
-                      type="rotate"
-                      from="0 170 170"
-                      to="360 170 170"
-                      dur="8s"
-                      repeatCount="indefinite"
-                    />
-                  </path>
-                </g>
-              )}
+                {/* Rotating Sweep Sector */}
+                {!reducedMotion && (
+                  <g>
+                    <path
+                      d="M 170 170 L 170 26 A 144 144 0 0 1 255 54 Z"
+                      fill="rgba(179,38,50,0.14)"
+                    >
+                      <animateTransform
+                        attributeName="transform"
+                        type="rotate"
+                        from="0 170 170"
+                        to="360 170 170"
+                        dur="8s"
+                        repeatCount="indefinite"
+                      />
+                    </path>
+                  </g>
+                )}
 
-              {/* Origin Cross */}
-              <circle cx="170" cy="170" r="4.5" fill="#E4D5B4" stroke="#08090B" strokeWidth="1.5" />
+                {/* Origin Cross */}
+                <circle cx="170" cy="170" r="4.5" fill="#E4D5B4" stroke="#08090B" strokeWidth="1.5" />
+              </g>
 
-              {/* Case Blips */}
+              {/* Case Blips (large transparent hit target for effortless mobile & desktop taps) */}
               {radarBlips.map((blip) => {
                 const isSelected = activeSite?.caseFile.id === blip.caseFile.id;
                 const isPublic =
                   blip.caseFile.accessStatus === 'Public' ||
                   blip.caseFile.accessStatus === 'By Appointment';
+                const handleSelectNode = () => {
+                  setSelectedCaseId(blip.caseFile.id);
+                  setPopupCaseId(blip.caseFile.id);
+                };
                 return (
                   <g
                     key={blip.caseFile.id}
                     transform={`translate(${blip.x}, ${blip.y})`}
-                    onClick={() => setSelectedCaseId(blip.caseFile.id)}
+                    onClick={handleSelectNode}
                     role="button"
                     tabIndex={0}
-                    aria-label={`${blip.caseFile.title}, ${blip.miles.toFixed(1)} miles ${blip.cardinal}`}
+                    aria-label={`Open preview for ${blip.caseFile.title}, ${blip.miles.toFixed(1)} miles ${blip.cardinal}`}
                     onKeyDown={(e) => {
                       if (e.key === 'Enter' || e.key === ' ') {
                         e.preventDefault();
-                        setSelectedCaseId(blip.caseFile.id);
+                        handleSelectNode();
                       }
                     }}
-                    style={{ cursor: 'pointer' }}
+                    className="cursor-pointer group"
                   >
+                    <title>{`${blip.caseFile.title} (${blip.miles.toFixed(1)} mi ${blip.cardinal})`}</title>
+                    {/* Generous invisible hit area so tapping any node registers reliably */}
+                    <circle cx="0" cy="0" r="16" fill="transparent" />
                     {isSelected && (
-                      <circle cx="0" cy="0" r="10" fill="none" stroke="#E4D5B4" strokeWidth="1.4" />
+                      <circle cx="0" cy="0" r="11" fill="none" stroke="#E4D5B4" strokeWidth="1.5" />
                     )}
                     <circle
                       cx="0"
                       cy="0"
-                      r={isSelected ? 5.5 : 4.2}
+                      r={isSelected ? 6.5 : 5}
                       fill={isSelected ? '#D43B47' : isPublic ? '#7AC79C' : '#C0A36A'}
                       stroke="#08090B"
-                      strokeWidth="1.2"
+                      strokeWidth="1.4"
                     />
                   </g>
                 );
               })}
             </svg>
+            <p className="text-[11px] text-[#E5E5E5]/55 text-center">
+              Tap any glowing node on the radar to preview its case file.
+            </p>
 
             <div className="flex flex-wrap items-center justify-center gap-4 text-[11px] font-mono text-[#9B8050]">
               <span className="inline-flex items-center gap-1.5">
@@ -473,6 +500,116 @@ export const NearMeRadar: React.FC<NearMeRadarProps> = ({
           </div>
         </div>
       </div>
+      {/* Radar Node Case Preview Popup */}
+      {popupSite && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Case file preview: ${popupSite.caseFile.title}`}
+          onClick={() => setPopupCaseId(null)}
+          className="fixed inset-0 z-[85] bg-black/80 backdrop-blur-sm p-4 flex items-center justify-center"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-lg max-h-[88dvh] overflow-y-auto bg-[#15171B] border border-[#C0A36A]/55 rounded-sm shadow-[0_24px_64px_rgba(0,0,0,0.88)] text-[#E5E5E5]"
+          >
+            {popupSite.caseFile.coverImage && (
+              <div className="relative h-44 w-full bg-[#08090B] overflow-hidden border-b border-white/10">
+                <img
+                  src={popupSite.caseFile.coverImage}
+                  alt={popupSite.caseFile.title}
+                  className="w-full h-full object-cover"
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-[#15171B] via-[#15171B]/30 to-transparent" />
+                <button
+                  type="button"
+                  onClick={() => setPopupCaseId(null)}
+                  aria-label="Close case preview"
+                  className="absolute top-3 right-3 w-10 h-10 rounded-full bg-[#08090B]/80 hover:bg-[#15171B] border border-[#9B8050]/50 text-[#E4D5B4] hover:text-white flex items-center justify-center cursor-pointer transition-colors"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            )}
+
+            <div className="p-5 sm:p-6 space-y-4">
+              <div className="flex items-start justify-between gap-3">
+                <div className="space-y-1 min-w-0">
+                  <p className="text-[11px] font-mono text-[#9B8050]">
+                    {popupSite.caseFile.caseNumber} · {popupSite.caseFile.municipality} · {popupSite.caseFile.accessStatus}
+                  </p>
+                  <h3 className="font-editorial text-2xl sm:text-3xl text-[#F5EFE3] leading-snug">
+                    {popupSite.caseFile.title}
+                  </h3>
+                </div>
+                {!popupSite.caseFile.coverImage && (
+                  <button
+                    type="button"
+                    onClick={() => setPopupCaseId(null)}
+                    aria-label="Close case preview"
+                    className="w-10 h-10 rounded-sm border border-white/15 hover:border-[#D8C7A3] text-[#D8C7A3] hover:text-white flex items-center justify-center shrink-0 cursor-pointer"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                )}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-3 text-xs font-mono text-[#D8C7A3] bg-[#0B0D11] border border-white/10 rounded-sm px-3.5 py-2.5">
+                <span className="inline-flex items-center gap-1.5 tabular-nums">
+                  <MapPin className="w-3.5 h-3.5 text-[#D43B47]" />
+                  {popupSite.miles < 10 ? popupSite.miles.toFixed(1) : Math.round(popupSite.miles)} mi from {origin.label}
+                </span>
+                <span className="text-white/20">·</span>
+                <span className="inline-flex items-center gap-1 tabular-nums">
+                  <Compass className="w-3.5 h-3.5 text-[#9B8050]" />
+                  {popupSite.cardinal} ({Math.round(popupSite.bearing)}°)
+                </span>
+              </div>
+
+              <p className="text-sm text-[#E5E5E5]/85 leading-relaxed">
+                {popupSite.caseFile.summary}
+              </p>
+
+              {(popupSite.caseFile.accessStatus === 'Private Property' ||
+                popupSite.caseFile.accessStatus === 'Restricted') && (
+                <p className="text-xs text-[#F2A6AC] bg-[#261215] border border-[#B32632]/45 rounded-sm px-3 py-2 flex items-center gap-2">
+                  <ShieldAlert className="w-4 h-4 shrink-0" />
+                  Private or restricted site — view only from public roadways or explore the archival dossier.
+                </p>
+              )}
+
+              <div className="flex flex-wrap items-center gap-2.5 pt-2 border-t border-white/10">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const target = popupSite.caseFile;
+                    setPopupCaseId(null);
+                    onOpenCase(target);
+                  }}
+                  className="flex-1 min-h-[44px] px-4 py-2.5 bg-[#8B0000] hover:bg-[#B32632] text-sm font-medium text-white rounded-sm inline-flex items-center justify-center gap-2 cursor-pointer transition-colors"
+                >
+                  <BookOpen className="w-4 h-4" />
+                  Open Full Case Dossier
+                </button>
+                {popupSite.caseFile.accessStatus !== 'Private Property' &&
+                  popupSite.caseFile.accessStatus !== 'Restricted' &&
+                  popupSite.caseFile.coordinates && (
+                    <a
+                      href={`https://www.google.com/maps/dir/?api=1&destination=${popupSite.caseFile.coordinates.lat.toFixed(5)},${popupSite.caseFile.coordinates.lng.toFixed(5)}&travelmode=driving`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="min-h-[44px] px-4 py-2.5 bg-[#0C0E12] hover:bg-[#1D2026] border border-[#9B8050]/50 text-xs font-mono text-[#D8C7A3] rounded-sm inline-flex items-center justify-center gap-1.5 transition-colors"
+                    >
+                      <Navigation className="w-3.5 h-3.5 text-[#7AC79C]" />
+                      Directions
+                      <ExternalLink className="w-3 h-3 opacity-70" />
+                    </a>
+                  )}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </section>
   );
 };
