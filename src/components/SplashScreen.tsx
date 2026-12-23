@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ArrowRight, Eye, Monitor, SlidersHorizontal, Timer } from 'lucide-react';
+import { ArrowRight, ChevronDown, Eye, Monitor, SlidersHorizontal, Timer, Volume2 } from 'lucide-react';
 import { ARCHIVE_CONSTANTS } from '../data/archiveMedia';
 import { SOUNDSCAPE_PRESETS, matchSoundscapePresetId } from '../lib/nightAmbience';
 import { MoonPhaseBadge } from './MoonPhaseBadge';
@@ -55,7 +55,10 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({
     setMixerOpen,
   } = useNightAmbience();
   const [wakeLocked, setWakeLocked] = useState(false);
+  const [soundscapeExpanded, setSoundscapeExpanded] = useState(false);
   const activePresetId = matchSoundscapePresetId(mix);
+  const activePresetLabel =
+    SOUNDSCAPE_PRESETS.find((p) => p.id === activePresetId)?.label ?? 'Custom Mix';
 
   // Keep the screen awake while idle in Screen Saver Mode (supported on iOS 16.4+, Android, desktop)
   useEffect(() => {
@@ -273,66 +276,105 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({
           </button>
 
           {screenSaverMode && (
-            <div className="w-full max-w-[340px] rounded-sm border border-[#9B8050]/35 bg-[#0F1116]/85 backdrop-blur-md p-3.5 space-y-3 text-left shadow-xl shadow-black/60">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-[11px] font-mono text-[#D8C7A3]">
-                  Night Soundscape
+            <div className="w-full max-w-[340px] rounded-sm border border-[#9B8050]/35 bg-[#0F1116]/85 backdrop-blur-md text-left shadow-xl shadow-black/60 overflow-hidden transition-all">
+              <button
+                type="button"
+                data-ambience-toggle="true"
+                aria-expanded={soundscapeExpanded}
+                aria-controls="screensaver-soundscape-mini"
+                onClick={() => setSoundscapeExpanded((v) => !v)}
+                className="w-full min-h-[44px] px-3.5 py-2.5 flex items-center justify-between gap-2 text-left hover:bg-white/[0.03] cursor-pointer transition-colors"
+              >
+                <span className="inline-flex items-center gap-2 min-w-0">
+                  <Volume2 className="w-3.5 h-3.5 text-[#D8C7A3] shrink-0" aria-hidden="true" />
+                  <span className="text-[11px] font-mono text-[#D8C7A3] shrink-0">
+                    Night Soundscape
+                  </span>
+                  <span className="text-[11px] text-[#E5E5E5]/60 truncate">
+                    · {activePresetLabel}
+                  </span>
                 </span>
-                <button
-                  type="button"
-                  data-ambience-toggle="true"
-                  onClick={() => setMixerOpen(true)}
-                  className="inline-flex items-center gap-1.5 text-[11px] font-mono text-[#E4D5B4] hover:text-white border border-[#C0A36A]/45 bg-[#19150E]/80 px-2.5 py-1 rounded-sm cursor-pointer transition-colors"
+                <span className="inline-flex items-center gap-1.5 shrink-0">
+                  {sleepRemainingSec !== null && !soundscapeExpanded && (
+                    <span className="text-[10px] font-mono text-[#D8C7A3] tabular-nums">
+                      {Math.floor(sleepRemainingSec / 60)}:{String(sleepRemainingSec % 60).padStart(2, '0')}
+                    </span>
+                  )}
+                  <ChevronDown
+                    className={`w-4 h-4 text-[#D8C7A3]/80 transition-transform duration-200 ${
+                      soundscapeExpanded ? 'rotate-180' : ''
+                    }`}
+                    aria-hidden="true"
+                  />
+                </span>
+              </button>
+
+              {soundscapeExpanded && (
+                <div
+                  id="screensaver-soundscape-mini"
+                  className="px-3.5 pb-3.5 pt-2.5 border-t border-white/10 space-y-3"
                 >
-                  <SlidersHorizontal className="w-3 h-3" aria-hidden="true" />
-                  Full Mixer
-                </button>
-              </div>
-              <div className="grid grid-cols-3 gap-1.5">
-                {SOUNDSCAPE_PRESETS.slice(0, 6).map((preset) => {
-                  const active = activePresetId === preset.id;
-                  return (
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[10px] font-mono uppercase tracking-[0.16em] text-[#9B8050]">
+                      Quick Presets
+                    </span>
                     <button
-                      key={preset.id}
                       type="button"
                       data-ambience-toggle="true"
-                      onClick={() => applyPreset(preset.id)}
-                      className={`min-h-[34px] px-2 py-1 text-[11px] rounded-sm border truncate cursor-pointer transition-colors ${
-                        active
-                          ? 'bg-[#C0A36A]/20 border-[#C0A36A]/75 text-[#F2E6CC]'
-                          : 'bg-[#151820]/80 border-white/10 text-[#E5E5E5]/75 hover:border-[#9B8050]/50'
-                      }`}
+                      onClick={() => setMixerOpen(true)}
+                      className="inline-flex items-center gap-1.5 text-[11px] font-mono text-[#E4D5B4] hover:text-white border border-[#C0A36A]/45 bg-[#19150E]/80 px-2.5 py-1 rounded-sm cursor-pointer transition-colors"
                     >
-                      {preset.label}
+                      <SlidersHorizontal className="w-3 h-3" aria-hidden="true" />
+                      Full Mixer
                     </button>
-                  );
-                })}
-              </div>
-              <div className="flex items-center justify-between gap-2 pt-2 border-t border-white/10">
-                <span className="inline-flex items-center gap-1.5 text-[11px] font-mono text-[#9B8050]">
-                  <Timer className="w-3.5 h-3.5 text-[#D8C7A3]" aria-hidden="true" />
-                  {sleepRemainingSec !== null
-                    ? `${Math.floor(sleepRemainingSec / 60)}:${String(sleepRemainingSec % 60).padStart(2, '0')}`
-                    : 'Sleep Timer'}
-                </span>
-                <div className="flex items-center gap-1">
-                  {([null, 15, 30, 60] as Array<SleepTimerMinutes | null>).map((m) => (
-                    <button
-                      key={m ?? 'off'}
-                      type="button"
-                      data-ambience-toggle="true"
-                      onClick={() => setSleepTimer(m)}
-                      className={`min-h-[30px] px-2 text-[11px] font-mono rounded-sm border cursor-pointer transition-colors ${
-                        sleepMinutes === m
-                          ? 'bg-[#8B0000]/85 border-[#D8C7A3]/60 text-white'
-                          : 'bg-[#151820]/80 border-white/10 text-[#D8C7A3]/75 hover:text-white'
-                      }`}
-                    >
-                      {m ? `${m}m` : 'Off'}
-                    </button>
-                  ))}
+                  </div>
+                  <div className="grid grid-cols-3 gap-1.5">
+                    {SOUNDSCAPE_PRESETS.slice(0, 6).map((preset) => {
+                      const active = activePresetId === preset.id;
+                      return (
+                        <button
+                          key={preset.id}
+                          type="button"
+                          data-ambience-toggle="true"
+                          onClick={() => applyPreset(preset.id)}
+                          className={`min-h-[34px] px-2 py-1 text-[11px] rounded-sm border truncate cursor-pointer transition-colors ${
+                            active
+                              ? 'bg-[#C0A36A]/20 border-[#C0A36A]/75 text-[#F2E6CC]'
+                              : 'bg-[#151820]/80 border-white/10 text-[#E5E5E5]/75 hover:border-[#9B8050]/50'
+                          }`}
+                        >
+                          {preset.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <div className="flex items-center justify-between gap-2 pt-2 border-t border-white/10">
+                    <span className="inline-flex items-center gap-1.5 text-[11px] font-mono text-[#9B8050]">
+                      <Timer className="w-3.5 h-3.5 text-[#D8C7A3]" aria-hidden="true" />
+                      {sleepRemainingSec !== null
+                        ? `${Math.floor(sleepRemainingSec / 60)}:${String(sleepRemainingSec % 60).padStart(2, '0')}`
+                        : 'Sleep Timer'}
+                    </span>
+                    <div className="flex items-center gap-1">
+                      {([null, 15, 30, 60] as Array<SleepTimerMinutes | null>).map((m) => (
+                        <button
+                          key={m ?? 'off'}
+                          type="button"
+                          data-ambience-toggle="true"
+                          onClick={() => setSleepTimer(m)}
+                          className={`min-h-[30px] px-2 text-[11px] font-mono rounded-sm border cursor-pointer transition-colors ${
+                            sleepMinutes === m
+                              ? 'bg-[#8B0000]/85 border-[#D8C7A3]/60 text-white'
+                              : 'bg-[#151820]/80 border-white/10 text-[#D8C7A3]/75 hover:text-white'
+                          }`}
+                        >
+                          {m ? `${m}m` : 'Off'}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
                 </div>
-              </div>
+              )}
             </div>
           )}
 

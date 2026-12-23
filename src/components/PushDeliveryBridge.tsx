@@ -21,10 +21,12 @@ interface PushDeliveryBridgeProps {
 }
 
 const SEEN_SEND_VERSION_KEY = 'chestco_push_seen_send_v1';
+const NOTIFIED_CAMPAIGNS_KEY = 'chestco_push_notified_v2';
+const REPUSH_MIN_GAP_MS = 60_000;
 
-function loadSeenSendVersions(): Record<string, number> {
+function loadTimestampMap(key: string): Record<string, number> {
   try {
-    const raw = window.localStorage.getItem(SEEN_SEND_VERSION_KEY);
+    const raw = window.localStorage.getItem(key);
     if (!raw) return {};
     const parsed = JSON.parse(raw);
     return parsed && typeof parsed === 'object' ? (parsed as Record<string, number>) : {};
@@ -33,16 +35,32 @@ function loadSeenSendVersions(): Record<string, number> {
   }
 }
 
-function markSendVersionSeen(campaignId: string, sentMs: number): void {
+function saveTimestampEntry(key: string, campaignId: string, ms: number): void {
   try {
-    const map = loadSeenSendVersions();
-    map[campaignId] = sentMs;
+    const map = loadTimestampMap(key);
+    map[campaignId] = ms;
     const keys = Object.keys(map);
     const trimmed = keys.length > 80 ? Object.fromEntries(keys.slice(-80).map((k) => [k, map[k]])) : map;
-    window.localStorage.setItem(SEEN_SEND_VERSION_KEY, JSON.stringify(trimmed));
+    window.localStorage.setItem(key, JSON.stringify(trimmed));
   } catch {
     // ignore storage failure
   }
+}
+
+function loadSeenSendVersions(): Record<string, number> {
+  return loadTimestampMap(SEEN_SEND_VERSION_KEY);
+}
+
+function markSendVersionSeen(campaignId: string, sentMs: number): void {
+  saveTimestampEntry(SEEN_SEND_VERSION_KEY, campaignId, sentMs);
+}
+
+function loadNotifiedCampaigns(): Record<string, number> {
+  return loadTimestampMap(NOTIFIED_CAMPAIGNS_KEY);
+}
+
+function markCampaignNotified(campaignId: string, notifiedAtMs: number): void {
+  saveTimestampEntry(NOTIFIED_CAMPAIGNS_KEY, campaignId, notifiedAtMs);
 }
 
 function toTimestampMs(value: unknown): number {
@@ -67,7 +85,7 @@ export const PushDeliveryBridge: React.FC<PushDeliveryBridgeProps> = ({
   const [permission, setPermission] = useState<PushPermissionState>(() => getBrowserPushPermission());
   const [optedOut, setOptedOut] = useState<boolean>(() => isPushOptedOut());
   const [enablingPush, setEnablingPush] = useState(false);
-  const deliveredKeysRef = useRef<Set<string>>(new Set());
+  const deliveredCampaignsRef = useRef<Map<string, number>>(new Map());
 
   // Listen for Service Worker notification click messages to route straight into Notification Center
   useEffect(() => {
@@ -152,6 +170,7 @@ export const PushDeliveryBridge: React.FC<PushDeliveryBridgeProps> = ({
           });
 
         const seenVersions = loadSeenSendVersions();
+        const notifiedMap = loadNotifiedCampaigns();
 
         const nextUnseen = liveCampaigns.find((campaign) => {
           const sentMs =
@@ -160,8 +179,8 @@ export const PushDeliveryBridge: React.FC<PushDeliveryBridgeProps> = ({
             toTimestampMs(campaign.createdAt);
           const local = getLocalCampaignInteraction(campaign.id);
           const seenAt = seenVersions[campaign.id] || 0;
-          // If this campaign was re-pushed at a newer timestamp, show it again!
-          if (sentMs > 0 && seenAt > 0 && sentMs > seenAt + 2000) {
+          // Only re-show a previously seen campaign if it was explicitly re-pushed well after dismissal
+          if (sentMs > 0 && seenAt > 0 && sentMs > seenAt + REPUSH_MIN_GAP_MS) {
             return true;
           }
           return !local || (!local.dismissed && !local.clicked);
@@ -174,44 +193,58 @@ export const PushDeliveryBridge: React.FC<PushDeliveryBridgeProps> = ({
 
         setActiveCampaign(nextUnseen);
 
-        const sentMs =
+        // Deduplicate native OS notification strictly by campaignId (immune to Firestore pending-write
+        // vs. serverTimestamp resolution firing two snapshots 150ms apart, splash->app remounts, and multi-tab races).
+        const serverSentMs =
           toTimestampMs(nextUnseen.sentAt) ||
           toTimestampMs(nextUnseen.updatedAt) ||
-          toTimestampMs(nextUnseen.createdAt) ||
-          Date.now();
-        const deliveryKey = `${nextUnseen.id}:${sentMs}`;
+          toTimestampMs(nextUnseen.createdAt);
+        const now = Date.now();
+        const memNotifiedAt = deliveredCampaignsRef.current.get(nextUnseen.id) || 0;
+        const storedNotifiedAt = notifiedMap[nextUnseen.id] || 0;
+        const lastNotifiedAt = Math.max(memNotifiedAt, storedNotifiedAt);
+        const seenAt = seenVersions[nextUnseen.id] || 0;
 
-        if (!deliveredKeysRef.current.has(deliveryKey)) {
-          deliveredKeysRef.current.add(deliveryKey);
-          const seenAt = seenVersions[nextUnseen.id] || 0;
-          const isFreshDelivery = seenAt === 0 || sentMs > seenAt + 2000;
+        const alreadyNotifiedRecently =
+          lastNotifiedAt > 0 &&
+          (now - lastNotifiedAt < REPUSH_MIN_GAP_MS ||
+            serverSentMs === 0 ||
+            serverSentMs <= lastNotifiedAt + REPUSH_MIN_GAP_MS);
+        const alreadyDismissedVersion =
+          seenAt > 0 && (serverSentMs === 0 || serverSentMs <= seenAt + REPUSH_MIN_GAP_MS);
 
-          if (isFreshDelivery) {
-            void (async () => {
-              const nativeShown = await showNativeBrowserNotification(
-                nextUnseen.title,
-                nextUnseen.body,
-                {
-                  tag: `chestco-${nextUnseen.id}-${sentMs}`,
-                  campaignId: nextUnseen.id,
-                  onClick: () => {
-                    markSendVersionSeen(nextUnseen.id, sentMs);
-                    void recordPushInteraction(nextUnseen.id, {
-                      delivered: true,
-                      nativePushShown: true,
-                      clicked: true,
-                    });
-                    setActiveCampaign(null);
-                    onOpenNotificationCenter(nextUnseen.id);
-                  },
+        if (!alreadyNotifiedRecently && !alreadyDismissedVersion) {
+          // Record synchronously BEFORE awaiting showNativeBrowserNotification so the second
+          // Firestore snapshot (serverTimestamp confirmation) sees it immediately and skips.
+          const stamp = Math.max(now, serverSentMs);
+          deliveredCampaignsRef.current.set(nextUnseen.id, stamp);
+          markCampaignNotified(nextUnseen.id, stamp);
+
+          void (async () => {
+            const nativeShown = await showNativeBrowserNotification(
+              nextUnseen.title,
+              nextUnseen.body,
+              {
+                tag: `chestco-campaign-${nextUnseen.id}`,
+                campaignId: nextUnseen.id,
+                renotify: false,
+                onClick: () => {
+                  markSendVersionSeen(nextUnseen.id, Math.max(Date.now(), serverSentMs));
+                  void recordPushInteraction(nextUnseen.id, {
+                    delivered: true,
+                    nativePushShown: true,
+                    clicked: true,
+                  });
+                  setActiveCampaign(null);
+                  onOpenNotificationCenter(nextUnseen.id);
                 },
-              );
-              await recordPushInteraction(nextUnseen.id, {
-                delivered: true,
-                nativePushShown: nativeShown,
-              });
-            })();
-          }
+              },
+            );
+            await recordPushInteraction(nextUnseen.id, {
+              delivered: true,
+              nativePushShown: nativeShown,
+            });
+          })();
         }
       },
       () => {

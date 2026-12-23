@@ -2,6 +2,7 @@ import {createRoot} from 'react-dom/client';
 import App from './App.tsx';
 import './index.css';
 import { startInstallTelemetry } from './lib/installTelemetry';
+import { initFieldSaverListeners } from './lib/fieldSaver';
 
 // Clean any one-time iOS cache-busting query param (_u) without altering SPA state
 try {
@@ -15,6 +16,7 @@ try {
 }
 
 startInstallTelemetry();
+initFieldSaverListeners();
 
 // Pause ambient GPU animations automatically when backgrounded to preserve iPhone battery
 const syncTabVisibilityClass = () => {

@@ -24,9 +24,9 @@ export interface SoundscapeMix {
   rain: number; // 0..1
   thunder: number; // 0..1 (distant rolling valley thunder)
   fireplace: number; // 0..1
-  woods: number; // 0..1 (rustling forest canopy, nocturnal creek & frogs)
+  woods: number; // 0..1 (rustling forest canopy & nocturnal valley creek)
   owls: number; // 0..1 (distant Great Horned & Barred Owls)
-  creaks?: number; // 0..1 (optional old stone-tavern wooden floorboard creaks)
+  frogs?: number; // 0..1 (Chester County pond & creek frogs at night)
 }
 
 export const DEFAULT_SOUNDSCAPE_MIX: SoundscapeMix = {
@@ -38,7 +38,7 @@ export const DEFAULT_SOUNDSCAPE_MIX: SoundscapeMix = {
   fireplace: 0,
   woods: 0,
   owls: 0,
-  creaks: 0,
+  frogs: 0,
 };
 
 export type SoundscapePresetId =
@@ -277,7 +277,7 @@ export class NightAmbienceEngine {
   private fireplaceGain: GainNode | null = null;
   private woodsGain: GainNode | null = null;
   private owlsGain: GainNode | null = null;
-  private creaksGain: GainNode | null = null;
+  private frogsGain: GainNode | null = null;
 
   private sources: AudioScheduledSourceNode[] = [];
   private cricketTimer: number | null = null;
@@ -285,13 +285,14 @@ export class NightAmbienceEngine {
   private thunderTimer: number | null = null;
   private owlTimer: number | null = null;
   private frogTimer: number | null = null;
-  private creakTimer: number | null = null;
+  private frogsChannelTimer: number | null = null;
   private disposeTimer: number | null = null;
 
   private running = false;
   private ducked = false;
   private createdBeforeGesture = false;
   private lastGestureStartAt = 0;
+  private lastFrogCueAt = 0;
   private mix: SoundscapeMix = { ...DEFAULT_SOUNDSCAPE_MIX };
   private onStateChange: ((unlocked: boolean) => void) | null = null;
 
@@ -309,7 +310,7 @@ export class NightAmbienceEngine {
         fireplace: clamp01(initialMix.fireplace ?? DEFAULT_SOUNDSCAPE_MIX.fireplace),
         woods: clamp01(initialMix.woods ?? DEFAULT_SOUNDSCAPE_MIX.woods),
         owls: clamp01(initialMix.owls ?? DEFAULT_SOUNDSCAPE_MIX.owls),
-        creaks: clamp01(initialMix.creaks ?? 0),
+        frogs: clamp01(initialMix.frogs ?? 0),
       };
     }
     this.onStateChange = onStateChange ?? null;
@@ -683,11 +684,11 @@ export class NightAmbienceEngine {
       owlsGain.connect(master);
       this.owlsGain = owlsGain;
 
-      // 8) Old Stone Tavern Floorboard Creaks texture bus
-      const creaksGain = ctx.createGain();
-      creaksGain.gain.setValueAtTime((this.mix.creaks ?? 0) * 0.85, now);
-      creaksGain.connect(master);
-      this.creaksGain = creaksGain;
+      // 8) Frogs at Night dedicated creek & marsh chorus bus
+      const frogsGain = ctx.createGain();
+      frogsGain.gain.setValueAtTime((this.mix.frogs ?? 0) * 1.15, now);
+      frogsGain.connect(master);
+      this.frogsGain = frogsGain;
 
       this.sampledPlaybackAt = ctx.currentTime;
       this.running = true;
@@ -759,16 +760,19 @@ export class NightAmbienceEngine {
       };
       this.frogTimer = window.setTimeout(scheduleFrog, 2600);
 
-      // Schedule subtle old-timber tavern floorboard creaks
-      const scheduleCreak = () => {
-        if (!this.running || !this.ctx || !this.creaksGain) return;
-        if (this.ctx.state === 'running' && (this.mix.creaks ?? 0) > 0.04) {
-          this.playTimberCreak(this.ctx, this.creaksGain);
+      // Schedule Chester County Frogs at Night chorus (Bullfrogs, Green Frogs & Spring Peepers)
+      const scheduleFrogsChannel = () => {
+        if (!this.running || !this.ctx || !this.frogsGain) return;
+        if (this.ctx.state === 'running' && (this.mix.frogs ?? 0) > 0.04) {
+          this.playNightFrogChorus(this.ctx, this.frogsGain);
         }
-        const nextMs = 5200 + Math.random() * 8800;
-        this.creakTimer = window.setTimeout(scheduleCreak, nextMs);
+        const nextMs = 1550 + Math.random() * 2650;
+        this.frogsChannelTimer = window.setTimeout(scheduleFrogsChannel, nextMs);
       };
-      this.creakTimer = window.setTimeout(scheduleCreak, 2200);
+      this.frogsChannelTimer = window.setTimeout(
+        scheduleFrogsChannel,
+        (this.mix.frogs ?? 0) > 0.04 ? 320 : 1600
+      );
 
       this.notifyState();
       return true;
@@ -781,7 +785,7 @@ export class NightAmbienceEngine {
   public setMix(partial: Partial<SoundscapeMix>) {
     const prevThunder = this.mix.thunder;
     const prevOwls = this.mix.owls;
-    const prevCreaks = this.mix.creaks ?? 0;
+    const prevFrogs = this.mix.frogs ?? 0;
 
     this.mix = {
       master: partial.master !== undefined ? clamp01(partial.master) : this.mix.master,
@@ -792,11 +796,11 @@ export class NightAmbienceEngine {
       fireplace: partial.fireplace !== undefined ? clamp01(partial.fireplace) : this.mix.fireplace,
       woods: partial.woods !== undefined ? clamp01(partial.woods) : this.mix.woods,
       owls: partial.owls !== undefined ? clamp01(partial.owls) : this.mix.owls,
-      creaks: partial.creaks !== undefined ? clamp01(partial.creaks) : (this.mix.creaks ?? 0),
+      frogs: partial.frogs !== undefined ? clamp01(partial.frogs) : (this.mix.frogs ?? 0),
     };
     this.applyMixToNodes(0.08);
 
-    // Give immediate audible cues when raising Thunder, Owls, or Floorboard Creaks from 0
+    // Give immediate audible cues when raising Thunder, Owls, or Frogs at Night
     if (this.running && this.ctx && this.ctx.state === 'running') {
       if (prevThunder <= 0.04 && this.mix.thunder > 0.14 && this.thunderGain) {
         this.playDistantThunder(this.ctx, this.thunderGain);
@@ -804,8 +808,21 @@ export class NightAmbienceEngine {
       if (prevOwls <= 0.04 && this.mix.owls > 0.14 && this.owlsGain) {
         this.playDistantOwlCall(this.ctx, this.owlsGain, true);
       }
-      if (prevCreaks <= 0.04 && (this.mix.creaks ?? 0) > 0.14 && this.creaksGain) {
-        this.playTimberCreak(this.ctx, this.creaksGain);
+      const nextFrogs = this.mix.frogs ?? 0;
+      const nowMs = Date.now();
+      if (
+        nextFrogs > 0.06 &&
+        nextFrogs > prevFrogs + 0.005 &&
+        nowMs - this.lastFrogCueAt > 900 &&
+        this.frogsGain
+      ) {
+        this.lastFrogCueAt = nowMs;
+        try {
+          this.frogsGain.gain.setValueAtTime(nextFrogs * 1.15, this.ctx.currentTime);
+        } catch {
+          // ignore
+        }
+        this.playNightFrogChorus(this.ctx, this.frogsGain, true);
       }
     }
   }
@@ -838,8 +855,8 @@ export class NightAmbienceEngine {
       if (this.owlsGain) {
         this.owlsGain.gain.setTargetAtTime(this.mix.owls * 0.9, now, timeConstant);
       }
-      if (this.creaksGain) {
-        this.creaksGain.gain.setTargetAtTime((this.mix.creaks ?? 0) * 0.85, now, timeConstant);
+      if (this.frogsGain) {
+        this.frogsGain.gain.setTargetAtTime((this.mix.frogs ?? 0) * 1.15, now, timeConstant);
       }
     } catch {
       // Ignore gain scheduling errors on closing contexts
@@ -1241,47 +1258,160 @@ export class NightAmbienceEngine {
     }
   }
 
-  /** Subtle resonant timber groan / distant old-tavern floorboard settle. */
-  private playTimberCreak(ctx: AudioContext, dest: AudioNode) {
-    const now = ctx.currentTime + 0.04;
-    const dur = 0.55 + Math.random() * 0.65;
-    const baseFreq = 165 + Math.random() * 145;
+  /**
+   * Authentic Chester County "Frogs at Night" creek & marsh chorus:
+   * blends deep American Bullfrog "jug-o'-rum" croaks, Green Frog banjo-string twangs,
+   * and distant Spring Peeper melodic chirps across stereo space.
+   */
+  private playNightFrogChorus(ctx: AudioContext, dest: AudioNode, isImmediateCue = false) {
+    const baseNow = ctx.currentTime + (isImmediateCue ? 0.02 : 0.05);
 
-    const osc = ctx.createOscillator();
-    osc.type = 'sawtooth';
-    osc.frequency.setValueAtTime(baseFreq, now);
-    osc.frequency.exponentialRampToValueAtTime(baseFreq * (0.72 + Math.random() * 0.14), now + dur * 0.65);
-    osc.frequency.exponentialRampToValueAtTime(baseFreq * 0.58, now + dur);
+    const routePan = (node: AudioNode, pan: number, at: number) => {
+      if (typeof ctx.createStereoPanner === 'function') {
+        const panner = ctx.createStereoPanner();
+        panner.pan.setValueAtTime(Math.max(-0.85, Math.min(0.85, pan)), at);
+        node.connect(panner);
+        panner.connect(dest);
+      } else {
+        node.connect(dest);
+      }
+    };
 
-    // Subtle stick-slip flutter modulation characteristic of seasoned oak planks
-    const lfo = ctx.createOscillator();
-    lfo.type = 'sine';
-    lfo.frequency.setValueAtTime(16 + Math.random() * 14, now);
-    const lfoDepth = ctx.createGain();
-    lfoDepth.gain.setValueAtTime(18 + Math.random() * 16, now);
-    lfo.connect(lfoDepth);
-    lfoDepth.connect(osc.frequency);
+    // 1) Deep American Bullfrog ("jug-o'-rum" resonant low croak with vocal-sac modulation)
+    const triggerBullfrog = (startAt: number, pan: number) => {
+      const calls = isImmediateCue ? 2 : 2 + Math.floor(Math.random() * 2);
+      const baseHz = 96 + Math.random() * 24;
+      for (let i = 0; i < calls; i++) {
+        const t0 = startAt + i * (0.62 + Math.random() * 0.14);
+        const dur = 0.36 + Math.random() * 0.14;
 
-    const bp = ctx.createBiquadFilter();
-    bp.type = 'bandpass';
-    bp.frequency.setValueAtTime(420 + Math.random() * 280, now);
-    bp.Q.setValueAtTime(4.8, now);
+        const osc = ctx.createOscillator();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(baseHz * 1.08, t0);
+        osc.frequency.exponentialRampToValueAtTime(baseHz * 0.88, t0 + dur);
 
-    const env = ctx.createGain();
-    const peak = 0.055 + Math.random() * 0.035;
-    env.gain.setValueAtTime(0.0001, now);
-    env.gain.linearRampToValueAtTime(peak, now + 0.09);
-    env.gain.exponentialRampToValueAtTime(peak * 0.45, now + dur * 0.55);
-    env.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+        // Throat-sac vibrato / warble modulation
+        const mod = ctx.createOscillator();
+        mod.type = 'sine';
+        mod.frequency.setValueAtTime(28 + Math.random() * 10, t0);
+        const modDepth = ctx.createGain();
+        modDepth.gain.setValueAtTime(14, t0);
+        mod.connect(modDepth);
+        modDepth.connect(osc.frequency);
 
-    osc.connect(bp);
-    bp.connect(env);
-    env.connect(dest);
+        // Dual vocal-sac formants (low chest resonance + nasal croak overtone)
+        const f1 = ctx.createBiquadFilter();
+        f1.type = 'bandpass';
+        f1.frequency.setValueAtTime(240 + Math.random() * 55, t0);
+        f1.Q.setValueAtTime(2.8, t0);
 
-    osc.start(now);
-    lfo.start(now);
-    osc.stop(now + dur + 0.04);
-    lfo.stop(now + dur + 0.04);
+        const f2 = ctx.createBiquadFilter();
+        f2.type = 'bandpass';
+        f2.frequency.setValueAtTime(640 + Math.random() * 120, t0);
+        f2.Q.setValueAtTime(3.6, t0);
+
+        const g1 = ctx.createGain();
+        g1.gain.setValueAtTime(0.65, t0);
+        const g2 = ctx.createGain();
+        g2.gain.setValueAtTime(0.32, t0);
+
+        const env = ctx.createGain();
+        env.gain.setValueAtTime(0.0001, t0);
+        env.gain.linearRampToValueAtTime(0.28 + Math.random() * 0.08, t0 + 0.055);
+        env.gain.setValueAtTime(0.24, t0 + dur * 0.55);
+        env.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+
+        osc.connect(f1);
+        f1.connect(g1);
+        g1.connect(env);
+
+        osc.connect(f2);
+        f2.connect(g2);
+        g2.connect(env);
+
+        routePan(env, pan, t0);
+        osc.start(t0);
+        mod.start(t0);
+        osc.stop(t0 + dur + 0.04);
+        mod.stop(t0 + dur + 0.04);
+      }
+    };
+
+    // 2) Eastern PA Green Frog ("gunk!" loose banjo-string pluck along the creek bank)
+    const triggerGreenFrog = (startAt: number, pan: number) => {
+      const plucks = 1 + Math.floor(Math.random() * 3);
+      for (let i = 0; i < plucks; i++) {
+        const t0 = startAt + i * (0.34 + Math.random() * 0.16);
+        const dur = 0.18 + Math.random() * 0.06;
+        const osc = ctx.createOscillator();
+        osc.type = 'sawtooth';
+        const fStart = 350 + Math.random() * 75;
+        osc.frequency.setValueAtTime(fStart, t0);
+        osc.frequency.exponentialRampToValueAtTime(fStart * 0.72, t0 + dur);
+
+        const bp = ctx.createBiquadFilter();
+        bp.type = 'bandpass';
+        bp.frequency.setValueAtTime(520 + Math.random() * 140, t0);
+        bp.Q.setValueAtTime(3.0, t0);
+
+        const env = ctx.createGain();
+        env.gain.setValueAtTime(0.0001, t0);
+        env.gain.linearRampToValueAtTime(0.22 + Math.random() * 0.07, t0 + 0.015);
+        env.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+
+        osc.connect(bp);
+        bp.connect(env);
+        routePan(env, pan, t0);
+        osc.start(t0);
+        osc.stop(t0 + dur + 0.03);
+      }
+    };
+
+    // 3) Spring Peepers (clear upward-slurred nocturnal wetland peeps in stereo)
+    const triggerPeepers = (startAt: number) => {
+      const count = 2 + Math.floor(Math.random() * 4);
+      for (let i = 0; i < count; i++) {
+        const t0 = startAt + i * (0.28 + Math.random() * 0.24) + Math.random() * 0.12;
+        const dur = 0.085 + Math.random() * 0.04;
+        const fBase = 2150 + Math.random() * 520;
+        const pan = Math.random() * 1.5 - 0.75;
+
+        const osc = ctx.createOscillator();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(fBase, t0);
+        osc.frequency.exponentialRampToValueAtTime(fBase * 1.14, t0 + dur);
+
+        const env = ctx.createGain();
+        env.gain.setValueAtTime(0.0001, t0);
+        env.gain.linearRampToValueAtTime(0.055 + Math.random() * 0.03, t0 + 0.014);
+        env.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+
+        osc.connect(env);
+        routePan(env, pan, t0);
+        osc.start(t0);
+        osc.stop(t0 + dur + 0.02);
+      }
+    };
+
+    if (isImmediateCue) {
+      // Immediate crisp preview: bullfrog + gentle peepers
+      triggerBullfrog(baseNow, -0.35 + Math.random() * 0.7);
+      triggerPeepers(baseNow + 0.18);
+      return;
+    }
+
+    const roll = Math.random();
+    const pan = Math.random() * 1.4 - 0.7;
+    if (roll < 0.42) {
+      triggerBullfrog(baseNow, pan);
+      if (Math.random() > 0.45) triggerPeepers(baseNow + 0.25);
+    } else if (roll < 0.72) {
+      triggerGreenFrog(baseNow, pan);
+      if (Math.random() > 0.5) triggerPeepers(baseNow + 0.15);
+    } else {
+      triggerPeepers(baseNow);
+      if (Math.random() > 0.55) triggerBullfrog(baseNow + 0.4, -pan * 0.8);
+    }
   }
 
   /** Smooth multi-second fade-out used by the ASMR Sleep Timer before muting. */
@@ -1314,9 +1444,9 @@ export class NightAmbienceEngine {
       window.clearTimeout(this.frogTimer);
       this.frogTimer = null;
     }
-    if (this.creakTimer !== null) {
-      window.clearTimeout(this.creakTimer);
-      this.creakTimer = null;
+    if (this.frogsChannelTimer !== null) {
+      window.clearTimeout(this.frogsChannelTimer);
+      this.frogsChannelTimer = null;
     }
     if (this.disposeTimer !== null) {
       window.clearTimeout(this.disposeTimer);
@@ -1375,7 +1505,7 @@ export class NightAmbienceEngine {
     this.fireplaceGain = null;
     this.woodsGain = null;
     this.owlsGain = null;
-    this.creaksGain = null;
+    this.frogsGain = null;
     this.masterGain = null;
     const ctx = this.ctx;
     this.ctx = null;

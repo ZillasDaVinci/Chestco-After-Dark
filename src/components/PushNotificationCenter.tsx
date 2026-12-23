@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   collection,
   deleteDoc,
@@ -155,6 +155,7 @@ export const PushNotificationCenter: React.FC<PushNotificationCenterProps> = ({ 
   const [targetUrl, setTargetUrl] = useState('');
   const [aiGenerated, setAiGenerated] = useState(false);
   const [saving, setSaving] = useState(false);
+  const savingRef = useRef(false);
 
   // Admin Review & Approval Gate state
   const [reviewChecked, setReviewChecked] = useState(false);
@@ -551,6 +552,7 @@ export const PushNotificationCenter: React.FC<PushNotificationCenterProps> = ({ 
   };
 
   const saveCampaign = async (targetStatus: 'draft' | 'live') => {
+    if (savingRef.current) return;
     const cleanTitle = title.trim().slice(0, 140);
     const cleanBody = body.trim().slice(0, 600);
     if (!cleanTitle || !cleanBody) {
@@ -575,6 +577,7 @@ export const PushNotificationCenter: React.FC<PushNotificationCenterProps> = ({ 
       return;
     }
 
+    savingRef.current = true;
     setSaving(true);
     setStatusMessage('');
     try {
@@ -652,6 +655,7 @@ export const PushNotificationCenter: React.FC<PushNotificationCenterProps> = ({ 
         error instanceof Error ? `Save failed: ${error.message}` : 'Could not save push campaign.',
       );
     } finally {
+      savingRef.current = false;
       setSaving(false);
     }
   };

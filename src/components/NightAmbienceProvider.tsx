@@ -14,6 +14,7 @@ import {
   Trees,
   Volume2,
   VolumeX,
+  Waves,
   Wind,
   X,
 } from 'lucide-react';
@@ -100,7 +101,7 @@ function readStoredMix(): SoundscapeMix {
       fireplace: pick(parsed.fireplace, DEFAULT_SOUNDSCAPE_MIX.fireplace),
       woods: pick(parsed.woods, DEFAULT_SOUNDSCAPE_MIX.woods),
       owls: pick(parsed.owls, DEFAULT_SOUNDSCAPE_MIX.owls),
-      creaks: pick(parsed.creaks, 0),
+      frogs: pick(parsed.frogs, 0),
     };
   } catch {
     return { ...DEFAULT_SOUNDSCAPE_MIX };
@@ -139,6 +140,7 @@ function readCustomPresets(): CustomSoundscapePreset[] {
           fireplace: pick(item.mix.fireplace, 0),
           woods: pick(item.mix.woods, 0),
           owls: pick(item.mix.owls, 0),
+          frogs: pick(item.mix.frogs, 0),
         },
       }));
   } catch {
@@ -993,24 +995,24 @@ export const FloatingAmbienceButton: React.FC<FloatingAmbienceButtonProps> = ({
               );
             })}
 
-            {/* Optional 8th texture layer: Old Stone Tavern Floorboards */}
+            {/* 8th channel: Frogs at Night (Chester County creek & marsh chorus) */}
             <div className="space-y-1">
               <div className="flex items-center justify-between text-xs">
                 <span className="text-[#E5E5E5]/85 flex items-center gap-1.5">
-                  <SlidersHorizontal className="w-3.5 h-3.5 text-[#C0A36A]" />
-                  Old Tavern Floorboards
+                  <Waves className="w-3.5 h-3.5 text-[#7AC79C]" />
+                  Frogs at Night
                 </span>
                 <span className="font-mono text-[11px] text-[#9B8050] tabular-nums">
-                  {Math.round((mix.creaks ?? 0) * 100)}%
+                  {Math.round((mix.frogs ?? 0) * 100)}%
                 </span>
               </div>
               <input
                 type="range"
                 min={0}
                 max={100}
-                value={Math.round((mix.creaks ?? 0) * 100)}
-                aria-label="Old Tavern Floorboards level"
-                onChange={(e) => updateMix({ creaks: Number(e.target.value) / 100 })}
+                value={Math.round((mix.frogs ?? 0) * 100)}
+                aria-label="Frogs at Night level"
+                onChange={(e) => updateMix({ frogs: Number(e.target.value) / 100 })}
                 className="w-full h-1.5 accent-[#C0A36A] bg-white/10 rounded-sm cursor-pointer"
               />
             </div>

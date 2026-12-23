@@ -1,6 +1,7 @@
 import React from 'react';
 import { Building2, Eye, Flame, Footprints, Ghost, Landmark, MapPin, ShieldQuestion } from 'lucide-react';
 import { ArchiveCategory, CaseFile } from '../types';
+import { isFieldSaverActive } from '../lib/fieldSaver';
 
 interface CaseCoverPlateProps {
   caseFile: Pick<CaseFile, 'category' | 'coverImage' | 'title' | 'coverCaption' |
@@ -40,9 +41,14 @@ export const CaseCoverPlate: React.FC<CaseCoverPlateProps> = ({
       : undefined;
   const [failure, setFailure] = React.useState({ source: '', count: 0 });
   const attempt = failure.source === original ? failure.count : 0;
-  const useThumb = Boolean(!captionInside && thumb && thumb !== original);
+  const fieldSaver = isFieldSaverActive();
+  const useThumb = Boolean((!captionInside || fieldSaver) && thumb && thumb !== original);
   const candidates = useThumb ? [thumb!, original!] : original ? [original] : [];
   const image = candidates[attempt];
+  const webpSource =
+    image && image.includes('/thumbs/') && /\.jpe?g$/i.test(image)
+      ? image.replace(/\.jpe?g$/i, '.webp')
+      : undefined;
   // Once all image sources fail, show the archival fallback instead of a broken image.
   // Only crop artwork known to contain a printed photographic border.
   // Do not zoom every case image: that unnecessarily cuts off other artwork.
@@ -51,17 +57,20 @@ export const CaseCoverPlate: React.FC<CaseCoverPlateProps> = ({
   if (image) {
     return (
       <div className={`relative w-full bg-[#0B0D11] overflow-hidden ${className}`}>
-        <img
-          key={image}
-          src={image}
-          decoding="async"
-          fetchPriority={captionInside ? "high" : "low"}
-          onError={() => setFailure({ source: original || '', count: attempt + 1 })}
-          alt={`${caseFile.title} — illustrative archival artwork`}
-          referrerPolicy="no-referrer"
-          loading={captionInside ? 'eager' : 'lazy'}
-          className={`w-full h-full object-cover opacity-85 ${cropPrintedBorder ? "scale-[1.055]" : ""}`}
-        />
+        <picture className="block w-full h-full">
+          {webpSource && <source type="image/webp" srcSet={webpSource} />}
+          <img
+            key={image}
+            src={image}
+            decoding="async"
+            fetchPriority={captionInside ? "high" : "low"}
+            onError={() => setFailure({ source: original || '', count: attempt + 1 })}
+            alt={`${caseFile.title} — illustrative archival artwork`}
+            referrerPolicy="no-referrer"
+            loading={captionInside ? 'eager' : 'lazy'}
+            className={`w-full h-full object-cover opacity-85 ${cropPrintedBorder ? "scale-[1.055]" : ""}`}
+          />
+        </picture>
         <div className="absolute inset-0 bg-gradient-to-t from-[#15171B] via-transparent to-transparent" />
         {showBadge && (
           <span className="absolute top-2.5 right-2.5 text-[9px] font-mono uppercase tracking-wider text-[#D8C7A3] bg-[#08090B]/85 px-1.5 py-0.5 rounded-sm">

@@ -392,27 +392,56 @@ export async function recordPushInteraction(
   }
 }
 
+const recentNativeNotificationTags = new Map<string, number>();
+const NATIVE_TAG_COOLDOWN_MS = 30_000;
+
 export async function showNativeBrowserNotification(
   title: string,
   body: string,
-  options?: { tag?: string; campaignId?: string; onClick?: () => void; ignoreOptOut?: boolean },
+  options?: { tag?: string; campaignId?: string; onClick?: () => void; ignoreOptOut?: boolean; renotify?: boolean },
 ): Promise<boolean> {
   if (!options?.ignoreOptOut && isPushOptedOut()) return false;
   if (getBrowserPushPermission() !== 'granted') return false;
   const icon = `${import.meta.env.BASE_URL}pwa-192x192-v4.png`;
   const badge = `${import.meta.env.BASE_URL}pwa-192x192-v4.png`;
-  const uniqueTag = options?.tag || `chestco-push-${options?.campaignId || 'alert'}-${Date.now()}`;
+  // Deterministic tag per campaign so rapid snapshots or multiple tabs never stack duplicate alerts
+  const uniqueTag =
+    options?.tag ||
+    (options?.campaignId ? `chestco-campaign-${options.campaignId}` : `chestco-push-alert-${Date.now()}`);
+
+  const now = Date.now();
+  const lastShown = recentNativeNotificationTags.get(uniqueTag) || 0;
+  if (now - lastShown < NATIVE_TAG_COOLDOWN_MS) {
+    return true;
+  }
+  recentNativeNotificationTags.set(uniqueTag, now);
+  if (recentNativeNotificationTags.size > 80) {
+    for (const [k, ts] of recentNativeNotificationTags.entries()) {
+      if (now - ts > NATIVE_TAG_COOLDOWN_MS) recentNativeNotificationTags.delete(k);
+    }
+  }
 
   try {
     if ('serviceWorker' in navigator) {
       const reg = await navigator.serviceWorker.getRegistration();
       if (reg && typeof reg.showNotification === 'function') {
+        // If this campaign notification is already live in the OS notification tray, don't duplicate it
+        if (options?.campaignId && typeof reg.getNotifications === 'function') {
+          try {
+            const existing = await reg.getNotifications({ tag: uniqueTag });
+            if (existing && existing.length > 0) {
+              return true;
+            }
+          } catch {
+            // Proceed if getNotifications isn't supported in this browser context
+          }
+        }
         await reg.showNotification(title, {
           body,
           icon,
           badge,
           tag: uniqueTag,
-          renotify: true,
+          renotify: Boolean(options?.renotify),
           data: {
             campaignId: options?.campaignId || '',
             url: options?.campaignId
@@ -448,6 +477,7 @@ export async function showNativeBrowserNotification(
     };
     return true;
   } catch {
+    recentNativeNotificationTags.delete(uniqueTag);
     return false;
   }
 }

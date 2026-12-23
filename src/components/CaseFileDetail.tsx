@@ -18,6 +18,7 @@ import {
   RotateCcw,
   Share2,
   ShieldAlert,
+  Sparkles,
   Trash2,
   Video,
   X,
@@ -43,7 +44,9 @@ import {
 } from '../lib/offlineArchive';
 import { CaseCoverPlate } from './CaseCoverPlate';
 import { CaseFieldPulse } from './CaseFieldPulse';
+import { DossierShareCardModal } from './DossierShareCardModal';
 import { ThenVsNowSlider } from './ThenVsNowSlider';
+import { recordPassportCaseRead } from '../lib/passportStamps';
 import { User } from 'firebase/auth';
 
 interface CaseFileDetailProps {
@@ -90,11 +93,16 @@ export const CaseFileDetail: React.FC<CaseFileDetailProps> = ({
   const [downloadProgress, setDownloadProgress] = useState<OfflineDownloadProgress | null>(null);
   const [offlineError, setOfflineError] = useState('');
   const [shareNote, setShareNote] = useState('');
+  const [showShareCard, setShowShareCard] = useState(false);
   const [showCorrection, setShowCorrection] = useState(false);
   const [correctionMsg, setCorrectionMsg] = useState('');
   const [correctionRef, setCorrectionRef] = useState('');
   const [correctionState, setCorrectionState] = useState<'idle' | 'saving' | 'done' | 'error'>('idle');
   const activeSectionRef = useRef<CaseDetailTab>(activeSection);
+
+  useEffect(() => {
+    recordPassportCaseRead(caseFile.id);
+  }, [caseFile.id]);
 
   useEffect(() => {
     activeSectionRef.current = activeSection;
@@ -365,9 +373,23 @@ export const CaseFileDetail: React.FC<CaseFileDetailProps> = ({
             <Share2 className="w-4 h-4" />
             {shareNote || 'Share'}
           </button>}
+          <button
+            type="button"
+            onClick={() => setShowShareCard(true)}
+            className="min-h-[42px] px-3.5 py-2 text-xs font-medium bg-[#1F1517] hover:bg-[#2E1A1E] border border-[#B32632]/50 rounded-sm text-[#F5EFE3] flex items-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap"
+          >
+            <Sparkles className="w-4 h-4 text-[#D8C7A3]" />
+            Create Share Card
+          </button>
           {shareUrl&&shareNote==='Copy link manually'&&<input className="w-full min-w-0 bg-black text-xs" aria-label="Public case link" readOnly value={shareUrl} onFocus={e=>e.currentTarget.select()}/>}
         </div>
       </div>
+
+      <DossierShareCardModal
+        caseFile={caseFile}
+        open={showShareCard}
+        onClose={() => setShowShareCard(false)}
+      />
 
       {offlineError && (
         <div className="p-3 bg-[#261114] border border-[#B32632]/45 rounded-sm text-xs text-[#F2A6AC] flex items-center justify-between gap-2">

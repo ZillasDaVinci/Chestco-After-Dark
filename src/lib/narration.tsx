@@ -22,6 +22,7 @@ import {
   type NarrationResumeEntry,
 } from './offlineArchive';
 import { trackVisitor } from './visitorIntelligence';
+import { isFieldSaverActive } from './fieldSaver';
 
 export type NarrationVoice = 'am_michael' | 'af_heart';
 export type NarrationDockMode = 'default' | 'chat';
@@ -34,6 +35,17 @@ export type NarrationSectionSlug =
   | 'fact-vs-folklore'
   | 'timeline'
   | 'sources';
+
+const NARRATION_SECTION_SEQUENCE: readonly NarrationSectionSlug[] = [
+  'overview',
+  'history',
+  'legend',
+  'activity',
+  'alternatives',
+  'fact-vs-folklore',
+  'timeline',
+  'sources',
+];
 
 export interface ManifestVoiceEntry {
   path: string;
@@ -304,6 +316,7 @@ export const AudioNarrationProvider: React.FC<{ children: React.ReactNode }> = (
   const volumeRef = useRef<number>(volume);
   const isMutedRef = useRef<boolean>(isMuted);
   const manifestPromiseRef = useRef<Promise<AudioManifest | null> | null>(null);
+  const prebufferedUrlsRef = useRef<Set<string>>(new Set());
 
   const revokeOfflineBlob = useCallback(() => {
     if (offlineBlobUrlRef.current) {
@@ -675,8 +688,37 @@ export const AudioNarrationProvider: React.FC<{ children: React.ReactNode }> = (
       };
       audio.ontimeupdate = () => {
         if (requestIdRef.current !== myReq) return;
-        setCurrentTime(audio.currentTime || 0);
+        const pos = audio.currentTime || 0;
+        setCurrentTime(pos);
         persistActiveResume(false);
+
+        // Pre-buffer the next chapter of this case file 12s before current chapter finishes
+        const activeSection = activeTrackRef.current?.section;
+        const activeCaseId = activeTrackRef.current?.caseId;
+        if (
+          !isFieldSaverActive() &&
+          Number.isFinite(audio.duration) &&
+          audio.duration > 14 &&
+          audio.duration - pos <= 12 &&
+          activeSection &&
+          activeCaseId &&
+          manifest
+        ) {
+          const curIdx = NARRATION_SECTION_SEQUENCE.indexOf(activeSection);
+          const nextSlug = curIdx >= 0 ? NARRATION_SECTION_SEQUENCE[curIdx + 1] : undefined;
+          const nextEntry = nextSlug
+            ? manifest.cases?.[activeCaseId]?.sections?.[nextSlug]?.voices?.[voiceRef.current]
+            : undefined;
+          if (nextEntry && nextEntry.status === 'ready' && nextEntry.path) {
+            const nextUrl = audioUrl(nextEntry.path);
+            if (!prebufferedUrlsRef.current.has(nextUrl)) {
+              prebufferedUrlsRef.current.add(nextUrl);
+              void fetch(nextUrl, { cache: 'force-cache' }).catch(() => {
+                // Ignore pre-buffer network failures
+              });
+            }
+          }
+        }
       };
       audio.onwaiting = () => {
         if (requestIdRef.current !== myReq) return;

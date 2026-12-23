@@ -505,6 +505,13 @@ html.night-vision-mode .leaflet-tile-pane {
   filter: sepia(1) hue-rotate(-52deg) saturate(3.2) brightness(0.62) contrast(1.08);
 }
 
-
-
-
+/* Reduced-Data & Low-Battery Field Saver Mode */
+html.field-saver-mode *,
+html.field-saver-mode *::before,
+html.field-saver-mode *::after {
+  animation-duration: 0.001ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.001ms !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}

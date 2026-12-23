@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Award,
   BookOpen,
   CheckCircle2,
   Compass,
@@ -10,6 +11,7 @@ import {
   MapPin,
   Moon,
   Plus,
+  Radar,
   RotateCcw,
   Route,
   Scale,
@@ -27,10 +29,20 @@ import {
 import { trackVisitor } from '../lib/visitorIntelligence';
 import { CaseConnectionWeb } from './CaseConnectionWeb';
 import { CaseCoverPlate } from './CaseCoverPlate';
+import { HauntedPassport } from './HauntedPassport';
 import { MoonDiscSvg } from './MoonPhaseBadge';
+import { NearMeRadar } from './NearMeRadar';
 import { useNightAmbience } from './NightAmbienceProvider';
 
-export type InteractiveSection = 'games' | 'web' | 'quiz' | 'roulette' | 'roadtrip' | 'almanac';
+export type InteractiveSection =
+  | 'games'
+  | 'radar'
+  | 'passport'
+  | 'web'
+  | 'quiz'
+  | 'roulette'
+  | 'roadtrip'
+  | 'almanac';
 
 interface QuizQuestion {
   id: string;
@@ -146,6 +158,8 @@ interface InteractiveHubProps {
 
 const SECTION_TABS: Array<{ id: InteractiveSection; label: string; icon: React.ReactNode }> = [
   { id: 'games', label: 'Games Arcade', icon: <Gamepad2 className="w-4 h-4" /> },
+  { id: 'radar', label: 'Near Me Radar', icon: <Radar className="w-4 h-4" /> },
+  { id: 'passport', label: 'Field Passport', icon: <Award className="w-4 h-4" /> },
   { id: 'web', label: 'Connection Web', icon: <GitBranch className="w-4 h-4" /> },
   { id: 'quiz', label: 'Fact vs. Legend', icon: <Scale className="w-4 h-4" /> },
   { id: 'roulette', label: 'Case Roulette', icon: <Dices className="w-4 h-4" /> },
@@ -685,6 +699,23 @@ export const InteractiveHub: React.FC<InteractiveHubProps> = ({
           cases={cases}
           onOpenCase={onOpenCase}
           reducedMotion={reducedMotion}
+        />
+      )}
+
+      {/* ================= 1A2. NEAR ME NOW PROXIMITY RADAR ================= */}
+      {section === 'radar' && (
+        <NearMeRadar
+          cases={cases}
+          onOpenCase={onOpenCase}
+          reducedMotion={reducedMotion}
+        />
+      )}
+
+      {/* ================= 1A3. HAUNTED CHESTER COUNTY PASSPORT ================= */}
+      {section === 'passport' && (
+        <HauntedPassport
+          cases={cases}
+          onOpenCase={onOpenCase}
         />
       )}
 
