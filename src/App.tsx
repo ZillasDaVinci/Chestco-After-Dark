@@ -871,9 +871,8 @@ function AppInner() {
           <PWAInstallNavTab />
         </nav>
 
-        {/* Zone 3: Moon phase, Night Vision, Notifications, Games (mobile), Live feeds, TikTok videos and Archivist */}
+        {/* Zone 3: Night Vision, Notifications, Games (mobile), Live feeds, TikTok videos and Archivist */}
         <div className="flex items-center gap-0.5 sm:gap-2 shrink-0">
-          <MoonPhaseBadge variant="header" onOpenAlmanac={() => openInteractive('almanac')} />
           <button
             type="button"
             onClick={() => {
@@ -944,6 +943,11 @@ function AppInner() {
         </div>
         </div>
       </header>
+
+      {/* Floating Moon Phase icon — Landing Page ONLY, anchored top-right underneath the header */}
+      {activeTab === 'home' && !subView && (
+        <MoonPhaseBadge variant="floating" onOpenAlmanac={() => openInteractive('almanac')} />
+      )}
 
       {/* Slim Install Now bar — shown only when not yet installed */}
       {subView !== 'archivist' && <PWAInstallBanner />}

@@ -445,16 +445,10 @@ export const NightAmbienceProvider: React.FC<{ children: React.ReactNode }> = ({
     }
   }, [narrationPlaying]);
 
-  // Default ON: attempt immediate playback on desktop load, and unlock reliably on the very first
-  // iOS-blessed user gesture (touchend / click / keydown — never touchstart, which iOS Safari often rejects
-  // for Web Audio unlock while poisoning subsequent touchend/click retries).
+  // Power ON immediately on app launch in code; on iOS Safari (which blocks sound until the first
+  // screen tap), seamlessly start/unlock inside the very first touchend / click / keydown gesture.
   useEffect(() => {
-    const isIOS =
-      typeof navigator !== 'undefined' &&
-      (/iPad|iPhone|iPod/.test(navigator.userAgent) ||
-        (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1));
-
-    if (readDefaultEnabled() && !isIOS) {
+    if (readDefaultEnabled()) {
       const engine = ensureEngine();
       engine.start(false);
       setAudioUnlocked(engine.isAudioUnlocked());

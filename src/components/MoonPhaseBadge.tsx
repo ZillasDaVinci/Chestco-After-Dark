@@ -56,7 +56,7 @@ export const MoonDiscSvg: React.FC<{ phaseFraction: number; size?: number; class
 };
 
 interface MoonPhaseBadgeProps {
-  variant: 'splash' | 'header';
+  variant: 'splash' | 'header' | 'floating';
   onOpenAlmanac?: () => void;
 }
 
@@ -112,26 +112,52 @@ export const MoonPhaseBadge: React.FC<MoonPhaseBadgeProps> = ({ variant, onOpenA
     );
   }
 
+  const isFloating = variant === 'floating';
+
   return (
-    <div ref={wrapRef} className="relative">
+    <div
+      ref={wrapRef}
+      className={
+        isFloating
+          ? 'fixed top-[calc(66px+var(--header-top-pad))] right-3.5 md:right-5 z-[40] select-none'
+          : 'relative'
+      }
+    >
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
         aria-label={`Chester County moon phase: ${moon.phaseName}, ${moon.illuminationPct}% illuminated`}
         title={`Tonight in Chester County: ${moon.phaseName} (${moon.illuminationPct}% lit)`}
-        className="min-h-[38px] inline-flex items-center gap-1.5 rounded-full border border-[#9B8050]/30 bg-[#0E1015]/80 hover:border-[#C0A36A]/65 px-2 sm:px-2.5 py-1 text-[11px] font-mono text-[#D8C7A3] transition-colors cursor-pointer"
+        className={
+          isFloating
+            ? 'h-11 inline-flex items-center gap-2 rounded-full backdrop-blur-md bg-[#1A150E]/75 hover:bg-[#221B11]/90 border border-[#C0A36A]/70 opacity-85 hover:opacity-100 shadow-[0_6px_22px_rgba(0,0,0,0.65),0_0_16px_rgba(192,163,106,0.18)] px-3 text-[11px] font-mono text-[#E4D5B4] transition-all duration-200 cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D8C7A3]'
+            : 'min-h-[38px] inline-flex items-center gap-1.5 rounded-full border border-[#9B8050]/30 bg-[#0E1015]/80 hover:border-[#C0A36A]/65 px-2 sm:px-2.5 py-1 text-[11px] font-mono text-[#D8C7A3] transition-colors cursor-pointer'
+        }
       >
-        <MoonDiscSvg phaseFraction={moon.phaseFraction} size={16} />
-        <span className="hidden xl:inline text-[#E4D5B4]">{moon.phaseName}</span>
-        <span className="hidden sm:inline tabular-nums text-[#D8C7A3]/80">{moon.illuminationPct}%</span>
+        <MoonDiscSvg phaseFraction={moon.phaseFraction} size={isFloating ? 18 : 16} />
+        {isFloating ? (
+          <>
+            <span className="hidden sm:inline text-[#E4D5B4]">{moon.phaseName}</span>
+            <span className="tabular-nums text-[#D8C7A3]/85">{moon.illuminationPct}%</span>
+          </>
+        ) : (
+          <>
+            <span className="hidden xl:inline text-[#E4D5B4]">{moon.phaseName}</span>
+            <span className="hidden sm:inline tabular-nums text-[#D8C7A3]/80">{moon.illuminationPct}%</span>
+          </>
+        )}
       </button>
 
       {open && (
         <div
           role="dialog"
           aria-label="Chester County Field Lunar Conditions"
-          className="fixed left-1/2 -translate-x-1/2 top-[calc(62px+var(--header-top-pad))] w-[min(19rem,calc(100vw-2rem))] sm:absolute sm:left-auto sm:translate-x-0 sm:right-0 sm:top-full sm:mt-2 sm:w-72 z-50 rounded-md border border-[#9B8050]/45 bg-[#12141A] p-4 shadow-[0_18px_48px_rgba(0,0,0,0.8)] text-left space-y-3"
+          className={
+            isFloating
+              ? 'absolute right-0 top-full mt-2.5 w-[min(19rem,calc(100vw-1.75rem))] sm:w-72 z-50 rounded-md border border-[#9B8050]/45 bg-[#12141A]/95 backdrop-blur-xl p-4 shadow-[0_18px_48px_rgba(0,0,0,0.85)] text-left space-y-3'
+              : 'fixed left-1/2 -translate-x-1/2 top-[calc(62px+var(--header-top-pad))] w-[min(19rem,calc(100vw-2rem))] sm:absolute sm:left-auto sm:translate-x-0 sm:right-0 sm:top-full sm:mt-2 sm:w-72 z-50 rounded-md border border-[#9B8050]/45 bg-[#12141A] p-4 shadow-[0_18px_48px_rgba(0,0,0,0.8)] text-left space-y-3'
+          }
         >
           <div className="flex items-center gap-3 border-b border-white/10 pb-3">
             <MoonDiscSvg phaseFraction={moon.phaseFraction} size={36} />

@@ -440,38 +440,38 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
   return (
     <div className="space-y-6 pb-12">
-      <div className="border-b border-[#9B8050]/25 pb-5 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+      <div className="rounded-sm border border-[#1E3B4D] bg-gradient-to-br from-[#0D1A24] via-[#091118] to-[#05090E] p-5 sm:p-6 flex flex-col sm:flex-row sm:items-end justify-between gap-4 shadow-[0_12px_36px_rgba(0,0,0,0.45)]">
         <div>
-          <p className="text-xs font-mono text-[#B32632] uppercase tracking-widest mb-1">
-            Administrator Research Portal
+          <p className="text-[10px] font-mono text-[#34D8F8] uppercase tracking-[0.22em] mb-1.5">
+            Administrator Control Center · Operations Portal
           </p>
-          <h2 className="text-3xl sm:text-4xl font-editorial text-[#E5E5E5]">
-            Editorial & Research Operations
+          <h2 className="text-3xl sm:text-4xl font-editorial text-[#E5F4FA]">
+            Editorial &amp; Research Operations
           </h2>
-          <p className="text-xs text-[#E5E5E5]/60 mt-1">
+          <p className="text-xs sm:text-sm text-[#8FB1C6] mt-1.5">
             Workflow: Discovered → Researching → Source Review → Editorial Review → Published
           </p>
         </div>
 
         <button
           onClick={handleSeedArchive}
-          className="min-h-[40px] px-4 py-2 text-xs font-medium bg-[#15171B] hover:bg-[#1D2026] border border-[#9B8050]/40 text-[#D8C7A3] rounded-sm flex items-center gap-2 cursor-pointer whitespace-nowrap"
+          className="min-h-[40px] px-4 py-2 font-mono text-xs bg-[#04080D] hover:bg-[#0D212F] border border-[#25546D] hover:border-[#34D8F8]/70 text-[#D4ECF7] rounded-[2px] flex items-center gap-2 cursor-pointer whitespace-nowrap transition-colors"
         >
-          <Database className="w-3.5 h-3.5" />
+          <Database className="w-3.5 h-3.5 text-[#34D8F8]" />
           Sync Seed Cases to Firestore
         </button>
       </div>
 
       {statusMsg && (
-        <div className="p-3 bg-[#15171B] border border-[#9B8050]/35 rounded-sm text-xs text-[#D8C7A3]">
+        <div className="p-3 bg-[#09131C] border border-[#25546D] rounded-sm font-mono text-xs text-[#D4ECF7]">
           {statusMsg}
         </div>
       )}
 
-      {journalWarning && <div role="alert" className="border border-amber-700/40 bg-[#15171B] p-3 text-xs text-amber-200">{journalWarning}</div>}
+      {journalWarning && <div role="alert" className="border border-amber-700/45 bg-[#120D05] p-3 font-mono text-xs text-amber-200 rounded-sm">{journalWarning}</div>}
 
-      {/* Grouped Admin Navigation */}
-      <nav aria-label="Administrator dashboard sections" className="bg-[#15171B] border border-[#9B8050]/20 rounded-sm p-3 sm:p-4 space-y-3">
+      {/* Grouped Admin Navigation — Updated Digital Cockpit Design */}
+      <nav aria-label="Administrator dashboard sections" className="rounded-sm border border-[#1E3B4D] bg-gradient-to-br from-[#0B151E] via-[#070E14] to-[#04080C] p-3.5 sm:p-4 space-y-3 shadow-[0_10px_28px_rgba(0,0,0,0.4)]">
         {(
           [
             {
@@ -510,8 +510,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             },
           ] as ReadonlyArray<{ group: string; items: ReadonlyArray<readonly [AdminSection, string]> }>
         ).map(({ group, items }) => (
-          <div key={group} className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3 border-b border-white/5 last:border-b-0 pb-2.5 last:pb-0">
-            <span className="text-[10px] font-mono uppercase tracking-[0.2em] text-[#9B8050] sm:w-32 shrink-0">
+          <div key={group} className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3 border-b border-[#1E3B4D]/50 last:border-b-0 pb-2.5 last:pb-0">
+            <span className="text-[10px] font-mono uppercase tracking-[0.22em] text-[#34D8F8]/85 sm:w-36 shrink-0">
               {group}
             </span>
             <div className="flex flex-wrap gap-1.5">
@@ -521,10 +521,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   type="button"
                   aria-pressed={tab === k}
                   onClick={() => setTab(k)}
-                  className={`min-h-[36px] px-3 py-1.5 text-xs font-medium rounded-sm cursor-pointer whitespace-nowrap transition-colors ${
+                  className={`min-h-[36px] px-3 py-1.5 font-mono text-xs rounded-[2px] cursor-pointer whitespace-nowrap transition-colors ${
                     tab === k
-                      ? 'bg-[#8B0000] text-[#E5E5E5] border border-[#B32632]/70'
-                      : 'bg-[#0F1115] text-[#D8C7A3]/80 border border-white/8 hover:text-[#E5E5E5] hover:border-[#9B8050]/45'
+                      ? 'bg-[#0C3144] text-[#E5F4FA] border border-[#34D8F8]/80 shadow-[0_0_14px_rgba(52,216,248,0.18)]'
+                      : 'bg-[#04080D] text-[#8FB1C6] border border-[#1E3B4D] hover:text-[#E5F4FA] hover:border-[#34D8F8]/55 hover:bg-[#091824]'
                   }`}
                 >
                   {label}
