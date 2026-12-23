@@ -19,6 +19,8 @@ export interface PushCampaignRecord {
   priority: 'normal' | 'breaking';
   aiGenerated: boolean;
   createdBy: string;
+  approvedBy?: string;
+  approvedAt?: unknown;
   createdAt?: unknown;
   updatedAt?: unknown;
   sentAt?: unknown;
@@ -26,6 +28,7 @@ export interface PushCampaignRecord {
 
 const DEVICE_ID_KEY = 'chestco_push_device_id_v1';
 const SUB_CREATED_KEY = 'chestco_push_sub_created_v1';
+const OPT_OUT_KEY = 'chestco_push_opt_out_v1';
 const INTERACTIONS_KEY = 'chestco_push_interactions_v1';
 export const PUSH_PERMISSION_EVENT = 'chestco:push-permission-changed';
 
@@ -64,6 +67,26 @@ export function getOrCreatePushDeviceId(): string {
     return fresh;
   } catch {
     return `dev_${randomAlnum(18)}`;
+  }
+}
+
+export function isPushOptedOut(): boolean {
+  try {
+    return window.localStorage.getItem(OPT_OUT_KEY) === 'true';
+  } catch {
+    return false;
+  }
+}
+
+function setLocalPushOptOut(optedOut: boolean): void {
+  try {
+    if (optedOut) {
+      window.localStorage.setItem(OPT_OUT_KEY, 'true');
+    } else {
+      window.localStorage.removeItem(OPT_OUT_KEY);
+    }
+  } catch {
+    // ignore storage failure
   }
 }
 
@@ -112,21 +135,35 @@ export function getPushOptInGuidance(): {
   supported: boolean;
   needsIosHomeScreen: boolean;
   permission: PushPermissionState;
+  optedOut: boolean;
 } {
   const permission = getBrowserPushPermission();
   const platform = detectPushPlatform();
   const installed = isInstalledPwaMode();
+  const optedOut = isPushOptedOut();
   const needsIosHomeScreen = platform === 'ios' && !installed && permission === 'unsupported';
   return {
     supported: permission !== 'unsupported',
     needsIosHomeScreen,
     permission,
+    optedOut,
   };
 }
 
-export async function syncPushSubscriber(): Promise<PushPermissionState> {
+function emitPushPreferenceChanged(permission: PushPermissionState, optedOut: boolean): void {
+  if (typeof window === 'undefined') return;
+  window.dispatchEvent(
+    new CustomEvent(PUSH_PERMISSION_EVENT, { detail: { permission, optedOut } }),
+  );
+}
+
+export async function syncPushSubscriber(): Promise<{
+  permission: PushPermissionState;
+  optedOut: boolean;
+}> {
   const permission = getBrowserPushPermission();
-  const pushAllowed = permission === 'granted';
+  const optedOut = isPushOptedOut();
+  const pushAllowed = permission === 'granted' && !optedOut;
   const deviceId = getOrCreatePushDeviceId();
   const platform = detectPushPlatform();
   const installedPwa = isInstalledPwaMode();
@@ -142,6 +179,7 @@ export async function syncPushSubscriber(): Promise<PushPermissionState> {
   const updatePayload = {
     permission,
     pushAllowed,
+    optedOut,
     platform,
     installedPwa,
     updatedAt: serverTimestamp(),
@@ -151,6 +189,7 @@ export async function syncPushSubscriber(): Promise<PushPermissionState> {
     deviceId,
     permission,
     pushAllowed,
+    optedOut,
     platform,
     installedPwa,
     createdAt: serverTimestamp(),
@@ -161,7 +200,7 @@ export async function syncPushSubscriber(): Promise<PushPermissionState> {
     if (createdLocally) {
       try {
         await updateDoc(ref, updatePayload);
-        return permission;
+        return { permission, optedOut };
       } catch {
         await setDoc(ref, createPayload);
         try {
@@ -169,7 +208,7 @@ export async function syncPushSubscriber(): Promise<PushPermissionState> {
         } catch {
           // ignore storage failure
         }
-        return permission;
+        return { permission, optedOut };
       }
     } else {
       try {
@@ -179,7 +218,7 @@ export async function syncPushSubscriber(): Promise<PushPermissionState> {
         } catch {
           // ignore storage failure
         }
-        return permission;
+        return { permission, optedOut };
       } catch {
         await updateDoc(ref, updatePayload);
         try {
@@ -187,18 +226,20 @@ export async function syncPushSubscriber(): Promise<PushPermissionState> {
         } catch {
           // ignore storage failure
         }
-        return permission;
+        return { permission, optedOut };
       }
     }
   } catch {
     // Non-blocking telemetry sync failure (offline or restricted network)
-    return permission;
+    return { permission, optedOut };
   }
 }
 
 export async function requestBrowserPushPermission(): Promise<PushPermissionState> {
+  setLocalPushOptOut(false);
   if (typeof window === 'undefined' || !('Notification' in window)) {
     await syncPushSubscriber();
+    emitPushPreferenceChanged('unsupported', false);
     return 'unsupported';
   }
   try {
@@ -206,13 +247,40 @@ export async function requestBrowserPushPermission(): Promise<PushPermissionStat
     const state: PushPermissionState =
       result === 'granted' || result === 'denied' || result === 'default' ? result : 'unsupported';
     await syncPushSubscriber();
-    window.dispatchEvent(new CustomEvent(PUSH_PERMISSION_EVENT, { detail: { permission: state } }));
+    emitPushPreferenceChanged(state, false);
     return state;
   } catch {
     const current = getBrowserPushPermission();
     await syncPushSubscriber();
+    emitPushPreferenceChanged(current, false);
     return current;
   }
+}
+
+export async function optInToPushAlerts(): Promise<{
+  permission: PushPermissionState;
+  optedOut: boolean;
+}> {
+  setLocalPushOptOut(false);
+  let permission = getBrowserPushPermission();
+  if (permission === 'default') {
+    permission = await requestBrowserPushPermission();
+    return { permission, optedOut: false };
+  }
+  await syncPushSubscriber();
+  emitPushPreferenceChanged(permission, false);
+  return { permission, optedOut: false };
+}
+
+export async function optOutOfPushAlerts(): Promise<{
+  permission: PushPermissionState;
+  optedOut: boolean;
+}> {
+  setLocalPushOptOut(true);
+  const permission = getBrowserPushPermission();
+  emitPushPreferenceChanged(permission, true);
+  await syncPushSubscriber();
+  return { permission, optedOut: true };
 }
 
 function loadLocalInteractions(): Record<string, LocalInteractionState> {
@@ -268,7 +336,6 @@ export async function recordPushInteraction(
     dismissed: Boolean(prev.dismissed || patch.dismissed),
   };
 
-  // Skip redundant writes if nothing changed and record is already synced
   if (
     prev.created &&
     next.delivered === prev.delivered &&
@@ -318,7 +385,6 @@ export async function recordPushInteraction(
     map[campaignId] = next;
     saveLocalInteractions(map);
   } catch {
-    // Still save local clicked/dismissed state so the user never gets spammed by the same alert
     map[campaignId] = next;
     saveLocalInteractions(map);
   }
@@ -327,11 +393,13 @@ export async function recordPushInteraction(
 export async function showNativeBrowserNotification(
   title: string,
   body: string,
-  options?: { tag?: string; onClick?: () => void },
+  options?: { tag?: string; campaignId?: string; onClick?: () => void; ignoreOptOut?: boolean },
 ): Promise<boolean> {
+  if (!options?.ignoreOptOut && isPushOptedOut()) return false;
   if (getBrowserPushPermission() !== 'granted') return false;
-  const icon = `${import.meta.env.BASE_URL}icons/icon-192.png`;
-  const badge = `${import.meta.env.BASE_URL}icons/icon-192.png`;
+  const icon = `${import.meta.env.BASE_URL}pwa-192x192-v4.png`;
+  const badge = `${import.meta.env.BASE_URL}pwa-192x192-v4.png`;
+  const uniqueTag = options?.tag || `chestco-push-${options?.campaignId || 'alert'}-${Date.now()}`;
 
   try {
     if ('serviceWorker' in navigator) {
@@ -341,8 +409,14 @@ export async function showNativeBrowserNotification(
           body,
           icon,
           badge,
-          tag: options?.tag || 'chestco-after-dark-alert',
+          tag: uniqueTag,
           renotify: true,
+          data: {
+            campaignId: options?.campaignId || '',
+            url: options?.campaignId
+              ? `/?openNotifications=1&campaignId=${encodeURIComponent(options.campaignId)}`
+              : '/?openNotifications=1',
+          },
         } as NotificationOptions);
         return true;
       }
@@ -356,19 +430,20 @@ export async function showNativeBrowserNotification(
       body,
       icon,
       badge,
-      tag: options?.tag || 'chestco-after-dark-alert',
+      tag: uniqueTag,
+      data: {
+        campaignId: options?.campaignId || '',
+      },
     });
-    if (options?.onClick) {
-      notif.onclick = () => {
-        try {
-          window.focus();
-        } catch {
-          // ignore focus restrictions
-        }
-        options.onClick?.();
-        notif.close();
-      };
-    }
+    notif.onclick = () => {
+      try {
+        window.focus();
+      } catch {
+        // ignore focus restrictions
+      }
+      options?.onClick?.();
+      notif.close();
+    };
     return true;
   } catch {
     return false;

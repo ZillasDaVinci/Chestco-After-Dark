@@ -288,12 +288,13 @@
     },
     "PushSubscriber": {
       "title": "PushSubscriber",
-      "description": "Anonymous device push permission state and platform telemetry (zero PII).",
+      "description": "Anonymous device push permission state, user opt-out choice, and platform telemetry (zero PII).",
       "type": "object",
       "properties": {
         "deviceId": { "type": "string", "maxLength": 40, "pattern": "^dev_[a-zA-Z0-9]{16,32}$" },
         "permission": { "type": "string", "enum": ["granted", "denied", "default", "unsupported"] },
         "pushAllowed": { "type": "boolean" },
+        "optedOut": { "type": "boolean" },
         "platform": { "type": "string", "enum": ["ios", "android", "mac", "windows", "linux", "other"] },
         "installedPwa": { "type": "boolean" },
         "createdAt": { "type": "string", "format": "date-time" },
@@ -303,7 +304,7 @@
     },
     "PushCampaign": {
       "title": "PushCampaign",
-      "description": "Administrator-authored multi-channel notification campaign (push, SMS/text, email).",
+      "description": "Administrator-authored multi-channel notification campaign (push, SMS/text, email) requiring explicit admin approval before going live.",
       "type": "object",
       "properties": {
         "title": { "type": "string", "maxLength": 140 },
@@ -318,6 +319,8 @@
         "priority": { "type": "string", "enum": ["normal", "breaking"] },
         "aiGenerated": { "type": "boolean" },
         "createdBy": { "type": "string", "maxLength": 128 },
+        "approvedBy": { "type": "string", "maxLength": 128 },
+        "approvedAt": { "type": "string", "format": "date-time" },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" },
         "sentAt": { "type": "string", "format": "date-time" }

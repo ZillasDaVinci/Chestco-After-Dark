@@ -14,16 +14,20 @@ import type { User } from 'firebase/auth';
 import {
   Archive,
   Bell,
+  BellOff,
   BellRing,
   Check,
+  CheckCircle2,
   Copy,
   Download,
   Edit3,
+  Lock,
   Mail,
   MessageSquare,
   MousePointerClick,
   RefreshCw,
   Send,
+  ShieldCheck,
   Smartphone,
   Sparkles,
   Trash2,
@@ -53,6 +57,7 @@ interface SubscriberRow {
   deviceId: string;
   permission: PushPermissionState;
   pushAllowed: boolean;
+  optedOut?: boolean;
   platform: PushPlatform;
   installedPwa: boolean;
   updatedAt?: unknown;
@@ -85,7 +90,7 @@ const AI_TONES = [
 ] as const;
 
 const DESTINATION_PRESETS = [
-  { value: '', label: 'None (Alert Banner Only)' },
+  { value: '', label: 'Notification Center (Default)' },
   { value: '/archive/', label: 'Case Archive Directory' },
   { value: '/timeline/', label: 'Interactive Timeline (1725–Now)' },
   { value: '/map/', label: 'Interactive County Map' },
@@ -147,6 +152,11 @@ export const PushNotificationCenter: React.FC<PushNotificationCenterProps> = ({ 
   const [aiGenerated, setAiGenerated] = useState(false);
   const [saving, setSaving] = useState(false);
 
+  // Admin Review & Approval Gate state
+  const [reviewChecked, setReviewChecked] = useState(false);
+  const [approvedHash, setApprovedHash] = useState('');
+  const [showFinalConfirm, setShowFinalConfirm] = useState(false);
+
   // AI Generator state
   const [aiTopic, setAiTopic] = useState('');
   const [aiTone, setAiTone] = useState<string>(AI_TONES[0].id);
@@ -160,6 +170,33 @@ export const PushNotificationCenter: React.FC<PushNotificationCenterProps> = ({ 
   const [adminDevicePerm, setAdminDevicePerm] = useState<PushPermissionState>(() =>
     getBrowserPushPermission(),
   );
+
+  // Deterministic fingerprint of the current message — any edit automatically revokes approval
+  const currentDraftHash = useMemo(
+    () =>
+      JSON.stringify({
+        t: title.trim(),
+        b: body.trim(),
+        s: smsText.trim(),
+        es: emailSubject.trim(),
+        eb: emailBody.trim(),
+        c: caseId.trim(),
+        u: targetUrl.trim(),
+        p: priority,
+        ch: [...channels].sort(),
+      }),
+    [title, body, smsText, emailSubject, emailBody, caseId, targetUrl, priority, channels],
+  );
+
+  const hasValidContent = Boolean(title.trim() && body.trim());
+  const isApprovedForCurrentCopy = Boolean(hasValidContent && approvedHash && approvedHash === currentDraftHash);
+
+  // If the admin edits anything after approving, automatically close final confirmation & uncheck review
+  useEffect(() => {
+    if (!isApprovedForCurrentCopy) {
+      setShowFinalConfirm(false);
+    }
+  }, [isApprovedForCurrentCopy]);
 
   const loadTelemetry = useCallback(async () => {
     setLoading(true);
@@ -186,7 +223,8 @@ export const PushNotificationCenter: React.FC<PushNotificationCenterProps> = ({ 
           }))
           .sort(
             (a, b) =>
-              (toMs(b.updatedAt) || toMs(b.createdAt)) - (toMs(a.updatedAt) || toMs(a.createdAt)),
+              (toMs(b.sentAt) || toMs(b.updatedAt) || toMs(b.createdAt)) -
+              (toMs(a.sentAt) || toMs(a.updatedAt) || toMs(a.createdAt)),
           ),
       );
       setInteractions(
@@ -220,10 +258,20 @@ export const PushNotificationCenter: React.FC<PushNotificationCenterProps> = ({ 
 
   const stats = useMemo(() => {
     const totalDevices = subscribers.length;
-    const allowedDevices = subscribers.filter((s) => s.pushAllowed || s.permission === 'granted').length;
-    const defaultDevices = subscribers.filter((s) => s.permission === 'default').length;
-    const deniedDevices = subscribers.filter((s) => s.permission === 'denied').length;
-    const unsupportedDevices = subscribers.filter((s) => s.permission === 'unsupported').length;
+    const optedOutDevices = subscribers.filter((s) => s.optedOut === true).length;
+    const optedInDevices = totalDevices - optedOutDevices;
+    const allowedDevices = subscribers.filter(
+      (s) => s.optedOut !== true && (s.pushAllowed || s.permission === 'granted'),
+    ).length;
+    const defaultDevices = subscribers.filter(
+      (s) => s.optedOut !== true && s.permission === 'default',
+    ).length;
+    const deniedDevices = subscribers.filter(
+      (s) => s.optedOut !== true && s.permission === 'denied',
+    ).length;
+    const unsupportedDevices = subscribers.filter(
+      (s) => s.optedOut !== true && s.permission === 'unsupported',
+    ).length;
     const installedPwaCount = subscribers.filter((s) => s.installedPwa).length;
 
     const totalDelivered = interactions.filter((i) => i.delivered).length;
@@ -263,6 +311,8 @@ export const PushNotificationCenter: React.FC<PushNotificationCenterProps> = ({ 
 
     return {
       totalDevices,
+      optedInDevices,
+      optedOutDevices,
       allowedDevices,
       defaultDevices,
       deniedDevices,
@@ -281,14 +331,14 @@ export const PushNotificationCenter: React.FC<PushNotificationCenterProps> = ({ 
   const toggleChannel = (ch: PushChannel) => {
     setChannels((prev) => {
       if (prev.includes(ch)) {
-        if (prev.length === 1) return prev; // Keep at least one channel selected
+        if (prev.length === 1) return prev;
         return prev.filter((item) => item !== ch);
       }
       return [...prev, ch];
     });
   };
 
-  const resetComposer = () => {
+  const resetComposer = (keepStatus = false) => {
     setEditingId(null);
     setChannels(['push', 'sms', 'email']);
     setPriority('normal');
@@ -300,11 +350,14 @@ export const PushNotificationCenter: React.FC<PushNotificationCenterProps> = ({ 
     setCaseId('');
     setTargetUrl('');
     setAiGenerated(false);
-    setStatusMessage('');
+    setReviewChecked(false);
+    setApprovedHash('');
+    setShowFinalConfirm(false);
+    if (!keepStatus) setStatusMessage('');
   };
 
-  const loadCampaignIntoEditor = (camp: PushCampaignRecord) => {
-    setEditingId(camp.id);
+  const loadCampaignIntoEditor = (camp: PushCampaignRecord, asNewDispatch: boolean) => {
+    setEditingId(asNewDispatch ? null : camp.id);
     setChannels(Array.isArray(camp.channels) && camp.channels.length ? camp.channels : ['push']);
     setPriority(camp.priority === 'breaking' ? 'breaking' : 'normal');
     setTitle(camp.title || '');
@@ -315,7 +368,15 @@ export const PushNotificationCenter: React.FC<PushNotificationCenterProps> = ({ 
     setCaseId(camp.caseId || '');
     setTargetUrl(camp.targetUrl || '');
     setAiGenerated(Boolean(camp.aiGenerated));
-    setStatusMessage(`Loaded "${camp.title}" into the editor.`);
+    // Always require fresh admin review & approval before sending
+    setReviewChecked(false);
+    setApprovedHash('');
+    setShowFinalConfirm(false);
+    setStatusMessage(
+      asNewDispatch
+        ? `Loaded "${camp.title}" as a brand-new dispatch. Review and approve below before pushing live.`
+        : `Loaded draft "${camp.title}" into the composer. Review and approve below before pushing live.`,
+    );
   };
 
   const copyText = async (key: string, text: string) => {
@@ -359,7 +420,7 @@ export const PushNotificationCenter: React.FC<PushNotificationCenterProps> = ({ 
           topic:
             aiTopic.trim() ||
             (selectedCase
-              ? `Promote newly featured dossier ${selectedCase.title} in ${selectedCase.municipality}`
+              ? `Promote featured Chester County case file ${selectedCase.title} in ${selectedCase.municipality}`
               : 'Late-night paranormal archive alert for Chester County investigators'),
           tone: aiTone,
           caseTitle: selectedCase?.title || '',
@@ -368,14 +429,26 @@ export const PushNotificationCenter: React.FC<PushNotificationCenterProps> = ({ 
           caseSummary: selectedCase?.summary || '',
         }),
       });
-      const payload = await response.json();
+      const rawText = await response.text();
+      let payload: Record<string, unknown> = {};
+      try {
+        payload = rawText ? (JSON.parse(rawText) as Record<string, unknown>) : {};
+      } catch {
+        throw new Error(
+          response.ok
+            ? 'AI endpoint returned an unexpected non-JSON response.'
+            : `AI service error (HTTP ${response.status}). Please retry in a moment.`,
+        );
+      }
       if (!response.ok) {
         throw new Error(
-          typeof payload?.error === 'string'
+          typeof payload.error === 'string'
             ? payload.error
             : `AI generation failed (HTTP ${response.status}).`,
         );
       }
+      // Start as a fresh unapproved draft so it never overwrites a prior push or auto-sends
+      setEditingId(null);
       setTitle(String(payload.pushTitle || '').slice(0, 140));
       setBody(String(payload.pushBody || '').slice(0, 600));
       setSmsText(String(payload.smsText || '').slice(0, 320));
@@ -383,12 +456,15 @@ export const PushNotificationCenter: React.FC<PushNotificationCenterProps> = ({ 
       setEmailBody(String(payload.emailBody || '').slice(0, 4000));
       setChannels(['push', 'sms', 'email']);
       setAiGenerated(true);
+      setReviewChecked(false);
+      setApprovedHash('');
+      setShowFinalConfirm(false);
       if (selectedCase) {
         setCaseId(selectedCase.id);
         setTargetUrl('');
       }
       setStatusMessage(
-        'AI generated custom Push, Text/SMS, and Email copy. Review or edit any field before pushing live.',
+        'AI generated a draft for Push, Text/SMS, and Email. Nothing has been sent — review, edit if needed, and complete Admin Approval below before pushing live.',
       );
     } catch (error) {
       setAiError(error instanceof Error ? error.message : 'Failed to generate AI messages.');
@@ -397,11 +473,24 @@ export const PushNotificationCenter: React.FC<PushNotificationCenterProps> = ({ 
     }
   };
 
+  const handleApproveCurrentDraft = () => {
+    if (!hasValidContent || !reviewChecked) return;
+    setApprovedHash(currentDraftHash);
+    setStatusMessage(
+      `Approved by ${user.email || 'Admin'}. You can now push this dispatch live to opted-in devices.`,
+    );
+  };
+
   const saveCampaign = async (targetStatus: 'draft' | 'live') => {
     const cleanTitle = title.trim().slice(0, 140);
     const cleanBody = body.trim().slice(0, 600);
     if (!cleanTitle || !cleanBody) {
-      setStatusMessage('Enter both a Push Title and Push Message Body before saving or pushing.');
+      setStatusMessage('Enter both a Push Headline and Push Body Message before saving or pushing.');
+      return;
+    }
+
+    if (targetStatus === 'live' && !isApprovedForCurrentCopy) {
+      setStatusMessage('Admin review and explicit approval are required before pushing a message live.');
       return;
     }
 
@@ -420,8 +509,14 @@ export const PushNotificationCenter: React.FC<PushNotificationCenterProps> = ({ 
     setSaving(true);
     setStatusMessage('');
     try {
-      const id = editingId || generatePushCampaignId();
+      // When pushing live: if we are editing a draft, promote that draft; otherwise always create a fresh campaignId
+      const existingDraft = editingId
+        ? campaigns.find((c) => c.id === editingId && c.status === 'draft')
+        : null;
+      const id = targetStatus === 'live' && !existingDraft ? generatePushCampaignId() : editingId || generatePushCampaignId();
+      const isUpdatingExistingDoc = Boolean(editingId && (targetStatus === 'draft' || existingDraft));
       const ref = doc(db, 'pushCampaigns', id);
+
       const baseFields: Record<string, unknown> = {
         title: cleanTitle,
         body: cleanBody,
@@ -436,11 +531,14 @@ export const PushNotificationCenter: React.FC<PushNotificationCenterProps> = ({ 
         aiGenerated,
         updatedAt: serverTimestamp(),
       };
+
       if (targetStatus === 'live') {
+        baseFields.approvedBy = user.uid;
+        baseFields.approvedAt = serverTimestamp();
         baseFields.sentAt = serverTimestamp();
       }
 
-      if (editingId) {
+      if (isUpdatingExistingDoc) {
         await updateDoc(ref, baseFields);
       } else {
         await setDoc(ref, {
@@ -450,12 +548,35 @@ export const PushNotificationCenter: React.FC<PushNotificationCenterProps> = ({ 
         });
       }
 
-      setStatusMessage(
-        targetStatus === 'live'
-          ? `Pushed "${cleanTitle}" live to all connected devices and push-enabled browsers.`
-          : `Saved "${cleanTitle}" as a draft.`,
-      );
-      setEditingId(id);
+      // Keep the active live window clean (max 5 live campaigns) so every device's limit(10) query ALWAYS sees new pushes!
+      if (targetStatus === 'live') {
+        const olderLive = campaigns
+          .filter((c) => c.status === 'live' && c.id !== id)
+          .sort(
+            (a, b) =>
+              (toMs(b.sentAt) || toMs(b.updatedAt) || toMs(b.createdAt)) -
+              (toMs(a.sentAt) || toMs(a.updatedAt) || toMs(a.createdAt)),
+          )
+          .slice(4);
+        await Promise.all(
+          olderLive.map((old) =>
+            updateDoc(doc(db, 'pushCampaigns', old.id), {
+              status: 'archived',
+              updatedAt: serverTimestamp(),
+            }).catch(() => undefined),
+          ),
+        );
+
+        // Reset composer so the next push ALWAYS gets a fresh new campaignId and fresh approval
+        resetComposer(true);
+        setStatusMessage(
+          `Approved & pushed "${cleanTitle}" live to all opted-in devices! Composer cleared and ready for your next dispatch.`,
+        );
+      } else {
+        setEditingId(id);
+        setStatusMessage(`Saved "${cleanTitle}" as an unapproved draft.`);
+      }
+
       await loadTelemetry();
     } catch (error) {
       setStatusMessage(
@@ -466,20 +587,14 @@ export const PushNotificationCenter: React.FC<PushNotificationCenterProps> = ({ 
     }
   };
 
-  const setCampaignStatus = async (camp: PushCampaignRecord, nextStatus: 'live' | 'archived') => {
+  const archiveCampaign = async (camp: PushCampaignRecord) => {
     setSaving(true);
     try {
-      const updateFields: Record<string, unknown> = {
-        status: nextStatus,
+      await updateDoc(doc(db, 'pushCampaigns', camp.id), {
+        status: 'archived',
         updatedAt: serverTimestamp(),
-      };
-      if (nextStatus === 'live') updateFields.sentAt = serverTimestamp();
-      await updateDoc(doc(db, 'pushCampaigns', camp.id), updateFields);
-      setStatusMessage(
-        nextStatus === 'live'
-          ? `Broadcasted "${camp.title}" live to all devices.`
-          : `Archived "${camp.title}" — stopped live delivery to devices.`,
-      );
+      });
+      setStatusMessage(`Archived "${camp.title}" — stopped live delivery to devices.`);
       await loadTelemetry();
     } catch (error) {
       setStatusMessage(error instanceof Error ? error.message : 'Status update failed.');
@@ -519,12 +634,12 @@ export const PushNotificationCenter: React.FC<PushNotificationCenterProps> = ({ 
     }
     const ok = await showNativeBrowserNotification(
       title.trim() || 'ChestCo. After Dark — Test Dispatch',
-      body.trim() || 'Your Push Notification Center is live and transmitting to enabled devices.',
-      { tag: 'chestco-admin-test' },
+      body.trim() || 'Tap this notification to open ChestCo. After Dark and jump into your Notification Center.',
+      { tag: `chestco-admin-test-${Date.now()}`, ignoreOptOut: true },
     );
     setStatusMessage(
       ok
-        ? 'Native push test notification triggered on this device.'
+        ? 'Native push test notification triggered on this device. Tap it to verify it opens Notification Center.'
         : 'Could not display a native browser notification on this device.',
     );
     await loadTelemetry();
@@ -562,7 +677,7 @@ export const PushNotificationCenter: React.FC<PushNotificationCenterProps> = ({ 
             Push Notification Center
           </h3>
           <p className="text-xs sm:text-sm text-[#8FB1C6] max-w-2xl">
-            Broadcast live notifications to all connected devices and push-allowed browsers, customize Push, SMS/Text, and Email campaigns, generate drafts with AI, and track live delivery, clicks, and dismissals.
+            Draft custom or AI-assisted Push, SMS/Text, and Email campaigns, review and approve every dispatch before broadcast, and track opt-in/opt-out reach, deliveries, clicks, and dismissals.
           </p>
         </div>
 
@@ -613,20 +728,20 @@ export const PushNotificationCenter: React.FC<PushNotificationCenterProps> = ({ 
               {loading ? '—' : stats.allowedDevices}
             </p>
             <p className="text-[11px] font-mono text-[#8FB1C6] tabular-nums">
-              {pct(stats.allowedDevices, stats.totalDevices)} opt-in rate
+              {pct(stats.allowedDevices, stats.totalDevices)} native OS opt-in
             </p>
           </div>
 
           <div className="rounded-sm border border-[#1E3B4D] bg-[#07111A] p-4 space-y-1">
             <p className="text-[10px] font-mono uppercase tracking-[0.18em] text-[#6E92A8] flex items-center gap-1.5">
               <Smartphone className="w-3.5 h-3.5 text-[#34D8F8]" aria-hidden="true" />
-              Tracked Devices
+              Opted-In Devices
             </p>
             <p className="text-3xl font-mono font-semibold text-[#E5F4FA] tabular-nums">
-              {loading ? '—' : stats.totalDevices}
+              {loading ? '—' : stats.optedInDevices}
             </p>
             <p className="text-[11px] font-mono text-[#8FB1C6] tabular-nums">
-              {stats.installedPwaCount} installed PWA
+              {stats.optedOutDevices} opted out · {stats.installedPwaCount} PWA
             </p>
           </div>
 
@@ -683,13 +798,17 @@ export const PushNotificationCenter: React.FC<PushNotificationCenterProps> = ({ 
           </div>
         </div>
 
-        {/* Permission & Platform Breakdown Strip */}
+        {/* Permission & Opt-Out Breakdown Strip */}
         <div className="rounded-sm border border-[#1E3B4D] bg-[#050C12] p-3.5 flex flex-wrap items-center justify-between gap-3 text-[11px] font-mono text-[#8FB1C6]">
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
             <span className="text-[#34D8F8] uppercase tracking-wider">Device Status:</span>
-            <span className="text-[#6BFFCA]">Allowed: {stats.allowedDevices}</span>
+            <span className="text-[#6BFFCA]">OS Push Allowed: {stats.allowedDevices}</span>
             <span>Promptable: {stats.defaultDevices}</span>
-            <span className="text-red-300">Blocked: {stats.deniedDevices}</span>
+            <span className="text-amber-300 inline-flex items-center gap-1">
+              <BellOff className="w-3 h-3" aria-hidden="true" />
+              User Opted Out: {stats.optedOutDevices}
+            </span>
+            <span className="text-red-300">Browser Blocked: {stats.deniedDevices}</span>
             <span>In-App Only: {stats.unsupportedDevices}</span>
           </div>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -702,7 +821,7 @@ export const PushNotificationCenter: React.FC<PushNotificationCenterProps> = ({ 
         </div>
       </section>
 
-      {/* AI Message Generator (Gemini) */}
+      {/* AI Message Generator (Gemini) — Always outputs an unapproved draft */}
       <form
         onSubmit={handleGenerateAi}
         className="rounded-sm border border-[#25546D] bg-gradient-to-br from-[#0A1924] via-[#071119] to-[#04090E] p-5 space-y-4"
@@ -711,10 +830,10 @@ export const PushNotificationCenter: React.FC<PushNotificationCenterProps> = ({ 
           <div>
             <p className="text-[10px] font-mono text-[#34D8F8] uppercase tracking-[0.22em] flex items-center gap-1.5">
               <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
-              AI Dispatch Copywriter
+              AI Dispatch Copywriter (Draft Only — Admin Approval Required)
             </p>
             <h4 className="font-editorial text-2xl text-[#E5F4FA] mt-0.5">
-              Generate Coordinated Push, Text &amp; Email Messages
+              Generate Coordinated Push, Text &amp; Email Drafts
             </h4>
           </div>
         </div>
@@ -776,10 +895,10 @@ export const PushNotificationCenter: React.FC<PushNotificationCenterProps> = ({ 
             className="min-h-[42px] px-5 py-2 rounded-[2px] bg-[#0C3144] hover:bg-[#144761] border border-[#34D8F8]/75 font-mono text-xs uppercase tracking-wider text-[#E5F4FA] inline-flex items-center gap-2 cursor-pointer disabled:opacity-50 transition-colors"
           >
             <Sparkles className="w-4 h-4 text-[#34D8F8]" aria-hidden="true" />
-            <span>{aiBusy ? 'Generating Messages...' : 'Generate Push, Text & Email with AI'}</span>
+            <span>{aiBusy ? 'Generating Draft...' : 'Generate Push, Text & Email Draft'}</span>
           </button>
           <p className="text-[11px] font-mono text-[#6E92A8]">
-            Auto-fills all three channels below — fully editable before sending.
+            AI never sends automatically — fills the composer below for your edits and explicit Admin Approval.
           </p>
         </div>
 
@@ -798,19 +917,19 @@ export const PushNotificationCenter: React.FC<PushNotificationCenterProps> = ({ 
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#1E3B4D] pb-4">
           <div>
             <p className="text-[10px] font-mono text-[#34D8F8] uppercase tracking-[0.22em]">
-              {editingId ? `Editing Campaign · ${editingId}` : 'New Multi-Channel Dispatch'}
+              {editingId ? `Editing Draft · ${editingId}` : 'New Multi-Channel Dispatch'}
             </p>
             <h4 className="font-editorial text-2xl text-[#E5F4FA] mt-0.5">
               Customize Push, Text/SMS &amp; Email Copy
             </h4>
           </div>
-          {editingId && (
+          {(editingId || title || body) && (
             <button
               type="button"
-              onClick={resetComposer}
+              onClick={() => resetComposer()}
               className="min-h-[36px] px-3 py-1.5 font-mono text-xs bg-[#04080D] border border-[#1E3B4D] hover:border-[#34D8F8]/60 text-[#8FB1C6] hover:text-white rounded-[2px] cursor-pointer"
             >
-              Start New Campaign
+              Start Fresh Message
             </button>
           )}
         </div>
@@ -877,7 +996,7 @@ export const PushNotificationCenter: React.FC<PushNotificationCenterProps> = ({ 
 
           <label className="block space-y-1.5">
             <span className="text-[11px] font-mono uppercase tracking-wider text-[#8FB1C6]">
-              Tap Destination (Case or Page)
+              Linked Destination (Inside Notification Center)
             </span>
             <select
               value={caseId ? `case:${caseId}` : targetUrl}
@@ -961,7 +1080,7 @@ export const PushNotificationCenter: React.FC<PushNotificationCenterProps> = ({ 
               >
                 <div className="flex items-center justify-between text-[10px] font-mono text-[#8FB1C6]">
                   <span className="uppercase tracking-wider text-[#D8C7A3]">ChestCo. After Dark</span>
-                  <span>now</span>
+                  <span>Tap to open Notification Center</span>
                 </div>
                 <p className="font-medium text-sm text-white break-words">
                   {title.trim() || 'Your Push Notification Headline'}
@@ -971,7 +1090,7 @@ export const PushNotificationCenter: React.FC<PushNotificationCenterProps> = ({ 
                 </p>
               </div>
               <p className="text-[11px] font-mono text-[#6E92A8]">
-                Delivers instantaneously to all active visitors + native OS alerts for {stats.allowedDevices} push-allowed device{stats.allowedDevices === 1 ? '' : 's'}.
+                Reaches {stats.optedInDevices} opted-in device{stats.optedInDevices === 1 ? '' : 's'} ({stats.allowedDevices} OS push · {stats.optedOutDevices} opted-out excluded). Tapping opens the app straight to Notification Center.
               </p>
             </div>
           </div>
@@ -1088,34 +1207,147 @@ export const PushNotificationCenter: React.FC<PushNotificationCenterProps> = ({ 
           </div>
         </div>
 
-        {/* Publish Action Bar */}
-        <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-[#1E3B4D]">
-          <div className="flex flex-wrap gap-2.5">
-            <button
-              type="button"
-              disabled={saving}
-              onClick={() => void saveCampaign('live')}
-              className="min-h-[44px] px-5 py-2 rounded-[2px] bg-[#8B0000] hover:bg-[#B32632] font-mono text-xs uppercase tracking-wider text-white inline-flex items-center gap-2 cursor-pointer disabled:opacity-50 transition-colors"
-            >
-              <Send className="w-4 h-4" aria-hidden="true" />
-              <span>{saving ? 'Transmitting...' : 'Push Live to All Devices Now'}</span>
-            </button>
-            <button
-              type="button"
-              disabled={saving}
-              onClick={() => void saveCampaign('draft')}
-              className="min-h-[44px] px-4 py-2 rounded-[2px] bg-[#04080D] hover:bg-[#0D212F] border border-[#25546D] font-mono text-xs uppercase tracking-wider text-[#D4ECF7] cursor-pointer disabled:opacity-50 transition-colors"
-            >
-              Save as Draft
-            </button>
+        {/* Mandatory Admin Review & Approval Gate */}
+        <div
+          className={`rounded-sm border p-4 space-y-3 transition-colors ${
+            isApprovedForCurrentCopy
+              ? 'border-[#6BFFCA]/60 bg-[#061D17]'
+              : 'border-amber-500/45 bg-[#141106]'
+          }`}
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              {isApprovedForCurrentCopy ? (
+                <ShieldCheck className="w-5 h-5 text-[#6BFFCA] shrink-0" aria-hidden="true" />
+              ) : (
+                <Lock className="w-4 h-4 text-amber-300 shrink-0" aria-hidden="true" />
+              )}
+              <div>
+                <p
+                  className={`text-[10px] font-mono uppercase tracking-[0.22em] ${
+                    isApprovedForCurrentCopy ? 'text-[#6BFFCA]' : 'text-amber-300'
+                  }`}
+                >
+                  {isApprovedForCurrentCopy
+                    ? `Admin Approved · Verified by ${user.email || 'Admin'}`
+                    : 'Admin Approval Required Before Sending'}
+                </p>
+                <p className="text-xs text-[#E5E5E5]/85 mt-0.5">
+                  {isApprovedForCurrentCopy
+                    ? 'Exact copy verified and unlocked for live broadcast. Any edit will require re-approval.'
+                    : 'Review your Push, Text/SMS, and Email copy above, confirm accuracy, and approve before broadcasting live.'}
+                </p>
+              </div>
+            </div>
+            {isApprovedForCurrentCopy && (
+              <span className="px-2.5 py-1 rounded-[2px] border border-[#6BFFCA]/60 bg-[#092C23] font-mono text-[10px] uppercase tracking-wider text-[#6BFFCA] inline-flex items-center gap-1">
+                <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
+                Approved
+              </span>
+            )}
           </div>
-          <button
-            type="button"
-            onClick={resetComposer}
-            className="text-xs font-mono text-[#6E92A8] hover:text-[#E5F4FA] px-2 py-1 cursor-pointer"
-          >
-            Clear Composer
-          </button>
+
+          {!isApprovedForCurrentCopy && (
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
+              <label className="flex items-start gap-2.5 text-xs text-[#F3E7C9] cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={reviewChecked}
+                  disabled={!hasValidContent}
+                  onChange={(e) => setReviewChecked(e.target.checked)}
+                  className="mt-0.5 w-4 h-4 accent-[#34D8F8]"
+                />
+                <span>
+                  I have reviewed the message headline, body, channels, and destination link and approve this dispatch as administrator ({user.email || 'Admin'}).
+                </span>
+              </label>
+
+              <button
+                type="button"
+                disabled={!hasValidContent || !reviewChecked}
+                onClick={handleApproveCurrentDraft}
+                className="min-h-[40px] px-4 py-2 rounded-[2px] bg-[#0C3144] hover:bg-[#144761] border border-[#34D8F8]/80 font-mono text-xs uppercase tracking-wider text-[#E5F4FA] inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed shrink-0 transition-colors"
+              >
+                <ShieldCheck className="w-4 h-4 text-[#34D8F8]" aria-hidden="true" />
+                <span>Approve Message</span>
+              </button>
+            </div>
+          )}
+        </div>
+
+        {/* Publish Action Bar */}
+        <div className="space-y-3 pt-2 border-t border-[#1E3B4D]">
+          {showFinalConfirm && isApprovedForCurrentCopy ? (
+            <div className="rounded-sm border border-[#FF5A67]/70 bg-[#1B090C] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="space-y-1">
+                <p className="text-xs font-mono uppercase tracking-wider text-[#FF8A8A]">
+                  Final Dispatch Confirmation
+                </p>
+                <p className="text-sm text-white">
+                  Broadcast <strong>&ldquo;{title.trim()}&rdquo;</strong> live to{' '}
+                  <strong>{stats.optedInDevices}</strong> opted-in device
+                  {stats.optedInDevices === 1 ? '' : 's'} ({stats.allowedDevices} OS push ·{' '}
+                  {stats.optedOutDevices} opted-out excluded)?
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-2 shrink-0">
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={() => void saveCampaign('live')}
+                  className="min-h-[42px] px-5 py-2 rounded-[2px] bg-[#8B0000] hover:bg-[#B32632] font-mono text-xs uppercase tracking-wider text-white inline-flex items-center gap-2 cursor-pointer disabled:opacity-50"
+                >
+                  <Send className="w-4 h-4" aria-hidden="true" />
+                  <span>{saving ? 'Transmitting...' : 'Confirm & Push Live Now'}</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={() => setShowFinalConfirm(false)}
+                  className="min-h-[42px] px-4 py-2 rounded-[2px] bg-[#04080D] border border-[#25546D] font-mono text-xs text-[#D4ECF7] cursor-pointer"
+                >
+                  Cancel
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap gap-2.5">
+                <button
+                  type="button"
+                  disabled={saving || !isApprovedForCurrentCopy}
+                  onClick={() => setShowFinalConfirm(true)}
+                  className="min-h-[44px] px-5 py-2 rounded-[2px] bg-[#8B0000] hover:bg-[#B32632] font-mono text-xs uppercase tracking-wider text-white inline-flex items-center gap-2 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                >
+                  {isApprovedForCurrentCopy ? (
+                    <Send className="w-4 h-4" aria-hidden="true" />
+                  ) : (
+                    <Lock className="w-4 h-4" aria-hidden="true" />
+                  )}
+                  <span>
+                    {isApprovedForCurrentCopy
+                      ? 'Push Live to All Opted-In Devices'
+                      : 'Approve Above to Unlock Live Push'}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  disabled={saving || !hasValidContent}
+                  onClick={() => void saveCampaign('draft')}
+                  className="min-h-[44px] px-4 py-2 rounded-[2px] bg-[#04080D] hover:bg-[#0D212F] border border-[#25546D] font-mono text-xs uppercase tracking-wider text-[#D4ECF7] cursor-pointer disabled:opacity-40 transition-colors"
+                >
+                  Save as Draft
+                </button>
+              </div>
+              <button
+                type="button"
+                onClick={() => resetComposer()}
+                className="text-xs font-mono text-[#6E92A8] hover:text-[#E5F4FA] px-2 py-1 cursor-pointer"
+              >
+                Clear Composer
+              </button>
+            </div>
+          )}
         </div>
       </section>
 
@@ -1143,7 +1375,7 @@ export const PushNotificationCenter: React.FC<PushNotificationCenterProps> = ({ 
           <div className="py-10 text-center border border-dashed border-[#1E3B4D] rounded-sm space-y-1.5">
             <p className="font-editorial text-xl text-[#D4ECF7]">No Campaigns Dispatched Yet</p>
             <p className="text-xs font-mono text-[#6E92A8]">
-              Use the AI Copywriter or Custom Composer above to draft and push your first notification.
+              Use the AI Copywriter or Custom Composer above to draft, approve, and push your first notification.
             </p>
           </div>
         ) : (
@@ -1174,8 +1406,13 @@ export const PushNotificationCenter: React.FC<PushNotificationCenterProps> = ({ 
                                 : 'bg-[#0D161E] border-[#1E3B4D] text-[#6E92A8]'
                           }`}
                         >
-                          {camp.status}
+                          {isDraft ? 'Draft · Pending Approval' : camp.status}
                         </span>
+                        {camp.approvedBy && !isDraft && (
+                          <span className="px-2 py-0.5 rounded-[2px] bg-[#061D17] border border-[#6BFFCA]/40 text-[#6BFFCA]">
+                            Admin Approved
+                          </span>
+                        )}
                         {camp.priority === 'breaking' && (
                           <span className="px-2 py-0.5 rounded-[2px] bg-[#5B0F17] border border-[#FF5A67]/60 text-white">
                             Breaking
@@ -1234,30 +1471,31 @@ export const PushNotificationCenter: React.FC<PushNotificationCenterProps> = ({ 
 
                   {/* Campaign Row Actions */}
                   <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-[#1E3B4D]/60">
-                    <button
-                      type="button"
-                      onClick={() => loadCampaignIntoEditor(camp)}
-                      className="min-h-[34px] px-3 py-1 rounded-[2px] bg-[#04080D] border border-[#25546D] hover:border-[#34D8F8]/70 font-mono text-xs text-[#D4ECF7] inline-flex items-center gap-1.5 cursor-pointer"
-                    >
-                      <Edit3 className="w-3.5 h-3.5" aria-hidden="true" />
-                      <span>Edit</span>
-                    </button>
-
-                    {!isLive ? (
+                    {isDraft ? (
                       <button
                         type="button"
-                        disabled={saving}
-                        onClick={() => void setCampaignStatus(camp, 'live')}
-                        className="min-h-[34px] px-3 py-1 rounded-[2px] bg-[#8B0000] hover:bg-[#B32632] font-mono text-xs text-white inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                        onClick={() => loadCampaignIntoEditor(camp, false)}
+                        className="min-h-[34px] px-3 py-1 rounded-[2px] bg-[#0C3144] border border-[#34D8F8]/70 font-mono text-xs text-[#E5F4FA] inline-flex items-center gap-1.5 cursor-pointer"
                       >
-                        <Send className="w-3.5 h-3.5" aria-hidden="true" />
-                        <span>Push Live</span>
+                        <ShieldCheck className="w-3.5 h-3.5 text-[#34D8F8]" aria-hidden="true" />
+                        <span>Inspect &amp; Approve</span>
                       </button>
                     ) : (
                       <button
                         type="button"
+                        onClick={() => loadCampaignIntoEditor(camp, true)}
+                        className="min-h-[34px] px-3 py-1 rounded-[2px] bg-[#04080D] border border-[#25546D] hover:border-[#34D8F8]/70 font-mono text-xs text-[#D4ECF7] inline-flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <Edit3 className="w-3.5 h-3.5" aria-hidden="true" />
+                        <span>Duplicate as New Dispatch</span>
+                      </button>
+                    )}
+
+                    {isLive && (
+                      <button
+                        type="button"
                         disabled={saving}
-                        onClick={() => void setCampaignStatus(camp, 'archived')}
+                        onClick={() => void archiveCampaign(camp)}
                         className="min-h-[34px] px-3 py-1 rounded-[2px] bg-[#04080D] border border-amber-600/50 hover:border-amber-400 font-mono text-xs text-amber-200 inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                       >
                         <Archive className="w-3.5 h-3.5" aria-hidden="true" />

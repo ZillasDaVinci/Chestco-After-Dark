@@ -59,6 +59,7 @@ export default defineConfig(({command}) => {
           'pwa-192x192-v4.png',
           'pwa-512x512-v4.png',
           'pwa-maskable-512x512-v4.png',
+          'sw-push-click.js',
           'assets/aistudio/927085F8-C40B-473C-93A2-3A8828E09501_b20f1b65.png',
         ],
         manifest: {
@@ -94,6 +95,7 @@ export default defineConfig(({command}) => {
           ],
         },
         workbox: {
+          importScripts: ['sw-push-click.js'],
           globPatterns: ['**/*.{js,css,html,ico,svg,woff,woff2,webmanifest}'],
           globIgnores: ['audio/**','**/manifest.webmanifest','**/feed-lab.html','**/app-release.json'],
           navigateFallback: `${base}index.html`,

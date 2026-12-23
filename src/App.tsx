@@ -58,6 +58,13 @@ import {
   signOutUser,
   testConnection,
 } from './lib/firebase';
+import {
+  isPushOptedOut,
+  optInToPushAlerts,
+  optOutOfPushAlerts,
+  PUSH_PERMISSION_EVENT,
+  recordPushInteraction,
+} from './lib/pushNotifications';
 import { AudioNarrationProvider } from './lib/narration';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { CaseCoverPlate } from './components/CaseCoverPlate';
@@ -218,8 +225,20 @@ function restoreCurrentView(): SavedView | null {
 function AppInner() {
   useEffect(() => { captureFirstCampaign(); }, []);
   const [restoredView] = useState(restoreCurrentView);
+  const [initialPushRoute] = useState<{ open: boolean; campaignId: string | null }>(() => {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('openNotifications') === '1') {
+        const cid = params.get('campaignId');
+        return { open: true, campaignId: cid && /^[a-zA-Z0-9_-]{1,64}$/.test(cid) ? cid : null };
+      }
+    } catch {
+      // ignore URL parsing errors
+    }
+    return { open: false, campaignId: null };
+  });
   const [showSplash, setShowSplash] = useState(
-    () => !restoredView && window.location.hash !== '#archive-home'
+    () => !initialPushRoute.open && !restoredView && window.location.hash !== '#archive-home'
   );
   const [reducedMotion, setReducedMotion] = useState(false);
   const [nightVision, setNightVision] = useState<boolean>(() => {
@@ -229,6 +248,7 @@ function AppInner() {
       return false;
     }
   });
+  const [pushOptedOut, setPushOptedOut] = useState<boolean>(() => isPushOptedOut());
 
   useEffect(() => {
     document.documentElement.classList.toggle('night-vision-mode', nightVision);
@@ -238,6 +258,16 @@ function AppInner() {
       // Ignore storage failures
     }
   }, [nightVision]);
+
+  useEffect(() => {
+    const syncOpt = () => setPushOptedOut(isPushOptedOut());
+    window.addEventListener(PUSH_PERMISSION_EVENT, syncOpt);
+    window.addEventListener('storage', syncOpt);
+    return () => {
+      window.removeEventListener(PUSH_PERMISSION_EVENT, syncOpt);
+      window.removeEventListener('storage', syncOpt);
+    };
+  }, []);
 
   const [quickMenuOpen, setQuickMenuOpen] = useState(false);
   useEffect(() => {
@@ -350,7 +380,32 @@ function AppInner() {
   const [user, setUser] = useState<User | null>(null);
   const [syncedProfile,setSyncedProfile]=useState('');
   const invite=useInvite(user?.uid===syncedProfile?syncedProfile:'');
-  const [notificationOpen,setNotificationOpen]=useState(false);
+  const [notificationOpen,setNotificationOpen]=useState(() => initialPushRoute.open);
+  const [highlightedPushId,setHighlightedPushId]=useState<string | null>(() => initialPushRoute.campaignId);
+  useEffect(() => {
+    if (!initialPushRoute.open) return;
+    if (initialPushRoute.campaignId) {
+      void recordPushInteraction(initialPushRoute.campaignId, {
+        delivered: true,
+        nativePushShown: true,
+        clicked: true,
+      });
+    }
+    try {
+      const cleanUrl = new URL(window.location.href);
+      cleanUrl.searchParams.delete('openNotifications');
+      cleanUrl.searchParams.delete('campaignId');
+      window.history.replaceState({}, '', cleanUrl.pathname + cleanUrl.search + cleanUrl.hash);
+    } catch {
+      // ignore history errors
+    }
+  }, [initialPushRoute]);
+  const openNotificationCenterFromPush = React.useCallback((campaignId?: string) => {
+    setQuickMenuOpen(false);
+    setShowSplash(false);
+    setHighlightedPushId(campaignId || null);
+    setNotificationOpen(true);
+  }, []);
   const [dashboardCommunity,setDashboardCommunity]=useState<DashboardCommunity|null>(null);
   const dashboardScope=dashboardCommunity?.uid===user?.uid?dashboardCommunity:null;
   const [dashboardRequest,setDashboardRequest]=useState(0);
@@ -770,6 +825,9 @@ function AppInner() {
           onToggleNightVision={() => setNightVision((v) => !v)}
           caseCount={allCases.length}
         />
+        <Suspense fallback={null}>
+          <PushDeliveryBridge onOpenNotificationCenter={openNotificationCenterFromPush} />
+        </Suspense>
         <FloatingAmbienceButton onSplash reducedMotion={reducedMotion} />
         {nightVision && <div className="night-vision-veil" aria-hidden="true" />}
       </div>
@@ -817,6 +875,39 @@ function AppInner() {
                 <span>Night-Vision Red-Light Mode</span>
                 <span className="font-mono text-[10px] uppercase tracking-wider px-1.5 py-0.5 rounded-sm border border-[#9B8050]/40">
                   {nightVision ? 'ON' : 'OFF'}
+                </span>
+              </button>
+              <button
+                type="button"
+                aria-pressed={!pushOptedOut}
+                onClick={() => {
+                  if (pushOptedOut) {
+                    void optInToPushAlerts().then((res) => {
+                      setPushOptedOut(false);
+                      showToast(
+                        res.permission === 'granted'
+                          ? 'Push alerts opted in (OS & in-app notifications active).'
+                          : 'Push alerts opted in for this device.',
+                      );
+                    });
+                  } else {
+                    void optOutOfPushAlerts().then(() => {
+                      setPushOptedOut(true);
+                      showToast('Opted out of push alerts on this device.');
+                    });
+                  }
+                }}
+                className="flex w-full items-center justify-between text-left px-3 py-2.5 text-sm text-[#D8C7A3] hover:bg-[#9B8050]/15 rounded"
+              >
+                <span>Push Dispatch Alerts</span>
+                <span
+                  className={`font-mono text-[10px] uppercase tracking-wider px-1.5 py-0.5 rounded-sm border ${
+                    pushOptedOut
+                      ? 'border-red-500/45 text-red-300'
+                      : 'border-emerald-500/45 text-emerald-300'
+                  }`}
+                >
+                  {pushOptedOut ? 'OPTED OUT' : 'OPTED IN'}
                 </span>
               </button>
               <PWAInstallMenuItem onAction={() => setQuickMenuOpen(false)} />
@@ -879,26 +970,41 @@ function AppInner() {
           <PWAInstallNavTab />
         </nav>
 
-        {/* Zone 3: Night Vision, Notifications, Games (mobile), Live feeds, TikTok videos and Archivist */}
+        {/* Zone 3: Notifications, Games (mobile), Live feeds, TikTok videos and Archivist */}
         <div className="flex items-center gap-0.5 sm:gap-2 shrink-0">
-          <button
-            type="button"
-            onClick={() => {
-              setNightVision((v) => !v);
-              showToast(!nightVision ? 'Night-Vision Red-Light Mode enabled.' : 'Night-Vision Mode off.');
-            }}
-            aria-pressed={nightVision}
-            aria-label={nightVision ? 'Disable Night-Vision Red-Light Mode' : 'Enable Night-Vision Red-Light Mode'}
-            title={nightVision ? 'Night-Vision Red-Light: ON' : 'Night-Vision Red-Light Mode'}
-            className={`min-w-[32px] sm:min-w-[36px] min-h-[40px] flex items-center justify-center text-sm font-medium cursor-pointer transition-colors ${
-              nightVision
-                ? 'text-[#FF4D4D] border-b border-[#FF3B3B]'
-                : 'text-[#D8C7A3] hover:text-[#E5E5E5]'
-            }`}
-          >
-            <Eye className="w-[18px] h-[18px]" aria-hidden="true" />
-          </button>
-          {(user?.emailVerified&&!user.isAnonymous||notificationOpen)&&<Suspense fallback={null}><NotificationCenter user={user} cases={allCases} accountCollections={collectionScope} dashboardRequest={dashboardRequest} onDashboardSummary={setDashboardCommunity} open={notificationOpen} onOpen={()=>{setQuickMenuOpen(false);setNotificationOpen(true);}} onClose={()=>setNotificationOpen(false)} onNavigate={(action,caseId,category)=>{if(category==='messages')openDashboardSection('messaging');else if(action==='community')openSubView('community');else if(action==='case'){const target=allCases.find(c=>c.id===caseId);if(target)void openCaseFile(target);}else navigateTab('profile');}}/></Suspense>}
+          <Suspense fallback={null}>
+            <NotificationCenter
+              user={user}
+              cases={allCases}
+              accountCollections={collectionScope}
+              dashboardRequest={dashboardRequest}
+              onDashboardSummary={setDashboardCommunity}
+              open={notificationOpen}
+              highlightedCampaignId={highlightedPushId}
+              onOpen={() => {
+                setQuickMenuOpen(false);
+                setNotificationOpen(true);
+              }}
+              onClose={() => {
+                setNotificationOpen(false);
+                setHighlightedPushId(null);
+              }}
+              onOpenPushUrl={(url) => {
+                if (url === '/timeline/') openSubView('timeline');
+                else if (url === '/archive/') navigateTab('archive');
+                else if (url === '/map/') navigateTab('map');
+                else if (url.startsWith('/')) window.location.assign(url);
+              }}
+              onNavigate={(action, caseId, category) => {
+                if (category === 'messages') openDashboardSection('messaging');
+                else if (action === 'community') openSubView('community');
+                else if (action === 'case') {
+                  const target = allCases.find((c) => c.id === caseId);
+                  if (target) void openCaseFile(target);
+                } else navigateTab('profile');
+              }}
+            />
+          </Suspense>
           <button
             type="button"
             onClick={() => openInteractive('games')}
@@ -956,6 +1062,30 @@ function AppInner() {
       {activeTab === 'home' && !subView && (
         <MoonPhaseBadge variant="floating" onOpenAlmanac={() => openInteractive('almanac')} />
       )}
+
+      {/* Floating Night-Vision Red-Light Eye toggle — matches Splash page design across every page;
+          stacked directly underneath the Moon Phase icon on the landing page */}
+      <button
+        type="button"
+        onClick={() => {
+          setNightVision((v) => !v);
+          showToast(!nightVision ? 'Night-Vision Red-Light Mode enabled.' : 'Night-Vision Mode off.');
+        }}
+        aria-pressed={nightVision}
+        aria-label={nightVision ? 'Disable Night-Vision Red-Light Mode' : 'Enable Night-Vision Red-Light Mode'}
+        title={nightVision ? 'Night-Vision Red-Light: ON' : 'Night-Vision Red-Light Mode'}
+        className={`fixed ${
+          activeTab === 'home' && !subView
+            ? 'top-[calc(118px+var(--header-top-pad))]'
+            : 'top-[calc(66px+var(--header-top-pad))]'
+        } right-3.5 md:right-5 z-[39] w-11 h-11 rounded-full backdrop-blur-md flex items-center justify-center transition-all duration-200 cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D8C7A3] ${
+          nightVision
+            ? 'bg-[#2A0507]/85 border border-[#FF4D4D]/80 text-[#FF5E5E] shadow-[0_6px_22px_rgba(0,0,0,0.7),0_0_18px_rgba(255,60,60,0.3)]'
+            : 'bg-[#0D0F14]/70 hover:bg-[#1A150E]/90 border border-[#C0A36A]/55 hover:border-[#FF5E5E]/70 text-[#E4D5B4] hover:text-[#FF6B6B] shadow-[0_6px_20px_rgba(0,0,0,0.65)]'
+        }`}
+      >
+        <Eye className="w-[19px] h-[19px]" aria-hidden="true" />
+      </button>
 
       {/* Slim Install Now bar — shown only when not yet installed */}
       {subView !== 'archivist' && <PWAInstallBanner />}
@@ -1808,18 +1938,7 @@ function AppInner() {
       )}
 
       <Suspense fallback={null}>
-        <PushDeliveryBridge
-          onOpenCaseId={(caseId) => {
-            const target = allCases.find((c) => c.id === caseId);
-            if (target) void openCaseFile(target);
-          }}
-          onOpenUrl={(url) => {
-            if (url === '/timeline/') openSubView('timeline');
-            else if (url === '/archive/') navigateTab('archive');
-            else if (url === '/map/') navigateTab('map');
-            else if (url.startsWith('/')) window.location.assign(url);
-          }}
-        />
+        <PushDeliveryBridge onOpenNotificationCenter={openNotificationCenterFromPush} />
       </Suspense>
       <FloatingAmbienceButton
         avoidMobileBottomComposer={subView === 'archivist'}

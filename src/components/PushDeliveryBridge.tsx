@@ -1,10 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { collection, limit, onSnapshot, query, where } from 'firebase/firestore';
-import { Bell, BellRing, ExternalLink, X } from 'lucide-react';
+import { Bell, BellOff, BellRing, ChevronRight, X } from 'lucide-react';
 import { db } from '../lib/firebase';
 import {
   getBrowserPushPermission,
   getLocalCampaignInteraction,
+  isPushOptedOut,
+  optOutOfPushAlerts,
   PUSH_PERMISSION_EVENT,
   recordPushInteraction,
   requestBrowserPushPermission,
@@ -15,8 +17,32 @@ import {
 } from '../lib/pushNotifications';
 
 interface PushDeliveryBridgeProps {
-  onOpenCaseId?: (caseId: string) => void;
-  onOpenUrl?: (url: string) => void;
+  onOpenNotificationCenter: (campaignId?: string) => void;
+}
+
+const SEEN_SEND_VERSION_KEY = 'chestco_push_seen_send_v1';
+
+function loadSeenSendVersions(): Record<string, number> {
+  try {
+    const raw = window.localStorage.getItem(SEEN_SEND_VERSION_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? (parsed as Record<string, number>) : {};
+  } catch {
+    return {};
+  }
+}
+
+function markSendVersionSeen(campaignId: string, sentMs: number): void {
+  try {
+    const map = loadSeenSendVersions();
+    map[campaignId] = sentMs;
+    const keys = Object.keys(map);
+    const trimmed = keys.length > 80 ? Object.fromEntries(keys.slice(-80).map((k) => [k, map[k]])) : map;
+    window.localStorage.setItem(SEEN_SEND_VERSION_KEY, JSON.stringify(trimmed));
+  } catch {
+    // ignore storage failure
+  }
 }
 
 function toTimestampMs(value: unknown): number {
@@ -35,37 +61,84 @@ function toTimestampMs(value: unknown): number {
 }
 
 export const PushDeliveryBridge: React.FC<PushDeliveryBridgeProps> = ({
-  onOpenCaseId,
-  onOpenUrl,
+  onOpenNotificationCenter,
 }) => {
   const [activeCampaign, setActiveCampaign] = useState<PushCampaignRecord | null>(null);
   const [permission, setPermission] = useState<PushPermissionState>(() => getBrowserPushPermission());
+  const [optedOut, setOptedOut] = useState<boolean>(() => isPushOptedOut());
   const [enablingPush, setEnablingPush] = useState(false);
-  const processedIdsRef = useRef<Set<string>>(new Set());
+  const deliveredKeysRef = useRef<Set<string>>(new Set());
 
-  // Sync device push opt-in telemetry on startup & whenever permission changes
+  // Listen for Service Worker notification click messages to route straight into Notification Center
   useEffect(() => {
-    void syncPushSubscriber().then((perm) => setPermission(perm));
+    if (!('serviceWorker' in navigator)) return;
+    const onSwMessage = (event: MessageEvent) => {
+      const data = event.data as { type?: string; campaignId?: string } | null;
+      if (data?.type === 'CHESTCO_OPEN_NOTIFICATION_CENTER') {
+        if (data.campaignId) {
+          void recordPushInteraction(data.campaignId, {
+            delivered: true,
+            nativePushShown: true,
+            clicked: true,
+          });
+        }
+        setActiveCampaign(null);
+        onOpenNotificationCenter(data.campaignId || undefined);
+      }
+    };
+    navigator.serviceWorker.addEventListener('message', onSwMessage);
+    return () => navigator.serviceWorker.removeEventListener('message', onSwMessage);
+  }, [onOpenNotificationCenter]);
+
+  // Sync device push opt-in/out state on startup & whenever user toggles preference
+  useEffect(() => {
+    void syncPushSubscriber().then((res) => {
+      setPermission(res.permission);
+      setOptedOut(res.optedOut);
+    });
 
     const onPermEvent = (e: Event) => {
-      const detail = (e as CustomEvent<{ permission?: PushPermissionState }>).detail;
+      const detail = (e as CustomEvent<{ permission?: PushPermissionState; optedOut?: boolean }>).detail;
       if (detail?.permission) setPermission(detail.permission);
+      if (typeof detail?.optedOut === 'boolean') {
+        setOptedOut(detail.optedOut);
+        if (detail.optedOut) setActiveCampaign(null);
+      }
+    };
+    const onStorage = () => {
+      const out = isPushOptedOut();
+      setOptedOut(out);
+      if (out) setActiveCampaign(null);
     };
     window.addEventListener(PUSH_PERMISSION_EVENT, onPermEvent);
-    return () => window.removeEventListener(PUSH_PERMISSION_EVENT, onPermEvent);
+    window.addEventListener('storage', onStorage);
+    return () => {
+      window.removeEventListener(PUSH_PERMISSION_EVENT, onPermEvent);
+      window.removeEventListener('storage', onStorage);
+    };
   }, []);
 
-  // Live listener for admin-published push campaigns (up to 5 active, sorted client-side)
+  // Live listener for admin-approved live push campaigns (skipped completely when user opted out)
   useEffect(() => {
+    if (optedOut) {
+      setActiveCampaign(null);
+      return;
+    }
+
     const q = query(
       collection(db, 'pushCampaigns'),
       where('status', '==', 'live'),
-      limit(5),
+      limit(10),
     );
 
     const unsubscribe = onSnapshot(
       q,
       (snapshot) => {
+        if (isPushOptedOut()) {
+          setActiveCampaign(null);
+          return;
+        }
+
         const liveCampaigns: PushCampaignRecord[] = snapshot.docs
           .map((d) => ({
             id: d.id,
@@ -78,9 +151,19 @@ export const PushDeliveryBridge: React.FC<PushDeliveryBridgeProps> = ({
             return tb - ta;
           });
 
-        // Pick the newest live campaign the visitor has not already clicked or dismissed
+        const seenVersions = loadSeenSendVersions();
+
         const nextUnseen = liveCampaigns.find((campaign) => {
+          const sentMs =
+            toTimestampMs(campaign.sentAt) ||
+            toTimestampMs(campaign.updatedAt) ||
+            toTimestampMs(campaign.createdAt);
           const local = getLocalCampaignInteraction(campaign.id);
+          const seenAt = seenVersions[campaign.id] || 0;
+          // If this campaign was re-pushed at a newer timestamp, show it again!
+          if (sentMs > 0 && seenAt > 0 && sentMs > seenAt + 2000) {
+            return true;
+          }
           return !local || (!local.dismissed && !local.clicked);
         });
 
@@ -91,31 +174,35 @@ export const PushDeliveryBridge: React.FC<PushDeliveryBridgeProps> = ({
 
         setActiveCampaign(nextUnseen);
 
-        // Fire native browser/PWA notification & record delivery once per campaign per device
-        if (!processedIdsRef.current.has(nextUnseen.id)) {
-          processedIdsRef.current.add(nextUnseen.id);
-          const local = getLocalCampaignInteraction(nextUnseen.id);
-          const alreadyDelivered = Boolean(local?.delivered);
+        const sentMs =
+          toTimestampMs(nextUnseen.sentAt) ||
+          toTimestampMs(nextUnseen.updatedAt) ||
+          toTimestampMs(nextUnseen.createdAt) ||
+          Date.now();
+        const deliveryKey = `${nextUnseen.id}:${sentMs}`;
 
-          if (!alreadyDelivered) {
+        if (!deliveredKeysRef.current.has(deliveryKey)) {
+          deliveredKeysRef.current.add(deliveryKey);
+          const seenAt = seenVersions[nextUnseen.id] || 0;
+          const isFreshDelivery = seenAt === 0 || sentMs > seenAt + 2000;
+
+          if (isFreshDelivery) {
             void (async () => {
               const nativeShown = await showNativeBrowserNotification(
                 nextUnseen.title,
                 nextUnseen.body,
                 {
-                  tag: `chestco-${nextUnseen.id}`,
+                  tag: `chestco-${nextUnseen.id}-${sentMs}`,
+                  campaignId: nextUnseen.id,
                   onClick: () => {
+                    markSendVersionSeen(nextUnseen.id, sentMs);
                     void recordPushInteraction(nextUnseen.id, {
                       delivered: true,
                       nativePushShown: true,
                       clicked: true,
                     });
-                    if (nextUnseen.caseId && onOpenCaseId) {
-                      onOpenCaseId(nextUnseen.caseId);
-                    } else if (nextUnseen.targetUrl && onOpenUrl) {
-                      onOpenUrl(nextUnseen.targetUrl);
-                    }
                     setActiveCampaign(null);
+                    onOpenNotificationCenter(nextUnseen.id);
                   },
                 },
               );
@@ -133,31 +220,45 @@ export const PushDeliveryBridge: React.FC<PushDeliveryBridgeProps> = ({
     );
 
     return () => unsubscribe();
-  }, [onOpenCaseId, onOpenUrl]);
+  }, [optedOut, onOpenNotificationCenter]);
 
-  if (!activeCampaign) return null;
+  if (optedOut || !activeCampaign) return null;
 
   const isBreaking = activeCampaign.priority === 'breaking';
-  const hasDestination = Boolean(activeCampaign.caseId || activeCampaign.targetUrl);
+  const currentSentMs =
+    toTimestampMs(activeCampaign.sentAt) ||
+    toTimestampMs(activeCampaign.updatedAt) ||
+    toTimestampMs(activeCampaign.createdAt) ||
+    Date.now();
 
-  const handleOpen = () => {
+  const handleOpenNotificationCenter = () => {
     const current = activeCampaign;
     setActiveCampaign(null);
+    markSendVersionSeen(current.id, currentSentMs);
     void recordPushInteraction(current.id, { delivered: true, clicked: true });
-    if (current.caseId && onOpenCaseId) {
-      onOpenCaseId(current.caseId);
-    } else if (current.targetUrl && onOpenUrl) {
-      onOpenUrl(current.targetUrl);
-    }
+    onOpenNotificationCenter(current.id);
   };
 
-  const handleDismiss = () => {
+  const handleDismiss = (e: React.MouseEvent) => {
+    e.stopPropagation();
     const current = activeCampaign;
     setActiveCampaign(null);
+    markSendVersionSeen(current.id, currentSentMs);
     void recordPushInteraction(current.id, { delivered: true, dismissed: true });
   };
 
-  const handleEnableBrowserPush = async () => {
+  const handleOptOut = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    const current = activeCampaign;
+    setActiveCampaign(null);
+    setOptedOut(true);
+    markSendVersionSeen(current.id, currentSentMs);
+    void recordPushInteraction(current.id, { delivered: true, dismissed: true });
+    void optOutOfPushAlerts();
+  };
+
+  const handleEnableBrowserPush = async (e: React.MouseEvent) => {
+    e.stopPropagation();
     setEnablingPush(true);
     try {
       const result = await requestBrowserPushPermission();
@@ -171,17 +272,21 @@ export const PushDeliveryBridge: React.FC<PushDeliveryBridgeProps> = ({
     <aside
       role="region"
       aria-label="Live archive dispatch alert"
-      className="fixed top-[calc(64px+var(--header-top-pad))] left-1/2 -translate-x-1/2 z-40 w-[calc(100%-1.5rem)] max-w-xl"
+      className="fixed top-[calc(64px+var(--header-top-pad))] left-1/2 -translate-x-1/2 z-[70] w-[calc(100%-1.5rem)] max-w-xl"
     >
       <div
-        className={`rounded-sm border shadow-[0_14px_38px_rgba(0,0,0,0.75)] backdrop-blur-md p-4 space-y-3 ${
+        className={`rounded-sm border shadow-[0_14px_38px_rgba(0,0,0,0.78)] backdrop-blur-md p-4 space-y-3 transition-colors ${
           isBreaking
-            ? 'bg-[#17090B]/95 border-[#B32632] text-[#F5EBEB]'
-            : 'bg-[#0B141C]/95 border-[#34D8F8]/55 text-[#E5F4FA]'
+            ? 'bg-[#17090B]/95 border-[#B32632] hover:border-[#FF5A67] text-[#F5EBEB]'
+            : 'bg-[#0B141C]/95 border-[#34D8F8]/55 hover:border-[#34D8F8] text-[#E5F4FA]'
         }`}
       >
         <div className="flex items-start justify-between gap-3">
-          <div className="flex items-start gap-2.5 min-w-0">
+          <button
+            type="button"
+            onClick={handleOpenNotificationCenter}
+            className="flex items-start gap-2.5 min-w-0 flex-1 text-left cursor-pointer group"
+          >
             <span
               className={`mt-0.5 w-8 h-8 rounded-sm border flex items-center justify-center shrink-0 ${
                 isBreaking
@@ -197,16 +302,16 @@ export const PushDeliveryBridge: React.FC<PushDeliveryBridgeProps> = ({
                   isBreaking ? 'text-[#FF8A8A]' : 'text-[#34D8F8]'
                 }`}
               >
-                {isBreaking ? 'Breaking After Dark Dispatch' : 'ChestCo. After Dark Alert'}
+                {isBreaking ? 'Breaking After Dark Dispatch' : 'ChestCo. After Dark Alert'} · Tap to Open
               </p>
-              <h3 className="font-editorial text-xl leading-snug text-white break-words">
+              <h3 className="font-editorial text-xl leading-snug text-white group-hover:text-[#D8C7A3] transition-colors break-words">
                 {activeCampaign.title}
               </h3>
               <p className="text-xs sm:text-sm text-[#E5E5E5]/85 leading-relaxed break-words">
                 {activeCampaign.body}
               </p>
             </div>
-          </div>
+          </button>
 
           <button
             type="button"
@@ -218,40 +323,26 @@ export const PushDeliveryBridge: React.FC<PushDeliveryBridgeProps> = ({
           </button>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-white/10">
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-white/10">
           <div className="flex flex-wrap items-center gap-2">
-            {hasDestination ? (
-              <button
-                type="button"
-                onClick={handleOpen}
-                className={`min-h-[36px] px-3.5 py-1.5 rounded-sm text-xs font-mono uppercase tracking-wider inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
-                  isBreaking
-                    ? 'bg-[#8B0000] hover:bg-[#B32632] text-white'
-                    : 'bg-[#0C3144] hover:bg-[#144761] border border-[#34D8F8]/60 text-[#E5F4FA]'
-                }`}
-              >
-                <span>Open Dispatch</span>
-                <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={handleOpen}
-                className={`min-h-[36px] px-3.5 py-1.5 rounded-sm text-xs font-mono uppercase tracking-wider cursor-pointer transition-colors ${
-                  isBreaking
-                    ? 'bg-[#8B0000] hover:bg-[#B32632] text-white'
-                    : 'bg-[#0C3144] hover:bg-[#144761] border border-[#34D8F8]/60 text-[#E5F4FA]'
-                }`}
-              >
-                Acknowledge
-              </button>
-            )}
+            <button
+              type="button"
+              onClick={handleOpenNotificationCenter}
+              className={`min-h-[36px] px-3.5 py-1.5 rounded-sm text-xs font-mono uppercase tracking-wider inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+                isBreaking
+                  ? 'bg-[#8B0000] hover:bg-[#B32632] text-white'
+                  : 'bg-[#0C3144] hover:bg-[#144761] border border-[#34D8F8]/60 text-[#E5F4FA]'
+              }`}
+            >
+              <span>Open Notification Center</span>
+              <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
+            </button>
 
             {permission === 'default' && (
               <button
                 type="button"
                 disabled={enablingPush}
-                onClick={() => void handleEnableBrowserPush()}
+                onClick={(e) => void handleEnableBrowserPush(e)}
                 className="min-h-[36px] px-3 py-1.5 rounded-sm border border-[#9B8050]/50 bg-[#08090B]/80 hover:bg-[#1D2026] text-[11px] font-mono text-[#D8C7A3] inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
               >
                 <Bell className="w-3.5 h-3.5" aria-hidden="true" />
@@ -260,13 +351,23 @@ export const PushDeliveryBridge: React.FC<PushDeliveryBridgeProps> = ({
             )}
           </div>
 
-          <button
-            type="button"
-            onClick={handleDismiss}
-            className="text-[11px] font-mono text-[#E5E5E5]/60 hover:text-white px-2 py-1 cursor-pointer"
-          >
-            Dismiss
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={handleOptOut}
+              className="text-[11px] font-mono text-[#E5E5E5]/65 hover:text-red-300 px-2 py-1 inline-flex items-center gap-1 cursor-pointer"
+            >
+              <BellOff className="w-3 h-3" aria-hidden="true" />
+              <span>Opt Out</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleDismiss}
+              className="text-[11px] font-mono text-[#E5E5E5]/60 hover:text-white px-2 py-1 cursor-pointer"
+            >
+              Dismiss
+            </button>
+          </div>
         </div>
       </div>
     </aside>

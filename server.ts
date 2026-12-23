@@ -620,13 +620,33 @@ app.post('/api/admin/generate-push', adminAiLimiter, async (req, res) => {
       return;
     }
 
-    const { topic, tone, caseContext, audienceNote } = req.body ?? {};
+    const {
+      topic,
+      tone,
+      caseContext,
+      caseTitle,
+      caseNumber,
+      caseMunicipality,
+      caseSummary,
+      audienceNote,
+    } = req.body ?? {};
+
     const safeTopic = typeof topic === 'string' ? topic.trim().slice(0, 400) : '';
     const safeTone = typeof tone === 'string' ? tone.trim().slice(0, 80) : 'Atmospheric Archive Alert';
-    const safeCase = typeof caseContext === 'string' ? caseContext.trim().slice(0, 1800) : '';
+    const assembledCase = [
+      typeof caseNumber === 'string' && caseNumber.trim() ? `Case Number: ${caseNumber.trim().slice(0, 40)}` : '',
+      typeof caseTitle === 'string' && caseTitle.trim() ? `Title: ${caseTitle.trim().slice(0, 160)}` : '',
+      typeof caseMunicipality === 'string' && caseMunicipality.trim()
+        ? `Municipality: ${caseMunicipality.trim().slice(0, 100)}`
+        : '',
+      typeof caseSummary === 'string' && caseSummary.trim() ? `Summary: ${caseSummary.trim().slice(0, 900)}` : '',
+      typeof caseContext === 'string' && caseContext.trim() ? caseContext.trim().slice(0, 1400) : '',
+    ]
+      .filter(Boolean)
+      .join('\n');
     const safeAudience = typeof audienceNote === 'string' ? audienceNote.trim().slice(0, 240) : '';
 
-    if (safeTopic.length < 3 && safeCase.length < 3) {
+    if (safeTopic.length < 3 && assembledCase.length < 3) {
       res.status(400).json({ error: 'Enter a topic or pick a Chester County case file to generate messages.' });
       return;
     }
@@ -644,38 +664,73 @@ app.post('/api/admin/generate-push', adminAiLimiter, async (req, res) => {
       properties: {
         pushTitle: { type: 'string', description: 'Short punchy push notification title (max 60 characters).' },
         pushBody: { type: 'string', description: 'Compelling push notification body (max 155 characters).' },
-        smsText: { type: 'string', description: 'Concise SMS/text alert (max 160 characters) with chestcoafterdark.com call to action.' },
+        smsText: {
+          type: 'string',
+          description: 'Concise SMS/text alert (max 160 characters) with chestcoafterdark.com call to action.',
+        },
         emailSubject: { type: 'string', description: 'Engaging email subject line (max 90 characters).' },
-        emailBody: { type: 'string', description: 'Formatted 2-3 paragraph email dispatch message ready to send to archive subscribers.' },
+        emailBody: {
+          type: 'string',
+          description: 'Formatted 2-3 paragraph email dispatch message ready for admin review before sending.',
+        },
       },
       required: ['pushTitle', 'pushBody', 'smsText', 'emailSubject', 'emailBody'],
     };
 
     const prompt = [
-      `Write coordinated Push Notification, SMS/Text, and Email copy for ChestCo. After Dark (Chester County, PA historical & paranormal research archive).`,
+      'Write coordinated Push Notification, SMS/Text, and Email draft copy for ChestCo. After Dark (Chester County, PA historical & paranormal research archive).',
       `TONE / STYLE: ${safeTone}`,
       safeTopic ? `TOPIC / ANNOUNCEMENT: ${safeTopic}` : '',
-      safeCase ? `CASE FILE CONTEXT:\n${safeCase}` : '',
+      assembledCase ? `CASE FILE CONTEXT:\n${assembledCase}` : '',
       safeAudience ? `AUDIENCE FOCUS: ${safeAudience}` : '',
-      `RULES: Keep it moody, grounded, respectful of real Chester County history, never fabricate historical dates or unverified facts, and make readers want to tap in to explore.`,
+      'RULES: Keep it moody, grounded, respectful of real Chester County history, never fabricate historical dates or unverified facts, and return valid JSON matching the schema.',
     ]
       .filter(Boolean)
       .join('\n\n');
 
-    const interaction = await ai.interactions.create({
-      model: 'gemini-helium',
-      input: prompt,
-      system_instruction:
-        'You are the editorial communications director for ChestCo. After Dark (chestcoafterdark.com). Craft crisp, atmospheric, high-CTR notifications for mobile push, SMS text, and email dispatches.',
-      response_format: {
-        type: 'text',
-        mime_type: 'application/json',
-        schema,
-      },
-      store: false,
-    });
+    const systemInstruction =
+      'You are the editorial communications director for ChestCo. After Dark (chestcoafterdark.com). Craft crisp, atmospheric, high-CTR draft notifications for mobile push, SMS text, and email dispatches. Return strictly valid JSON matching the requested schema.';
 
-    const rawText = (interaction.output_text || '').trim();
+    // Use fast gemini-3.5-flash-lite first (~1s response) with gemini-helium minimal-thinking fallback
+    const candidates: Array<{ model: string; thinking?: 'minimal' }> = [
+      { model: 'gemini-3.5-flash-lite' },
+      { model: 'gemini-helium', thinking: 'minimal' },
+    ];
+
+    let interaction: Awaited<ReturnType<typeof ai.interactions.create>> | null = null;
+    let lastError: unknown = null;
+
+    for (const candidate of candidates) {
+      try {
+        interaction = await ai.interactions.create({
+          model: candidate.model,
+          input: prompt,
+          system_instruction: systemInstruction,
+          ...(candidate.thinking ? { generation_config: { thinking_level: candidate.thinking } } : {}),
+          response_format: {
+            type: 'text',
+            mime_type: 'application/json',
+            schema,
+          },
+          store: false,
+        });
+        if (interaction?.output_text?.trim()) break;
+      } catch (err) {
+        lastError = err;
+        console.warn(`Push AI generator model ${candidate.model} failed, trying fallback:`, err);
+      }
+    }
+
+    if (!interaction?.output_text?.trim()) {
+      throw lastError instanceof Error ? lastError : new Error('AI service returned an empty draft.');
+    }
+
+    const rawText = interaction.output_text
+      .trim()
+      .replace(/^```(?:json)?\s*/i, '')
+      .replace(/\s*```$/i, '')
+      .trim();
+
     let parsed: {
       pushTitle?: string;
       pushBody?: string;

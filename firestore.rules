@@ -883,10 +883,11 @@ service cloud.firestore {
 
     function isValidPushSubscriber(data) {
       return data.keys().hasAll(['deviceId', 'permission', 'pushAllowed', 'platform', 'installedPwa', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['deviceId', 'permission', 'pushAllowed', 'platform', 'installedPwa', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['deviceId', 'permission', 'pushAllowed', 'optedOut', 'platform', 'installedPwa', 'createdAt', 'updatedAt'])
         && isValidDeviceId(data.deviceId)
         && data.permission is string && data.permission in ['granted', 'denied', 'default', 'unsupported']
         && data.pushAllowed is bool
+        && (!('optedOut' in data) || data.optedOut is bool)
         && isValidPushPlatform(data.platform)
         && data.installedPwa is bool
         && data.createdAt is timestamp
@@ -906,7 +907,7 @@ service cloud.firestore {
         && incoming().deviceId == existing().deviceId
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
-        && incoming().diff(existing()).affectedKeys().hasOnly(['permission', 'pushAllowed', 'platform', 'installedPwa', 'updatedAt']);
+        && incoming().diff(existing()).affectedKeys().hasOnly(['permission', 'pushAllowed', 'optedOut', 'platform', 'installedPwa', 'updatedAt']);
       allow delete: if isValidDeviceId(deviceId) && isAdmin();
     }
 
@@ -915,7 +916,8 @@ service cloud.firestore {
         && data.keys().hasOnly([
           'title', 'body', 'smsText', 'emailSubject', 'emailBody',
           'targetUrl', 'caseId', 'channels', 'status', 'priority',
-          'aiGenerated', 'createdBy', 'createdAt', 'updatedAt', 'sentAt'
+          'aiGenerated', 'createdBy', 'approvedBy', 'approvedAt',
+          'createdAt', 'updatedAt', 'sentAt'
         ])
         && data.title is string && data.title.size() > 0 && data.title.size() <= 140
         && data.body is string && data.body.size() > 0 && data.body.size() <= 600
@@ -929,6 +931,8 @@ service cloud.firestore {
         && data.priority is string && data.priority in ['normal', 'breaking']
         && data.aiGenerated is bool
         && data.createdBy is string && data.createdBy.size() > 0 && data.createdBy.size() <= 128
+        && (!('approvedBy' in data) || (data.approvedBy is string && data.approvedBy.size() <= 128))
+        && (!('approvedAt' in data) || data.approvedAt is timestamp)
         && data.createdAt is timestamp
         && data.updatedAt is timestamp
         && (!('sentAt' in data) || data.sentAt is timestamp);
@@ -942,16 +946,22 @@ service cloud.firestore {
         && isValidPushCampaign(incoming())
         && incoming().createdBy == request.auth.uid
         && incoming().createdAt == request.time
-        && incoming().updatedAt == request.time;
+        && incoming().updatedAt == request.time
+        && (incoming().status != 'live'
+          || ('approvedBy' in incoming() && incoming().approvedBy == request.auth.uid
+              && 'approvedAt' in incoming() && incoming().approvedAt == request.time));
       allow update: if isAdmin() && isValidId(campaignId)
         && isValidPushCampaign(incoming())
         && incoming().createdBy == existing().createdBy
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
+        && (incoming().status != 'live'
+          || ('approvedBy' in incoming() && incoming().approvedBy == request.auth.uid
+              && 'approvedAt' in incoming() && incoming().approvedAt is timestamp))
         && incoming().diff(existing()).affectedKeys().hasOnly([
           'title', 'body', 'smsText', 'emailSubject', 'emailBody',
           'targetUrl', 'caseId', 'channels', 'status', 'priority',
-          'aiGenerated', 'updatedAt', 'sentAt'
+          'aiGenerated', 'approvedBy', 'approvedAt', 'updatedAt', 'sentAt'
         ]);
       allow delete: if isValidId(campaignId) && isAdmin();
     }
