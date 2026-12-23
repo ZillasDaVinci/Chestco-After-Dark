@@ -26,6 +26,7 @@ export interface SoundscapeMix {
   fireplace: number; // 0..1
   woods: number; // 0..1 (rustling forest canopy, nocturnal creek & frogs)
   owls: number; // 0..1 (distant Great Horned & Barred Owls)
+  creaks?: number; // 0..1 (optional old stone-tavern wooden floorboard creaks)
 }
 
 export const DEFAULT_SOUNDSCAPE_MIX: SoundscapeMix = {
@@ -37,6 +38,7 @@ export const DEFAULT_SOUNDSCAPE_MIX: SoundscapeMix = {
   fireplace: 0,
   woods: 0,
   owls: 0,
+  creaks: 0,
 };
 
 export type SoundscapePresetId =
@@ -275,6 +277,7 @@ export class NightAmbienceEngine {
   private fireplaceGain: GainNode | null = null;
   private woodsGain: GainNode | null = null;
   private owlsGain: GainNode | null = null;
+  private creaksGain: GainNode | null = null;
 
   private sources: AudioScheduledSourceNode[] = [];
   private cricketTimer: number | null = null;
@@ -282,6 +285,7 @@ export class NightAmbienceEngine {
   private thunderTimer: number | null = null;
   private owlTimer: number | null = null;
   private frogTimer: number | null = null;
+  private creakTimer: number | null = null;
   private disposeTimer: number | null = null;
 
   private running = false;
@@ -305,6 +309,7 @@ export class NightAmbienceEngine {
         fireplace: clamp01(initialMix.fireplace ?? DEFAULT_SOUNDSCAPE_MIX.fireplace),
         woods: clamp01(initialMix.woods ?? DEFAULT_SOUNDSCAPE_MIX.woods),
         owls: clamp01(initialMix.owls ?? DEFAULT_SOUNDSCAPE_MIX.owls),
+        creaks: clamp01(initialMix.creaks ?? 0),
       };
     }
     this.onStateChange = onStateChange ?? null;
@@ -678,6 +683,12 @@ export class NightAmbienceEngine {
       owlsGain.connect(master);
       this.owlsGain = owlsGain;
 
+      // 8) Old Stone Tavern Floorboard Creaks texture bus
+      const creaksGain = ctx.createGain();
+      creaksGain.gain.setValueAtTime((this.mix.creaks ?? 0) * 0.85, now);
+      creaksGain.connect(master);
+      this.creaksGain = creaksGain;
+
       this.sampledPlaybackAt = ctx.currentTime;
       this.running = true;
 
@@ -748,6 +759,17 @@ export class NightAmbienceEngine {
       };
       this.frogTimer = window.setTimeout(scheduleFrog, 2600);
 
+      // Schedule subtle old-timber tavern floorboard creaks
+      const scheduleCreak = () => {
+        if (!this.running || !this.ctx || !this.creaksGain) return;
+        if (this.ctx.state === 'running' && (this.mix.creaks ?? 0) > 0.04) {
+          this.playTimberCreak(this.ctx, this.creaksGain);
+        }
+        const nextMs = 5200 + Math.random() * 8800;
+        this.creakTimer = window.setTimeout(scheduleCreak, nextMs);
+      };
+      this.creakTimer = window.setTimeout(scheduleCreak, 2200);
+
       this.notifyState();
       return true;
     } catch {
@@ -759,6 +781,7 @@ export class NightAmbienceEngine {
   public setMix(partial: Partial<SoundscapeMix>) {
     const prevThunder = this.mix.thunder;
     const prevOwls = this.mix.owls;
+    const prevCreaks = this.mix.creaks ?? 0;
 
     this.mix = {
       master: partial.master !== undefined ? clamp01(partial.master) : this.mix.master,
@@ -769,16 +792,20 @@ export class NightAmbienceEngine {
       fireplace: partial.fireplace !== undefined ? clamp01(partial.fireplace) : this.mix.fireplace,
       woods: partial.woods !== undefined ? clamp01(partial.woods) : this.mix.woods,
       owls: partial.owls !== undefined ? clamp01(partial.owls) : this.mix.owls,
+      creaks: partial.creaks !== undefined ? clamp01(partial.creaks) : (this.mix.creaks ?? 0),
     };
     this.applyMixToNodes(0.08);
 
-    // Give immediate audible cues when raising Thunder or Owls from 0 so the user hears them right away
+    // Give immediate audible cues when raising Thunder, Owls, or Floorboard Creaks from 0
     if (this.running && this.ctx && this.ctx.state === 'running') {
       if (prevThunder <= 0.04 && this.mix.thunder > 0.14 && this.thunderGain) {
         this.playDistantThunder(this.ctx, this.thunderGain);
       }
       if (prevOwls <= 0.04 && this.mix.owls > 0.14 && this.owlsGain) {
         this.playDistantOwlCall(this.ctx, this.owlsGain, true);
+      }
+      if (prevCreaks <= 0.04 && (this.mix.creaks ?? 0) > 0.14 && this.creaksGain) {
+        this.playTimberCreak(this.ctx, this.creaksGain);
       }
     }
   }
@@ -810,6 +837,9 @@ export class NightAmbienceEngine {
       }
       if (this.owlsGain) {
         this.owlsGain.gain.setTargetAtTime(this.mix.owls * 0.9, now, timeConstant);
+      }
+      if (this.creaksGain) {
+        this.creaksGain.gain.setTargetAtTime((this.mix.creaks ?? 0) * 0.85, now, timeConstant);
       }
     } catch {
       // Ignore gain scheduling errors on closing contexts
@@ -1211,6 +1241,49 @@ export class NightAmbienceEngine {
     }
   }
 
+  /** Subtle resonant timber groan / distant old-tavern floorboard settle. */
+  private playTimberCreak(ctx: AudioContext, dest: AudioNode) {
+    const now = ctx.currentTime + 0.04;
+    const dur = 0.55 + Math.random() * 0.65;
+    const baseFreq = 165 + Math.random() * 145;
+
+    const osc = ctx.createOscillator();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(baseFreq, now);
+    osc.frequency.exponentialRampToValueAtTime(baseFreq * (0.72 + Math.random() * 0.14), now + dur * 0.65);
+    osc.frequency.exponentialRampToValueAtTime(baseFreq * 0.58, now + dur);
+
+    // Subtle stick-slip flutter modulation characteristic of seasoned oak planks
+    const lfo = ctx.createOscillator();
+    lfo.type = 'sine';
+    lfo.frequency.setValueAtTime(16 + Math.random() * 14, now);
+    const lfoDepth = ctx.createGain();
+    lfoDepth.gain.setValueAtTime(18 + Math.random() * 16, now);
+    lfo.connect(lfoDepth);
+    lfoDepth.connect(osc.frequency);
+
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(420 + Math.random() * 280, now);
+    bp.Q.setValueAtTime(4.8, now);
+
+    const env = ctx.createGain();
+    const peak = 0.055 + Math.random() * 0.035;
+    env.gain.setValueAtTime(0.0001, now);
+    env.gain.linearRampToValueAtTime(peak, now + 0.09);
+    env.gain.exponentialRampToValueAtTime(peak * 0.45, now + dur * 0.55);
+    env.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+
+    osc.connect(bp);
+    bp.connect(env);
+    env.connect(dest);
+
+    osc.start(now);
+    lfo.start(now);
+    osc.stop(now + dur + 0.04);
+    lfo.stop(now + dur + 0.04);
+  }
+
   /** Smooth multi-second fade-out used by the ASMR Sleep Timer before muting. */
   public fadeOutAndStop(durationSec = 6) {
     this.stopWithFade(Math.max(0.35, durationSec));
@@ -1240,6 +1313,10 @@ export class NightAmbienceEngine {
     if (this.frogTimer !== null) {
       window.clearTimeout(this.frogTimer);
       this.frogTimer = null;
+    }
+    if (this.creakTimer !== null) {
+      window.clearTimeout(this.creakTimer);
+      this.creakTimer = null;
     }
     if (this.disposeTimer !== null) {
       window.clearTimeout(this.disposeTimer);
@@ -1298,6 +1375,7 @@ export class NightAmbienceEngine {
     this.fireplaceGain = null;
     this.woodsGain = null;
     this.owlsGain = null;
+    this.creaksGain = null;
     this.masterGain = null;
     const ctx = this.ctx;
     this.ctx = null;

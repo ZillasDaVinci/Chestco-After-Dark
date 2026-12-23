@@ -16,6 +16,13 @@ try {
 
 startInstallTelemetry();
 
+// Pause ambient GPU animations automatically when backgrounded to preserve iPhone battery
+const syncTabVisibilityClass = () => {
+  document.documentElement.classList.toggle('tab-hidden', document.visibilityState === 'hidden');
+};
+syncTabVisibilityClass();
+document.addEventListener('visibilitychange', syncTabVisibilityClass);
+
 createRoot(document.getElementById('root')!).render(<App />);
 
 // Register and aggressively keep the service worker updated on iOS Safari, iOS Home-Screen PWAs, and desktop.

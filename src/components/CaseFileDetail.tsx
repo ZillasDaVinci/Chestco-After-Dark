@@ -42,6 +42,8 @@ import {
   type ReadingProgressEntry,
 } from '../lib/offlineArchive';
 import { CaseCoverPlate } from './CaseCoverPlate';
+import { CaseFieldPulse } from './CaseFieldPulse';
+import { ThenVsNowSlider } from './ThenVsNowSlider';
 import { User } from 'firebase/auth';
 
 interface CaseFileDetailProps {
@@ -572,6 +574,9 @@ export const CaseFileDetail: React.FC<CaseFileDetailProps> = ({
         </div>
       </section>
 
+      {/* 1-Tap Community Field Pulse Check-In */}
+      <CaseFieldPulse caseId={caseFile.id} caseTitle={caseFile.title} />
+
       {/* Segmented Section Tabs */}
       <div className="flex flex-wrap gap-1 p-1 bg-[#15171B] border border-[#9B8050]/20 rounded-sm w-fit">
         {(
@@ -653,6 +658,13 @@ export const CaseFileDetail: React.FC<CaseFileDetailProps> = ({
                 </ul>
               </div>
             </section>
+
+            {/* Interactive Then vs. Now Archival Plate Reveal */}
+            {caseFile.coverImage && (
+              <section aria-label="Then versus Now archival photo comparison">
+                <ThenVsNowSlider caseFile={caseFile} />
+              </section>
+            )}
 
             {/* The Legend */}
             <section className="space-y-4">

@@ -1046,5 +1046,84 @@ service cloud.firestore {
         ]);
       allow delete: if isValidId(userId) && (isOwner(userId) || isAdmin());
     }
+
+    // =========================================================================
+    // 1-Tap Community Field Pulse Check-Ins on Case Files (zero PII)
+    // =========================================================================
+    function isValidFieldPulseCounts(data) {
+      return data.keys().hasAll(['caseId', 'visited', 'unexplained', 'bucketList', 'skeptical', 'updatedAt'])
+        && data.keys().hasOnly(['caseId', 'visited', 'unexplained', 'bucketList', 'skeptical', 'updatedAt'])
+        && data.caseId is string && isValidId(data.caseId)
+        && data.visited is int && data.visited >= 0 && data.visited <= 1000000
+        && data.unexplained is int && data.unexplained >= 0 && data.unexplained <= 1000000
+        && data.bucketList is int && data.bucketList >= 0 && data.bucketList <= 1000000
+        && data.skeptical is int && data.skeptical >= 0 && data.skeptical <= 1000000
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidFieldPulseDelta(oldData, newData) {
+      let oldSum = oldData.visited + oldData.unexplained + oldData.bucketList + oldData.skeptical;
+      let newSum = newData.visited + newData.unexplained + newData.bucketList + newData.skeptical;
+      return newData.visited >= oldData.visited - 1 && newData.visited <= oldData.visited + 1
+        && newData.unexplained >= oldData.unexplained - 1 && newData.unexplained <= oldData.unexplained + 1
+        && newData.bucketList >= oldData.bucketList - 1 && newData.bucketList <= oldData.bucketList + 1
+        && newData.skeptical >= oldData.skeptical - 1 && newData.skeptical <= oldData.skeptical + 1
+        && (newSum == oldSum || newSum == oldSum + 1)
+        && (newData.visited != oldData.visited
+          || newData.unexplained != oldData.unexplained
+          || newData.bucketList != oldData.bucketList
+          || newData.skeptical != oldData.skeptical);
+    }
+
+    function isValidFieldPulseVote(data) {
+      return data.keys().hasAll(['caseId', 'deviceId', 'choice', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['caseId', 'deviceId', 'choice', 'createdAt', 'updatedAt'])
+        && data.caseId is string && isValidId(data.caseId)
+        && isValidDeviceId(data.deviceId)
+        && data.choice is string && data.choice in ['visited', 'unexplained', 'bucketList', 'skeptical']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /caseFieldPulse/{caseId} {
+      allow get: if isValidId(caseId);
+      allow list: if isAdmin() && request.query.limit <= 200;
+      allow create: if isValidId(caseId)
+        && isValidFieldPulseCounts(incoming())
+        && incoming().caseId == caseId
+        && (incoming().visited + incoming().unexplained + incoming().bucketList + incoming().skeptical) == 1
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(caseId)
+        && isValidFieldPulseCounts(incoming())
+        && incoming().caseId == existing().caseId
+        && incoming().updatedAt == request.time
+        && isValidFieldPulseDelta(existing(), incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'visited', 'unexplained', 'bucketList', 'skeptical', 'updatedAt'
+        ]);
+      allow delete: if isValidId(caseId) && isAdmin();
+    }
+
+    match /caseFieldPulseVotes/{voteId} {
+      allow get: if isValidId(voteId);
+      allow list: if isAdmin() && request.query.limit <= 500;
+      allow create: if isValidId(voteId)
+        && isValidFieldPulseVote(incoming())
+        && voteId == incoming().caseId + '_' + incoming().deviceId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && getAfter(/databases/$(database)/documents/caseFieldPulse/$(incoming().caseId)).data.updatedAt == request.time;
+      allow update: if isValidId(voteId)
+        && isValidFieldPulseVote(incoming())
+        && voteId == existing().caseId + '_' + existing().deviceId
+        && incoming().caseId == existing().caseId
+        && incoming().deviceId == existing().deviceId
+        && incoming().createdAt == existing().createdAt
+        && incoming().choice != existing().choice
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['choice', 'updatedAt'])
+        && getAfter(/databases/$(database)/documents/caseFieldPulse/$(existing().caseId)).data.updatedAt == request.time;
+      allow delete: if isValidId(voteId) && isAdmin();
+    }
   }
 }

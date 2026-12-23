@@ -188,8 +188,25 @@ const PushDeliveryBridge = React.lazy(() =>
 
 function ViewFallback() {
   return (
-    <div role="status" aria-live="polite" className="py-16 text-center text-xs font-mono text-[#D8C7A3] uppercase tracking-widest">
-      Loading archive dossier...
+    <div
+      role="status"
+      aria-live="polite"
+      aria-label="Loading archive view"
+      className="py-8 space-y-6 max-w-5xl mx-auto"
+    >
+      <div className="space-y-3 border-b border-[#9B8050]/20 pb-5">
+        <div className="h-3 w-44 rounded-sm archive-skeleton" />
+        <div className="h-9 w-72 sm:w-96 rounded-sm archive-skeleton" />
+        <div className="h-4 w-full max-w-xl rounded-sm archive-skeleton" />
+      </div>
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div className="h-44 rounded-sm archive-skeleton border border-white/5" />
+        <div className="h-44 rounded-sm archive-skeleton border border-white/5" />
+        <div className="h-44 rounded-sm archive-skeleton border border-white/5 hidden md:block" />
+      </div>
+      <p className="text-center text-[11px] font-mono text-[#D8C7A3]/80 uppercase tracking-widest">
+        Loading archive dossier...
+      </p>
     </div>
   );
 }
@@ -767,6 +784,35 @@ function AppInner() {
   }, []);
   const dailyIndex = easternCalendarDay(dailyClock);
   const dailyCase = useMemo(() => dailyArchiveCase(allCases, dailyIndex), [allCases, dailyIndex]);
+
+  // Idle background prefetch of the 3 most-visited lazy views + Daily Featured Case cover
+  useEffect(() => {
+    if (showSplash) return;
+    const nav = navigator as Navigator & { connection?: { saveData?: boolean } };
+    if (nav.connection?.saveData) return;
+
+    const warm = () => {
+      void import('./components/CaseFileDetail');
+      void import('./components/InteractiveMap');
+      void import('./components/InteractiveHub');
+      if (dailyCase?.coverImage) {
+        const img = new Image();
+        img.decoding = 'async';
+        img.src = dailyCase.coverImage;
+      }
+    };
+
+    const win = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    if (typeof win.requestIdleCallback === 'function') {
+      const idleId = win.requestIdleCallback(warm, { timeout: 3500 });
+      return () => win.cancelIdleCallback?.(idleId);
+    }
+    const timer = window.setTimeout(warm, 2200);
+    return () => window.clearTimeout(timer);
+  }, [showSplash, dailyCase?.coverImage]);
 
   const filteredCases = useMemo(() => {
     return allCases.filter((c) => {
@@ -1697,7 +1743,7 @@ function AppInner() {
                   <button
                     key={c.id}
                     onClick={() => openCaseFile(c)}
-                    className="text-left bg-[#15171B] hover:bg-[#1D2026] border border-[#9B8050]/20 hover:border-[#9B8050]/50 rounded-sm overflow-hidden transition-colors cursor-pointer flex flex-col justify-between"
+                    className="archive-card-cv text-left bg-[#15171B] hover:bg-[#1D2026] border border-[#9B8050]/20 hover:border-[#9B8050]/50 rounded-sm overflow-hidden transition-colors cursor-pointer flex flex-col justify-between"
                   >
                     <CaseCoverPlate caseFile={c} className="h-36" />
                     <div className="p-5 flex-1 flex flex-col justify-between gap-4">

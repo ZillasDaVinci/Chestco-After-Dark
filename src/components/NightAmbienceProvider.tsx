@@ -37,7 +37,7 @@ const MIX_STORAGE_KEY = 'chestco_soundscape_mix_v1';
 const CUSTOM_PRESETS_KEY = 'chestco_custom_asmr_presets_v1';
 const MAX_CUSTOM_PRESETS = 12;
 
-export type SleepTimerMinutes = 15 | 30 | 60;
+export type SleepTimerMinutes = 15 | 30 | 45 | 60 | 90;
 
 interface NightAmbienceContextValue {
   /** User preference (default ON unless explicitly muted). */
@@ -50,6 +50,8 @@ interface NightAmbienceContextValue {
   sharedMixLabel: string | null;
   sleepMinutes: SleepTimerMinutes | null;
   sleepRemainingSec: number | null;
+  mixerOpen: boolean;
+  setMixerOpen: React.Dispatch<React.SetStateAction<boolean>>;
   toggleAmbience: () => void;
   setAmbienceOn: (enabled: boolean) => void;
   updateMix: (partial: Partial<SoundscapeMix>) => void;
@@ -98,6 +100,7 @@ function readStoredMix(): SoundscapeMix {
       fireplace: pick(parsed.fireplace, DEFAULT_SOUNDSCAPE_MIX.fireplace),
       woods: pick(parsed.woods, DEFAULT_SOUNDSCAPE_MIX.woods),
       owls: pick(parsed.owls, DEFAULT_SOUNDSCAPE_MIX.owls),
+      creaks: pick(parsed.creaks, 0),
     };
   } catch {
     return { ...DEFAULT_SOUNDSCAPE_MIX };
@@ -180,6 +183,7 @@ export const NightAmbienceProvider: React.FC<{ children: React.ReactNode }> = ({
   const [sleepMinutes, setSleepMinutes] = useState<SleepTimerMinutes | null>(null);
   const [sleepEndsAt, setSleepEndsAt] = useState<number | null>(null);
   const [sleepRemainingSec, setSleepRemainingSec] = useState<number | null>(null);
+  const [mixerOpen, setMixerOpen] = useState<boolean>(false);
 
   const ambienceOnRef = useRef(ambienceOn);
   const mixRef = useRef(mix);
@@ -532,6 +536,8 @@ export const NightAmbienceProvider: React.FC<{ children: React.ReactNode }> = ({
       sharedMixLabel,
       sleepMinutes,
       sleepRemainingSec,
+      mixerOpen,
+      setMixerOpen,
       toggleAmbience,
       setAmbienceOn,
       updateMix,
@@ -553,6 +559,7 @@ export const NightAmbienceProvider: React.FC<{ children: React.ReactNode }> = ({
       sharedMixLabel,
       sleepMinutes,
       sleepRemainingSec,
+      mixerOpen,
       toggleAmbience,
       setAmbienceOn,
       updateMix,
@@ -591,12 +598,14 @@ const SLEEP_OPTIONS: Array<{ label: string; value: SleepTimerMinutes | null }> =
   { label: 'Off', value: null },
   { label: '15m', value: 15 },
   { label: '30m', value: 30 },
+  { label: '45m', value: 45 },
   { label: '60m', value: 60 },
+  { label: '90m', value: 90 },
 ];
 
 /**
  * Persistent semi-translucent floating night ambience button + expandable Soundscape Mixer
- * & Sleep Timer popover (Wind, Crickets, Distant Rain, Crackling Fireplace).
+ * & Sleep Timer popover (Wind, Crickets, Distant Rain, Thunder, Hearth, Woods, Owls & Tavern Creaks).
  */
 export const FloatingAmbienceButton: React.FC<FloatingAmbienceButtonProps> = ({
   onSplash = false,
@@ -612,6 +621,8 @@ export const FloatingAmbienceButton: React.FC<FloatingAmbienceButtonProps> = ({
     sharedMixLabel,
     sleepMinutes,
     sleepRemainingSec,
+    mixerOpen,
+    setMixerOpen,
     toggleAmbience,
     updateMix,
     applyPreset,
@@ -623,7 +634,6 @@ export const FloatingAmbienceButton: React.FC<FloatingAmbienceButtonProps> = ({
     setSleepTimer,
   } = useNightAmbience();
 
-  const [mixerOpen, setMixerOpen] = useState(false);
   const [saveFormOpen, setSaveFormOpen] = useState(false);
   const [presetNameInput, setPresetNameInput] = useState('');
   const [shareFeedback, setShareFeedback] = useState<string | null>(null);
@@ -955,7 +965,7 @@ export const FloatingAmbienceButton: React.FC<FloatingAmbienceButtonProps> = ({
             />
           </div>
 
-          {/* 7-Channel Soundscape Sliders */}
+          {/* 8-Channel Soundscape Sliders */}
           <div className="space-y-2.5 pt-1 border-t border-white/10">
             {channels.map((ch) => {
               const pct = Math.round(mix[ch.key] * 100);
@@ -982,6 +992,28 @@ export const FloatingAmbienceButton: React.FC<FloatingAmbienceButtonProps> = ({
                 </div>
               );
             })}
+
+            {/* Optional 8th texture layer: Old Stone Tavern Floorboards */}
+            <div className="space-y-1">
+              <div className="flex items-center justify-between text-xs">
+                <span className="text-[#E5E5E5]/85 flex items-center gap-1.5">
+                  <SlidersHorizontal className="w-3.5 h-3.5 text-[#C0A36A]" />
+                  Old Tavern Floorboards
+                </span>
+                <span className="font-mono text-[11px] text-[#9B8050] tabular-nums">
+                  {Math.round((mix.creaks ?? 0) * 100)}%
+                </span>
+              </div>
+              <input
+                type="range"
+                min={0}
+                max={100}
+                value={Math.round((mix.creaks ?? 0) * 100)}
+                aria-label="Old Tavern Floorboards level"
+                onChange={(e) => updateMix({ creaks: Number(e.target.value) / 100 })}
+                className="w-full h-1.5 accent-[#C0A36A] bg-white/10 rounded-sm cursor-pointer"
+              />
+            </div>
           </div>
 
           {/* Sleep Timer */}
@@ -995,7 +1027,7 @@ export const FloatingAmbienceButton: React.FC<FloatingAmbienceButtonProps> = ({
                 {sleepRemainingSec !== null ? `Fades in ${formatCountdown(sleepRemainingSec)}` : 'Off'}
               </span>
             </div>
-            <div className="grid grid-cols-4 gap-1.5">
+            <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5">
               {SLEEP_OPTIONS.map((opt) => {
                 const active = sleepMinutes === opt.value;
                 return (

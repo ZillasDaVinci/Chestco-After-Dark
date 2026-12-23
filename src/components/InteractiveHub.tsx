@@ -6,6 +6,7 @@ import {
   Dices,
   ExternalLink,
   Gamepad2,
+  GitBranch,
   MapPin,
   Moon,
   Plus,
@@ -24,11 +25,12 @@ import {
   getUpcomingLunarMilestones,
 } from '../lib/moonPhase';
 import { trackVisitor } from '../lib/visitorIntelligence';
+import { CaseConnectionWeb } from './CaseConnectionWeb';
 import { CaseCoverPlate } from './CaseCoverPlate';
 import { MoonDiscSvg } from './MoonPhaseBadge';
 import { useNightAmbience } from './NightAmbienceProvider';
 
-export type InteractiveSection = 'games' | 'quiz' | 'roulette' | 'roadtrip' | 'almanac';
+export type InteractiveSection = 'games' | 'web' | 'quiz' | 'roulette' | 'roadtrip' | 'almanac';
 
 interface QuizQuestion {
   id: string;
@@ -144,6 +146,7 @@ interface InteractiveHubProps {
 
 const SECTION_TABS: Array<{ id: InteractiveSection; label: string; icon: React.ReactNode }> = [
   { id: 'games', label: 'Games Arcade', icon: <Gamepad2 className="w-4 h-4" /> },
+  { id: 'web', label: 'Connection Web', icon: <GitBranch className="w-4 h-4" /> },
   { id: 'quiz', label: 'Fact vs. Legend', icon: <Scale className="w-4 h-4" /> },
   { id: 'roulette', label: 'Case Roulette', icon: <Dices className="w-4 h-4" /> },
   { id: 'roadtrip', label: 'Road Trip Planner', icon: <Route className="w-4 h-4" /> },
@@ -674,6 +677,15 @@ export const InteractiveHub: React.FC<InteractiveHubProps> = ({
             </div>
           </a>
         </section>
+      )}
+
+      {/* ================= 1A. CASE CONNECTION WEB (CORKBOARD MODE) ================= */}
+      {section === 'web' && (
+        <CaseConnectionWeb
+          cases={cases}
+          onOpenCase={onOpenCase}
+          reducedMotion={reducedMotion}
+        />
       )}
 
       {/* ================= 1B. FACT VS. LEGEND ARCHIVE QUIZ ================= */}

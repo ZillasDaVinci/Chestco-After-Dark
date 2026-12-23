@@ -364,6 +364,33 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["uid", "displayName", "contactEmail", "phoneNumber", "enrolled", "smsOptIn", "emailOptIn", "createdAt", "updatedAt"]
+    },
+    "CaseFieldPulse": {
+      "title": "CaseFieldPulse",
+      "description": "Public aggregate community 1-tap Field Pulse check-in counters for a case file.",
+      "type": "object",
+      "properties": {
+        "caseId": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "visited": { "type": "integer" },
+        "unexplained": { "type": "integer" },
+        "bucketList": { "type": "integer" },
+        "skeptical": { "type": "integer" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["caseId", "visited", "unexplained", "bucketList", "skeptical", "updatedAt"]
+    },
+    "CaseFieldPulseVote": {
+      "title": "CaseFieldPulseVote",
+      "description": "Anonymous per-device check-in receipt (zero PII) ensuring one Field Pulse vote per device per case.",
+      "type": "object",
+      "properties": {
+        "caseId": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "deviceId": { "type": "string", "maxLength": 40, "pattern": "^dev_[a-zA-Z0-9]{16,32}$" },
+        "choice": { "type": "string", "enum": ["visited", "unexplained", "bucketList", "skeptical"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["caseId", "deviceId", "choice", "createdAt", "updatedAt"]
     }
   },
   "firestore": {
@@ -454,6 +481,14 @@
     "/pushContacts/{userId}": {
       "schema": { "$ref": "#/entities/PushContact" },
       "description": "Opt-in-only member contact directory (email & phone) isolated to owner and verified admins; records only exist while enrolled."
+    },
+    "/caseFieldPulse/{caseId}": {
+      "schema": { "$ref": "#/entities/CaseFieldPulse" },
+      "description": "Public aggregate community Field Pulse check-in tallies per case file."
+    },
+    "/caseFieldPulseVotes/{voteId}": {
+      "schema": { "$ref": "#/entities/CaseFieldPulseVote" },
+      "description": "Anonymous per-device Field Pulse vote receipt keyed by {caseId}_{deviceId} (zero PII)."
     }
   }
 }

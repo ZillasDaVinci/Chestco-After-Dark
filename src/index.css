@@ -369,9 +369,38 @@
   display: none;
 }
 
+/* Pause ambient GPU animations when tab/PWA is backgrounded to preserve mobile battery */
+html.tab-hidden .fog-layer,
+html.tab-hidden .chestco-bat,
+html.tab-hidden .chestco-bat-wing-l,
+html.tab-hidden .chestco-bat-wing-r,
+html.tab-hidden .chestco-beacon-pulse {
+  animation-play-state: paused !important;
+}
+
+/* Smooth 60fps scrolling on large archive & photo grids */
+.archive-card-cv {
+  content-visibility: auto;
+  contain-intrinsic-size: 1px 320px;
+}
+
+@keyframes archiveShimmer {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+
+.archive-skeleton {
+  background: linear-gradient(90deg, #13151A 25%, #1D2027 50%, #13151A 75%);
+  background-size: 200% 100%;
+  animation: archiveShimmer 1.6s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .chestco-bats-layer {
     display: none;
+  }
+  .archive-skeleton {
+    animation: none;
   }
 }
 
