@@ -100,3 +100,78 @@ export function getChesterCountyMoonPhase(date: Date = new Date()): MoonPhaseInf
     chesterDateLabel,
   };
 }
+
+export interface LunarMilestone {
+  type: 'New Moon' | 'First Quarter' | 'Full Moon' | 'Last Quarter';
+  phaseFraction: number;
+  dateIso: string;
+  dateLabel: string;
+  daysAway: number;
+  folkloreName?: string;
+}
+
+const FULL_MOON_NAMES = [
+  'Wolf Moon',
+  'Snow Moon',
+  'Worm Moon',
+  'Pink Moon',
+  'Flower Moon',
+  'Strawberry Moon',
+  'Buck Moon',
+  'Sturgeon Moon',
+  'Harvest Moon',
+  "Hunter's Moon",
+  'Beaver Moon',
+  'Cold Moon',
+] as const;
+
+export function getTraditionalFullMoonName(date: Date): string {
+  const monthStr = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'America/New_York',
+    month: 'numeric',
+  }).format(date);
+  const idx = Math.max(0, Math.min(11, Number(monthStr) - 1));
+  return FULL_MOON_NAMES[idx];
+}
+
+export function getUpcomingLunarMilestones(fromDate: Date = new Date(), count = 6): LunarMilestone[] {
+  const daysSinceRef = (fromDate.getTime() - KNOWN_NEW_MOON_UTC) / MS_PER_DAY;
+  const baseCycle = Math.floor(daysSinceRef / SYNODIC_MONTH);
+  const targets: Array<{ offset: number; type: LunarMilestone['type'] }> = [
+    { offset: 0, type: 'New Moon' },
+    { offset: 0.25, type: 'First Quarter' },
+    { offset: 0.5, type: 'Full Moon' },
+    { offset: 0.75, type: 'Last Quarter' },
+  ];
+
+  const milestones: LunarMilestone[] = [];
+  const startMs = fromDate.getTime();
+
+  for (let c = baseCycle; c <= baseCycle + 3; c++) {
+    for (const t of targets) {
+      const targetDays = (c + t.offset) * SYNODIC_MONTH;
+      const targetMs = KNOWN_NEW_MOON_UTC + targetDays * MS_PER_DAY;
+      const diffDays = (targetMs - startMs) / MS_PER_DAY;
+      if (diffDays >= -0.35) {
+        const dt = new Date(targetMs);
+        const dateLabel = new Intl.DateTimeFormat('en-US', {
+          timeZone: 'America/New_York',
+          weekday: 'short',
+          month: 'short',
+          day: 'numeric',
+        }).format(dt);
+        milestones.push({
+          type: t.type,
+          phaseFraction: t.offset,
+          dateIso: dt.toISOString().slice(0, 10),
+          dateLabel,
+          daysAway: Math.max(0, Math.round(diffDays)),
+          ...(t.type === 'Full Moon' ? { folkloreName: getTraditionalFullMoonName(dt) } : {}),
+        });
+      }
+    }
+  }
+
+  return milestones.slice(0, count);
+}
+

@@ -57,9 +57,10 @@ export const MoonDiscSvg: React.FC<{ phaseFraction: number; size?: number; class
 
 interface MoonPhaseBadgeProps {
   variant: 'splash' | 'header';
+  onOpenAlmanac?: () => void;
 }
 
-export const MoonPhaseBadge: React.FC<MoonPhaseBadgeProps> = ({ variant }) => {
+export const MoonPhaseBadge: React.FC<MoonPhaseBadgeProps> = ({ variant, onOpenAlmanac }) => {
   const [tick, setTick] = useState(0);
   const [open, setOpen] = useState(false);
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -156,6 +157,19 @@ export const MoonPhaseBadge: React.FC<MoonPhaseBadgeProps> = ({ variant }) => {
           </div>
 
           <p className="text-xs leading-relaxed text-[#E5E5E5]/70">{moon.fieldNote}</p>
+
+          {onOpenAlmanac && (
+            <button
+              type="button"
+              onClick={() => {
+                setOpen(false);
+                onOpenAlmanac();
+              }}
+              className="w-full min-h-[38px] px-3 py-1.5 rounded-sm bg-[#8B0000]/85 hover:bg-[#B32632] text-[#F1E6D1] text-[11px] font-mono uppercase tracking-wider transition-colors cursor-pointer"
+            >
+              Open Full Moon Almanac →
+            </button>
+          )}
         </div>
       )}
     </div>

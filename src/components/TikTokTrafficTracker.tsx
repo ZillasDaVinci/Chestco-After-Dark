@@ -100,6 +100,7 @@ export const TikTokTrafficTracker: React.FC<TikTokTrafficTrackerProps> = ({
   cases,
 }) => {
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [copyFailedId, setCopyFailedId] = useState<string | null>(null);
   const [selectedCaseNum, setSelectedCaseNum] = useState<string>(() => {
     const twin = cases.find((c) => c.caseNumber === 'CADA-0012');
     return twin ? twin.caseNumber : cases[0]?.caseNumber || 'CADA-0001';
@@ -122,6 +123,11 @@ export const TikTokTrafficTracker: React.FC<TikTokTrafficTrackerProps> = ({
 
   const tiktokPageViews = useMemo(
     () => rows.find((r) => r.event === 'page_view' && r.dimension === 'tiktok')?.count ?? 0,
+    [rows]
+  );
+
+  const tiktokOutbound = useMemo(
+    () => rows.filter((r) => r.event === 'eng_tiktok_outbound').reduce((acc, r) => acc + r.count, 0),
     [rows]
   );
 
@@ -151,18 +157,39 @@ export const TikTokTrafficTracker: React.FC<TikTokTrafficTrackerProps> = ({
   }, [selectedCaseNum]);
 
   const copyLink = async (id: string, url: string) => {
+    let copied = false;
     try {
       if (navigator.clipboard?.writeText) {
         await navigator.clipboard.writeText(url);
-        setCopiedId(id);
-        window.setTimeout(() => setCopiedId((prev) => (prev === id ? null : prev)), 2200);
-        return;
+        copied = true;
       }
     } catch {
-      // Fallback handled by selectable input
+      copied = false;
     }
-    setCopiedId(id);
-    window.setTimeout(() => setCopiedId((prev) => (prev === id ? null : prev)), 2200);
+    if (!copied) {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = url;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        copied = document.execCommand('copy');
+        document.body.removeChild(ta);
+      } catch {
+        copied = false;
+      }
+    }
+    if (copied) {
+      setCopyFailedId(null);
+      setCopiedId(id);
+      window.setTimeout(() => setCopiedId((prev) => (prev === id ? null : prev)), 2200);
+    } else {
+      setCopiedId(null);
+      setCopyFailedId(id);
+      window.setTimeout(() => setCopyFailedId((prev) => (prev === id ? null : prev)), 2600);
+    }
   };
 
   return (
@@ -188,8 +215,8 @@ export const TikTokTrafficTracker: React.FC<TikTokTrafficTrackerProps> = ({
         </span>
       </div>
 
-      {/* Top 4 Cockpit Instruments */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      {/* Top 5 Cockpit Instruments */}
+      <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
         <CockpitRadialGauge
           label="TikTok Traffic Share"
           tag="TT%"
@@ -207,6 +234,13 @@ export const TikTokTrafficTracker: React.FC<TikTokTrafficTrackerProps> = ({
           tone="cyan"
           ratio={totalSessions > 0 ? tiktokShare : 0}
           sub="Bio link + TikTok app + referrer"
+        />
+        <CockpitDigitalReadout
+          label="Outbound to TikTok"
+          tag="TT-OUT"
+          value={tiktokOutbound.toLocaleString()}
+          tone="emerald"
+          sub="Clicks out to @chestcoafterdark"
         />
         <CockpitDigitalReadout
           label="In-Site TikTok Page"
@@ -338,6 +372,7 @@ export const TikTokTrafficTracker: React.FC<TikTokTrafficTrackerProps> = ({
         <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
           {PRESET_TIKTOK_LINKS.map((item) => {
             const isCopied = copiedId === item.id;
+            const isFailed = copyFailedId === item.id;
             return (
               <div
                 key={item.id}
@@ -353,7 +388,7 @@ export const TikTokTrafficTracker: React.FC<TikTokTrafficTrackerProps> = ({
                     className="inline-flex items-center gap-1 rounded-[2px] border border-[#25546D] bg-[#09131C] hover:bg-[#34D8F8]/15 px-2.5 py-1 font-mono text-[10px] uppercase tracking-wider text-[#7CEBFF] cursor-pointer shrink-0"
                   >
                     {isCopied ? <Check className="w-3 h-3 text-[#6BFFCA]" /> : <Copy className="w-3 h-3" />}
-                    {isCopied ? 'COPIED' : 'COPY'}
+                    {isCopied ? 'COPIED' : isFailed ? 'SELECT LINK' : 'COPY'}
                   </button>
                 </div>
                 <input
@@ -389,7 +424,11 @@ export const TikTokTrafficTracker: React.FC<TikTokTrafficTrackerProps> = ({
                 ) : (
                   <Copy className="w-3 h-3" />
                 )}
-                {copiedId === 'case-custom' ? 'COPIED' : 'COPY CASE LINK'}
+                {copiedId === 'case-custom'
+                  ? 'COPIED'
+                  : copyFailedId === 'case-custom'
+                  ? 'SELECT LINK'
+                  : 'COPY CASE LINK'}
               </button>
             </div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-2">

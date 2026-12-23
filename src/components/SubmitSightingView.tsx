@@ -5,6 +5,7 @@ import { ShieldCheck } from 'lucide-react';
 import { ALL_MUNICIPALITY_NAMES } from '../data/municipalities';
 import { CommunitySubmission } from '../types';
 import { db, handleFirestoreError, OperationType } from '../lib/firebase';
+import { trackVisitor } from '../lib/visitorIntelligence';
 
 interface SubmitSightingViewProps {
   user: User | null;
@@ -27,7 +28,7 @@ export const SubmitSightingView: React.FC<SubmitSightingViewProps> = ({ user, on
   const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const [mySubmissions, setMySubmissions] = useState<CommunitySubmission[]>([]);
 
-  const loadMine = async (uid: string) => {
+  const loadMine = async (uid: string, isCancelled?: () => boolean) => {
     try {
       const q = query(
         collection(db, 'submissions'),
@@ -35,24 +36,34 @@ export const SubmitSightingView: React.FC<SubmitSightingViewProps> = ({ user, on
         limit(20)
       );
       const snap = await getDocs(q);
-      setMySubmissions(snap.docs.map((d) => ({ id: d.id, ...(d.data() as CommunitySubmission) })));
+      if (!isCancelled?.()) {
+        setMySubmissions(snap.docs.map((d) => ({ id: d.id, ...(d.data() as CommunitySubmission) })));
+      }
     } catch (error) {
       handleFirestoreError(error, OperationType.LIST, 'submissions');
     }
   };
 
   useEffect(() => {
+    let cancelled = false;
     if (user) {
-      loadMine(user.uid);
+      void loadMine(user.uid, () => cancelled);
     } else {
       setMySubmissions([]);
     }
+    return () => {
+      cancelled = true;
+    };
   }, [user]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!user) {
       onRequireSignIn();
+      return;
+    }
+    if (!user.emailVerified || user.isAnonymous) {
+      setFeedback({ type: 'err', text: 'Please sign in with a verified Google account before submitting.' });
       return;
     }
     if (description.trim().length < 10) {
@@ -84,6 +95,7 @@ export const SubmitSightingView: React.FC<SubmitSightingViewProps> = ({ user, on
         updatedAt: serverTimestamp(),
       });
 
+      trackVisitor('eng_submission_sent');
       setLocationName('');
       setEncounterDate('');
       setEncounterTime('');

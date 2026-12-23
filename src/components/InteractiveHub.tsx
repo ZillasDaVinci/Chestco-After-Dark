@@ -1,0 +1,1018 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  BookOpen,
+  Compass,
+  Dices,
+  ExternalLink,
+  Gamepad2,
+  MapPin,
+  Moon,
+  Plus,
+  Route,
+  Shuffle,
+  Trash2,
+  Volume2,
+} from 'lucide-react';
+import type { ArchiveCategory, CaseFile } from '../types';
+import {
+  getChesterCountyMoonPhase,
+  getTraditionalFullMoonName,
+  getUpcomingLunarMilestones,
+} from '../lib/moonPhase';
+import { trackVisitor } from '../lib/visitorIntelligence';
+import { CaseCoverPlate } from './CaseCoverPlate';
+import { MoonDiscSvg } from './MoonPhaseBadge';
+import { useNightAmbience } from './NightAmbienceProvider';
+
+export type InteractiveSection = 'games' | 'roulette' | 'roadtrip' | 'almanac';
+
+interface InteractiveHubProps {
+  cases: CaseFile[];
+  onOpenCase: (caseFile: CaseFile) => void;
+  initialSection?: InteractiveSection;
+  reducedMotion?: boolean;
+}
+
+const SECTION_TABS: Array<{ id: InteractiveSection; label: string; icon: React.ReactNode }> = [
+  { id: 'games', label: 'Games Arcade', icon: <Gamepad2 className="w-4 h-4" /> },
+  { id: 'roulette', label: 'Case Roulette', icon: <Dices className="w-4 h-4" /> },
+  { id: 'roadtrip', label: 'Road Trip Planner', icon: <Route className="w-4 h-4" /> },
+  { id: 'almanac', label: 'Moon Almanac', icon: <Moon className="w-4 h-4" /> },
+];
+
+const ROULETTE_CATEGORIES: Array<'All' | ArchiveCategory> = [
+  'All',
+  'Haunted Buildings',
+  'Haunted Locations',
+  'Dark Historical Sites',
+  'Urban Legends',
+  'Paranormal Encounters',
+  'Cryptids & Unexplained',
+  'Debunked Legends',
+];
+
+function haversineMiles(lat1: number, lon1: number, lat2: number, lon2: number): number {
+  const toRad = (deg: number) => (deg * Math.PI) / 180;
+  const R = 3958.8;
+  const dLat = toRad(lat2 - lat1);
+  const dLon = toRad(lon2 - lon1);
+  const a =
+    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
+  return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+function optimizeStopOrder(stops: CaseFile[]): CaseFile[] {
+  if (stops.length <= 2) return stops;
+  const remaining = [...stops];
+  // Start from westernmost or first selected stop
+  const ordered: CaseFile[] = [remaining.shift()!];
+  while (remaining.length > 0) {
+    const last = ordered[ordered.length - 1];
+    const lastCoords = last.coordinates;
+    if (!lastCoords) {
+      ordered.push(remaining.shift()!);
+      continue;
+    }
+    let bestIdx = 0;
+    let bestDist = Infinity;
+    remaining.forEach((cand, idx) => {
+      if (!cand.coordinates) return;
+      const d = haversineMiles(lastCoords.lat, lastCoords.lng, cand.coordinates.lat, cand.coordinates.lng);
+      if (d < bestDist) {
+        bestDist = d;
+        bestIdx = idx;
+      }
+    });
+    ordered.push(remaining.splice(bestIdx, 1)[0]);
+  }
+  return ordered;
+}
+
+function buildGoogleMapsRouteUrl(stops: CaseFile[]): string {
+  const valid = stops.filter((s) => s.coordinates);
+  if (valid.length === 0) return 'https://www.google.com/maps/search/Chester+County+PA';
+  if (valid.length === 1) {
+    const c = valid[0].coordinates!;
+    return `https://www.google.com/maps/search/?api=1&query=${c.lat.toFixed(5)},${c.lng.toFixed(5)}`;
+  }
+  const parts = valid.map((s) => `${s.coordinates!.lat.toFixed(5)},${s.coordinates!.lng.toFixed(5)}`);
+  const origin = encodeURIComponent(parts[0]);
+  const destination = encodeURIComponent(parts[parts.length - 1]);
+  const waypoints = parts.slice(1, -1).map(encodeURIComponent).join('|');
+  return `https://www.google.com/maps/dir/?api=1&origin=${origin}&destination=${destination}${
+    waypoints ? `&waypoints=${waypoints}` : ''
+  }&travelmode=driving`;
+}
+
+export const InteractiveHub: React.FC<InteractiveHubProps> = ({
+  cases,
+  onOpenCase,
+  initialSection = 'games',
+  reducedMotion = false,
+}) => {
+  const [section, setSection] = useState<InteractiveSection>(initialSection);
+  const { setAmbienceOn } = useNightAmbience();
+
+  useEffect(() => {
+    setSection(initialSection);
+  }, [initialSection]);
+
+  // --- Case Roulette State ---
+  const [rouletteCategory, setRouletteCategory] = useState<'All' | ArchiveCategory>('All');
+  const [spinning, setSpinning] = useState(false);
+  const [pulledCase, setPulledCase] = useState<CaseFile | null>(() => cases[0] || null);
+  const [recentPulls, setRecentPulls] = useState<CaseFile[]>([]);
+  const spinTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (spinTimerRef.current !== null) window.clearTimeout(spinTimerRef.current);
+    };
+  }, []);
+
+  const roulettePool = useMemo(
+    () => (rouletteCategory === 'All' ? cases : cases.filter((c) => c.category === rouletteCategory)),
+    [cases, rouletteCategory]
+  );
+
+  const spinRoulette = () => {
+    if (roulettePool.length === 0 || spinning) return;
+    const candidates =
+      roulettePool.length > 1 && pulledCase
+        ? roulettePool.filter((c) => c.id !== pulledCase.id)
+        : roulettePool;
+    const finalPick = candidates[Math.floor(Math.random() * candidates.length)] || roulettePool[0];
+
+    if (reducedMotion) {
+      setPulledCase(finalPick);
+      setRecentPulls((prev) => [finalPick, ...prev.filter((x) => x.id !== finalPick.id)].slice(0, 4));
+      return;
+    }
+
+    setSpinning(true);
+    let ticks = 0;
+    const maxTicks = 9;
+    const step = () => {
+      ticks++;
+      if (ticks < maxTicks) {
+        const preview = roulettePool[Math.floor(Math.random() * roulettePool.length)];
+        setPulledCase(preview);
+        spinTimerRef.current = window.setTimeout(step, 55 + ticks * 14);
+      } else {
+        setPulledCase(finalPick);
+        setRecentPulls((prev) => [finalPick, ...prev.filter((x) => x.id !== finalPick.id)].slice(0, 4));
+        setSpinning(false);
+      }
+    };
+    step();
+  };
+
+  // --- Haunted Road Trip Planner State ---
+  const publicDrivableCases = useMemo(
+    () =>
+      cases.filter(
+        (c) =>
+          Boolean(c.coordinates) &&
+          (c.accessStatus === 'Public' || c.accessStatus === 'By Appointment')
+      ),
+    [cases]
+  );
+
+  const [selectedStopIds, setSelectedStopIds] = useState<string[]>(() =>
+    publicDrivableCases.slice(0, 3).map((c) => c.id)
+  );
+  const [tripSearch, setTripSearch] = useState('');
+
+  const orderedStops = useMemo(() => {
+    const chosen = selectedStopIds
+      .map((id) => publicDrivableCases.find((c) => c.id === id))
+      .filter((c): c is CaseFile => Boolean(c));
+    return optimizeStopOrder(chosen);
+  }, [publicDrivableCases, selectedStopIds]);
+
+  const routeLegs = useMemo(() => {
+    const legs: Array<{ from: CaseFile; to: CaseFile; miles: number }> = [];
+    for (let i = 0; i < orderedStops.length - 1; i++) {
+      const a = orderedStops[i];
+      const b = orderedStops[i + 1];
+      if (a.coordinates && b.coordinates) {
+        // Road-distance multiplier ~1.24x straight-line distance in Chester County
+        const miles =
+          haversineMiles(a.coordinates.lat, a.coordinates.lng, b.coordinates.lat, b.coordinates.lng) * 1.24;
+        legs.push({ from: a, to: b, miles });
+      }
+    }
+    return legs;
+  }, [orderedStops]);
+
+  const totalMiles = routeLegs.reduce((sum, leg) => sum + leg.miles, 0);
+  const estDriveMins = Math.round((totalMiles / 28) * 60);
+
+  const toggleStop = (id: string) => {
+    setSelectedStopIds((prev) => {
+      if (prev.includes(id)) return prev.filter((x) => x !== id);
+      if (prev.length >= 6) return prev;
+      return [...prev, id];
+    });
+  };
+
+  const applyCuratedLoop = (matcher: (c: CaseFile) => boolean) => {
+    const matches = publicDrivableCases.filter(matcher).slice(0, 4);
+    if (matches.length >= 2) {
+      setSelectedStopIds(matches.map((c) => c.id));
+    } else {
+      setSelectedStopIds(publicDrivableCases.slice(0, 4).map((c) => c.id));
+    }
+  };
+
+  const filteredTripCatalog = useMemo(() => {
+    const q = tripSearch.trim().toLowerCase();
+    return publicDrivableCases.filter((c) => {
+      if (!q) return true;
+      return (
+        c.title.toLowerCase().includes(q) ||
+        c.municipality.toLowerCase().includes(q) ||
+        c.caseNumber.toLowerCase().includes(q)
+      );
+    });
+  }, [publicDrivableCases, tripSearch]);
+
+  // SVG bounding coordinates for selected road-trip stops
+  const svgPoints = useMemo(() => {
+    const pts = orderedStops
+      .map((s) => (s.coordinates ? { stop: s, lat: s.coordinates.lat, lng: s.coordinates.lng } : null))
+      .filter((x): x is { stop: CaseFile; lat: number; lng: number } => Boolean(x));
+    if (pts.length === 0) return [];
+    const lats = pts.map((p) => p.lat);
+    const lngs = pts.map((p) => p.lng);
+    const minLat = Math.min(...lats);
+    const maxLat = Math.max(...lats);
+    const minLng = Math.min(...lngs);
+    const maxLng = Math.max(...lngs);
+    const latSpan = Math.max(0.05, maxLat - minLat);
+    const lngSpan = Math.max(0.07, maxLng - minLng);
+
+    return pts.map((p, idx) => ({
+      ...p,
+      index: idx + 1,
+      x: 42 + ((p.lng - minLng) / lngSpan) * 336,
+      y: 168 - ((p.lat - minLat) / latSpan) * 124,
+    }));
+  }, [orderedStops]);
+
+  // --- Moon Almanac Data ---
+  const now = useMemo(() => new Date(), []);
+  const moon = useMemo(() => getChesterCountyMoonPhase(now), [now]);
+  const upcomingMilestones = useMemo(() => getUpcomingLunarMilestones(now, 6), [now]);
+  const currentMonthFullName = useMemo(() => getTraditionalFullMoonName(now), [now]);
+
+  const almanacTimelineHighlights = useMemo(() => {
+    const monthName = new Intl.DateTimeFormat('en-US', {
+      timeZone: 'America/New_York',
+      month: 'long',
+    }).format(now);
+    const monthRegex = new RegExp(`\\b${monthName}\\b`, 'i');
+
+    const matches: Array<{ caseFile: CaseFile; year: string; title: string; description: string; isThisMonth: boolean }> = [];
+    for (const cf of cases) {
+      for (const entry of cf.timeline || []) {
+        const text = `${entry.year} ${entry.title} ${entry.description}`;
+        if (monthRegex.test(text)) {
+          matches.push({
+            caseFile: cf,
+            year: entry.year,
+            title: entry.title,
+            description: entry.description,
+            isThisMonth: true,
+          });
+        }
+      }
+    }
+    if (matches.length < 4) {
+      for (const cf of cases) {
+        const first = cf.timeline?.[0];
+        if (!first) continue;
+        if (matches.some((m) => m.caseFile.id === cf.id)) continue;
+        matches.push({
+          caseFile: cf,
+          year: first.year,
+          title: first.title,
+          description: first.description,
+          isThisMonth: false,
+        });
+        if (matches.length >= 6) break;
+      }
+    }
+    return matches.slice(0, 6);
+  }, [cases, now]);
+
+  const tonightsRecommendedCase = useMemo(() => {
+    if (cases.length === 0) return null;
+    const daySeed = Number(now.toISOString().slice(0, 10).replace(/-/g, ''));
+    const preferred =
+      moon.illuminationPct <= 25
+        ? cases.filter((c) => c.category === 'Dark Historical Sites' || c.category === 'Cryptids & Unexplained')
+        : moon.illuminationPct >= 75
+        ? cases.filter((c) => c.category === 'Haunted Locations' || c.category === 'Paranormal Encounters')
+        : cases.filter((c) => c.category === 'Haunted Buildings' || c.category === 'Urban Legends');
+    const list = preferred.length > 0 ? preferred : cases;
+    return list[daySeed % list.length];
+  }, [cases, moon.illuminationPct, now]);
+
+  return (
+    <div className="space-y-8 pb-12">
+      {/* Section Header & Segmented Switcher */}
+      <header className="border-b border-[#9B8050]/25 pb-6 flex flex-col lg:flex-row lg:items-end justify-between gap-5">
+        <div className="space-y-1.5 max-w-2xl">
+          <p className="text-xs font-mono text-[#9B8050]">
+            Interactive Field Tools · Playable Games · Chester County Almanac
+          </p>
+          <h1 className="font-editorial text-3xl sm:text-5xl font-semibold text-[#F2EDE2] leading-tight">
+            Games &amp; Interactive Lab
+          </h1>
+          <p className="text-sm text-[#E5E5E5]/75 leading-relaxed">
+            Sweep Chester County frequencies on the Spirit Box EVP Sweeper, run the Ghost Hunt camera scanner, spin Late-Night Case File Roulette, map a public-access road trip, or check tonight’s Chester County lunar almanac.
+          </p>
+        </div>
+
+        <div
+          role="tablist"
+          aria-label="Interactive & Games sections"
+          className="flex flex-wrap items-center gap-1.5 p-1 bg-[#121419] border border-[#9B8050]/30 rounded-sm self-start lg:self-end"
+        >
+          {SECTION_TABS.map((tab) => {
+            const active = section === tab.id;
+            return (
+              <button
+                key={tab.id}
+                role="tab"
+                type="button"
+                aria-selected={active}
+                onClick={() => setSection(tab.id)}
+                className={`min-h-[42px] px-3.5 py-2 text-xs font-medium rounded-sm inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 transition-colors ${
+                  active
+                    ? 'bg-[#8B0000] text-white'
+                    : 'text-[#D8C7A3]/80 hover:text-[#F2EDE2] hover:bg-white/5'
+                }`}
+              >
+                {tab.icon}
+                {tab.label}
+              </button>
+            );
+          })}
+        </div>
+      </header>
+
+      {/* ================= 1. GAMES ARCADE (FULL-PAGE LAUNCH BANNERS) ================= */}
+      {section === 'games' && (
+        <section aria-label="Playable Games Arcade" className="space-y-5">
+          {/* Banner 1: Ghost Hunt Camera Scanner Game */}
+          <a
+            href="./paranormal-watch-lab.html"
+            data-visitor-event="game_banner_click"
+            onClick={() => trackVisitor('investigation_game')}
+            aria-label="Launch Ghost Hunt device-camera paranormal scanner game"
+            className="group relative block overflow-hidden rounded-md border border-[#B32632]/45 bg-[#15171B] p-5 sm:p-7 hover:border-[#D8C7A3]/70 hover:shadow-[0_12px_36px_rgba(0,0,0,0.55)] transition-all focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D8C7A3]"
+            style={{
+              backgroundImage:
+                'linear-gradient(120deg, rgba(139,0,0,0.24) 0%, rgba(18,20,24,0.96) 55%, rgba(155,128,80,0.12) 100%)',
+            }}
+          >
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-5">
+              <div className="flex items-center gap-4 min-w-0">
+                <div
+                  className="relative flex h-[68px] w-[68px] shrink-0 items-center justify-center rounded-full border border-[#D8C7A3]/45 bg-[#08090B] shadow-[0_0_24px_rgba(179,38,50,0.24)]"
+                  aria-hidden="true"
+                >
+                  <svg width="46" height="46" viewBox="0 0 64 64" fill="none">
+                    <circle cx="32" cy="32" r="28" stroke="#9B8050" strokeOpacity=".45" strokeWidth="1.2" strokeDasharray="4 4" />
+                    <circle cx="32" cy="32" r="20" stroke="#D8C7A3" strokeOpacity=".55" strokeWidth="1.1" />
+                    <circle cx="32" cy="32" r="12" stroke="#B32632" strokeOpacity=".7" strokeWidth="1.1" />
+                    <line x1="32" y1="32" x2="50" y2="16" stroke="#B32632" strokeWidth="1.6" strokeLinecap="round" />
+                    <path
+                      d="M23 35c0-6.2 4-11 9-11s9 4.8 9 11v7.5c0 1-1.1 1.5-1.9.9l-2.1-1.6-2.2 1.8a1.2 1.2 0 0 1-1.6 0L32 42l-1.2 1.6a1.2 1.2 0 0 1-1.6 0l-2.2-1.8-2.1 1.6c-.8.6-1.9.1-1.9-.9V35Z"
+                      fill="#E5E5E5"
+                      fillOpacity=".92"
+                    />
+                    <circle cx="29" cy="33" r="1.4" fill="#08090B" />
+                    <circle cx="35" cy="33" r="1.4" fill="#08090B" />
+                  </svg>
+                </div>
+                <div className="min-w-0">
+                  <p className="mb-1 text-[10px] sm:text-xs font-mono uppercase tracking-[0.16em] text-[#F2A6AC]">
+                    Interactive Device-Camera Game · Full-Screen Experience
+                  </p>
+                  <h2 className="text-3xl sm:text-4xl font-editorial font-semibold tracking-wide text-[#F5EFE3]">
+                    GHOST HUNT
+                  </h2>
+                  <p className="mt-1 text-sm text-[#D8C7A3]">
+                    Turn your device camera into a live paranormal vision scanner and radar.
+                  </p>
+                </div>
+              </div>
+              <span className="flex min-h-[48px] w-full sm:w-auto shrink-0 items-center justify-center gap-3 rounded-sm border border-[#B32632] bg-[#8B0000] px-6 py-3 text-sm font-semibold uppercase tracking-wider text-white transition-colors group-hover:bg-[#B32632]">
+                Launch Scanner
+                <svg
+                  width="19"
+                  height="19"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M5 12h14" />
+                  <path d="m12 5 7 7-7 7" />
+                </svg>
+              </span>
+            </div>
+          </a>
+
+          {/* Banner 2: Spirit Box EVP Sweeper & Real Mic Field Scanner */}
+          <a
+            href="./spirit-box-evp.html"
+            aria-label="Launch Spirit Box EVP Sweeper and real device microphone scanner"
+            className="group relative block overflow-hidden rounded-md border border-[#9B8050]/55 bg-[#15171B] p-5 sm:p-7 hover:border-[#FFAA33]/80 hover:shadow-[0_12px_36px_rgba(0,0,0,0.55)] transition-all focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D8C7A3]"
+            style={{
+              backgroundImage:
+                'linear-gradient(120deg, rgba(16,66,78,0.28) 0%, rgba(18,20,24,0.96) 52%, rgba(255,148,42,0.16) 100%)',
+            }}
+          >
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-5">
+              <div className="flex items-center gap-4 min-w-0">
+                <div
+                  className="relative flex h-[68px] w-[68px] shrink-0 items-center justify-center rounded-full border border-[#58D5E8]/50 bg-[#08090B] shadow-[0_0_24px_rgba(88,213,232,0.2)]"
+                  aria-hidden="true"
+                >
+                  <svg width="46" height="46" viewBox="0 0 64 64" fill="none">
+                    <circle cx="32" cy="32" r="28" stroke="#58D5E8" strokeOpacity=".42" strokeWidth="1.2" strokeDasharray="3 4" />
+                    <rect x="14" y="18" width="36" height="16" rx="2.5" stroke="#FFAA33" strokeOpacity=".85" strokeWidth="1.4" fill="#0B0907" />
+                    <polyline
+                      points="17,26 22,26 25,21 28,31 32,20 36,30 39,24 42,26 47,26"
+                      stroke="#58D5E8"
+                      strokeWidth="1.8"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                    <circle cx="24" cy="43" r="5" stroke="#D8C7A3" strokeOpacity=".75" strokeWidth="1.3" />
+                    <line x1="24" y1="43" x2="27" y2="40" stroke="#FFAA33" strokeWidth="1.6" strokeLinecap="round" />
+                    <rect x="35" y="40" width="3" height="6" rx="1" fill="#3CE07F" />
+                    <rect x="40" y="39" width="3" height="7" rx="1" fill="#FFAA33" />
+                    <rect x="45" y="37" width="3" height="9" rx="1" fill="#FF3535" />
+                  </svg>
+                </div>
+                <div className="min-w-0">
+                  <p className="mb-1 text-[10px] sm:text-xs font-mono uppercase tracking-[0.16em] text-[#58D5E8]">
+                    Real Device Mic EVP Scanner · Archive Case Mystery
+                  </p>
+                  <h2 className="text-3xl sm:text-4xl font-editorial font-semibold tracking-wide text-[#F5EFE3]">
+                    SPIRIT BOX EVP
+                  </h2>
+                  <p className="mt-1 text-sm text-[#D8C7A3]">
+                    Scan your room with your real microphone for live EVPs, or crack the 4-clue Chester County archive mystery.
+                  </p>
+                </div>
+              </div>
+              <span className="flex min-h-[48px] w-full sm:w-auto shrink-0 items-center justify-center gap-3 rounded-sm border border-[#C0A36A] bg-[#8B0000] px-6 py-3 text-sm font-semibold uppercase tracking-wider text-white transition-colors group-hover:bg-[#B32632]">
+                Launch Spirit Box
+                <svg
+                  width="19"
+                  height="19"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M5 12h14" />
+                  <path d="m12 5 7 7-7 7" />
+                </svg>
+              </span>
+            </div>
+          </a>
+        </section>
+      )}
+
+      {/* ================= 2. LATE-NIGHT CASE FILE ROULETTE ================= */}
+      {section === 'roulette' && (
+        <section aria-label="Late-Night Case File Roulette" className="space-y-6">
+          <div className="bg-[#15171B] border border-[#9B8050]/35 rounded-sm p-5 sm:p-7 space-y-6">
+            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-white/10 pb-5">
+              <div>
+                <p className="text-xs font-mono text-[#9B8050]">
+                  Microfiche Mystery Selector · {roulettePool.length} Matching Cases
+                </p>
+                <h2 className="font-editorial text-2xl sm:text-4xl text-[#F5EFE3] mt-1">
+                  Late-Night Case File Roulette
+                </h2>
+                <p className="text-sm text-[#E5E5E5]/70 mt-1">
+                  Not sure what to investigate tonight? Filter by mood, spin the archive reel, and pull a random Chester County dossier.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={spinRoulette}
+                disabled={spinning || roulettePool.length === 0}
+                className="min-h-[46px] px-6 py-2.5 bg-[#8B0000] hover:bg-[#B32632] disabled:opacity-50 text-sm font-medium text-white rounded-sm inline-flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap shrink-0 transition-colors"
+              >
+                <Shuffle className={`w-4 h-4 ${spinning ? 'animate-spin' : ''}`} />
+                {spinning ? 'Shuffling Archive...' : 'Pull a Random Case'}
+              </button>
+            </div>
+
+            {/* Category Filter Buttons */}
+            <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filter roulette by category">
+              {ROULETTE_CATEGORIES.map((cat) => {
+                const active = rouletteCategory === cat;
+                return (
+                  <button
+                    key={cat}
+                    type="button"
+                    onClick={() => setRouletteCategory(cat)}
+                    className={`min-h-[36px] px-3 py-1.5 text-xs rounded-sm border cursor-pointer whitespace-nowrap transition-colors ${
+                      active
+                        ? 'bg-[#261F15] border-[#D8C7A3] text-[#F5EFE3]'
+                        : 'bg-[#0C0E12] border-white/10 text-[#D8C7A3]/75 hover:text-white'
+                    }`}
+                  >
+                    {cat}
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Pulled Mystery Dossier Card */}
+            {pulledCase && (
+              <div
+                className={`grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch bg-[#0C0E12] border border-[#9B8050]/35 rounded-sm overflow-hidden transition-opacity duration-150 ${
+                  spinning ? 'opacity-70' : 'opacity-100'
+                }`}
+              >
+                <div className="lg:col-span-5 min-h-[220px]">
+                  <CaseCoverPlate caseFile={pulledCase} className="h-full min-h-[220px]" />
+                </div>
+                <div className="lg:col-span-7 p-5 sm:p-6 flex flex-col justify-between gap-5">
+                  <div className="space-y-2.5">
+                    <div className="text-xs font-mono text-[#D8C7A3]">
+                      <span>{pulledCase.caseNumber}</span>
+                      <span className="mx-2 text-[#9B8050]">·</span>
+                      <span>{pulledCase.municipality}</span>
+                      <span className="mx-2 text-[#9B8050]">·</span>
+                      <span>{pulledCase.historicalPeriod}</span>
+                    </div>
+                    <h3 className="font-editorial text-2xl sm:text-3xl text-[#F5EFE3] leading-snug">
+                      {pulledCase.title}
+                    </h3>
+                    <p className="text-sm text-[#E5E5E5]/80 leading-relaxed">
+                      {pulledCase.summary}
+                    </p>
+                    <p className="text-xs font-mono text-[#9B8050]">
+                      Category: {pulledCase.category} · Access: {pulledCase.accessStatus}
+                    </p>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-3 pt-3 border-t border-white/10">
+                    <button
+                      type="button"
+                      onClick={() => onOpenCase(pulledCase)}
+                      className="min-h-[44px] px-5 py-2 bg-[#8B0000] hover:bg-[#B32632] text-sm font-medium text-white rounded-sm inline-flex items-center gap-2 cursor-pointer whitespace-nowrap transition-colors"
+                    >
+                      <BookOpen className="w-4 h-4" />
+                      Open Full Dossier
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAmbienceOn(true);
+                        onOpenCase(pulledCase);
+                      }}
+                      className="min-h-[44px] px-4 py-2 bg-[#1B1712] hover:bg-[#272017] border border-[#9B8050]/55 text-xs font-medium text-[#EFE3C8] rounded-sm inline-flex items-center gap-2 cursor-pointer whitespace-nowrap transition-colors"
+                    >
+                      <Volume2 className="w-4 h-4 text-[#C0A36A]" />
+                      Start Night Soundscape &amp; Read
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Recent Session Pulls */}
+            {recentPulls.length > 0 && (
+              <div className="space-y-2.5 pt-2 border-t border-white/10">
+                <p className="text-xs font-mono text-[#9B8050]">Recently Drawn This Session</p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+                  {recentPulls.map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => onOpenCase(item)}
+                      className="text-left p-3 bg-[#0C0E12] hover:bg-[#1A1D24] border border-white/10 hover:border-[#9B8050]/45 rounded-sm cursor-pointer transition-colors"
+                    >
+                      <p className="text-[11px] font-mono text-[#9B8050]">{item.caseNumber}</p>
+                      <p className="text-sm text-[#F5EFE3] truncate mt-0.5">{item.title}</p>
+                      <p className="text-xs text-[#E5E5E5]/60 truncate">{item.municipality}</p>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        </section>
+      )}
+
+      {/* ================= 3. PUBLIC-ACCESS HAUNTED ROAD TRIP PLANNER ================= */}
+      {section === 'roadtrip' && (
+        <section aria-label="Chester County Public-Access Haunted Road Trip Planner" className="space-y-6">
+          <div className="bg-[#15171B] border border-[#9B8050]/35 rounded-sm p-5 sm:p-7 space-y-6">
+            <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 border-b border-white/10 pb-5">
+              <div className="max-w-2xl space-y-1.5">
+                <p className="text-xs font-mono text-[#9B8050]">
+                  Public &amp; By-Appointment Sites Only · {publicDrivableCases.length} Eligible Stops
+                </p>
+                <h2 className="font-editorial text-2xl sm:text-4xl text-[#F5EFE3]">
+                  Haunted Chester County Road Trip Planner
+                </h2>
+                <p className="text-sm text-[#E5E5E5]/75 leading-relaxed">
+                  Select up to 6 public-access historic locations. The planner orders your route for minimal back-road backtracking and builds a one-click Google Maps driving loop. Always observe posted park hours and respect private property.
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() =>
+                    applyCuratedLoop((c) => /west chester|chadds ford|kennett|birmingham|thornbury/i.test(c.municipality))
+                  }
+                  className="min-h-[40px] px-3 py-1.5 text-xs font-mono bg-[#0C0E12] hover:bg-[#1C1F26] border border-[#9B8050]/45 text-[#D8C7A3] rounded-sm cursor-pointer whitespace-nowrap"
+                >
+                  Brandywine Loop
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    applyCuratedLoop((c) => /phoenixville|valley forge|malvern|paoli|schuylkill|tredyffrin/i.test(c.municipality))
+                  }
+                  className="min-h-[40px] px-3 py-1.5 text-xs font-mono bg-[#0C0E12] hover:bg-[#1C1F26] border border-[#9B8050]/45 text-[#D8C7A3] rounded-sm cursor-pointer whitespace-nowrap"
+                >
+                  Northern &amp; Valley Loop
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSelectedStopIds([])}
+                  className="min-h-[40px] px-3 py-1.5 text-xs font-mono bg-[#0C0E12] hover:bg-[#1C1F26] border border-white/15 text-[#E5E5E5]/75 rounded-sm cursor-pointer whitespace-nowrap"
+                >
+                  Clear Route
+                </button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+              {/* Left: Active Optimized Itinerary + Inline Route Plot */}
+              <div className="lg:col-span-7 space-y-4">
+                {/* Summary Strip */}
+                <div className="grid grid-cols-3 gap-3 bg-[#0C0E12] border border-white/10 rounded-sm p-4 font-mono">
+                  <div>
+                    <p className="text-[11px] text-[#9B8050]">Stops Planned</p>
+                    <p className="text-xl text-[#F5EFE3] tabular-nums mt-0.5">{orderedStops.length} / 6</p>
+                  </div>
+                  <div>
+                    <p className="text-[11px] text-[#9B8050]">Est. Route Miles</p>
+                    <p className="text-xl text-[#D8C7A3] tabular-nums mt-0.5">
+                      {orderedStops.length >= 2 ? `${totalMiles.toFixed(1)} mi` : '—'}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-[11px] text-[#9B8050]">Est. Drive Time</p>
+                    <p className="text-xl text-[#7AC79C] tabular-nums mt-0.5">
+                      {orderedStops.length >= 2 ? `${estDriveMins} min` : '—'}
+                    </p>
+                  </div>
+                </div>
+
+                {/* Inline SVG Waypoint Route Preview */}
+                {svgPoints.length > 0 && (
+                  <div className="bg-[#0A0D12] border border-[#9B8050]/30 rounded-sm p-3">
+                    <svg
+                      viewBox="0 0 420 200"
+                      className="w-full h-48"
+                      role="img"
+                      aria-label="Schematic driving route between selected Chester County stops"
+                    >
+                      {/* Subtle grid */}
+                      <path
+                        d="M0 50 H420 M0 100 H420 M0 150 H420 M105 0 V200 M210 0 V200 M315 0 V200"
+                        stroke="rgba(155,128,80,0.12)"
+                        strokeWidth="1"
+                      />
+                      {/* Route line */}
+                      {svgPoints.length >= 2 && (
+                        <polyline
+                          fill="none"
+                          stroke="#C0A36A"
+                          strokeWidth="2.5"
+                          strokeDasharray="6 4"
+                          points={svgPoints.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ')}
+                        />
+                      )}
+                      {svgPoints.map((p) => (
+                        <g key={p.stop.id}>
+                          <circle cx={p.x} cy={p.y} r="10" fill="#8B0000" stroke="#EFE3C8" strokeWidth="1.8" />
+                          <text
+                            x={p.x}
+                            y={p.y + 3.5}
+                            textAnchor="middle"
+                            fill="#FFFFFF"
+                            fontSize="10"
+                            fontFamily="JetBrains Mono, monospace"
+                            fontWeight="700"
+                          >
+                            {p.index}
+                          </text>
+                          <text
+                            x={p.x}
+                            y={p.y - 14}
+                            textAnchor="middle"
+                            fill="#D8C7A3"
+                            fontSize="9"
+                            fontFamily="JetBrains Mono, monospace"
+                          >
+                            {p.stop.municipality.slice(0, 16)}
+                          </text>
+                        </g>
+                      ))}
+                    </svg>
+                  </div>
+                )}
+
+                {/* Ordered Stop List */}
+                {orderedStops.length === 0 ? (
+                  <p className="text-sm text-[#E5E5E5]/65 bg-[#0C0E12] border border-white/10 rounded-sm p-5">
+                    Pick at least 2 public-access stops from the Chester County list on the right to build your driving route.
+                  </p>
+                ) : (
+                  <div className="divide-y divide-white/10 border border-white/10 bg-[#0C0E12] rounded-sm">
+                    {orderedStops.map((stop, idx) => {
+                      const nextLeg = routeLegs[idx];
+                      return (
+                        <div key={stop.id} className="p-4 flex items-start justify-between gap-3">
+                          <div className="flex items-start gap-3 min-w-0">
+                            <span className="w-7 h-7 rounded-sm bg-[#8B0000] text-white font-mono text-xs font-bold flex items-center justify-center shrink-0 mt-0.5 tabular-nums">
+                              {idx + 1}
+                            </span>
+                            <div className="min-w-0">
+                              <p className="text-xs font-mono text-[#9B8050]">
+                                {stop.caseNumber} · {stop.municipality} · {stop.accessStatus}
+                              </p>
+                              <button
+                                type="button"
+                                onClick={() => onOpenCase(stop)}
+                                className="text-left text-base font-editorial text-[#F5EFE3] hover:text-[#D8C7A3] cursor-pointer"
+                              >
+                                {stop.title}
+                              </button>
+                              <p className="text-xs text-[#E5E5E5]/60 mt-0.5">{stop.accessNote}</p>
+                              {nextLeg && (
+                                <p className="text-[11px] font-mono text-[#7AC79C] mt-1.5 tabular-nums">
+                                  Next leg → ~{nextLeg.miles.toFixed(1)} miles to {nextLeg.to.municipality}
+                                </p>
+                              )}
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => toggleStop(stop.id)}
+                            aria-label={`Remove ${stop.title} from road trip`}
+                            className="min-h-[36px] min-w-[36px] flex items-center justify-center text-[#E5E5E5]/55 hover:text-[#F2A6AC] cursor-pointer shrink-0"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+
+                {orderedStops.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-3">
+                    <a
+                      href={buildGoogleMapsRouteUrl(orderedStops)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="min-h-[44px] px-5 py-2 bg-[#8B0000] hover:bg-[#B32632] text-sm font-medium text-white rounded-sm inline-flex items-center gap-2 whitespace-nowrap transition-colors"
+                    >
+                      <Compass className="w-4 h-4" />
+                      Open Route in Google Maps
+                      <ExternalLink className="w-3.5 h-3.5" />
+                    </a>
+                    <span className="text-xs text-[#E5E5E5]/60">
+                      Coordinates use public roads &amp; historical site markers.
+                    </span>
+                  </div>
+                )}
+              </div>
+
+              {/* Right: Addable Public-Access Sites */}
+              <div className="lg:col-span-5 bg-[#0C0E12] border border-white/10 rounded-sm p-4 space-y-3">
+                <div className="space-y-2">
+                  <label htmlFor="roadtrip-search" className="block text-xs font-mono text-[#9B8050]">
+                    Add Public-Access Stops (Max 6)
+                  </label>
+                  <input
+                    id="roadtrip-search"
+                    type="text"
+                    value={tripSearch}
+                    onChange={(e) => setTripSearch(e.target.value)}
+                    placeholder="Filter by town or case name..."
+                    className="w-full min-h-[40px] bg-[#15171B] border border-white/15 rounded-sm px-3 text-xs text-[#F5EFE3] focus:outline-none focus:border-[#C0A36A]"
+                  />
+                </div>
+
+                <div className="max-h-[420px] overflow-y-auto divide-y divide-white/10 pr-1">
+                  {filteredTripCatalog.map((c) => {
+                    const added = selectedStopIds.includes(c.id);
+                    const disabled = !added && selectedStopIds.length >= 6;
+                    return (
+                      <div key={c.id} className="py-2.5 flex items-center justify-between gap-2.5">
+                        <div className="min-w-0">
+                          <p className="text-[11px] font-mono text-[#9B8050] truncate">
+                            {c.municipality} · {c.accessStatus}
+                          </p>
+                          <p className="text-xs text-[#F5EFE3] truncate">{c.title}</p>
+                        </div>
+                        <button
+                          type="button"
+                          disabled={disabled}
+                          onClick={() => toggleStop(c.id)}
+                          className={`min-h-[34px] px-2.5 py-1 text-xs font-mono rounded-sm border inline-flex items-center gap-1 cursor-pointer shrink-0 whitespace-nowrap transition-colors ${
+                            added
+                              ? 'bg-[#251E14] border-[#C0A36A] text-[#EFE3C8]'
+                              : 'bg-[#15171B] border-white/15 text-[#D8C7A3] hover:border-[#C0A36A] disabled:opacity-35'
+                          }`}
+                        >
+                          {added ? (
+                            <>
+                              <MapPin className="w-3 h-3" />
+                              Added
+                            </>
+                          ) : (
+                            <>
+                              <Plus className="w-3 h-3" />
+                              Add
+                            </>
+                          )}
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* ================= 4. CHESTER COUNTY MOON-PHASE & HAUNTED ALMANAC ================= */}
+      {section === 'almanac' && (
+        <section aria-label="Chester County Moon-Phase and Haunted Almanac" className="space-y-6">
+          {/* Tonight's Lunar Observatory */}
+          <div className="bg-[#15171B] border border-[#9B8050]/35 rounded-sm p-5 sm:p-7 grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+            <div className="lg:col-span-7 flex flex-col sm:flex-row items-start sm:items-center gap-5">
+              <div className="w-24 h-24 rounded-full bg-[#090B0F] border border-[#9B8050]/45 flex items-center justify-center shrink-0">
+                <MoonDiscSvg phaseFraction={moon.phaseFraction} size={68} />
+              </div>
+              <div className="space-y-1.5">
+                <p className="text-xs font-mono text-[#C0A36A]">
+                  Chester County Tonight · {moon.chesterDateLabel} · {currentMonthFullName} Cycle
+                </p>
+                <h2 className="font-editorial text-3xl sm:text-4xl text-[#F5EFE3]">
+                  {moon.phaseName}
+                </h2>
+                <p className="text-sm text-[#E5E5E5]/80 leading-relaxed">{moon.fieldNote}</p>
+              </div>
+            </div>
+
+            <div className="lg:col-span-5 grid grid-cols-3 gap-3 bg-[#0C0E12] border border-white/10 rounded-sm p-4 font-mono">
+              <div>
+                <p className="text-[11px] text-[#9B8050]">Lit</p>
+                <p className="text-xl text-[#F5EFE3] tabular-nums mt-0.5">{moon.illuminationPct}%</p>
+              </div>
+              <div>
+                <p className="text-[11px] text-[#9B8050]">Lunar Age</p>
+                <p className="text-xl text-[#D8C7A3] tabular-nums mt-0.5">{moon.ageDays}d</p>
+              </div>
+              <div>
+                <p className="text-[11px] text-[#9B8050]">Full Moon</p>
+                <p className="text-base text-[#EFE3C8] tabular-nums mt-1">
+                  {moon.daysToFullMoon === 0 ? 'Tonight' : `${moon.nextFullMoonLabel}`}
+                </p>
+              </div>
+            </div>
+          </div>
+
+          {/* Upcoming Lunar Milestones */}
+          <div className="bg-[#15171B] border border-[#9B8050]/25 rounded-sm p-5 sm:p-6 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
+              <h3 className="font-editorial text-2xl text-[#F5EFE3]">Upcoming Chester County Moon Dates</h3>
+              <span className="text-xs font-mono text-[#9B8050]">Eastern Time (America/New_York)</span>
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+              {upcomingMilestones.map((m) => (
+                <div
+                  key={m.dateIso + m.type}
+                  className="bg-[#0C0E12] border border-white/10 rounded-sm p-3.5 flex flex-col items-center text-center gap-2"
+                >
+                  <MoonDiscSvg phaseFraction={m.phaseFraction} size={30} />
+                  <div>
+                    <p className="text-xs font-medium text-[#F5EFE3]">{m.type}</p>
+                    {m.folkloreName && (
+                      <p className="text-[11px] font-mono text-[#C0A36A]">{m.folkloreName}</p>
+                    )}
+                    <p className="text-xs font-mono text-[#D8C7A3]/80 mt-1 tabular-nums">{m.dateLabel}</p>
+                    <p className="text-[11px] font-mono text-[#9B8050] tabular-nums">
+                      {m.daysAway === 0 ? 'Today' : `in ${m.daysAway}d`}
+                    </p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Tonight's Recommended Case + Documented Historical Dates */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            {tonightsRecommendedCase && (
+              <div className="lg:col-span-5 bg-[#15171B] border border-[#9B8050]/35 rounded-sm overflow-hidden">
+                <CaseCoverPlate caseFile={tonightsRecommendedCase} className="h-44" />
+                <div className="p-5 space-y-3">
+                  <p className="text-xs font-mono text-[#C0A36A]">
+                    Tonight’s Lunar Reading Pick · {tonightsRecommendedCase.caseNumber}
+                  </p>
+                  <h3 className="font-editorial text-2xl text-[#F5EFE3]">
+                    {tonightsRecommendedCase.title}
+                  </h3>
+                  <p className="text-xs text-[#E5E5E5]/75 leading-relaxed line-clamp-3">
+                    {tonightsRecommendedCase.summary}
+                  </p>
+                  <div className="flex flex-wrap gap-2 pt-2">
+                    <button
+                      type="button"
+                      onClick={() => onOpenCase(tonightsRecommendedCase)}
+                      className="min-h-[42px] px-4 py-2 bg-[#8B0000] hover:bg-[#B32632] text-xs font-medium text-white rounded-sm cursor-pointer whitespace-nowrap"
+                    >
+                      Open Case File
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAmbienceOn(true);
+                        onOpenCase(tonightsRecommendedCase);
+                      }}
+                      className="min-h-[42px] px-3.5 py-2 border border-[#9B8050]/50 text-xs text-[#D8C7A3] hover:text-white rounded-sm inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                    >
+                      <Volume2 className="w-3.5 h-3.5" />
+                      Read with Night Audio
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            <div className="lg:col-span-7 bg-[#15171B] border border-[#9B8050]/25 rounded-sm p-5 space-y-3">
+              <div className="border-b border-white/10 pb-3">
+                <h3 className="font-editorial text-2xl text-[#F5EFE3]">
+                  Chronicle Highlights from the Chester County Archive
+                </h3>
+                <p className="text-xs text-[#E5E5E5]/65 mt-0.5">
+                  Documented dates drawn directly from the published 46-case historical timelines.
+                </p>
+              </div>
+              <div className="divide-y divide-white/10">
+                {almanacTimelineHighlights.map((item) => (
+                  <div key={`${item.caseFile.id}-${item.year}-${item.title}`} className="py-3 flex items-start justify-between gap-3">
+                    <div className="space-y-0.5 min-w-0">
+                      <p className="text-xs font-mono text-[#C0A36A] tabular-nums">
+                        {item.year} · {item.caseFile.municipality}
+                      </p>
+                      <p className="text-sm font-medium text-[#F5EFE3]">{item.title}</p>
+                      <p className="text-xs text-[#E5E5E5]/70 line-clamp-2">{item.description}</p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => onOpenCase(item.caseFile)}
+                      className="min-h-[36px] px-3 py-1.5 text-xs font-mono border border-[#9B8050]/45 text-[#D8C7A3] hover:text-white rounded-sm cursor-pointer shrink-0 whitespace-nowrap"
+                    >
+                      Read
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </section>
+      )}
+    </div>
+  );
+};

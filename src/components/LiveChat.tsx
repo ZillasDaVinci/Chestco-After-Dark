@@ -26,6 +26,7 @@ import {
   OperationType,
 } from '../lib/firebase';
 import { Shield, Send, Trash2, Lock, VolumeX, MessageCircle, Wifi, Check, CheckCheck } from 'lucide-react';
+import { trackVisitor } from '../lib/visitorIntelligence';
 import {
   ChatMediaBar,
   MessageContent,
@@ -519,6 +520,7 @@ export function LiveChat() {
     });
     batch.set(doc(db, 'chatRate', uid), { lastAt: serverTimestamp() });
     await withMessageQuotaGuard(async()=>{await batch.commit();});
+    trackVisitor('eng_chat_message');
     if (!isOverride) {
       setBody((current) => current === trimmed ? '' : current);
     }

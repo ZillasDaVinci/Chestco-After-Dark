@@ -1,0 +1,2738 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#07080A" />
+  <meta name="description" content="Chesco After Dark: Spirit Box EVP — Real device microphone EVP field scanner and interactive Chester County archive mystery." />
+  <link rel="canonical" href="https://chestcoafterdark.com/spirit-box-evp.html" />
+  <title>Chesco After Dark: Spirit Box EVP &amp; Real Mic Scanner</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg-void: #060709;
+      --chassis-1: #21252c;
+      --chassis-2: #121519;
+      --chassis-3: #0a0c0f;
+      --border-metal: #2e333c;
+      --amber: #ffaa33;
+      --amber-soft: rgba(255, 170, 51, 0.72);
+      --red: #ff3535;
+      --crimson: #8b0000;
+      --cyan: #58d5e8;
+      --green: #3ce07f;
+      --brass: #b8985e;
+      --text-main: #eae2d4;
+      --text-muted: #8b857b;
+      --mono: ui-monospace, "SFMono-Regular", "Cascadia Mono", Consolas, Menlo, monospace;
+      --sans: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+      background:
+        radial-gradient(circle at 50% 0%, rgba(155, 22, 28, 0.2), transparent 52%),
+        radial-gradient(circle at 50% 100%, rgba(184, 152, 94, 0.08), transparent 55%),
+        var(--bg-void);
+      color: var(--text-main);
+      font-family: var(--sans);
+      overflow-x: hidden;
+    }
+
+    button { font-family: inherit; cursor: pointer; user-select: none; }
+    select { font-family: var(--mono); }
+
+    button:focus-visible,
+    summary:focus-visible,
+    input:focus-visible,
+    select:focus-visible,
+    a:focus-visible {
+      outline: 2px solid var(--amber);
+      outline-offset: 2px;
+    }
+
+    /* Top standalone page return nav */
+    .top-nav {
+      width: 100%;
+      max-width: 680px;
+      margin: 0 auto 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-family: var(--mono);
+      font-size: 11px;
+    }
+
+    .nav-back {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      min-height: 36px;
+      padding: 6px 12px;
+      border-radius: 6px;
+      border: 1px solid rgba(184, 152, 94, 0.35);
+      background: rgba(15, 17, 21, 0.9);
+      color: #e2d3b5;
+      text-decoration: none;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .nav-back:hover { border-color: var(--amber); color: #fff; }
+
+    .nav-tag {
+      color: var(--text-muted);
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      font-size: 10px;
+    }
+
+    .stage {
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: max(12px, env(safe-area-inset-top)) 10px max(28px, env(safe-area-inset-bottom));
+    }
+
+    /* Main Weathered Black Metal Instrument Enclosure */
+    .unit {
+      position: relative;
+      width: 100%;
+      max-width: 680px;
+      border-radius: 16px;
+      background:
+        repeating-linear-gradient(90deg, rgba(255,255,255,0.012) 0 1px, transparent 1px 3px),
+        linear-gradient(168deg, var(--chassis-1) 0%, var(--chassis-2) 38%, var(--chassis-3) 100%);
+      border: 2px solid var(--border-metal);
+      box-shadow:
+        inset 0 1px 0 rgba(255,255,255,0.12),
+        inset 0 -4px 12px rgba(0,0,0,0.92),
+        0 26px 64px rgba(0,0,0,0.92),
+        0 0 0 1px #040507;
+      padding: 16px 15px 18px;
+      overflow: hidden;
+    }
+
+    .unit.surge-glitch {
+      animation: unitShake 0.16s infinite;
+      border-color: rgba(255, 53, 53, 0.85);
+      box-shadow: inset 0 0 28px rgba(255, 35, 35, 0.28), 0 0 36px rgba(255, 40, 40, 0.35);
+    }
+
+    @keyframes unitShake {
+      0% { transform: translate(0, 0); }
+      25% { transform: translate(-2px, 1px); }
+      50% { transform: translate(2px, -1px); }
+      75% { transform: translate(-1px, -1px); }
+      100% { transform: translate(1px, 1px); }
+    }
+
+    .screw {
+      position: absolute;
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 35%, #555b66, #1a1d22 72%, #07080a 100%);
+      border: 1px solid #060708;
+      z-index: 3;
+    }
+    .screw::after {
+      content: "";
+      position: absolute;
+      left: 2px; right: 2px; top: 4px; height: 1.4px;
+      background: #08090b; transform: rotate(-30deg);
+    }
+    .screw.tl { top: 8px; left: 8px; }
+    .screw.tr { top: 8px; right: 8px; transform: rotate(45deg); }
+    .screw.bl { bottom: 8px; left: 8px; transform: rotate(15deg); }
+    .screw.br { bottom: 8px; right: 8px; transform: rotate(-40deg); }
+
+    .header-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 3px 10px 10px;
+      border-bottom: 1px solid rgba(255,255,255,0.08);
+    }
+
+    .brand-kicker {
+      margin: 0 0 2px;
+      font-family: var(--mono);
+      font-size: 9px;
+      letter-spacing: 0.22em;
+      text-transform: uppercase;
+      color: var(--brass);
+    }
+
+    .brand-title {
+      margin: 0;
+      font-family: var(--mono);
+      font-size: clamp(13px, 3.6vw, 17px);
+      font-weight: 700;
+      letter-spacing: 0.07em;
+      text-transform: uppercase;
+      color: #f0e8da;
+    }
+
+    .speaker {
+      display: grid;
+      grid-template-columns: repeat(8, 4px);
+      gap: 4px;
+      padding: 6px 7px;
+      border-radius: 6px;
+      background: #090a0d;
+      border: 1px solid rgba(255,255,255,0.06);
+      box-shadow: inset 0 2px 5px #000;
+      flex-shrink: 0;
+    }
+    .speaker span {
+      width: 4px; height: 4px; border-radius: 50%;
+      background: #020304; box-shadow: 0 0.5px 0 rgba(255,255,255,0.1);
+    }
+
+    /* Mode Selector */
+    .mode-switch {
+      margin-top: 11px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      padding: 4px;
+      border-radius: 9px;
+      background: #0b0c0f;
+      border: 1px solid #262b33;
+      box-shadow: inset 0 2px 6px rgba(0,0,0,0.9);
+    }
+
+    .mode-btn {
+      min-height: 46px;
+      border-radius: 6px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: #9e9688;
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      padding: 6px 8px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      transition: all 0.15s ease;
+    }
+
+    .mode-btn small { font-size: 9px; font-weight: 400; opacity: 0.8; }
+
+    .mode-btn.active-real {
+      background: linear-gradient(180deg, #102a30 0%, #0b1b20 100%);
+      border-color: rgba(88, 213, 232, 0.65);
+      color: #d7f8ff;
+      box-shadow: 0 0 16px rgba(88, 213, 232, 0.18);
+    }
+
+    .mode-btn.active-game {
+      background: linear-gradient(180deg, #3b1417 0%, #1f0a0c 100%);
+      border-color: rgba(255, 84, 70, 0.68);
+      color: #ffe0d6;
+      box-shadow: 0 0 16px rgba(255, 64, 52, 0.2);
+    }
+
+    /* Mission Briefing Strip (Story Mode) */
+    .story-brief {
+      margin-top: 10px;
+      padding: 10px 12px;
+      border-radius: 8px;
+      background: linear-gradient(135deg, rgba(139, 0, 0, 0.22), rgba(15, 17, 21, 0.96));
+      border: 1px solid rgba(184, 152, 94, 0.4);
+      font-family: var(--mono);
+    }
+
+    .story-brief-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 10px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--amber);
+      margin-bottom: 4px;
+    }
+
+    .story-brief p {
+      margin: 0;
+      font-size: 11px;
+      line-height: 1.48;
+      color: #dfd6c7;
+    }
+
+    /* Telemetry Strip */
+    .telemetry-strip {
+      margin-top: 10px;
+      padding: 9px 11px;
+      border-radius: 8px;
+      background: #0b0c0f;
+      border: 1px solid #252930;
+      box-shadow: inset 0 2px 6px rgba(0,0,0,0.92);
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .telemetry-top {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      font-family: var(--mono);
+    }
+
+    .mini-readout {
+      background: #07080a;
+      border: 1px solid rgba(255,255,255,0.06);
+      border-radius: 5px;
+      padding: 5px 7px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .mini-readout .k { font-size: 8.5px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--text-muted); }
+    .mini-readout .v { font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--amber); }
+    .mini-readout .v.cold { color: #79e6ff; text-shadow: 0 0 8px rgba(88,213,232,0.7); }
+    .mini-readout .v.danger { color: #ff4a40; text-shadow: 0 0 8px rgba(255,58,48,0.8); }
+    .mini-readout .v.ok { color: var(--green); }
+
+    .led-bank {
+      display: grid;
+      grid-template-columns: repeat(16, 1fr);
+      gap: 3.5px;
+      height: 13px;
+    }
+
+    .led-seg {
+      border-radius: 2px;
+      background: #171a1f;
+      border: 1px solid #060708;
+      transition: background 0.05s, box-shadow 0.05s;
+    }
+    .led-seg.lit.green { background: #3ce07f; box-shadow: 0 0 7px rgba(60,224,127,0.75); }
+    .led-seg.lit.amber { background: #ffb236; box-shadow: 0 0 8px rgba(255,178,54,0.8); }
+    .led-seg.lit.red   { background: #ff3535; box-shadow: 0 0 10px rgba(255,53,53,0.95); }
+    .led-seg.lit.cyan  { background: #58d5e8; box-shadow: 0 0 8px rgba(88,213,232,0.85); }
+
+    /* CRT Display */
+    .crt-bezel {
+      margin-top: 10px;
+      padding: 8px;
+      border-radius: 11px;
+      background: linear-gradient(180deg, #08090b, #16191f);
+      border: 1px solid #2b3038;
+      box-shadow: inset 0 4px 12px rgba(0,0,0,0.96);
+    }
+
+    .crt-screen {
+      position: relative;
+      border-radius: 7px;
+      background: radial-gradient(circle at 50% 40%, #1b1109 0%, #0b0705 70%, #050403 100%);
+      border: 1px solid #2b1a10;
+      padding: 11px 12px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .crt-screen.mode-real {
+      background: radial-gradient(circle at 50% 40%, #09171c 0%, #060b0e 70%, #030506 100%);
+      border-color: rgba(88, 213, 232, 0.25);
+    }
+
+    .crt-screen.powered-off .crt-body { opacity: 0.1; filter: grayscale(1); }
+    .crt-screen.evp-hot {
+      border-color: rgba(255, 62, 52, 0.72);
+      box-shadow: inset 0 0 28px rgba(255, 45, 40, 0.28);
+    }
+
+    .crt-screen::before {
+      content: "";
+      position: absolute; inset: 0; pointer-events: none; z-index: 4;
+      background: repeating-linear-gradient(180deg, rgba(0,0,0,0.24) 0 1px, transparent 1px 3px);
+    }
+    .crt-screen::after {
+      content: "";
+      position: absolute; inset: 0; pointer-events: none; z-index: 5;
+      background: linear-gradient(132deg, rgba(255,255,255,0.05) 0%, transparent 32%, transparent 80%, rgba(0,0,0,0.34) 100%);
+    }
+
+    .crt-off-mask {
+      position: absolute; inset: 0; z-index: 6;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      text-align: center; padding: 16px; pointer-events: none;
+      font-family: var(--mono); transition: opacity 0.2s;
+    }
+    .crt-screen:not(.powered-off) .crt-off-mask { opacity: 0; }
+    .crt-off-mask strong { font-size: 12px; letter-spacing: 0.22em; color: #b59a6e; margin-bottom: 4px; }
+    .crt-off-mask span { font-size: 11px; color: #7a756d; max-width: 360px; line-height: 1.45; }
+
+    .crt-body { position: relative; z-index: 2; display: flex; flex-direction: column; gap: 8px; transition: opacity 0.22s; }
+
+    .crt-header-row {
+      display: flex; align-items: baseline; justify-content: space-between; gap: 8px;
+      border-bottom: 1px solid rgba(255, 170, 51, 0.16); padding-bottom: 6px;
+    }
+    .crt-screen.mode-real .crt-header-row { border-bottom-color: rgba(88, 213, 232, 0.18); }
+
+    .main-readout {
+      font-family: var(--mono); font-variant-numeric: tabular-nums;
+      font-size: clamp(28px, 7.6vw, 38px); font-weight: 700; line-height: 1;
+      color: var(--amber); text-shadow: 0 0 12px rgba(255, 170, 51, 0.7);
+    }
+    .crt-screen.mode-real .main-readout { color: var(--cyan); text-shadow: 0 0 12px rgba(88, 213, 232, 0.7); }
+    .crt-screen.evp-hot .main-readout { color: #ff5648; text-shadow: 0 0 14px rgba(255, 58, 46, 0.9); }
+
+    .main-unit { font-size: 12px; letter-spacing: 0.12em; opacity: 0.8; margin-left: 4px; }
+
+    .crt-meta {
+      text-align: right; font-family: var(--mono); font-size: 10px; line-height: 1.42;
+      color: var(--amber-soft); text-transform: uppercase; letter-spacing: 0.09em;
+    }
+    .crt-screen.mode-real .crt-meta { color: rgba(140, 230, 245, 0.84); }
+    .crt-alert { display: block; font-weight: 700; color: #ff584a; text-shadow: 0 0 8px rgba(255, 68, 52, 0.8); }
+
+    .fm-scale {
+      position: relative; height: 26px; background: rgba(0, 0, 0, 0.45);
+      border: 1px solid rgba(255, 170, 51, 0.18); border-radius: 4px; padding: 3px 6px;
+      display: flex; flex-direction: column; justify-content: space-between;
+    }
+    .fm-ticks { display: flex; justify-content: space-between; font-family: var(--mono); font-size: 9px; color: rgba(255, 170, 51, 0.65); }
+    .fm-ruler { height: 5px; background: repeating-linear-gradient(90deg, rgba(255,170,51,0.4) 0 1px, transparent 1px 7px); }
+    .fm-needle {
+      position: absolute; top: 2px; bottom: 2px; width: 2.5px; left: 10%;
+      background: #ff382e; box-shadow: 0 0 8px #ff382e; transform: translateX(-50%);
+    }
+
+    .viz-grid { display: grid; grid-template-columns: 1.25fr 1fr; gap: 6px; }
+    @media (max-width: 460px) { .viz-grid { grid-template-columns: 1fr; } }
+
+    .canvas-box {
+      position: relative; height: 78px; border-radius: 4px; background: #040405;
+      border: 1px solid rgba(255, 170, 51, 0.18); overflow: hidden;
+    }
+    .crt-screen.mode-real .canvas-box { border-color: rgba(88, 213, 232, 0.22); }
+    .canvas-box canvas { display: block; width: 100%; height: 100%; }
+    .canvas-tag {
+      position: absolute; top: 4px; left: 6px; font-family: var(--mono); font-size: 8.5px;
+      letter-spacing: 0.12em; text-transform: uppercase; color: rgba(255, 224, 175, 0.74);
+      background: rgba(0, 0, 0, 0.58); padding: 1px 4px; border-radius: 2px; pointer-events: none;
+    }
+
+    .terminal {
+      min-height: 78px; max-height: 118px; overflow-y: auto; border-radius: 4px;
+      background: rgba(5, 4, 4, 0.78); border: 1px solid rgba(255, 170, 51, 0.16);
+      padding: 7px 9px; font-family: var(--mono); font-size: 11.5px; line-height: 1.46; color: #ffca7d;
+    }
+    .crt-screen.mode-real .terminal { border-color: rgba(88, 213, 232, 0.2); color: #b7eef8; }
+    .terminal p { margin: 0 0 4px; }
+    .terminal p:last-child { margin-bottom: 0; }
+    .terminal .t-tag { color: #ff5949; font-weight: 700; margin-right: 5px; }
+    .terminal .t-tag.real { color: #58d5e8; }
+    .terminal .t-evp { color: #ffe7b8; text-shadow: 0 0 10px rgba(255, 100, 42, 0.75); letter-spacing: 0.04em; }
+    .terminal .t-dim { opacity: 0.74; }
+
+    .surge-banner {
+      display: none; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 7px 9px; border-radius: 4px; background: rgba(165, 18, 24, 0.88);
+      border: 1px solid #ff6b63; font-family: var(--mono); font-size: 11px; font-weight: 700; color: #fff;
+    }
+    .surge-banner.show { display: flex; }
+
+    /* Control Deck */
+    .deck { margin-top: 11px; display: grid; grid-template-columns: 1fr 1.15fr; gap: 10px; }
+    @media (max-width: 520px) { .deck { grid-template-columns: 1fr; } }
+
+    .panel {
+      border-radius: 10px;
+      background: linear-gradient(180deg, #13161b 0%, #0d0f13 100%);
+      border: 1px solid #262b33;
+      box-shadow: inset 0 2px 6px rgba(0,0,0,0.88);
+      padding: 11px;
+      display: flex; flex-direction: column; gap: 9px;
+    }
+
+    .panel-head {
+      display: flex; align-items: center; justify-content: space-between; gap: 6px;
+      font-family: var(--mono); font-size: 9.5px; letter-spacing: 0.15em;
+      text-transform: uppercase; color: var(--brass);
+    }
+
+    .btn {
+      min-height: 44px; border-radius: 7px; border: 1px solid #353a44;
+      background: linear-gradient(180deg, #272b34 0%, #15181e 100%);
+      color: #e7dfd1; font-family: var(--mono); font-size: 11.5px; font-weight: 700;
+      letter-spacing: 0.1em; text-transform: uppercase;
+      display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+      padding: 8px 10px; box-shadow: 0 3px 0 #08090b, inset 0 1px 0 rgba(255,255,255,0.12);
+      transition: transform 0.07s, background 0.14s, border-color 0.14s, opacity 0.14s;
+      text-decoration: none;
+    }
+    .btn:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 1px 0 #08090b; }
+    .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+    .btn.power-on {
+      border-color: rgba(255, 64, 54, 0.72);
+      background: linear-gradient(180deg, #431518 0%, #240b0d 100%);
+      color: #ffdcd4; box-shadow: 0 3px 0 #08090b, 0 0 16px rgba(255, 52, 42, 0.26);
+    }
+    .btn.crimson { border-color: #6b272a; background: linear-gradient(180deg, #861b22 0%, #550f14 100%); color: #fff2ee; }
+    .btn.crimson.active-live { border-color: #ff7068; background: linear-gradient(180deg, #cf262f 0%, #8e151d 100%); box-shadow: 0 2px 0 #1f0507, 0 0 22px rgba(255, 58, 50, 0.55); }
+    .btn.cyan { border-color: rgba(88, 213, 232, 0.55); background: linear-gradient(180deg, #15434d 0%, #0d2a31 100%); color: #e4fbff; }
+    .btn.cyan.active-live { border-color: #84ebfb; background: linear-gradient(180deg, #1d6473 0%, #10404b 100%); box-shadow: 0 2px 0 #061417, 0 0 22px rgba(88, 213, 232, 0.45); }
+    .btn.toggle-on { border-color: var(--amber); background: linear-gradient(180deg, #3a2a14 0%, #22180b 100%); color: #ffe3b0; }
+    .btn.sm { min-height: 36px; font-size: 10px; padding: 6px 8px; letter-spacing: 0.08em; }
+
+    .dot { width: 9px; height: 9px; border-radius: 50%; background: #2e1d1d; border: 1px solid #090a0c; }
+    .btn.power-on .dot { background: #ff3b3b; box-shadow: 0 0 9px #ff3b3b; }
+
+    .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    .row-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+
+    .slider-row {
+      display: flex; align-items: center; gap: 8px;
+      font-family: var(--mono); font-size: 10px; color: var(--text-muted); letter-spacing: 0.1em;
+    }
+    .slider-row input { flex: 1; accent-color: var(--amber); cursor: pointer; }
+
+    .mic-select-wrap {
+      display: flex; flex-direction: column; gap: 4px;
+      font-family: var(--mono); font-size: 9.5px; color: var(--text-muted);
+    }
+    .mic-select {
+      width: 100%; min-height: 36px; border-radius: 6px;
+      background: #080a0d; border: 1px solid rgba(88, 213, 232, 0.35);
+      color: #d7f6fc; padding: 5px 8px; font-size: 11px;
+    }
+
+    .mic-error-box {
+      display: none;
+      padding: 8px 9px;
+      border-radius: 6px;
+      background: rgba(139, 0, 0, 0.25);
+      border: 1px solid rgba(255, 86, 72, 0.55);
+      font-family: var(--mono);
+      font-size: 10.5px;
+      line-height: 1.45;
+      color: #ffd4ce;
+    }
+    .mic-error-box.show { display: block; }
+
+    /* Rotary Knob */
+    .dial-wrap { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+    .knob-stage {
+      position: relative; width: 124px; height: 124px;
+      display: flex; align-items: center; justify-content: center; touch-action: none;
+    }
+    .knob-ring {
+      position: absolute; inset: 0; border-radius: 50%;
+      background: repeating-conic-gradient(from 0deg, rgba(184,152,94,0.36) 0 2deg, transparent 2deg 15deg);
+      mask: radial-gradient(transparent 50px, #000 51px);
+      -webkit-mask: radial-gradient(transparent 50px, #000 51px);
+      pointer-events: none;
+    }
+    .tuning-knob {
+      width: 94px; height: 94px; border-radius: 50%; border: 2px solid #3c424d;
+      background:
+        repeating-conic-gradient(from 0deg, rgba(255,255,255,0.05) 0 4deg, rgba(0,0,0,0.28) 4deg 8deg),
+        radial-gradient(circle at 32% 28%, #343943 0%, #171a20 58%, #0b0d10 100%);
+      box-shadow: 0 9px 20px rgba(0,0,0,0.86), inset 0 2px 3px rgba(255,255,255,0.16);
+      display: flex; align-items: center; justify-content: center; cursor: grab; touch-action: none;
+    }
+    .tuning-knob:active { cursor: grabbing; }
+    .knob-cap {
+      width: 66px; height: 66px; border-radius: 50%;
+      background: radial-gradient(circle at 38% 30%, #2a2e36 0%, #101216 78%);
+      border: 1px solid rgba(255,255,255,0.08); position: relative; pointer-events: none;
+    }
+    .knob-notch {
+      position: absolute; top: 6px; left: 50%; width: 4px; height: 16px; border-radius: 2px;
+      transform: translateX(-50%); background: var(--amber); box-shadow: 0 0 8px rgba(255, 170, 51, 0.85);
+    }
+
+    .real-mic-guide {
+      font-family: var(--mono); font-size: 11px; line-height: 1.5; color: #b7c4ca;
+      margin: 0; padding: 8px 9px; border-radius: 6px;
+      background: rgba(8, 16, 20, 0.72); border: 1px solid rgba(88, 213, 232, 0.22);
+    }
+    .real-mic-guide strong { color: var(--cyan); }
+
+    /* Prompt Deck */
+    .prompt-deck {
+      margin-top: 10px; padding: 10px 11px; border-radius: 10px;
+      background: #0d0f13; border: 1px solid #262b33;
+    }
+    .prompt-grid { margin-top: 7px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+    @media (max-width: 520px) { .prompt-grid { grid-template-columns: 1fr 1fr; } }
+
+    .prompt-btn {
+      min-height: 40px; padding: 7px 8px; border-radius: 6px;
+      border: 1px solid rgba(184, 152, 94, 0.32);
+      background: linear-gradient(180deg, #1b1f26 0%, #111318 100%);
+      color: #eadfc9; font-family: var(--mono); font-size: 10.5px; text-align: center;
+    }
+    .prompt-btn:hover:not(:disabled) { border-color: var(--amber); background: #251c14; color: #ffe3ae; }
+    .prompt-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    /* Case File Deduction Panel (Unlocks when 4 clues are found!) */
+    .deduction-panel {
+      margin-top: 10px;
+      padding: 13px;
+      border-radius: 10px;
+      background: linear-gradient(180deg, rgba(139, 0, 0, 0.24), #101216);
+      border: 1px solid rgba(255, 170, 51, 0.55);
+      font-family: var(--mono);
+    }
+
+    .deduction-panel h3 { margin: 0 0 5px; font-size: 13px; color: #ffe2ad; letter-spacing: 0.08em; text-transform: uppercase; }
+    .deduction-panel p { margin: 0 0 10px; font-size: 11px; line-height: 1.5; color: #d8cfc0; }
+
+    .deduction-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+    @media (max-width: 500px) { .deduction-grid { grid-template-columns: 1fr; } }
+
+    .deduction-choice {
+      min-height: 48px; padding: 9px 10px; border-radius: 6px; text-align: left;
+      border: 1px solid rgba(184, 152, 94, 0.35); background: #14171d; color: #efe6d6;
+      font-family: var(--mono); font-size: 11px;
+    }
+    .deduction-choice strong { display: block; color: var(--amber); font-size: 10px; margin-bottom: 2px; }
+    .deduction-choice:hover { border-color: var(--amber); background: #221a14; }
+    .deduction-choice.wrong { border-color: #ff453a; background: #2e1113; opacity: 0.65; }
+    .deduction-choice.correct { border-color: var(--green); background: rgba(24, 72, 46, 0.55); }
+
+    .deduction-feedback { margin-top: 8px; font-size: 11px; color: #ffcf87; min-height: 16px; }
+
+    /* Evidence Locker */
+    .locker {
+      margin-top: 10px; border-radius: 10px; background: #0c0e12;
+      border: 1px solid rgba(184, 152, 94, 0.3); overflow: hidden;
+    }
+    .locker summary {
+      list-style: none; padding: 11px 13px; display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      cursor: pointer; font-family: var(--mono); font-size: 11px; font-weight: 700; letter-spacing: 0.13em;
+      text-transform: uppercase; color: #e9dbc0; background: linear-gradient(180deg, #171a20 0%, #0f1115 100%);
+    }
+    .locker summary::-webkit-details-marker { display: none; }
+    .locker-body { padding: 10px 12px 12px; border-top: 1px solid rgba(255,255,255,0.06); display: flex; flex-direction: column; gap: 9px; }
+
+    .locker-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    .locker-tab {
+      min-height: 36px; border-radius: 5px; border: 1px solid #2c313b; background: #13161c;
+      color: #a69f92; font-family: var(--mono); font-size: 10.5px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
+    }
+    .locker-tab.active { border-color: var(--amber); background: #221a12; color: #ffe3b2; }
+
+    .clip-card, .case-card {
+      border-radius: 6px; padding: 9px 10px; border: 1px solid rgba(255,255,255,0.08);
+      background: #13161b; font-family: var(--mono); display: flex; flex-direction: column; gap: 6px;
+    }
+    .clip-card { border-color: rgba(88, 213, 232, 0.34); background: linear-gradient(180deg, rgba(16, 42, 50, 0.35), rgba(14, 16, 20, 0.96)); }
+    .case-card.found { border-color: rgba(255, 170, 51, 0.45); background: linear-gradient(180deg, rgba(140, 26, 28, 0.18), rgba(14, 16, 20, 0.96)); }
+
+    .card-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 11px; font-weight: 700; color: #f4ead6; }
+    .card-sub { margin: 0; font-size: 10.5px; line-height: 1.45; color: #a8a296; }
+    .case-card.found .card-sub { color: #ffdfa8; }
+
+    .grade-badge {
+      font-size: 10px; padding: 2px 6px; border-radius: 3px;
+      background: rgba(255, 170, 51, 0.15); border: 1px solid rgba(255, 170, 51, 0.45); color: var(--amber);
+    }
+    .grade-badge.class-a { background: rgba(60, 224, 127, 0.14); border-color: rgba(60, 224, 127, 0.55); color: #6df2a3; }
+
+    .forensic-bar { display: flex; flex-wrap: wrap; gap: 5px; }
+    .f-btn {
+      min-height: 32px; padding: 4px 8px; border-radius: 4px;
+      border: 1px solid rgba(88, 213, 232, 0.35); background: #0d1b20; color: #cdf6fd;
+      font-family: var(--mono); font-size: 10px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase;
+    }
+    .f-btn:hover { border-color: #8ef0ff; background: #15313a; }
+    .f-btn.playing { border-color: #ff6b63; background: #3b1417; color: #ffdfdb; }
+
+    .locker-footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding-top: 4px; }
+    .mini-link {
+      border-radius: 5px; border: 1px solid rgba(184, 152, 94, 0.35); background: #171a20; color: #ded0b2;
+      padding: 6px 10px; font-family: var(--mono); font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase; text-decoration: none;
+    }
+    .mini-link:hover { border-color: var(--amber); color: #fff; }
+
+    .hidden { display: none !important; }
+
+    /* Solved Mystery Modal */
+    .modal-backdrop {
+      position: fixed; inset: 0; z-index: 60; display: none;
+      align-items: center; justify-content: center; padding: 16px;
+      background: rgba(4, 5, 7, 0.9); backdrop-filter: blur(4px);
+    }
+    .modal-backdrop.open { display: flex; }
+
+    .modal-card {
+      width: 100%; max-width: 500px; max-height: 90dvh; overflow-y: auto; border-radius: 12px;
+      background: linear-gradient(180deg, #1a1416 0%, #0b0c0f 100%);
+      border: 1px solid rgba(60, 224, 127, 0.55); box-shadow: 0 24px 64px rgba(0,0,0,0.95);
+      padding: 20px; font-family: var(--mono);
+    }
+    .stamp {
+      display: inline-block; padding: 4px 10px; border: 2px solid var(--green); color: #74f5a8;
+      font-size: 11px; font-weight: 700; letter-spacing: 0.2em; text-transform: uppercase;
+      transform: rotate(-1.5deg); margin-bottom: 10px;
+    }
+    .modal-card h2 { margin: 0 0 6px; font-size: 19px; color: #f6ead4; }
+    .modal-card p { margin: 0 0 14px; font-size: 11.5px; line-height: 1.55; color: #cfc6b8; }
+    .summary-list { display: flex; flex-direction: column; gap: 7px; margin-bottom: 14px; }
+    .summary-row { border-radius: 6px; background: rgba(7,8,10,0.85); border: 1px solid rgba(184,152,94,0.3); padding: 8px 10px; font-size: 11px; }
+    .summary-row strong { color: var(--amber); display: block; margin-bottom: 3px; }
+    .modal-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+    .modal-actions .btn, .modal-actions a.btn { flex: 1 1 140px; }
+  </style>
+</head>
+<body>
+  <main class="stage">
+    <nav class="top-nav" aria-label="Return to archive">
+      <a href="./" class="nav-back">&larr; Back to ChestCo. After Dark</a>
+      <span class="nav-tag">Standalone Field Instrument</span>
+    </nav>
+
+    <section id="unit" class="unit" aria-label="Chesco After Dark Spirit Box and Real Mic EVP Scanner">
+      <span class="screw tl" aria-hidden="true"></span>
+      <span class="screw tr" aria-hidden="true"></span>
+      <span class="screw bl" aria-hidden="true"></span>
+      <span class="screw br" aria-hidden="true"></span>
+
+      <header class="header-bar">
+        <div>
+          <p class="brand-kicker">CAD-SB7X PRO // CHESTER COUNTY PARANORMAL ARCHIVE</p>
+          <h1 class="brand-title">Chesco After Dark: Spirit Box EVP</h1>
+        </div>
+        <div class="speaker" aria-hidden="true">
+          <span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span>
+          <span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span>
+        </div>
+      </header>
+
+      <!-- Dual Mode Switcher -->
+      <div class="mode-switch" role="tablist" aria-label="Operating Mode">
+        <button id="modeRealBtn" type="button" role="tab" aria-selected="true" class="mode-btn active-real">
+          <span>REAL MIC EVP SCANNER</span>
+          <small>Uses Your Device Microphone</small>
+        </button>
+        <button id="modeGameBtn" type="button" role="tab" aria-selected="false" class="mode-btn">
+          <span>ARCHIVE MYSTERY SWEEP</span>
+          <small>Operation Mile 59 · Case Hunt</small>
+        </button>
+      </div>
+
+      <!-- Story Briefing (Shown in Mystery Game Mode) -->
+      <div id="storyBrief" class="story-brief hidden">
+        <div class="story-brief-head">
+          <span>ACTIVE CASE MYSTERY // OPERATION MILE 59</span>
+          <span id="clueProgressTag">0 / 4 CLUES DECODED</span>
+        </div>
+        <p>
+          At 2:14 AM, four unlogged transmissions began repeating across Chester County's FM dial. Sweep the band, follow the freezing cold spots, lock all 4 audio clues, and identify which real ChestCo. After Dark Case File is trying to reach you.
+        </p>
+      </div>
+
+      <!-- Telemetry Bar -->
+      <div class="telemetry-strip">
+        <div class="telemetry-top">
+          <div class="mini-readout">
+            <span id="stat1Label" class="k">ROOM FLOOR</span>
+            <span id="stat1Val" class="v">-- dB</span>
+          </div>
+          <div class="mini-readout">
+            <span id="stat2Label" class="k">VOCAL PEAK</span>
+            <span id="stat2Val" class="v">STANDBY</span>
+          </div>
+          <div class="mini-readout">
+            <span id="stat3Label" class="k">REAL CLIPS</span>
+            <span id="stat3Val" class="v">0 CLIPS</span>
+          </div>
+        </div>
+        <div id="ledBank" class="led-bank" role="meter" aria-valuemin="0" aria-valuemax="16" aria-valuenow="0" aria-label="Signal meter">
+          <span class="led-seg"></span><span class="led-seg"></span><span class="led-seg"></span><span class="led-seg"></span>
+          <span class="led-seg"></span><span class="led-seg"></span><span class="led-seg"></span><span class="led-seg"></span>
+          <span class="led-seg"></span><span class="led-seg"></span><span class="led-seg"></span><span class="led-seg"></span>
+          <span class="led-seg"></span><span class="led-seg"></span><span class="led-seg"></span><span class="led-seg"></span>
+        </div>
+      </div>
+
+      <!-- CRT Screen + Waterfall Spectrogram + Oscilloscope -->
+      <div class="crt-bezel">
+        <div id="crtScreen" class="crt-screen mode-real powered-off">
+          <div class="crt-off-mask">
+            <strong id="offTitle">DEVICE MICROPHONE STANDBY</strong>
+            <span id="offHint">Tap ENABLE DEVICE MICROPHONE below. Your browser will ask for mic permission so the scanner can listen to your actual room audio.</span>
+          </div>
+
+          <div class="crt-body">
+            <div class="crt-header-row">
+              <div>
+                <span id="mainReadout" class="main-readout">0.0</span>
+                <span id="mainUnit" class="main-unit">dB ABOVE FLOOR</span>
+              </div>
+              <div class="crt-meta">
+                <span id="metaLine1">REAL DEVICE MIC // 300–3400 HZ</span>
+                <span id="metaLine2">BUFFER: 6.0s ROLLING AUDIO</span>
+                <span id="crtAlert" class="crt-alert" aria-live="polite"></span>
+              </div>
+            </div>
+
+            <div id="fmScale" class="fm-scale hidden" aria-hidden="true">
+              <div class="fm-ticks">
+                <span>87.5</span><span>92</span><span>96</span><span>100</span><span>104</span><span>108.0</span>
+              </div>
+              <div class="fm-ruler"></div>
+              <div id="fmNeedle" class="fm-needle"></div>
+            </div>
+
+            <div id="surgeBanner" class="surge-banner" role="alert">
+              <span>EMF OVERLOAD // SIGNAL SCRAMBLED!</span>
+              <button id="degaussInlineBtn" type="button" class="btn sm toggle-on">DEGAUSS</button>
+            </div>
+
+            <div class="viz-grid">
+              <div class="canvas-box">
+                <canvas id="specCanvas" width="320" height="78"></canvas>
+                <span class="canvas-tag">LIVE SPECTROGRAM (0–6 kHz)</span>
+              </div>
+              <div class="canvas-box">
+                <canvas id="scopeCanvas" width="240" height="78"></canvas>
+                <span id="scopeTag" class="canvas-tag">LIVE MIC WAVEFORM</span>
+              </div>
+            </div>
+
+            <div id="terminal" class="terminal" aria-live="polite" aria-label="EVP Terminal">
+              <p><span class="t-tag real">[MIC]</span> Tap ENABLE DEVICE MICROPHONE to grant mic access and begin scanning your room.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- REAL DEVICE MICROPHONE CONTROLS -->
+      <div id="realModeDeck" class="deck">
+        <div class="panel">
+          <div class="panel-head">
+            <span>DEVICE MICROPHONE</span>
+            <span id="micStateTag">MIC OFF</span>
+          </div>
+
+          <button id="armMicBtn" type="button" class="btn cyan">
+            <span aria-hidden="true">&#9679;</span>
+            <span id="armMicText">ENABLE DEVICE MICROPHONE</span>
+          </button>
+
+          <div id="micErrorBox" class="mic-error-box" role="alert"></div>
+
+          <div id="micSelectWrap" class="mic-select-wrap hidden">
+            <label for="micSelect">ACTIVE INPUT DEVICE</label>
+            <select id="micSelect" class="mic-select"></select>
+          </div>
+
+          <div class="row-2">
+            <button id="clipNowBtn" type="button" class="btn sm" disabled>CLIP LAST 6s</button>
+            <button id="recalBtn" type="button" class="btn sm" disabled>RE-CALIBRATE</button>
+          </div>
+
+          <label class="slider-row" for="sensSlider">
+            <span>TRIGGER</span>
+            <input id="sensSlider" type="range" min="4" max="20" value="8" aria-label="Vocal anomaly trigger threshold" />
+            <span id="sensVal">+8 dB</span>
+          </label>
+
+          <button id="whiteNoiseBedBtn" type="button" class="btn sm" disabled>
+            CARRIER BED: OFF
+          </button>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head">
+            <span>REAL FIELD EVP CAPTURE</span>
+            <span id="sttBadge">AUDIO ENGINE</span>
+          </div>
+          <p class="real-mic-guide">
+            <strong>100% real room audio — zero fake replies.</strong> After allowing your device's microphone, stay quiet for 3 seconds to lock the room floor. Then tap <strong>ASK &amp; SCAN 5s SILENCE</strong>, speak your question into the room, and hold quiet. Real vocal-band anomalies are saved below for <strong>Raw, Boosted, 0.65× Slow, Reverse, and .WAV download</strong>.
+          </p>
+          <div class="row-2">
+            <button id="askQuietBtn" type="button" class="btn sm crimson" disabled>ASK &amp; SCAN 5s SILENCE</button>
+            <button id="openClipsBtn" type="button" class="btn sm">OPEN REAL CLIPS</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ARCHIVE MYSTERY SWEEP GAME CONTROLS -->
+      <div id="gameModeWrap" class="hidden">
+        <div class="deck">
+          <div class="panel">
+            <div class="panel-head">
+              <span>SB-7X MYSTERY SWEEP</span>
+              <span id="gameScoreTag">SCORE: 0</span>
+            </div>
+
+            <button id="powerBtn" type="button" class="btn">
+              <span class="dot" aria-hidden="true"></span>
+              <span id="powerBtnText">POWER: OFF</span>
+            </button>
+
+            <div class="row-3">
+              <button id="sweepManualBtn" type="button" class="btn sm toggle-on" disabled>MAN</button>
+              <button id="sweepFwdBtn" type="button" class="btn sm" disabled>FWD &raquo;</button>
+              <button id="sweepRevBtn" type="button" class="btn sm" disabled>&laquo; REV</button>
+            </div>
+
+            <div class="row-2">
+              <button id="echoBtn" type="button" class="btn sm toggle-on" disabled>ECHO: ON</button>
+              <button id="degaussBtn" type="button" class="btn sm" disabled>DEGAUSS</button>
+            </div>
+
+            <label class="slider-row" for="gainSlider">
+              <span>GAIN</span>
+              <input id="gainSlider" type="range" min="0" max="100" value="70" aria-label="Spirit Box Volume" />
+              <span id="gainVal">70%</span>
+            </label>
+
+            <button id="gameMicBtn" type="button" class="btn crimson" disabled>
+              <span aria-hidden="true">&#9679;</span>
+              <span id="gameMicText">VOICE ASK / DECODE CLUE</span>
+            </button>
+          </div>
+
+          <div class="panel dial-wrap">
+            <div class="panel-head" style="width:100%;">
+              <span>FREQUENCY TUNING DIAL</span>
+              <span id="sweepSpeedTag">180ms STEP</span>
+            </div>
+
+            <div class="knob-stage">
+              <div class="knob-ring" aria-hidden="true"></div>
+              <div
+                id="tuningKnob"
+                class="tuning-knob"
+                role="slider"
+                tabindex="0"
+                aria-label="FM Frequency Tuning Dial"
+                aria-valuemin="87.5"
+                aria-valuemax="108.0"
+                aria-valuenow="88.9"
+                aria-valuetext="88.9 MHz"
+              >
+                <div class="knob-cap">
+                  <div class="knob-notch"></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="row-3" style="width:100%;">
+              <button id="tuneDownBtn" type="button" class="btn sm">-0.1</button>
+              <button id="speedBtn" type="button" class="btn sm">SPEED</button>
+              <button id="tuneUpBtn" type="button" class="btn sm">+0.1</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="prompt-deck">
+          <div class="panel-head">
+            <span>INVESTIGATOR PROBES (USE WHEN SIGNAL LOCKS)</span>
+            <span>NEW AUDIO PER CLUE</span>
+          </div>
+          <div class="prompt-grid">
+            <button type="button" class="prompt-btn" data-prompt="probe1" disabled>"Who is calling?"</button>
+            <button type="button" class="prompt-btn" data-prompt="probe2" disabled>"What year was it?"</button>
+            <button type="button" class="prompt-btn" data-prompt="probe3" disabled>"Where should we look?"</button>
+            <button type="button" class="prompt-btn" data-prompt="probe4" disabled>"Give us the file"</button>
+          </div>
+        </div>
+
+        <!-- Case File Deduction Board (appears once all 4 clues are logged) -->
+        <div id="deductionPanel" class="deduction-panel hidden">
+          <h3>ALL 4 CLUES DECODED — IDENTIFY THE CHESTCO ARCHIVE CASE FILE</h3>
+          <p>Review your 4 logged transmissions below (57 workers at Mile 59 · August 1832 · King &amp; Sugartown · 2009 excavation). Which real ChestCo. After Dark case file matches?</p>
+          <div class="deduction-grid">
+            <button type="button" class="deduction-choice" data-case="cada-0001">
+              <strong>CADA-0001 · MALVERN</strong>
+              Paoli Battlefield &amp; Memorial Grounds
+            </button>
+            <button type="button" class="deduction-choice" data-case="cada-0003">
+              <strong>CADA-0003 · EAST VINCENT TWP</strong>
+              Pennhurst State School &amp; Hospital
+            </button>
+            <button type="button" class="deduction-choice" data-case="cada-0004">
+              <strong>CADA-0004 · EAST WHITELAND TWP</strong>
+              Duffy's Cut
+            </button>
+            <button type="button" class="deduction-choice" data-case="cada-0012">
+              <strong>CADA-0012 · EAST CALN TWP</strong>
+              Downingtown Twin Tunnels
+            </button>
+          </div>
+          <div id="deductionFeedback" class="deduction-feedback" aria-live="polite"></div>
+        </div>
+      </div>
+
+      <!-- Collapsible Evidence Locker -->
+      <details id="lockerDetails" class="locker" open>
+        <summary>
+          <span>INVESTIGATOR'S EVIDENCE LOCKER</span>
+          <span id="lockerBadge" style="color:#ffaa33;">0 REAL CLIPS · 0/4 CLUES</span>
+        </summary>
+        <div class="locker-body">
+          <div class="locker-tabs">
+            <button id="tabRealClips" type="button" class="locker-tab active">Real Mic Clips (0)</button>
+            <button id="tabCaseLog" type="button" class="locker-tab">Mystery Clue Log (0/4)</button>
+          </div>
+
+          <div id="realClipsPane"></div>
+          <div id="caseLogPane" class="hidden"></div>
+
+          <div class="locker-footer">
+            <button id="resetAllBtn" type="button" class="mini-link">Reset Mystery</button>
+            <button id="openSolvedBtn" type="button" class="mini-link hidden">View Solved Case Dossier</button>
+            <a href="./" class="mini-link">Back to Main Site</a>
+          </div>
+        </div>
+      </details>
+    </section>
+  </main>
+
+  <!-- Mystery Solved Modal (Links straight to real CADA-0004 Case Page!) -->
+  <div id="solvedModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="solvedHeading">
+    <div class="modal-card">
+      <span class="stamp">CASE MATCH VERIFIED // CADA-0004</span>
+      <h2 id="solvedHeading">Mystery Solved: Duffy's Cut (1832)</h2>
+      <p id="solvedCopy">
+        You cracked Operation Mile 59. All four spirit-box transmissions pointed directly to Case File CADA-0004 — the 57 Irish railroad workers lost at Mile 59 in East Whiteland Township in August 1832, whose remains were first excavated in 2009.
+      </p>
+      <div id="solvedSummaryList" class="summary-list"></div>
+      <div class="modal-actions">
+        <a href="./cases/cada-0004/" class="btn crimson">Open Case File CADA-0004 &rarr;</a>
+        <button id="modalResetBtn" type="button" class="btn">Replay Mystery</button>
+        <button id="modalCloseBtn" type="button" class="btn">Keep Scanning</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      "use strict";
+
+      /* =====================================================================
+       * 1. OPERATION MILE 59: 4-CLUE ARCHIVE MYSTERY (TIES TO CADA-0004)
+       * ===================================================================== */
+      const MIN_FREQ = 87.5;
+      const MAX_FREQ = 108.0;
+      const STORAGE_KEY = "chestco_sb7x_mystery_mile59_v3";
+      const RING_SECONDS = 6;
+      const TARGET_CASE_ID = "cada-0004";
+
+      const MYSTERY_CLUES = [
+        {
+          id: "clue1",
+          chapter: "CLUE 01 · THE IRON SPIKE",
+          baseFreq: 90.7,
+          driftFreq: 90.7,
+          bandHint: "Lower FM Band (88–92 MHz) · Heavy iron hammer strikes",
+          fx: "railroad_spike",
+          tempDrop: 18,
+          summary: "Fifty-seven track laborers hammering iron spikes at Mile 59.",
+          transmissions: [
+            "...fifty-seven men... iron rails... Mile fifty-nine...",
+            "...cold iron... strike the spike... Mile fifty-nine...",
+            "...fifty-seven... laying track in the cut..."
+          ]
+        },
+        {
+          id: "clue2",
+          chapter: "CLUE 02 · THE QUARANTINE BELL",
+          baseFreq: 95.4,
+          driftFreq: 95.4,
+          bandHint: "Lower-Mid Band (93–98 MHz) · Cracked bronze bell & August storm",
+          fx: "quarantine_bell",
+          tempDrop: 21,
+          summary: "August 1832 — sudden outbreak and isolation inside the deep valley cut.",
+          transmissions: [
+            "...August... eighteen thirty-two... locked in the valley...",
+            "...bell won't stop... eighteen thirty-two... fever in the shanty...",
+            "...nobody came down the ridge... August thirty-two..."
+          ]
+        },
+        {
+          id: "clue3",
+          chapter: "CLUE 03 · THE SEALED LEDGER",
+          baseFreq: 100.8,
+          driftFreq: 100.8,
+          bandHint: "Upper-Mid Band (99–103 MHz) · Telegraph Morse relay & ledger pages",
+          fx: "morse_ledger",
+          tempDrop: 23,
+          summary: "Contractor's secret railroad file sealed near King & Sugartown Roads, East Whiteland.",
+          transmissions: [
+            "...hide the contractor's file... King and Sugartown...",
+            "...East Whiteland... sealed in the railroad ledger...",
+            "...buried beneath the fill... King and Sugartown..."
+          ]
+        },
+        {
+          id: "clue4",
+          chapter: "CLUE 04 · THE MIDNIGHT EXCAVATION",
+          baseFreq: 106.1,
+          driftFreq: 106.1,
+          bandHint: "High FM Band (104–108 MHz) · Phantom steam horn & shovel on stone",
+          fx: "steam_excavation",
+          tempDrop: 26,
+          summary: "First remains excavated in 2009 — points directly to Case File CADA-0004.",
+          transmissions: [
+            "...two thousand nine... they finally dug us out... file zero-zero-zero-four...",
+            "...stone marker on the hill... two thousand nine... open file four...",
+            "...we are not forgotten... East Whiteland... case zero-zero-zero-four..."
+          ]
+        }
+      ];
+
+      /* =====================================================================
+       * 2. STATE & DOM
+       * ===================================================================== */
+      let mode = "real"; // "real" | "game"
+      let lockerTab = "real";
+
+      let audioCtx = null;
+      let masterGain = null;
+      let echoDelay = null;
+      let echoWet = null;
+
+      // Real Device Microphone state
+      let micArmed = false;
+      let micCalibrating = false;
+      let micStream = null;
+      let micSource = null;
+      let micAnalyser = null;
+      let micProcessor = null;
+      let mediaRecorder = null;
+      let recordedChunks = [];
+      let micFreqBins = null;
+      let micTimeBins = null;
+      let micSampleRate = 44100;
+      let ringBuffer = null;
+      let ringWritePos = 0;
+      let selectedDeviceId = "";
+      let roomFloorDb = -52;
+      let triggerDeltaDb = 8;
+      let lastAutoClipAt = 0;
+      let quietScanUntil = 0;
+      let carrierBedOn = false;
+      let carrierBedGain = null;
+      let realClips = [];
+      let activePlaybackSource = null;
+      let speechRec = null;
+      let latestSttWords = "";
+
+      // Game Mode state
+      let gamePowerOn = false;
+      let frequency = 88.9;
+      let knobAngle = -130;
+      let gainLevel = 0.7;
+      let sweepMode = "manual";
+      let sweepSpeedMs = 180;
+      let sweepTimer = null;
+      let echoEnabled = true;
+      let ambientTemp = 54.2;
+      let agitation = 0;
+      let isSurge = false;
+      let isGameBusy = false;
+      let gameScore = 0;
+      let gameMicListening = false;
+      let gameMicTimer = null;
+      let evpSpikeBoost = 0;
+
+      // Game Audio nodes
+      let staticGain = null;
+      let staticBand = null;
+      let crackleGain = null;
+      let hetOsc = null;
+      let hetGain = null;
+
+      let saveState = loadState(); // { clues: {}, solved: boolean, score: number }
+
+      const el = {
+        unit: document.getElementById("unit"),
+        modeRealBtn: document.getElementById("modeRealBtn"),
+        modeGameBtn: document.getElementById("modeGameBtn"),
+        storyBrief: document.getElementById("storyBrief"),
+        clueProgressTag: document.getElementById("clueProgressTag"),
+        realModeDeck: document.getElementById("realModeDeck"),
+        gameModeWrap: document.getElementById("gameModeWrap"),
+        crtScreen: document.getElementById("crtScreen"),
+        offTitle: document.getElementById("offTitle"),
+        offHint: document.getElementById("offHint"),
+        mainReadout: document.getElementById("mainReadout"),
+        mainUnit: document.getElementById("mainUnit"),
+        metaLine1: document.getElementById("metaLine1"),
+        metaLine2: document.getElementById("metaLine2"),
+        crtAlert: document.getElementById("crtAlert"),
+        fmScale: document.getElementById("fmScale"),
+        fmNeedle: document.getElementById("fmNeedle"),
+        surgeBanner: document.getElementById("surgeBanner"),
+        degaussInlineBtn: document.getElementById("degaussInlineBtn"),
+        specCanvas: document.getElementById("specCanvas"),
+        scopeCanvas: document.getElementById("scopeCanvas"),
+        scopeTag: document.getElementById("scopeTag"),
+        terminal: document.getElementById("terminal"),
+        stat1Label: document.getElementById("stat1Label"),
+        stat1Val: document.getElementById("stat1Val"),
+        stat2Label: document.getElementById("stat2Label"),
+        stat2Val: document.getElementById("stat2Val"),
+        stat3Label: document.getElementById("stat3Label"),
+        stat3Val: document.getElementById("stat3Val"),
+        ledBank: document.getElementById("ledBank"),
+        ledSegs: Array.from(document.querySelectorAll("#ledBank .led-seg")),
+        // Real Mic
+        armMicBtn: document.getElementById("armMicBtn"),
+        armMicText: document.getElementById("armMicText"),
+        micStateTag: document.getElementById("micStateTag"),
+        micErrorBox: document.getElementById("micErrorBox"),
+        micSelectWrap: document.getElementById("micSelectWrap"),
+        micSelect: document.getElementById("micSelect"),
+        clipNowBtn: document.getElementById("clipNowBtn"),
+        recalBtn: document.getElementById("recalBtn"),
+        sensSlider: document.getElementById("sensSlider"),
+        sensVal: document.getElementById("sensVal"),
+        whiteNoiseBedBtn: document.getElementById("whiteNoiseBedBtn"),
+        sttBadge: document.getElementById("sttBadge"),
+        askQuietBtn: document.getElementById("askQuietBtn"),
+        openClipsBtn: document.getElementById("openClipsBtn"),
+        // Game
+        powerBtn: document.getElementById("powerBtn"),
+        powerBtnText: document.getElementById("powerBtnText"),
+        gameScoreTag: document.getElementById("gameScoreTag"),
+        sweepManualBtn: document.getElementById("sweepManualBtn"),
+        sweepFwdBtn: document.getElementById("sweepFwdBtn"),
+        sweepRevBtn: document.getElementById("sweepRevBtn"),
+        echoBtn: document.getElementById("echoBtn"),
+        degaussBtn: document.getElementById("degaussBtn"),
+        gainSlider: document.getElementById("gainSlider"),
+        gainVal: document.getElementById("gainVal"),
+        gameMicBtn: document.getElementById("gameMicBtn"),
+        gameMicText: document.getElementById("gameMicText"),
+        tuningKnob: document.getElementById("tuningKnob"),
+        tuneDownBtn: document.getElementById("tuneDownBtn"),
+        tuneUpBtn: document.getElementById("tuneUpBtn"),
+        speedBtn: document.getElementById("speedBtn"),
+        sweepSpeedTag: document.getElementById("sweepSpeedTag"),
+        promptBtns: Array.from(document.querySelectorAll(".prompt-btn")),
+        deductionPanel: document.getElementById("deductionPanel"),
+        deductionChoices: Array.from(document.querySelectorAll(".deduction-choice")),
+        deductionFeedback: document.getElementById("deductionFeedback"),
+        // Locker & Modal
+        lockerDetails: document.getElementById("lockerDetails"),
+        lockerBadge: document.getElementById("lockerBadge"),
+        tabRealClips: document.getElementById("tabRealClips"),
+        tabCaseLog: document.getElementById("tabCaseLog"),
+        realClipsPane: document.getElementById("realClipsPane"),
+        caseLogPane: document.getElementById("caseLogPane"),
+        resetAllBtn: document.getElementById("resetAllBtn"),
+        openSolvedBtn: document.getElementById("openSolvedBtn"),
+        solvedModal: document.getElementById("solvedModal"),
+        solvedSummaryList: document.getElementById("solvedSummaryList"),
+        modalResetBtn: document.getElementById("modalResetBtn"),
+        modalCloseBtn: document.getElementById("modalCloseBtn")
+      };
+
+      const specCtx = el.specCanvas.getContext("2d");
+      const scopeCtx = el.scopeCanvas.getContext("2d");
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          const parsed = raw ? JSON.parse(raw) : null;
+          if (parsed && typeof parsed === "object" && parsed.clues) return parsed;
+        } catch {}
+        return { clues: {}, solved: false, score: 0 };
+      }
+
+      function persistState() {
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(saveState)); } catch {}
+      }
+
+      function showMicError(msg) {
+        if (!msg) {
+          el.micErrorBox.classList.remove("show");
+          el.micErrorBox.textContent = "";
+        } else {
+          el.micErrorBox.textContent = msg;
+          el.micErrorBox.classList.add("show");
+        }
+      }
+
+      function logLine(tag, text, opts = {}) {
+        const p = document.createElement("p");
+        const t = document.createElement("span");
+        t.className = "t-tag" + (opts.real ? " real" : "");
+        t.textContent = tag;
+        const body = document.createElement("span");
+        if (opts.cls) body.className = opts.cls;
+        body.textContent = text;
+        p.appendChild(t);
+        p.appendChild(body);
+        el.terminal.appendChild(p);
+        while (el.terminal.children.length > 14) el.terminal.removeChild(el.terminal.firstChild);
+        el.terminal.scrollTop = el.terminal.scrollHeight;
+      }
+
+      /* =====================================================================
+       * 3. SHARED WEB AUDIO CORE + ECHO CHAMBER + FM STATIC
+       * ===================================================================== */
+      async function ensureAudioContext() {
+        if (!audioCtx) {
+          const Ctx = window.AudioContext || window.webkitAudioContext;
+          if (!Ctx) return null;
+          audioCtx = new Ctx();
+
+          masterGain = audioCtx.createGain();
+          masterGain.gain.value = gainLevel;
+          masterGain.connect(audioCtx.destination);
+
+          echoDelay = audioCtx.createDelay(1.0);
+          echoDelay.delayTime.value = 0.26;
+          const echoFb = audioCtx.createGain();
+          echoFb.gain.value = 0.44;
+          const echoBp = audioCtx.createBiquadFilter();
+          echoBp.type = "bandpass";
+          echoBp.frequency.value = 1100;
+          echoBp.Q.value = 0.9;
+          echoWet = audioCtx.createGain();
+          echoWet.gain.value = echoEnabled ? 0.56 : 0.0001;
+
+          echoDelay.connect(echoBp);
+          echoBp.connect(echoFb);
+          echoFb.connect(echoDelay);
+          echoBp.connect(echoWet);
+          echoWet.connect(masterGain);
+
+          // Continuous FM noise bed
+          const len = audioCtx.sampleRate * 3;
+          const buf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+          const data = buf.getChannelData(0);
+          let b0 = 0, b1 = 0, b2 = 0;
+          for (let i = 0; i < len; i++) {
+            const w = Math.random() * 2 - 1;
+            b0 = 0.996 * b0 + w * 0.03;
+            b1 = 0.984 * b1 + w * 0.035;
+            b2 = 0.945 * b2 + w * 0.05;
+            data[i] = (w * 0.48 + (b0 + b1 + b2) * 1.15) * 0.42;
+          }
+
+          const staticSrc = audioCtx.createBufferSource();
+          staticSrc.buffer = buf;
+          staticSrc.loop = true;
+          staticBand = audioCtx.createBiquadFilter();
+          staticBand.type = "bandpass";
+          staticBand.frequency.value = 1300;
+          staticBand.Q.value = 0.9;
+          staticGain = audioCtx.createGain();
+          staticGain.gain.value = 0.0001;
+          staticSrc.connect(staticBand);
+          staticBand.connect(staticGain);
+          staticGain.connect(masterGain);
+          staticSrc.start();
+
+          // Optional low carrier bed for Real Mic EVP mode
+          const bedSrc = audioCtx.createBufferSource();
+          bedSrc.buffer = buf;
+          bedSrc.loop = true;
+          const bedLp = audioCtx.createBiquadFilter();
+          bedLp.type = "lowpass";
+          bedLp.frequency.value = 580;
+          carrierBedGain = audioCtx.createGain();
+          carrierBedGain.gain.value = 0.0001;
+          bedSrc.connect(bedLp);
+          bedLp.connect(carrierBedGain);
+          carrierBedGain.connect(masterGain);
+          bedSrc.start();
+
+          // Crackle bursts
+          const cBuf = audioCtx.createBuffer(1, audioCtx.sampleRate * 2, audioCtx.sampleRate);
+          const cd = cBuf.getChannelData(0);
+          for (let i = 0; i < cd.length; i++) cd[i] = Math.random() > 0.992 ? (Math.random() * 2 - 1) * 0.95 : 0;
+          const cSrc = audioCtx.createBufferSource();
+          cSrc.buffer = cBuf;
+          cSrc.loop = true;
+          const cHp = audioCtx.createBiquadFilter();
+          cHp.type = "highpass";
+          cHp.frequency.value = 2300;
+          crackleGain = audioCtx.createGain();
+          crackleGain.gain.value = 0.0001;
+          cSrc.connect(cHp);
+          cHp.connect(crackleGain);
+          crackleGain.connect(masterGain);
+          cSrc.start();
+
+          // Heterodyne carrier tone
+          hetOsc = audioCtx.createOscillator();
+          hetOsc.type = "sine";
+          hetOsc.frequency.value = 440;
+          hetGain = audioCtx.createGain();
+          hetGain.gain.value = 0.0001;
+          hetOsc.connect(hetGain);
+          hetGain.connect(masterGain);
+          hetOsc.start();
+        }
+        if (audioCtx.state === "suspended") {
+          try { await audioCtx.resume(); } catch {}
+        }
+        return audioCtx;
+      }
+
+      function playClick(freq = 900) {
+        if (!audioCtx || !masterGain) return;
+        const t = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        osc.type = "triangle";
+        osc.frequency.setValueAtTime(freq, t);
+        osc.frequency.exponentialRampToValueAtTime(freq * 0.25, t + 0.04);
+        g.gain.setValueAtTime(0.2, t);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.045);
+        osc.connect(g);
+        g.connect(masterGain);
+        osc.start(t);
+        osc.stop(t + 0.05);
+      }
+
+      /* =====================================================================
+       * 4. ROCK-SOLID REAL DEVICE MICROPHONE ARMING & FORENSIC CAPTURE
+       * ===================================================================== */
+      const SpeechRecAPI = window.SpeechRecognition || window.webkitSpeechRecognition || null;
+      el.sttBadge.textContent = SpeechRecAPI ? "MIC + LIVE STT" : "REAL MIC PCM";
+
+      function stopCurrentMicTracks() {
+        if (speechRec) { try { speechRec.stop(); } catch {} }
+        if (mediaRecorder && mediaRecorder.state !== "inactive") {
+          try { mediaRecorder.stop(); } catch {}
+        }
+        mediaRecorder = null;
+        if (micProcessor) {
+          try { micProcessor.disconnect(); } catch {}
+          micProcessor.onaudioprocess = null;
+          micProcessor = null;
+        }
+        if (micSource) {
+          try { micSource.disconnect(); } catch {}
+          micSource = null;
+        }
+        if (micStream) {
+          micStream.getTracks().forEach((tr) => tr.stop());
+          micStream = null;
+        }
+      }
+
+      async function populateMicDevices(activeTrack) {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) return;
+        try {
+          const devices = await navigator.mediaDevices.enumerateDevices();
+          const inputs = devices.filter((d) => d.kind === "audioinput");
+          if (inputs.length === 0) return;
+
+          el.micSelect.innerHTML = "";
+          const activeId = activeTrack?.getSettings?.().deviceId || selectedDeviceId;
+          inputs.forEach((dev, i) => {
+            const opt = document.createElement("option");
+            opt.value = dev.deviceId;
+            opt.textContent = dev.label || `Device Microphone ${i + 1}`;
+            if (dev.deviceId && dev.deviceId === activeId) opt.selected = true;
+            el.micSelect.appendChild(opt);
+          });
+          el.micSelectWrap.classList.remove("hidden");
+        } catch {}
+      }
+
+      function startSpeechListener() {
+        if (!SpeechRecAPI) return;
+        try {
+          if (!speechRec) {
+            speechRec = new SpeechRecAPI();
+            speechRec.continuous = true;
+            speechRec.interimResults = true;
+            speechRec.lang = "en-US";
+            speechRec.onresult = (ev) => {
+              if (!micArmed || mode !== "real") return;
+              const res = ev.results[ev.results.length - 1];
+              const txt = (res[0]?.transcript || "").trim();
+              if (txt) {
+                latestSttWords = txt;
+                if (res.isFinal) logLine("[LIVE-MIC]", `Heard: "${txt}"`, { real: true, cls: "t-dim" });
+              }
+            };
+            speechRec.onerror = () => {};
+            speechRec.onend = () => {
+              if (micArmed && mode === "real") { try { speechRec.start(); } catch {} }
+            };
+          }
+          speechRec.start();
+        } catch {}
+      }
+
+      // CRITICAL: Calls navigator.mediaDevices.getUserMedia({ audio: true }) FIRST
+      // right inside the click handler so the browser ALWAYS prompts the user for their device mic!
+      async function requestAndConnectDeviceMic(deviceId = "") {
+        showMicError("");
+
+        if (!window.isSecureContext) {
+          throw new Error("Microphone access requires HTTPS (open this page on chestcoafterdark.com or localhost).");
+        }
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          throw new Error("This browser does not expose navigator.mediaDevices.getUserMedia.");
+        }
+
+        // Standard universal constraint so Android, iOS Safari, Mac, and Windows mics NEVER reject it
+        const constraints = deviceId
+          ? { audio: { deviceId: { exact: deviceId } } }
+          : { audio: true };
+
+        let stream;
+        try {
+          stream = await navigator.mediaDevices.getUserMedia(constraints);
+        } catch (err) {
+          if (deviceId) {
+            // Retry with default device if selected device vanished
+            stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+          } else {
+            throw err;
+          }
+        }
+
+        stopCurrentMicTracks();
+        micStream = stream;
+
+        const ctx = await ensureAudioContext();
+        if (!ctx) throw new Error("Web Audio API unavailable in this browser.");
+
+        micSampleRate = ctx.sampleRate || 44100;
+        ringBuffer = new Float32Array(Math.floor(micSampleRate * RING_SECONDS));
+        ringWritePos = 0;
+
+        micSource = ctx.createMediaStreamSource(micStream);
+        micAnalyser = ctx.createAnalyser();
+        micAnalyser.fftSize = 512;
+        micAnalyser.smoothingTimeConstant = 0.52;
+        micFreqBins = new Uint8Array(micAnalyser.frequencyBinCount);
+        micTimeBins = new Uint8Array(micAnalyser.fftSize);
+        micSource.connect(micAnalyser);
+
+        // Isolated PCM ring buffer capture (never breaks mic arming if restricted)
+        try {
+          if (typeof ctx.createScriptProcessor === "function") {
+            micProcessor = ctx.createScriptProcessor(2048, 1, 1);
+            const muteOut = ctx.createGain();
+            muteOut.gain.value = 0;
+            micProcessor.onaudioprocess = (ev) => {
+              if (!ringBuffer) return;
+              const ch = ev.inputBuffer.getChannelData(0);
+              for (let i = 0; i < ch.length; i++) {
+                ringBuffer[ringWritePos] = ch[i];
+                ringWritePos = (ringWritePos + 1) % ringBuffer.length;
+              }
+            };
+            micSource.connect(micProcessor);
+            micProcessor.connect(muteOut);
+            muteOut.connect(ctx.destination);
+          }
+        } catch {
+          micProcessor = null;
+        }
+
+        // Secondary MediaRecorder fallback if ScriptProcessor isn't capturing
+        if (!micProcessor && typeof window.MediaRecorder === "function") {
+          try {
+            recordedChunks = [];
+            mediaRecorder = new MediaRecorder(micStream);
+            mediaRecorder.ondataavailable = (ev) => {
+              if (ev.data && ev.data.size > 0) {
+                recordedChunks.push(ev.data);
+                if (recordedChunks.length > 6) recordedChunks.shift();
+              }
+            };
+            mediaRecorder.start(1000);
+          } catch {
+            mediaRecorder = null;
+          }
+        }
+
+        const activeTrack = micStream.getAudioTracks()[0];
+        await populateMicDevices(activeTrack);
+        return activeTrack?.label || "Device Microphone";
+      }
+
+      function describeMicError(err) {
+        const name = err?.name || "";
+        if (name === "NotAllowedError" || name === "PermissionDeniedError") {
+          return "Microphone permission was denied. Tap the lock/microphone icon in your browser address bar, allow Microphone access, then tap ENABLE DEVICE MICROPHONE again.";
+        }
+        if (name === "NotFoundError" || name === "DevicesNotFoundError") {
+          return "No microphone was detected on this device. Connect a mic or headset and try again.";
+        }
+        if (name === "NotReadableError" || name === "TrackStartError") {
+          return "Your microphone is currently busy in another app or tab. Close other recording apps and retry.";
+        }
+        return `Could not arm device microphone (${name || err?.message || "unknown error"}). Make sure you opened this tool in its own page over HTTPS and allowed microphone access.`;
+      }
+
+      async function toggleRealMicScanner() {
+        if (micArmed) {
+          micArmed = false;
+          micCalibrating = false;
+          quietScanUntil = 0;
+          setCarrierBed(false);
+          stopCurrentMicTracks();
+          el.armMicBtn.classList.remove("active-live");
+          el.armMicText.textContent = "ENABLE DEVICE MICROPHONE";
+          el.micStateTag.textContent = "MIC OFF";
+          el.clipNowBtn.disabled = true;
+          el.recalBtn.disabled = true;
+          el.whiteNoiseBedBtn.disabled = true;
+          el.askQuietBtn.disabled = true;
+          el.crtScreen.classList.add("powered-off");
+          logLine("[MIC]", "Device microphone released.", { real: true });
+          return;
+        }
+
+        el.armMicText.textContent = "REQUESTING MIC PERMISSION...";
+        el.micStateTag.textContent = "ASKING USER";
+        try {
+          const micLabel = await requestAndConnectDeviceMic(selectedDeviceId);
+          micArmed = true;
+          playClick(960);
+          el.armMicBtn.classList.add("active-live");
+          el.armMicText.textContent = "STOP MICROPHONE";
+          el.micStateTag.textContent = "MIC ACTIVE";
+          el.crtScreen.classList.remove("powered-off");
+          el.clipNowBtn.disabled = false;
+          el.recalBtn.disabled = false;
+          el.whiteNoiseBedBtn.disabled = false;
+          el.askQuietBtn.disabled = false;
+          logLine("[MIC-OK]", `Connected to ${micLabel}.`, { real: true });
+          startSpeechListener();
+          calibrateRoomFloor();
+        } catch (err) {
+          micArmed = false;
+          el.armMicText.textContent = "ENABLE DEVICE MICROPHONE";
+          el.micStateTag.textContent = "MIC BLOCKED";
+          const friendly = describeMicError(err);
+          showMicError(friendly);
+          logLine("[MIC-ERR]", friendly, { real: true });
+        }
+      }
+
+      function computeVocalBandStats() {
+        if (!micAnalyser || !micFreqBins || !micTimeBins) {
+          return { rmsDb: -90, vocalDb: -90, peakHz: 0 };
+        }
+        micAnalyser.getByteTimeDomainData(micTimeBins);
+        micAnalyser.getByteFrequencyData(micFreqBins);
+
+        let sumSq = 0;
+        for (let i = 0; i < micTimeBins.length; i++) {
+          const v = (micTimeBins[i] - 128) / 128;
+          sumSq += v * v;
+        }
+        const rms = Math.sqrt(sumSq / micTimeBins.length);
+        const rmsDb = rms > 0.00001 ? 20 * Math.log10(rms) : -90;
+
+        const binHz = micSampleRate / micAnalyser.fftSize;
+        const lowBin = Math.max(1, Math.floor(300 / binHz));
+        const highBin = Math.min(micFreqBins.length - 1, Math.ceil(3400 / binHz));
+        let sum = 0, peakVal = 0, peakBin = lowBin;
+        for (let b = lowBin; b <= highBin; b++) {
+          const val = micFreqBins[b];
+          sum += val;
+          if (val > peakVal) { peakVal = val; peakBin = b; }
+        }
+        const avg = sum / Math.max(1, highBin - lowBin + 1);
+        const vocalDb = avg > 0.5 ? (avg / 255) * 65 - 70 : -85;
+        return { rmsDb, vocalDb, peakHz: Math.round(peakBin * binHz) };
+      }
+
+      function calibrateRoomFloor() {
+        if (!micArmed) return;
+        micCalibrating = true;
+        el.crtAlert.textContent = "CALIBRATING ROOM FLOOR (STAY QUIET)...";
+        logLine("[CAL]", "Measuring your room's baseline silence for 3 seconds...", { real: true });
+        const samples = [];
+        const start = performance.now();
+        const step = () => {
+          if (!micArmed) return;
+          const st = computeVocalBandStats();
+          if (st.vocalDb > -88) samples.push(st.vocalDb);
+          if (performance.now() - start < 2800) {
+            window.setTimeout(step, 120);
+          } else {
+            micCalibrating = false;
+            if (samples.length) {
+              samples.sort((a, b) => a - b);
+              roomFloorDb = samples[Math.floor(samples.length * 0.6)];
+            } else {
+              roomFloorDb = -54;
+            }
+            el.micStateTag.textContent = "SCANNING ROOM";
+            el.crtAlert.textContent = "";
+            el.stat1Val.textContent = `${roomFloorDb.toFixed(0)} dB`;
+            logLine("[CAL-OK]", `Room baseline locked at ${roomFloorDb.toFixed(1)} dB. Auto-clipping vocal spikes above +${triggerDeltaDb} dB.`, { real: true });
+          }
+        };
+        step();
+      }
+
+      function setCarrierBed(on) {
+        carrierBedOn = on;
+        el.whiteNoiseBedBtn.textContent = `CARRIER BED: ${on ? "ON" : "OFF"}`;
+        el.whiteNoiseBedBtn.classList.toggle("toggle-on", on);
+        if (carrierBedGain && audioCtx) {
+          carrierBedGain.gain.setTargetAtTime(on ? 0.08 : 0.0001, audioCtx.currentTime, 0.08);
+        }
+      }
+
+      async function captureRealMicClip(reason, peakHz, deltaDb) {
+        let pcm = null;
+        if (ringBuffer && micProcessor) {
+          const count = Math.min(ringBuffer.length, Math.floor(micSampleRate * 5.5));
+          pcm = new Float32Array(count);
+          let start = ringWritePos - count;
+          if (start < 0) start += ringBuffer.length;
+          for (let i = 0; i < count; i++) pcm[i] = ringBuffer[(start + i) % ringBuffer.length];
+        } else if (recordedChunks.length > 0 && audioCtx) {
+          try {
+            const blob = new Blob(recordedChunks);
+            const arr = await blob.arrayBuffer();
+            const decoded = await audioCtx.decodeAudioData(arr);
+            pcm = decoded.getChannelData(0).slice();
+            micSampleRate = decoded.sampleRate;
+          } catch {}
+        }
+
+        if (!pcm || pcm.length < 1000) return;
+
+        const clip = {
+          id: "clip_" + Date.now() + "_" + Math.floor(Math.random() * 999),
+          time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" }),
+          reason,
+          peakHz: peakHz || 0,
+          deltaDb: deltaDb || 0,
+          durationSec: (pcm.length / micSampleRate).toFixed(1),
+          pcm,
+          sampleRate: micSampleRate,
+          transcript: latestSttWords || ""
+        };
+        latestSttWords = "";
+        realClips.unshift(clip);
+        if (realClips.length > 12) realClips.pop();
+
+        el.stat3Val.textContent = `${realClips.length} CLIPS`;
+        logLine("[EVP-CLIP]", `${reason} — saved ${clip.durationSec}s real mic audio (${clip.peakHz} Hz, +${clip.deltaDb.toFixed(1)} dB).`, { real: true, cls: "t-evp" });
+        renderEvidenceLocker();
+      }
+
+      async function playRealClip(clip, modeName, btnEl) {
+        const ctx = await ensureAudioContext();
+        if (!ctx) return;
+
+        if (activePlaybackSource) {
+          try { activePlaybackSource.stop(); } catch {}
+          activePlaybackSource = null;
+        }
+        document.querySelectorAll(".f-btn.playing").forEach((b) => b.classList.remove("playing"));
+
+        const buf = ctx.createBuffer(1, clip.pcm.length, clip.sampleRate);
+        const dest = buf.getChannelData(0);
+        if (modeName === "reverse") {
+          for (let i = 0; i < clip.pcm.length; i++) dest[i] = clip.pcm[clip.pcm.length - 1 - i];
+        } else {
+          dest.set(clip.pcm);
+        }
+
+        const src = ctx.createBufferSource();
+        src.buffer = buf;
+        if (modeName === "slow") src.playbackRate.value = 0.65;
+
+        if (modeName === "boost" || modeName === "slow" || modeName === "reverse") {
+          const hp = ctx.createBiquadFilter(); hp.type = "highpass"; hp.frequency.value = 280;
+          const lp = ctx.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 3400;
+          const peak = ctx.createBiquadFilter(); peak.type = "peaking"; peak.frequency.value = 1450; peak.Q.value = 1.2; peak.gain.value = 10;
+          const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -34; comp.ratio.value = 8;
+          const boostGain = ctx.createGain(); boostGain.gain.value = 2.8;
+          src.connect(hp); hp.connect(lp); lp.connect(peak); peak.connect(comp); comp.connect(boostGain); boostGain.connect(ctx.destination);
+        } else {
+          const rawGain = ctx.createGain(); rawGain.gain.value = 1.4;
+          src.connect(rawGain); rawGain.connect(ctx.destination);
+        }
+
+        activePlaybackSource = src;
+        if (btnEl) btnEl.classList.add("playing");
+        src.onended = () => {
+          if (btnEl) btnEl.classList.remove("playing");
+          if (activePlaybackSource === src) activePlaybackSource = null;
+        };
+        src.start();
+      }
+
+      function downloadClipAsWav(clip) {
+        const samples = clip.pcm;
+        const sr = clip.sampleRate;
+        const dataBytes = samples.length * 2;
+        const buffer = new ArrayBuffer(44 + dataBytes);
+        const view = new DataView(buffer);
+        const wr = (off, s) => { for (let i = 0; i < s.length; i++) view.setUint8(off + i, s.charCodeAt(i)); };
+        wr(0, "RIFF"); view.setUint32(4, 36 + dataBytes, true); wr(8, "WAVE");
+        wr(12, "fmt "); view.setUint32(16, 16, true); view.setUint16(20, 1, true); view.setUint16(22, 1, true);
+        view.setUint32(24, sr, true); view.setUint32(28, sr * 2, true); view.setUint16(32, 2, true); view.setUint16(34, 16, true);
+        wr(36, "data"); view.setUint32(40, dataBytes, true);
+
+        let peak = 0.01;
+        for (let i = 0; i < samples.length; i++) peak = Math.max(peak, Math.abs(samples[i]));
+        const norm = Math.min(4.0, 0.85 / peak);
+        let off = 44;
+        for (let i = 0; i < samples.length; i++) {
+          const s = Math.max(-1, Math.min(1, samples[i] * norm));
+          view.setInt16(off, s < 0 ? s * 0x8000 : s * 0x7fff, true);
+          off += 2;
+        }
+        const blob = new Blob([buffer], { type: "audio/wav" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `chesco-real-evp-${clip.time.replace(/[: ]/g, "-")}.wav`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        window.setTimeout(() => URL.revokeObjectURL(url), 4000);
+      }
+
+      /* =====================================================================
+       * 5. BRAND-NEW STORY AUDIO SYNTHESIZER (4 UNIQUE MYSTERY SOUNDSCAPES!)
+       * ===================================================================== */
+      function getClosestClue() {
+        let best = MYSTERY_CLUES[0], minDiff = Infinity;
+        for (const c of MYSTERY_CLUES) {
+          const d = Math.abs(frequency - c.driftFreq);
+          if (d < minDiff) { minDiff = d; best = c; }
+        }
+        return { clue: best, diff: minDiff, locked: minDiff <= 0.22, strength: Math.max(0, 1 - minDiff / 1.45) };
+      }
+
+      window.setInterval(() => {
+        for (const c of MYSTERY_CLUES) {
+          const offset = (Math.random() - 0.5) * 0.36;
+          c.driftFreq = Math.round((c.baseFreq + offset) * 10) / 10;
+        }
+      }, 10000);
+
+      function updateGameAudio(sweeping = false) {
+        if (!audioCtx || !staticGain || !staticBand || !crackleGain || !hetGain || !hetOsc) return;
+        const now = audioCtx.currentTime;
+        if (mode !== "game" || !gamePowerOn) {
+          staticGain.gain.setTargetAtTime(0.0001, now, 0.05);
+          crackleGain.gain.setTargetAtTime(0.0001, now, 0.05);
+          hetGain.gain.setTargetAtTime(0.0001, now, 0.05);
+          return;
+        }
+        const norm = (frequency - MIN_FREQ) / (MAX_FREQ - MIN_FREQ);
+        const prox = getClosestClue();
+        staticBand.frequency.setTargetAtTime(720 + norm * 2500 + (sweeping ? 300 : 0), now, 0.03);
+        staticBand.Q.setTargetAtTime(prox.locked ? 2.6 : 0.85 + prox.strength * 1.4, now, 0.04);
+
+        const duck = isGameBusy ? 0.14 : gameMicListening ? 0.25 : isSurge ? 1.55 : 1.0;
+        staticGain.gain.setTargetAtTime(Math.max(0.001, (0.33 - prox.strength * 0.09) * duck), now, 0.05);
+        crackleGain.gain.setTargetAtTime(Math.max(0.001, (0.14 + prox.strength * 0.24 + (sweeping ? 0.13 : 0)) * duck), now, 0.04);
+
+        if (prox.strength > 0.2 && !isGameBusy) {
+          hetOsc.frequency.setTargetAtTime(290 + prox.diff * 460, now, 0.05);
+          hetGain.gain.setTargetAtTime(prox.strength * 0.048 * duck, now, 0.06);
+        } else {
+          hetGain.gain.setTargetAtTime(0.0001, now, 0.06);
+        }
+      }
+
+      function playSweepBlip() {
+        if (!audioCtx || !masterGain || !gamePowerOn) return;
+        if (Math.random() > 0.34) return;
+        const t = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        osc.type = Math.random() < 0.5 ? "sine" : "sawtooth";
+        osc.frequency.setValueAtTime(280 + Math.random() * 1400, t);
+        g.gain.setValueAtTime(0.05, t);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.055);
+        osc.connect(g);
+        g.connect(echoEnabled && echoDelay ? echoDelay : masterGain);
+        osc.start(t);
+        osc.stop(t + 0.06);
+      }
+
+      function playFormantWhisper(syllables = 3) {
+        if (!audioCtx || !masterGain) return;
+        const now = audioCtx.currentTime;
+        const dest = echoEnabled && echoDelay ? echoDelay : masterGain;
+        const pairs = [[640, 1200], [410, 1940], [330, 910], [540, 1520]];
+        for (let s = 0; s < syllables; s++) {
+          const t = now + s * 0.35;
+          const dur = 0.28 + Math.random() * 0.14;
+          const len = Math.floor(audioCtx.sampleRate * dur);
+          const buf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+          const ch = buf.getChannelData(0);
+          for (let i = 0; i < len; i++) ch[i] = (Math.random() * 2 - 1) * 0.88;
+          const src = audioCtx.createBufferSource(); src.buffer = buf;
+          const p = pairs[s % pairs.length];
+          const f1 = audioCtx.createBiquadFilter(); f1.type = "bandpass"; f1.frequency.setValueAtTime(p[0], t); f1.Q.value = 7.5;
+          const f2 = audioCtx.createBiquadFilter(); f2.type = "bandpass"; f2.frequency.setValueAtTime(p[1], t); f2.Q.value = 9.0;
+          const env = audioCtx.createGain();
+          env.gain.setValueAtTime(0.001, t);
+          env.gain.linearRampToValueAtTime(0.58, t + 0.06);
+          env.gain.exponentialRampToValueAtTime(0.001, t + dur);
+          src.connect(f1); src.connect(f2); f1.connect(env); f2.connect(env);
+          env.connect(dest); env.connect(masterGain);
+          src.start(t);
+        }
+      }
+
+      // 4 BRAND-NEW MYSTERY AUDIO CUES (Railroad Spikes, Quarantine Bell, Telegraph Morse "MILE 59", Phantom Steam Horn + Shovel)
+      function playMysteryAudio(fxType) {
+        if (!audioCtx || !masterGain) return;
+        const t = audioCtx.currentTime;
+        const dest = echoEnabled && echoDelay ? echoDelay : masterGain;
+
+        const makeNoise = (sec) => {
+          const b = audioCtx.createBuffer(1, Math.floor(audioCtx.sampleRate * sec), audioCtx.sampleRate);
+          const d = b.getChannelData(0);
+          for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+          return b;
+        };
+
+        if (fxType === "railroad_spike") {
+          // Clue 1 (90.7 MHz): Heavy iron sledgehammer strikes on steel railroad rail + howling valley wind
+          [0, 0.62, 1.24].forEach((off, idx) => {
+            const freqs = [518, 1294, 2180, 3420];
+            freqs.forEach((f, i) => {
+              const osc = audioCtx.createOscillator();
+              const g = audioCtx.createGain();
+              osc.type = i === 0 ? "triangle" : "square";
+              osc.frequency.setValueAtTime(f * (1 - idx * 0.015), t + off);
+              g.gain.setValueAtTime(0.24 / (i + 1), t + off);
+              g.gain.exponentialRampToValueAtTime(0.0008, t + off + 0.85 - i * 0.12);
+              osc.connect(g); g.connect(dest); g.connect(masterGain);
+              osc.start(t + off); osc.stop(t + off + 0.9);
+            });
+            // Wooden railroad tie impact thud
+            const thud = audioCtx.createOscillator();
+            const tg = audioCtx.createGain();
+            thud.type = "sine";
+            thud.frequency.setValueAtTime(115, t + off);
+            thud.frequency.exponentialRampToValueAtTime(36, t + off + 0.18);
+            tg.gain.setValueAtTime(0.42, t + off);
+            tg.gain.exponentialRampToValueAtTime(0.001, t + off + 0.22);
+            thud.connect(tg); tg.connect(masterGain);
+            thud.start(t + off); thud.stop(t + off + 0.24);
+          });
+        } else if (fxType === "quarantine_bell") {
+          // Clue 2 (95.4 MHz): Cracked iron quarantine bell + heavy August rain
+          [0, 1.15].forEach((off) => {
+            [196, 391, 587, 932, 1480].forEach((f, i) => {
+              const osc = audioCtx.createOscillator();
+              const g = audioCtx.createGain();
+              osc.type = i % 2 ? "sine" : "triangle";
+              osc.frequency.setValueAtTime(f * (i === 2 ? 0.97 : 1), t + off); // cracked detune
+              g.gain.setValueAtTime(0.22 / (i + 1), t + off);
+              g.gain.exponentialRampToValueAtTime(0.0007, t + off + 2.1 - i * 0.22);
+              osc.connect(g); g.connect(dest); g.connect(masterGain);
+              osc.start(t + off); osc.stop(t + off + 2.2);
+            });
+          });
+          // August rain hiss wash
+          const rain = audioCtx.createBufferSource();
+          rain.buffer = makeNoise(2.6);
+          const bp = audioCtx.createBiquadFilter(); bp.type = "bandpass"; bp.frequency.value = 1800; bp.Q.value = 0.7;
+          const rg = audioCtx.createGain();
+          rg.gain.setValueAtTime(0.001, t);
+          rg.gain.linearRampToValueAtTime(0.16, t + 0.4);
+          rg.gain.exponentialRampToValueAtTime(0.001, t + 2.5);
+          rain.connect(bp); bp.connect(rg); rg.connect(masterGain);
+          rain.start(t);
+        } else if (fxType === "morse_ledger") {
+          // Clue 3 (100.8 MHz): Vintage telegraph Morse code for "5 9" (..... ----.) + fluttering tape static
+          const pattern = [1, 1, 1, 1, 1, 0, 3, 3, 3, 3, 1]; // 5 = 5 dots, 9 = 4 dashes + 1 dot
+          let cursor = t + 0.05;
+          pattern.forEach((unit) => {
+            if (unit === 0) { cursor += 0.2; return; }
+            const dur = unit === 1 ? 0.075 : 0.21;
+            const osc = audioCtx.createOscillator();
+            const g = audioCtx.createGain();
+            osc.type = "sine";
+            osc.frequency.setValueAtTime(760, cursor);
+            g.gain.setValueAtTime(0.001, cursor);
+            g.gain.linearRampToValueAtTime(0.24, cursor + 0.01);
+            g.gain.setValueAtTime(0.22, cursor + dur - 0.01);
+            g.gain.exponentialRampToValueAtTime(0.001, cursor + dur);
+            osc.connect(g); g.connect(dest); g.connect(masterGain);
+            osc.start(cursor); osc.stop(cursor + dur + 0.015);
+            cursor += dur + 0.085;
+          });
+        } else if (fxType === "steam_excavation") {
+          // Clue 4 (106.1 MHz): Distant phantom minor-chord steam locomotive horn + stony shovel scrape
+          [146.8, 174.6, 220.0, 293.6].forEach((f, i) => {
+            const osc = audioCtx.createOscillator();
+            const lpf = audioCtx.createBiquadFilter();
+            const g = audioCtx.createGain();
+            osc.type = "sawtooth";
+            osc.frequency.setValueAtTime(f * 0.99, t);
+            osc.frequency.linearRampToValueAtTime(f * 0.96, t + 2.3);
+            lpf.type = "lowpass"; lpf.frequency.value = 520;
+            g.gain.setValueAtTime(0.001, t);
+            g.gain.linearRampToValueAtTime(0.14 / (i + 0.7), t + 0.45);
+            g.gain.exponentialRampToValueAtTime(0.001, t + 2.5);
+            osc.connect(lpf); lpf.connect(g); g.connect(dest); g.connect(masterGain);
+            osc.start(t); osc.stop(t + 2.6);
+          });
+          // Stony earth scrape
+          const scrape = audioCtx.createBufferSource();
+          scrape.buffer = makeNoise(0.9);
+          const bp = audioCtx.createBiquadFilter(); bp.type = "bandpass"; bp.frequency.setValueAtTime(900, t + 0.7); bp.frequency.linearRampToValueAtTime(2400, t + 1.4); bp.Q.value = 2.6;
+          const sg = audioCtx.createGain();
+          sg.gain.setValueAtTime(0.001, t + 0.7);
+          sg.gain.linearRampToValueAtTime(0.28, t + 0.85);
+          sg.gain.exponentialRampToValueAtTime(0.001, t + 1.55);
+          scrape.connect(bp); bp.connect(sg); sg.connect(masterGain);
+          scrape.start(t + 0.7);
+        } else if (fxType === "solved_chime") {
+          [293.6, 440, 587.3, 880].forEach((f, i) => {
+            const osc = audioCtx.createOscillator();
+            const g = audioCtx.createGain();
+            osc.type = "triangle";
+            osc.frequency.setValueAtTime(f, t + i * 0.12);
+            g.gain.setValueAtTime(0.18, t + i * 0.12);
+            g.gain.exponentialRampToValueAtTime(0.001, t + i * 0.12 + 1.1);
+            osc.connect(g); g.connect(dest); g.connect(masterGain);
+            osc.start(t + i * 0.12); osc.stop(t + i * 0.12 + 1.15);
+          });
+        }
+      }
+
+      function speakWhisperClue(phrase, onEnd) {
+        playFormantWhisper(4);
+        if (!("speechSynthesis" in window)) {
+          window.setTimeout(onEnd, 1700);
+          return;
+        }
+        try {
+          window.speechSynthesis.cancel();
+          const u = new SpeechSynthesisUtterance(phrase.replace(/\.\.\./g, " "));
+          u.pitch = 0.28;
+          u.rate = 0.68;
+          u.volume = Math.min(0.6, gainLevel * 0.72);
+          let done = false;
+          const finish = () => { if (!done) { done = true; onEnd(); } };
+          u.onend = finish;
+          u.onerror = finish;
+          window.speechSynthesis.speak(u);
+          window.setTimeout(finish, 3400);
+        } catch {
+          window.setTimeout(onEnd, 1700);
+        }
+      }
+
+      function setFrequency(next, fromUser = true) {
+        let clamped = next;
+        if (clamped > MAX_FREQ) clamped = sweepMode !== "manual" ? MIN_FREQ : MAX_FREQ;
+        if (clamped < MIN_FREQ) clamped = sweepMode !== "manual" ? MAX_FREQ : MIN_FREQ;
+        frequency = Math.round(clamped * 10) / 10;
+
+        const norm = (frequency - MIN_FREQ) / (MAX_FREQ - MIN_FREQ);
+        knobAngle = norm * 300 - 150;
+        el.fmNeedle.style.left = `${(norm * 100).toFixed(2)}%`;
+        el.tuningKnob.style.transform = `rotate(${knobAngle.toFixed(1)}deg)`;
+        el.tuningKnob.setAttribute("aria-valuenow", frequency.toFixed(1));
+        el.tuningKnob.setAttribute("aria-valuetext", `${frequency.toFixed(1)} MHz`);
+
+        if (mode === "game") el.mainReadout.textContent = frequency.toFixed(1);
+        if (fromUser && gamePowerOn) playClick(1450);
+        updateGameAudio(true);
+      }
+
+      function setSweepMode(nextMode) {
+        sweepMode = nextMode;
+        window.clearInterval(sweepTimer);
+        el.sweepManualBtn.classList.toggle("toggle-on", sweepMode === "manual");
+        el.sweepFwdBtn.classList.toggle("toggle-on", sweepMode === "fwd");
+        el.sweepRevBtn.classList.toggle("toggle-on", sweepMode === "rev");
+
+        if (sweepMode !== "manual" && gamePowerOn && !isSurge) {
+          sweepTimer = window.setInterval(() => {
+            if (!gamePowerOn || isGameBusy || isSurge || mode !== "game") return;
+            setFrequency(frequency + (sweepMode === "fwd" ? 0.1 : -0.1), false);
+            playSweepBlip();
+            const prox = getClosestClue();
+            if (prox.locked) el.crtAlert.textContent = "CLUE CARRIER LOCKED! TAP PROBE OR VOICE ASK!";
+          }, sweepSpeedMs);
+        }
+      }
+
+      function triggerSurge() {
+        isSurge = true;
+        setSweepMode("manual");
+        el.unit.classList.add("surge-glitch");
+        el.surgeBanner.classList.add("show");
+        el.degaussBtn.classList.add("crimson", "active-live");
+        logLine("[SURGE]", "EMF OVERLOAD! Hit DEGAUSS to stabilize the receiver!", { cls: "t-evp" });
+        playMysteryAudio("railroad_spike");
+        updateGameAudio(false);
+      }
+
+      function degaussUnit() {
+        if (!gamePowerOn) return;
+        playClick(420);
+        isSurge = false;
+        agitation = Math.max(0, agitation - 55);
+        el.unit.classList.remove("surge-glitch");
+        el.surgeBanner.classList.remove("show");
+        el.degaussBtn.classList.remove("crimson", "active-live");
+        logLine("[DEGAUSS]", "Receiver coils discharged. EMF cleared.");
+        updateGameAudio(false);
+      }
+
+      function setGameBusy(busy) {
+        const dis = !gamePowerOn || busy;
+        el.gameMicBtn.disabled = dis;
+        el.promptBtns.forEach((b) => { b.disabled = dis; });
+      }
+
+      function runMysteryProbe(label, loudnessBoost = 0) {
+        if (!gamePowerOn || isGameBusy) return;
+        if (isSurge) {
+          logLine("[BLOCKED]", "Signal scrambled by EMF surge — press DEGAUSS first!");
+          return;
+        }
+        isGameBusy = true;
+        setGameBusy(true);
+        playClick(1120);
+        logLine("[PROBE]", label, { cls: "t-dim" });
+
+        const prox = getClosestClue();
+        if (prox.locked) {
+          const clue = prox.clue;
+          const phrase = clue.transmissions[Math.floor(Math.random() * clue.transmissions.length)];
+          const grade = prox.diff <= 0.1 && ambientTemp <= 39 ? "Class A" : prox.diff <= 0.15 ? "Class B" : "Class C";
+          const pts = grade === "Class A" ? 250 : grade === "Class B" ? 160 : 100;
+
+          evpSpikeBoost = 1.0;
+          el.crtScreen.classList.add("evp-hot");
+          agitation = Math.min(100, agitation + 22 + loudnessBoost * 28);
+          updateGameAudio(false);
+          playMysteryAudio(clue.fx);
+
+          window.setTimeout(() => {
+            logLine(`[${clue.chapter} · ${frequency.toFixed(1)}]`, phrase, { cls: "t-evp" });
+            speakWhisperClue(phrase, () => {
+              evpSpikeBoost = 0;
+              isGameBusy = false;
+              el.crtScreen.classList.remove("evp-hot");
+              setGameBusy(false);
+
+              const prev = saveState.clues[clue.id];
+              const rank = { "Class A": 3, "Class B": 2, "Class C": 1 };
+              if (!prev || (rank[grade] || 0) > (rank[prev.grade] || 0)) {
+                saveState.score = (saveState.score || 0) + pts;
+                gameScore = saveState.score;
+                el.gameScoreTag.textContent = `SCORE: ${gameScore}`;
+                saveState.clues[clue.id] = {
+                  freq: clue.baseFreq,
+                  chapter: clue.chapter,
+                  grade,
+                  phrase,
+                  summary: clue.summary,
+                  time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+                };
+                persistState();
+                renderEvidenceLocker();
+              }
+
+              if (agitation >= 88) triggerSurge();
+              updateGameAudio(false);
+            });
+          }, 680);
+        } else {
+          evpSpikeBoost = prox.strength * 0.4;
+          window.setTimeout(() => {
+            const msg =
+              prox.strength > 0.42
+                ? `...faint signal nearby (${prox.clue.driftFreq > frequency ? "sweep higher +" : "sweep lower -"})...`
+                : "...static only... use FWD/REV sweep & watch the cold-spot thermometer...";
+            logLine(`[${frequency.toFixed(1)} MHz]`, msg, { cls: "t-dim" });
+            window.setTimeout(() => {
+              evpSpikeBoost = 0;
+              isGameBusy = false;
+              setGameBusy(false);
+              updateGameAudio(false);
+            }, 600);
+          }, 340);
+        }
+      }
+
+      async function toggleGamePower() {
+        gamePowerOn = !gamePowerOn;
+        if (gamePowerOn) {
+          await ensureAudioContext();
+          playClick(920);
+          el.powerBtn.classList.add("power-on");
+          el.powerBtnText.textContent = "POWER: ON";
+          el.crtScreen.classList.remove("powered-off");
+          el.sweepManualBtn.disabled = false;
+          el.sweepFwdBtn.disabled = false;
+          el.sweepRevBtn.disabled = false;
+          el.echoBtn.disabled = false;
+          el.degaussBtn.disabled = false;
+          setGameBusy(false);
+          logLine("[SB-7X]", "Operation Mile 59 live. Sweep 87.5–108.0 MHz to decode all 4 archive clues.");
+        } else {
+          setSweepMode("manual");
+          if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+          isGameBusy = false;
+          isSurge = false;
+          el.unit.classList.remove("surge-glitch");
+          el.surgeBanner.classList.remove("show");
+          el.powerBtn.classList.remove("power-on");
+          el.powerBtnText.textContent = "POWER: OFF";
+          el.crtScreen.classList.add("powered-off");
+          el.crtScreen.classList.remove("evp-hot");
+          el.sweepManualBtn.disabled = true;
+          el.sweepFwdBtn.disabled = true;
+          el.sweepRevBtn.disabled = true;
+          el.echoBtn.disabled = true;
+          el.degaussBtn.disabled = true;
+          setGameBusy(true);
+          playClick(420);
+        }
+        updateGameAudio(false);
+      }
+
+      /* =====================================================================
+       * 6. MODE SWITCHING, DEDUCTION BOARD & EVIDENCE LOCKER
+       * ===================================================================== */
+      function switchMode(next) {
+        mode = next;
+        const isReal = mode === "real";
+        el.modeRealBtn.className = "mode-btn" + (isReal ? " active-real" : "");
+        el.modeGameBtn.className = "mode-btn" + (!isReal ? " active-game" : "");
+        el.modeRealBtn.setAttribute("aria-selected", String(isReal));
+        el.modeGameBtn.setAttribute("aria-selected", String(!isReal));
+
+        el.realModeDeck.classList.toggle("hidden", !isReal);
+        el.gameModeWrap.classList.toggle("hidden", isReal);
+        el.storyBrief.classList.toggle("hidden", isReal);
+        el.fmScale.classList.toggle("hidden", isReal);
+        el.crtScreen.classList.toggle("mode-real", isReal);
+
+        if (isReal) {
+          setSweepMode("manual");
+          el.crtScreen.classList.toggle("powered-off", !micArmed);
+          el.offTitle.textContent = "DEVICE MICROPHONE STANDBY";
+          el.offHint.textContent = "Tap ENABLE DEVICE MICROPHONE below. Your browser will ask for permission to use your real microphone.";
+          el.mainUnit.textContent = "dB ABOVE FLOOR";
+          el.metaLine1.textContent = "REAL DEVICE MIC // 300–3400 HZ";
+          el.metaLine2.textContent = "BUFFER: 6.0s ROLLING AUDIO";
+          el.stat1Label.textContent = "ROOM FLOOR";
+          el.stat1Val.textContent = micArmed ? `${roomFloorDb.toFixed(0)} dB` : "-- dB";
+          el.stat2Label.textContent = "VOCAL PEAK";
+          el.stat3Label.textContent = "REAL CLIPS";
+          el.stat3Val.textContent = `${realClips.length} CLIPS`;
+          el.scopeTag.textContent = "LIVE MIC WAVEFORM";
+          selectLockerTab("real");
+        } else {
+          el.crtScreen.classList.toggle("powered-off", !gamePowerOn);
+          el.offTitle.textContent = "SB-7X RECEIVER OFF";
+          el.offHint.textContent = "Flip POWER ON to sweep 87.5–108.0 MHz, decode all 4 Operation Mile 59 clues, and identify the Chester County Case File.";
+          el.mainReadout.textContent = frequency.toFixed(1);
+          el.mainUnit.textContent = "MHz FM";
+          el.metaLine1.textContent = "OPERATION MILE 59 // 4 AUDIO CLUES";
+          el.metaLine2.textContent = "FOLLOW COLD SPOTS & SPECTROGRAM";
+          el.stat1Label.textContent = "AMBIENT TEMP";
+          el.stat2Label.textContent = "AGITATION";
+          el.stat3Label.textContent = "CLUES FOUND";
+          el.scopeTag.textContent = "RADIO CARRIER";
+          selectLockerTab("case");
+        }
+        updateGameAudio(false);
+      }
+
+      function selectLockerTab(tab) {
+        lockerTab = tab;
+        el.tabRealClips.classList.toggle("active", tab === "real");
+        el.tabCaseLog.classList.toggle("active", tab === "case");
+        el.realClipsPane.classList.toggle("hidden", tab !== "real");
+        el.caseLogPane.classList.toggle("hidden", tab !== "case");
+      }
+
+      function renderEvidenceLocker() {
+        const clueCount = MYSTERY_CLUES.filter((c) => Boolean(saveState.clues[c.id])).length;
+        el.clueProgressTag.textContent = `${clueCount} / ${MYSTERY_CLUES.length} CLUES DECODED`;
+        el.lockerBadge.textContent = `${realClips.length} REAL CLIPS · ${clueCount}/${MYSTERY_CLUES.length} CLUES`;
+        el.tabRealClips.textContent = `Real Mic Clips (${realClips.length})`;
+        el.tabCaseLog.textContent = `Mystery Clue Log (${clueCount}/${MYSTERY_CLUES.length})`;
+        el.gameScoreTag.textContent = `SCORE: ${saveState.score || 0}`;
+
+        el.deductionPanel.classList.toggle("hidden", clueCount < MYSTERY_CLUES.length);
+        el.openSolvedBtn.classList.toggle("hidden", !saveState.solved);
+
+        // Real Mic Clips Pane
+        el.realClipsPane.innerHTML = "";
+        if (realClips.length === 0) {
+          const empty = document.createElement("div");
+          empty.className = "case-card";
+          empty.innerHTML = `<div class="card-top"><span>No real microphone clips captured yet</span></div><p class="card-sub">Tap ENABLE DEVICE MICROPHONE, allow browser mic permission, and either wait for an automatic vocal-band spike or tap CLIP LAST 6s after asking a question in silence.</p>`;
+          el.realClipsPane.appendChild(empty);
+        } else {
+          realClips.forEach((clip, idx) => {
+            const card = document.createElement("div");
+            card.className = "clip-card";
+            const top = document.createElement("div");
+            top.className = "card-top";
+            top.innerHTML = `<span>#${realClips.length - idx} · ${clip.reason} (${clip.time})</span><span style="color:#58d5e8;">${clip.peakHz} Hz · +${clip.deltaDb.toFixed(1)} dB</span>`;
+            const sub = document.createElement("p");
+            sub.className = "card-sub";
+            sub.textContent = clip.transcript
+              ? `Real ${clip.durationSec}s mic capture · Live STT heard: "${clip.transcript}"`
+              : `Real ${clip.durationSec}s device microphone audio — inspect with EVP Boost, 0.65× Slow, or Reverse.`;
+
+            const bar = document.createElement("div");
+            bar.className = "forensic-bar";
+            [["raw", "Play Raw"], ["boost", "EVP Boost"], ["slow", "0.65× Slow"], ["reverse", "Reverse"]].forEach(([pm, lbl]) => {
+              const b = document.createElement("button");
+              b.type = "button"; b.className = "f-btn"; b.textContent = lbl;
+              b.addEventListener("click", () => playRealClip(clip, pm, b));
+              bar.appendChild(b);
+            });
+            const dl = document.createElement("button");
+            dl.type = "button"; dl.className = "f-btn"; dl.textContent = "Save .WAV";
+            dl.addEventListener("click", () => downloadClipAsWav(clip));
+            bar.appendChild(dl);
+
+            card.appendChild(top); card.appendChild(sub); card.appendChild(bar);
+            el.realClipsPane.appendChild(card);
+          });
+        }
+
+        // Mystery Clue Log Pane
+        el.caseLogPane.innerHTML = "";
+        MYSTERY_CLUES.forEach((clue) => {
+          const entry = saveState.clues[clue.id];
+          const card = document.createElement("div");
+          card.className = "case-card" + (entry ? " found" : "");
+
+          const top = document.createElement("div");
+          top.className = "card-top";
+          const title = document.createElement("span");
+          title.textContent = entry ? `${clue.chapter} (${clue.baseFreq.toFixed(1)} MHz)` : `${clue.chapter} — [ UNDECODED ]`;
+          const badge = document.createElement("span");
+          badge.className = "grade-badge" + (entry?.grade === "Class A" ? " class-a" : "");
+          badge.textContent = entry ? entry.grade : "???.? MHz";
+          top.appendChild(title); top.appendChild(badge);
+
+          const sub = document.createElement("p");
+          sub.className = "card-sub";
+          sub.textContent = entry
+            ? `"${entry.phrase}" — ${clue.summary}`
+            : `Band Hint: ${clue.bandHint}`;
+
+          card.appendChild(top); card.appendChild(sub);
+          el.caseLogPane.appendChild(card);
+        });
+      }
+
+      function openSolvedModal() {
+        el.solvedSummaryList.innerHTML = "";
+        MYSTERY_CLUES.forEach((clue) => {
+          const e = saveState.clues[clue.id];
+          const row = document.createElement("div");
+          row.className = "summary-row";
+          row.innerHTML = `<strong>${clue.baseFreq.toFixed(1)} MHz · ${clue.chapter} [${e?.grade || "Logged"}]</strong><span>${clue.summary}</span>`;
+          el.solvedSummaryList.appendChild(row);
+        });
+        el.solvedModal.classList.add("open");
+      }
+
+      /* =====================================================================
+       * 7. LIVE WATERFALL SPECTROGRAM + OSCILLOSCOPE + LED RENDER LOOP
+       * ===================================================================== */
+      let animTick = 0;
+      const specW = el.specCanvas.width, specH = el.specCanvas.height;
+      const scopeW = el.scopeCanvas.width, scopeH = el.scopeCanvas.height;
+
+      function heatColor(val, isReal) {
+        const v = Math.max(0, Math.min(255, val));
+        if (isReal) {
+          if (v < 70) return `rgb(${v >> 2}, ${Math.floor(v * 0.7)}, ${Math.floor(v * 1.15)})`;
+          if (v < 165) return `rgb(${Math.floor((v - 70) * 2.2)}, ${Math.floor(120 + (v - 70) * 1.1)}, ${Math.floor(205 - (v - 70) * 0.6)})`;
+          return `rgb(255, ${Math.floor(220 - (v - 165) * 1.6)}, ${Math.floor(140 - (v - 165) * 1.4)})`;
+        }
+        if (v < 80) return `rgb(${Math.floor(v * 1.4)}, ${Math.floor(v * 0.35)}, 6)`;
+        if (v < 180) return `rgb(255, ${Math.floor(50 + (v - 80) * 1.6)}, 20)`;
+        return `rgb(255, 235, ${Math.floor(120 + (v - 180) * 1.7)})`;
+      }
+
+      function renderLoop() {
+        animTick += 0.14;
+        specCtx.drawImage(el.specCanvas, 2, 0, specW - 2, specH, 0, 0, specW - 2, specH);
+        specCtx.fillStyle = "#040406";
+        specCtx.fillRect(specW - 2, 0, 2, specH);
+
+        scopeCtx.fillStyle = "rgba(4, 5, 7, 0.55)";
+        scopeCtx.fillRect(0, 0, scopeW, scopeH);
+        scopeCtx.strokeStyle = mode === "real" ? "rgba(88,213,232,0.14)" : "rgba(255,170,51,0.14)";
+        scopeCtx.lineWidth = 1;
+        scopeCtx.beginPath();
+        scopeCtx.moveTo(0, scopeH / 2); scopeCtx.lineTo(scopeW, scopeH / 2); scopeCtx.stroke();
+
+        if (mode === "real") {
+          if (micArmed && micAnalyser && micFreqBins && micTimeBins) {
+            const stats = computeVocalBandStats();
+            const deltaDb = Math.max(0, stats.vocalDb - roomFloorDb);
+
+            el.mainReadout.textContent = `+${deltaDb.toFixed(1)}`;
+            el.stat2Val.textContent = stats.peakHz ? `${stats.peakHz} Hz` : "QUIET";
+            el.stat2Val.className = "v" + (deltaDb >= triggerDeltaDb ? " danger" : " ok");
+
+            const nowMs = Date.now();
+            const inQuiet = nowMs < quietScanUntil;
+            if (!micCalibrating && deltaDb >= triggerDeltaDb && nowMs - lastAutoClipAt > 4200) {
+              lastAutoClipAt = nowMs;
+              el.crtScreen.classList.add("evp-hot");
+              el.crtAlert.textContent = inQuiet ? "SILENCE WINDOW ANOMALY!" : "VOCAL-BAND SPIKE CAPTURED!";
+              window.setTimeout(() => {
+                el.crtScreen.classList.remove("evp-hot");
+                if (Date.now() >= quietScanUntil) el.crtAlert.textContent = "";
+              }, 1400);
+              void captureRealMicClip(inQuiet ? "Silence-Window Spike" : "Auto Vocal-Band Spike", stats.peakHz, deltaDb);
+            } else if (inQuiet) {
+              el.crtAlert.textContent = `SCANNING SILENCE... ${Math.ceil((quietScanUntil - nowMs) / 1000)}s`;
+            }
+
+            const maxBin = Math.min(micFreqBins.length, Math.floor((6000 / (micSampleRate / 2)) * micFreqBins.length));
+            for (let y = 0; y < specH; y++) {
+              const bin = Math.floor(((specH - 1 - y) / specH) * maxBin);
+              specCtx.fillStyle = heatColor(micFreqBins[bin] * 1.25, true);
+              specCtx.fillRect(specW - 2, y, 2, 1);
+            }
+
+            scopeCtx.lineWidth = 1.7;
+            scopeCtx.strokeStyle = deltaDb >= triggerDeltaDb ? "#ff4a40" : "#58d5e8";
+            scopeCtx.beginPath();
+            const step = scopeW / micTimeBins.length;
+            for (let i = 0; i < micTimeBins.length; i++) {
+              const y = scopeH / 2 + ((micTimeBins[i] - 128) / 128) * (scopeH * 0.45);
+              if (i === 0) scopeCtx.moveTo(0, y); else scopeCtx.lineTo(i * step, y);
+            }
+            scopeCtx.stroke();
+
+            const lit = Math.max(1, Math.min(16, Math.round((deltaDb / (triggerDeltaDb * 1.4)) * 16)));
+            el.ledBank.setAttribute("aria-valuenow", String(lit));
+            el.ledSegs.forEach((seg, idx) => {
+              if (idx < lit) seg.className = `led-seg lit ${idx < 6 ? "cyan" : idx < 11 ? "amber" : "red"}`;
+              else seg.className = "led-seg";
+            });
+          } else {
+            el.ledSegs.forEach((s) => { s.className = "led-seg"; });
+          }
+        } else if (gamePowerOn) {
+          const prox = getClosestClue();
+          const targetTemp = 54.2 - prox.strength * prox.clue.tempDrop - (isGameBusy ? 6 : 0);
+          ambientTemp += (targetTemp - ambientTemp) * 0.04;
+          if (!isGameBusy && !isSurge && agitation > 0) agitation = Math.max(0, agitation - 0.03);
+
+          el.stat1Val.textContent = `${ambientTemp.toFixed(1)}°F`;
+          el.stat1Val.className = "v" + (ambientTemp <= 39 ? " cold" : "");
+          el.stat2Val.textContent = `${Math.round(agitation)}%`;
+          el.stat2Val.className = "v" + (agitation >= 70 ? " danger" : "");
+          const count = MYSTERY_CLUES.filter((c) => Boolean(saveState.clues[c.id])).length;
+          el.stat3Val.textContent = `${count} / ${MYSTERY_CLUES.length}`;
+
+          if (!isSurge && !isGameBusy) {
+            el.crtAlert.textContent = prox.locked
+              ? "CLUE LOCKED // TAP PROBE OR VOICE ASK!"
+              : prox.strength > 0.48
+              ? "COLD SPOT NEARBY..."
+              : "";
+          }
+
+          for (let y = 0; y < specH; y++) {
+            const band = 1 - y / specH;
+            let energy = 22 + Math.random() * 58;
+            if (prox.strength > 0.2) {
+              energy += Math.exp(-Math.pow((band - 0.44) * 5.2, 2)) * prox.strength * 158;
+            }
+            if (evpSpikeBoost > 0.2 || isSurge) energy += Math.random() * 140;
+            specCtx.fillStyle = heatColor(energy, false);
+            specCtx.fillRect(specW - 2, y, 2, 1);
+          }
+
+          scopeCtx.lineWidth = isGameBusy || isSurge ? 2.2 : 1.6;
+          scopeCtx.strokeStyle = isGameBusy || prox.locked || isSurge ? "#ff463a" : "#ffae38";
+          scopeCtx.beginPath();
+          if (gameMicListening && micAnalyser && micTimeBins) {
+            micAnalyser.getByteTimeDomainData(micTimeBins);
+            const step = scopeW / micTimeBins.length;
+            for (let i = 0; i < micTimeBins.length; i++) {
+              const y = scopeH / 2 + ((micTimeBins[i] - 128) / 128) * (scopeH * 0.45);
+              if (i === 0) scopeCtx.moveTo(0, y); else scopeCtx.lineTo(i * step, y);
+            }
+          } else {
+            const pts = 72;
+            const amp = (isGameBusy || isSurge ? 0.38 : 0.1 + prox.strength * 0.16) * scopeH;
+            for (let i = 0; i <= pts; i++) {
+              const x = (i / pts) * scopeW;
+              const wave = Math.sin(i * 0.42 + animTick * 2.5) * (prox.strength * 0.5 + (isGameBusy ? 0.5 : 0.1));
+              const y = scopeH / 2 + (wave + (Math.random() * 2 - 1) * 0.72) * amp;
+              if (i === 0) scopeCtx.moveTo(x, y); else scopeCtx.lineTo(x, y);
+            }
+          }
+          scopeCtx.stroke();
+
+          const rawLevel = isSurge ? 16 : 2 + prox.strength * 9.5 + evpSpikeBoost * 7 + (Math.random() - 0.45) * 2.1;
+          const lit = Math.max(1, Math.min(16, Math.round(rawLevel)));
+          el.ledBank.setAttribute("aria-valuenow", String(lit));
+          el.ledSegs.forEach((seg, idx) => {
+            if (idx < lit) seg.className = `led-seg lit ${idx < 6 ? "green" : idx < 11 ? "amber" : "red"}`;
+            else seg.className = "led-seg";
+          });
+        } else {
+          el.ledSegs.forEach((s) => { s.className = "led-seg"; });
+        }
+
+        window.requestAnimationFrame(renderLoop);
+      }
+
+      /* =====================================================================
+       * 8. EVENT HANDLERS
+       * ===================================================================== */
+      el.modeRealBtn.addEventListener("click", () => switchMode("real"));
+      el.modeGameBtn.addEventListener("click", () => switchMode("game"));
+
+      el.armMicBtn.addEventListener("click", toggleRealMicScanner);
+      el.micSelect.addEventListener("change", async () => {
+        selectedDeviceId = el.micSelect.value;
+        if (!micArmed) return;
+        try {
+          const label = await requestAndConnectDeviceMic(selectedDeviceId);
+          logLine("[MIC]", `Switched input device to ${label}.`, { real: true });
+          calibrateRoomFloor();
+        } catch (err) {
+          showMicError(describeMicError(err));
+        }
+      });
+
+      el.recalBtn.addEventListener("click", calibrateRoomFloor);
+      el.clipNowBtn.addEventListener("click", () => {
+        if (!micArmed) return;
+        const st = computeVocalBandStats();
+        void captureRealMicClip("Manual 6s Capture", st.peakHz, Math.max(0, st.vocalDb - roomFloorDb));
+      });
+      el.sensSlider.addEventListener("input", () => {
+        triggerDeltaDb = Number(el.sensSlider.value);
+        el.sensVal.textContent = `+${triggerDeltaDb} dB`;
+      });
+      el.whiteNoiseBedBtn.addEventListener("click", () => { if (micArmed) setCarrierBed(!carrierBedOn); });
+      el.askQuietBtn.addEventListener("click", () => {
+        if (!micArmed) return;
+        playClick(1040);
+        logLine("[SCAN-5s]", "Speak your question aloud now, then stay silent for 5 seconds...", { real: true });
+        quietScanUntil = Date.now() + 5500;
+        window.setTimeout(() => {
+          if (micArmed && mode === "real") {
+            const st = computeVocalBandStats();
+            void captureRealMicClip("5s Silence Session", st.peakHz, Math.max(0, st.vocalDb - roomFloorDb));
+          }
+        }, 5500);
+      });
+      el.openClipsBtn.addEventListener("click", () => {
+        el.lockerDetails.open = true;
+        selectLockerTab("real");
+        el.lockerDetails.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      });
+
+      // Game Mode controls
+      el.powerBtn.addEventListener("click", toggleGamePower);
+      el.sweepManualBtn.addEventListener("click", () => setSweepMode("manual"));
+      el.sweepFwdBtn.addEventListener("click", () => setSweepMode("fwd"));
+      el.sweepRevBtn.addEventListener("click", () => setSweepMode("rev"));
+      el.echoBtn.addEventListener("click", () => {
+        echoEnabled = !echoEnabled;
+        el.echoBtn.textContent = `ECHO: ${echoEnabled ? "ON" : "OFF"}`;
+        el.echoBtn.classList.toggle("toggle-on", echoEnabled);
+        if (echoWet && audioCtx) echoWet.gain.setTargetAtTime(echoEnabled ? 0.56 : 0.0001, audioCtx.currentTime, 0.05);
+      });
+      el.degaussBtn.addEventListener("click", degaussUnit);
+      el.degaussInlineBtn.addEventListener("click", degaussUnit);
+
+      const SPEEDS = [120, 180, 260, 340];
+      let speedIdx = 1;
+      el.speedBtn.addEventListener("click", () => {
+        speedIdx = (speedIdx + 1) % SPEEDS.length;
+        sweepSpeedMs = SPEEDS[speedIdx];
+        el.sweepSpeedTag.textContent = `${sweepSpeedMs}ms STEP`;
+        if (sweepMode !== "manual") setSweepMode(sweepMode);
+      });
+
+      el.gainSlider.addEventListener("input", () => {
+        const val = Number(el.gainSlider.value);
+        gainLevel = val / 100;
+        el.gainVal.textContent = `${val}%`;
+        if (masterGain && audioCtx) masterGain.gain.setTargetAtTime(gainLevel, audioCtx.currentTime, 0.03);
+      });
+
+      el.gameMicBtn.addEventListener("click", async () => {
+        if (!gamePowerOn || isGameBusy) return;
+        if (gameMicListening) {
+          window.clearTimeout(gameMicTimer);
+          gameMicListening = false;
+          el.gameMicBtn.classList.remove("active-live");
+          el.gameMicText.textContent = "VOICE ASK / DECODE CLUE";
+          runMysteryProbe("Voice inquiry transmitted", 0.3);
+          return;
+        }
+        try {
+          if (!micStream) await requestAndConnectDeviceMic(selectedDeviceId);
+          gameMicListening = true;
+          el.gameMicBtn.classList.add("active-live");
+          el.gameMicText.textContent = "LISTENING... SPEAK NOW";
+          updateGameAudio(false);
+
+          let peakLoud = 0;
+          const poll = window.setInterval(() => {
+            if (!gameMicListening) { window.clearInterval(poll); return; }
+            const st = computeVocalBandStats();
+            peakLoud = Math.max(peakLoud, Math.max(0, Math.min(1, (st.rmsDb + 55) / 40)));
+          }, 100);
+
+          gameMicTimer = window.setTimeout(() => {
+            window.clearInterval(poll);
+            if (!gameMicListening) return;
+            gameMicListening = false;
+            el.gameMicBtn.classList.remove("active-live");
+            el.gameMicText.textContent = "VOICE ASK / DECODE CLUE";
+            runMysteryProbe(peakLoud > 0.65 ? "Voice inquiry (LOUD!)" : "Voice inquiry transmitted", peakLoud);
+          }, 2400);
+        } catch {
+          runMysteryProbe('"Who is calling?" (no-mic fallback)', 0.15);
+        }
+      });
+
+      el.promptBtns.forEach((btn) => {
+        btn.addEventListener("click", () => runMysteryProbe(btn.textContent || "Probe", 0.15));
+      });
+
+      // Deduction choices (Identify the matching real Chester County archive case)
+      el.deductionChoices.forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const picked = btn.getAttribute("data-case");
+          await ensureAudioContext();
+          if (picked === TARGET_CASE_ID) {
+            btn.classList.add("correct");
+            el.deductionFeedback.textContent = "MATCH CONFIRMED: Case File CADA-0004 (Duffy's Cut, 1832) unlocked!";
+            saveState.solved = true;
+            saveState.score = (saveState.score || 0) + 500;
+            persistState();
+            renderEvidenceLocker();
+            playMysteryAudio("solved_chime");
+            window.setTimeout(openSolvedModal, 450);
+          } else {
+            btn.classList.add("wrong");
+            playClick(260);
+            el.deductionFeedback.textContent = "Not a match — check your 4 clues (57 laborers · August 1832 · King & Sugartown · 2009 excavation).";
+          }
+        });
+      });
+
+      // Fine-tune +/- buttons
+      function bindHold(button, delta) {
+        let t1 = null, t2 = null;
+        const step = () => { if (sweepMode !== "manual") setSweepMode("manual"); setFrequency(frequency + delta, true); };
+        const stop = () => { window.clearTimeout(t1); window.clearInterval(t2); };
+        button.addEventListener("pointerdown", (e) => { e.preventDefault(); step(); t1 = window.setTimeout(() => { t2 = window.setInterval(step, 75); }, 300); });
+        button.addEventListener("pointerup", stop); button.addEventListener("pointerleave", stop); button.addEventListener("pointercancel", stop);
+      }
+      bindHold(el.tuneDownBtn, -0.1);
+      bindHold(el.tuneUpBtn, 0.1);
+
+      // Rotary knob drag
+      let dragging = false, lastAng = 0, lastX = 0, accum = 0;
+      const pointerAngle = (e) => {
+        const r = el.tuningKnob.getBoundingClientRect();
+        return Math.atan2(e.clientY - (r.top + r.height / 2), e.clientX - (r.left + r.width / 2)) * (180 / Math.PI);
+      };
+      el.tuningKnob.addEventListener("pointerdown", (e) => {
+        e.preventDefault();
+        if (sweepMode !== "manual") setSweepMode("manual");
+        dragging = true; lastAng = pointerAngle(e); lastX = e.clientX; accum = 0;
+        el.tuningKnob.setPointerCapture(e.pointerId);
+      });
+      el.tuningKnob.addEventListener("pointermove", (e) => {
+        if (!dragging) return;
+        const r = el.tuningKnob.getBoundingClientRect();
+        const dist = Math.hypot(e.clientX - (r.left + r.width / 2), e.clientY - (r.top + r.height / 2));
+        let delta = 0;
+        if (dist > 16) {
+          const ang = pointerAngle(e);
+          let diff = ang - lastAng;
+          if (diff > 180) diff -= 360;
+          if (diff < -180) diff += 360;
+          lastAng = ang; delta = diff * 0.045;
+        } else { delta = (e.clientX - lastX) * 0.05; }
+        lastX = e.clientX; accum += delta;
+        if (Math.abs(accum) >= 0.1) {
+          const steps = Math.trunc(accum * 10) / 10;
+          accum -= steps; setFrequency(frequency + steps, true);
+        }
+      });
+      el.tuningKnob.addEventListener("pointerup", () => { dragging = false; });
+      el.tuningKnob.addEventListener("pointercancel", () => { dragging = false; });
+      el.tuningKnob.addEventListener("wheel", (e) => {
+        e.preventDefault(); if (sweepMode !== "manual") setSweepMode("manual");
+        setFrequency(frequency + (e.deltaY < 0 ? 0.1 : -0.1), true);
+      }, { passive: false });
+      el.tuningKnob.addEventListener("keydown", (e) => {
+        if (e.key === "ArrowRight" || e.key === "ArrowUp") { e.preventDefault(); setFrequency(frequency + 0.1, true); }
+        if (e.key === "ArrowLeft" || e.key === "ArrowDown") { e.preventDefault(); setFrequency(frequency - 0.1, true); }
+      });
+
+      el.tabRealClips.addEventListener("click", () => selectLockerTab("real"));
+      el.tabCaseLog.addEventListener("click", () => selectLockerTab("case"));
+      el.openSolvedBtn.addEventListener("click", openSolvedModal);
+      el.modalCloseBtn.addEventListener("click", () => el.solvedModal.classList.remove("open"));
+
+      const doReset = () => {
+        saveState = { clues: {}, solved: false, score: 0 };
+        gameScore = 0;
+        persistState();
+        el.deductionChoices.forEach((b) => b.classList.remove("wrong", "correct"));
+        el.deductionFeedback.textContent = "";
+        el.solvedModal.classList.remove("open");
+        renderEvidenceLocker();
+        logLine("[RESET]", "Operation Mile 59 reset. Sweep all 4 bands to decode fresh clues.");
+      };
+      el.resetAllBtn.addEventListener("click", doReset);
+      el.modalResetBtn.addEventListener("click", doReset);
+
+      setFrequency(88.9, false);
+      renderEvidenceLocker();
+      switchMode("real");
+      renderLoop();
+    })();
+  </script>
+</body>
+</html>

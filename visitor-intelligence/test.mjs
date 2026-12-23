@@ -118,6 +118,18 @@ assert.equal((await post([{event:'growth_visitor'},{event:'growth_registration'}
 const report28=await (await handle(req('/summary?range=7d'),env,admin)).json();
 assert.deepEqual(report28.funnel,{newBrowsers:1,converted:1});
 assert.equal(report28.rows.find(r=>r.event==='source'&&r.dimension==='investigator').count,1);
+// Community/chat page views and isolated engagement/device metrics with strict input validation.
+assert.equal((await post([{event:'page_view',dimension:'community'},{event:'page_view',dimension:'chat'}])).status,200);
+assert.equal((await post([{event:'eng_device',dimension:'phone'},{event:'eng_returning_visitor'},{event:'eng_offline_download'},{event:'eng_audio_resume'},{event:'eng_continue_reading'},{event:'eng_preset_save'},{event:'eng_mix_share'},{event:'eng_case_bookmark'},{event:'eng_submission_sent'},{event:'eng_correction_sent'},{event:'eng_tiktok_outbound'},{event:'eng_field_pass_download'},{event:'eng_chat_message'}])).status,200);
+for(const badEng of [{event:'eng_device',dimension:'smartfridge'},{event:'eng_device'},{event:'eng_device',dimension:'phone',value:1},{event:'eng_offline_download',dimension:'CADA-0001'},{event:'eng_chat_message',dimension:'private text'},{event:'eng_unknown'}]){
+  assert.equal((await post([badEng])).status,400);
+}
+const reportEng=await (await handle(req('/summary?range=7d'),env,admin)).json();
+assert.equal(reportEng.rows.find(r=>r.event==='page_view'&&r.dimension==='community').count,1);
+assert.equal(reportEng.rows.find(r=>r.event==='page_view'&&r.dimension==='chat').count,1);
+assert.equal(reportEng.rows.find(r=>r.event==='eng_device'&&r.dimension==='phone').count,1);
+assert.equal(reportEng.rows.find(r=>r.event==='eng_tiktok_outbound').count,1);
+console.log('PASS: community/chat page views and isolated eng_* engagement/device validation');
 // Anonymous listening milestones never accept client-supplied geography.
 const milestones=['ambience_listen','ambience_asmr','ambience_deep'].map(event=>({event}));
 const reports=async range=>(await handle(req('/summary?range='+range),env,admin)).json();
@@ -227,4 +239,26 @@ privateBrowser.progress(600);privateBrowser.pagehide();assert.equal(privateBrows
 const feeds=browser({staticPage:'live-cameras'});feeds.progress(600);feeds.pagehide();
 assert(feeds.batches.some(batch=>JSON.stringify(batch)===JSON.stringify(milestones)));
 console.log('PASS: once per milestone, separate batches, real background playback, admin pause and opt-out');
+// Client-side unknown page_view sanitization, eng_* batch isolation, and returning visitor detection.
+const engBrowser=browser({local:new Map([['chestco:growth:first-day','2000-01-01']])});
+engBrowser.metric('page_view','community');
+engBrowser.metric('page_view','chat');
+engBrowser.metric('page_view','future-unlisted-view');
+engBrowser.metric('eng_tiktok_outbound');
+engBrowser.pagehide();
+const engFlat=engBrowser.batches.flat();
+assert.equal(engFlat.filter(e=>e.event==='page_view'&&e.dimension==='community').length,1);
+assert.equal(engFlat.filter(e=>e.event==='page_view'&&e.dimension==='chat').length,1);
+assert.equal(engFlat.filter(e=>e.event==='page_view'&&e.dimension==='other').length,1);
+assert.equal(engFlat.filter(e=>e.event==='page_view'&&e.dimension==='future-unlisted-view').length,0);
+assert.equal(engFlat.filter(e=>e.event==='eng_device'&&e.dimension==='desktop').length,1);
+assert.equal(engFlat.filter(e=>e.event==='eng_returning_visitor').length,1);
+assert.equal(engFlat.filter(e=>e.event==='eng_tiktok_outbound').length,1);
+// Verify eng_* events never share a POST batch with base events (rolling-deploy safety).
+for(const batch of engBrowser.batches){
+  const hasEng=batch.some(e=>e.event.startsWith('eng_'));
+  const hasBase=batch.some(e=>!e.event.startsWith('eng_')&&!e.event.startsWith('growth_')&&!e.event.startsWith('camera_')&&!e.event.startsWith('ambience_'));
+  assert.equal(hasEng&&hasBase,false);
+}
+console.log('PASS: unknown page_view fallback, isolated eng_* batches, site-wide device and returning visitor tracking');
 await import('./ambience-test.mjs');

@@ -640,6 +640,7 @@ export const FloatingAmbienceButton: React.FC<FloatingAmbienceButtonProps> = ({
     e.preventDefault();
     const saved = saveCustomPreset(presetNameInput);
     if (saved) {
+      trackVisitor('eng_preset_save');
       setPresetNameInput('');
       setSaveFormOpen(false);
       setShareFeedback(`Saved "${saved.label}"`);
@@ -650,6 +651,7 @@ export const FloatingAmbienceButton: React.FC<FloatingAmbienceButtonProps> = ({
   const handleShareMix = async () => {
     const url = getShareMixUrl();
     trackVisitor('share_click');
+    trackVisitor('eng_mix_share');
     setFallbackShareUrl(null);
     if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
       try {

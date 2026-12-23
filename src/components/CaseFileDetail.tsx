@@ -188,6 +188,7 @@ export const CaseFileDetail: React.FC<CaseFileDetailProps> = ({
         }
       );
       setOfflineRecord(rec);
+      trackVisitor('eng_offline_download');
     } catch (err) {
       setOfflineError(err instanceof Error ? err.message : 'Unable to save case offline.');
     } finally {
@@ -204,6 +205,7 @@ export const CaseFileDetail: React.FC<CaseFileDetailProps> = ({
 
   const handleResumeCaseAudio = (restart = false) => {
     if (!caseResumeAudio) return;
+    if (!restart) trackVisitor('eng_audio_resume');
     const sec = caseResumeAudio.section;
     if (sec === 'fact-vs-folklore') setActiveSection('fact');
     else if (sec === 'timeline') setActiveSection('timeline');
@@ -221,6 +223,7 @@ export const CaseFileDetail: React.FC<CaseFileDetailProps> = ({
 
   const handleJumpToSavedReading = () => {
     if (!resumePrompt) return;
+    trackVisitor('eng_continue_reading');
     setActiveSection(resumePrompt.tab);
     const targetY = resumePrompt.scrollY;
     setResumePrompt(null);
@@ -248,7 +251,14 @@ export const CaseFileDetail: React.FC<CaseFileDetailProps> = ({
       onRequireSignIn();
       return;
     }
-    if (correctionMsg.trim().length < 10) return;
+    if (!user.emailVerified || user.isAnonymous) {
+      setCorrectionState('error');
+      return;
+    }
+    if (correctionMsg.trim().length < 10) {
+      setCorrectionState('error');
+      return;
+    }
 
     setCorrectionState('saving');
     try {
@@ -261,6 +271,7 @@ export const CaseFileDetail: React.FC<CaseFileDetailProps> = ({
         submitterUid: user.uid,
         createdAt: serverTimestamp(),
       });
+      trackVisitor('eng_correction_sent');
       setCorrectionState('done');
       setCorrectionMsg('');
       setCorrectionRef('');

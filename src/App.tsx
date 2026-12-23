@@ -7,6 +7,7 @@ import React, { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Archive,
   Compass,
+  Gamepad2,
   Home as HomeIcon,
   Image as ImageIcon,
   Map as MapIcon,
@@ -20,6 +21,7 @@ import {
   Video,
   X,
 } from 'lucide-react';
+import type { InteractiveSection } from './components/InteractiveHub';
 import { onAuthStateChanged, User } from 'firebase/auth';
 import {
   collection,
@@ -163,6 +165,9 @@ const OfflineManagerPanel = React.lazy(() =>
 const ContinueActivityStrip = React.lazy(() =>
   import('./components/ContinueActivityStrip').then((m) => ({ default: m.ContinueActivityStrip }))
 );
+const InteractiveHub = React.lazy(() =>
+  import('./components/InteractiveHub').then((m) => ({ default: m.InteractiveHub }))
+);
 
 function ViewFallback() {
   return (
@@ -178,7 +183,7 @@ const VIEW_SESSION_KEY = 'chestco-current-view-v1';
 type SavedView = { tab: NavTab; subView: SubView; caseId?: string };
 const RESTORABLE_TABS: NavTab[] = ['home', 'archive', 'map', 'submit', 'profile'];
 const RESTORABLE_VIEWS: SubView[] = [
-  null, 'case-detail', 'newspapers', 'gallery', 'archivist', 'admin', 'tiktok', 'municipalities', 'community',
+  null, 'case-detail', 'newspapers', 'gallery', 'archivist', 'admin', 'tiktok', 'municipalities', 'community', 'interactive',
 ];
 
 function restoreCurrentView(): SavedView | null {
@@ -264,6 +269,7 @@ function AppInner() {
   const [workspaceCaseId,setWorkspaceCaseId]=useState<string|undefined>();
   const [activeTab, setActiveTab] = useState<NavTab>(restoredView?.tab ?? 'home');
   const [subView, setSubView] = useState<SubView>(restoredView?.subView ?? null);
+  const [interactiveSection, setInteractiveSection] = useState<InteractiveSection>('games');
   const [selectedCase, setSelectedCase] = useState<CaseLink | null>(
     () => restoredView?.subView === 'case-detail'
       ? allCases.find((c) => c.id === restoredView.caseId) ?? null
@@ -623,6 +629,12 @@ function AppInner() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  const openInteractive = (section: InteractiveSection = 'games') => {
+    setInteractiveSection(section);
+    setQuickMenuOpen(false);
+    openSubView('interactive');
+  };
+
   const openCaseFile = async (cf: CaseLink) => {
     if (searchQuery.trim()) trackVisitor('search_result_open', cf.caseNumber);
     setSelectedCase(cf);
@@ -670,6 +682,7 @@ function AppInner() {
           createdAt: serverTimestamp(),
         });
         recordActivity(user.uid,Boolean(userProfile.username),true);
+        trackVisitor('eng_case_bookmark');
         showToast(`Saved ${cf.caseNumber} to your collection.`);
       }
       await loadUserCollections(user.uid);
@@ -762,10 +775,11 @@ function AppInner() {
               <AppRefreshMenuItem />
               <button type="button" onClick={()=>{setQuickMenuOpen(false);openSubView('chat');}} className="block w-full text-left px-3 py-2.5 text-sm text-[#D8C7A3] hover:bg-[#9B8050]/15 rounded">LIVE! Chat</button>
               <button type="button" onClick={() => {setQuickMenuOpen(false); openSubView('community');}} className="block w-full text-left px-3 py-2.5 text-sm text-[#D8C7A3] hover:bg-[#9B8050]/15 rounded">After Dark Community</button>
+              <button type="button" onClick={() => openInteractive('games')} className="block w-full text-left px-3 py-2.5 text-sm text-[#D8C7A3] hover:bg-[#9B8050]/15 rounded">Games &amp; Interactive</button>
               <PWAInstallMenuItem onAction={() => setQuickMenuOpen(false)} />
               {([['home','Home'],['archive','Historical archive'],['map','Location map'],['submit','Submit an experience'],['profile','Profile']] as const).map(([id,label]) => <button key={id} type="button" onClick={() => {setQuickMenuOpen(false); navigateTab(id);}} className="block w-full text-left px-3 py-2.5 text-sm text-[#E5E5E5] hover:bg-[#9B8050]/15 rounded">{label}</button>)}
               <div className="border-t border-[#9B8050]/25 my-2" />
-              {[['/cases/','Historical case files'],['/podcast/','Podcast'],['/municipalities/','Explore municipalities'],['/discoveries/','Latest discoveries'],['/timeline/','Historical timelines'],['/sources/','Research sources'],['/feed-lab.html','Live cameras'],['/paranormal-watch-lab.html','Investigation game'],['/support/','Support the archive'],['/roadmap/','Research roadmap'],['/statistics/','Archive statistics'],['/trust/','Trust & Safety']].map(([href,label]) => <a key={href} href={href} onClick={() => setQuickMenuOpen(false)} className="block px-3 py-2.5 text-sm text-[#D8C7A3] hover:bg-[#9B8050]/15 rounded">{label}</a>)}
+              {[['/cases/','Historical case files'],['/podcast/','Podcast'],['/municipalities/','Explore municipalities'],['/discoveries/','Latest discoveries'],['/timeline/','Historical timelines'],['/sources/','Research sources'],['/feed-lab.html','Live cameras'],['/paranormal-watch-lab.html','Ghost Hunt (Camera game)'],['/spirit-box-evp.html','Spirit Box EVP Scanner'],['/support/','Support the archive'],['/roadmap/','Research roadmap'],['/statistics/','Archive statistics'],['/trust/','Trust & Safety']].map(([href,label]) => <a key={href} href={href} onClick={() => setQuickMenuOpen(false)} className="block px-3 py-2.5 text-sm text-[#D8C7A3] hover:bg-[#9B8050]/15 rounded">{label}</a>)}
             </nav>
           </>}
         <button
@@ -808,13 +822,37 @@ function AppInner() {
               {label}
             </button>
           ))}
+          <button
+            type="button"
+            onClick={() => openInteractive('games')}
+            className={`cursor-pointer whitespace-nowrap shrink-0 pb-0.5 transition-colors ${
+              subView === 'interactive'
+                ? 'text-[#E5E5E5] border-b border-[#B32632]'
+                : 'hover:text-[#E5E5E5]'
+            }`}
+          >
+            Games
+          </button>
           <PWAInstallNavTab />
         </nav>
 
-        {/* Zone 3: Moon phase, Notifications, Live feeds, TikTok videos and Archivist */}
+        {/* Zone 3: Moon phase, Notifications, Games (mobile), Live feeds, TikTok videos and Archivist */}
         <div className="flex items-center gap-0.5 sm:gap-2 shrink-0">
-          <MoonPhaseBadge variant="header" />
+          <MoonPhaseBadge variant="header" onOpenAlmanac={() => openInteractive('almanac')} />
           {(user?.emailVerified&&!user.isAnonymous||notificationOpen)&&<Suspense fallback={null}><NotificationCenter user={user} cases={allCases} accountCollections={collectionScope} dashboardRequest={dashboardRequest} onDashboardSummary={setDashboardCommunity} open={notificationOpen} onOpen={()=>{setQuickMenuOpen(false);setNotificationOpen(true);}} onClose={()=>setNotificationOpen(false)} onNavigate={(action,caseId,category)=>{if(category==='messages')openDashboardSection('messaging');else if(action==='community')openSubView('community');else if(action==='case'){const target=allCases.find(c=>c.id===caseId);if(target)void openCaseFile(target);}else navigateTab('profile');}}/></Suspense>}
+          <button
+            type="button"
+            onClick={() => openInteractive('games')}
+            aria-label="Games and Interactive Hub"
+            title="Games & Interactive"
+            className={`md:hidden min-w-[32px] sm:min-w-[36px] min-h-[40px] flex items-center justify-center text-sm font-medium cursor-pointer transition-colors ${
+              subView === 'interactive'
+                ? 'text-[#E5E5E5] border-b border-[#B32632]'
+                : 'text-[#D8C7A3] hover:text-[#E5E5E5]'
+            }`}
+          >
+            <Gamepad2 className="w-[18px] h-[18px]" aria-hidden="true" />
+          </button>
           <a
             href="./feed-lab.html"
             aria-label="Live Feeds"
@@ -979,6 +1017,15 @@ function AppInner() {
               isAdmin={isAdmin}
               user={user}
               onRefresh={loadTikToks}
+            />
+          )}</FullArchive>
+        ) : subView === 'interactive' ? (
+          <FullArchive>{files => (
+            <InteractiveHub
+              cases={files}
+              onOpenCase={openCaseFile}
+              initialSection={interactiveSection}
+              reducedMotion={reducedMotion}
             />
           )}</FullArchive>
         ) : activeTab === 'home' ? (
@@ -1557,6 +1604,7 @@ function AppInner() {
         <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-4">
           <span>© 2026 ChestCo. After Dark · Chester County, Pennsylvania</span>
           <div className="flex items-center gap-5">
+            <button onClick={() => openInteractive('games')} className="hover:text-[#D8C7A3] cursor-pointer">Games &amp; Interactive</button>
             <button onClick={() => openSubView('newspapers')} className="hover:text-[#D8C7A3] cursor-pointer">Newspapers</button>
             <button onClick={() => openSubView('gallery')} className="hover:text-[#D8C7A3] cursor-pointer">Media Index</button>
             <button onClick={() => openSubView('municipalities')} className="hover:text-[#D8C7A3] cursor-pointer">73 Municipalities</button>

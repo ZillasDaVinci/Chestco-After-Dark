@@ -759,6 +759,7 @@ export const InvestigatorFieldPass: React.FC<InvestigatorFieldPassProps> = ({
       window.setTimeout(() => URL.revokeObjectURL(url), 1500);
       setStatusMessage('ID Badge PNG downloaded — ready to post on TikTok or print for a lanyard.');
       trackVisitor('share_click');
+      trackVisitor('eng_field_pass_download');
     } catch {
       setStatusMessage('Could not export image on this browser. Try Print instead.');
     } finally {
@@ -831,6 +832,7 @@ export const InvestigatorFieldPass: React.FC<InvestigatorFieldPassProps> = ({
   };
 
   const handlePrintPass = () => {
+    trackVisitor('eng_field_pass_download');
     document.body.classList.add('print-field-pass-mode');
     const cleanup = () => {
       document.body.classList.remove('print-field-pass-mode');

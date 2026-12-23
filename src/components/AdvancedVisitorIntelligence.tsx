@@ -307,6 +307,15 @@ export function AdvancedVisitorIntelligence({
   const convertedBrowsers = data?.funnel?.converted ?? 0;
   const firstDayConversion = newBrowsers > 0 ? Math.min(1, convertedBrowsers / newBrowsers) : 0;
 
+  const deviceRows = rows('eng_device');
+  const deviceTotal = deviceRows.reduce((s, r) => s + r.count, 0);
+  const mobileDeviceCount = deviceRows
+    .filter((r) => r.dimension === 'phone' || r.dimension === 'tablet')
+    .reduce((s, r) => s + r.count, 0);
+  const mobileShare = deviceTotal > 0 ? mobileDeviceCount / deviceTotal : 0;
+  const returningSessions = count('eng_returning_visitor');
+  const returningRatio = sessions > 0 ? Math.min(1, returningSessions / sessions) : 0;
+
   return (
     <div className="space-y-6">
       {data && (
@@ -495,6 +504,59 @@ export function AdvancedVisitorIntelligence({
                   <Stat title="Map Selection Clicks" value={count('map_interaction')} tone="cyan" />
                   <Stat title="Share Button Clicks" value={count('share_click')} tone="emerald" />
                   <Stat title="Search Actions" value={count('search')} tone="cyan" />
+                </div>
+              </div>
+
+              {/* Site-Wide Device & Returning Visitor Telemetry */}
+              <div className="space-y-2.5">
+                <h4 className="text-[11px] font-mono uppercase tracking-[0.18em] text-[#6BFFCA]">
+                  Audience Return &amp; Site-Wide Device Radar
+                </h4>
+                <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                  <CockpitRadialGauge
+                    label="Returning Session Rate"
+                    tag="RET"
+                    valueText={sessions > 0 ? line(returningRatio * 100) + '%' : '—'}
+                    ratio={returningRatio}
+                    tone="emerald"
+                    minLabel="0%"
+                    maxLabel="100%"
+                    sub={`${format(returningSessions)} returning / ${format(sessions)} sessions`}
+                  />
+                  <CockpitRadialGauge
+                    label="Mobile + Tablet Share"
+                    tag="DEV"
+                    valueText={deviceTotal > 0 ? line(mobileShare * 100) + '%' : '—'}
+                    ratio={mobileShare}
+                    tone="cyan"
+                    minLabel="0%"
+                    maxLabel="100%"
+                    sub={`${format(mobileDeviceCount)} mobile / ${format(deviceTotal)} sampled`}
+                  />
+                  <Stat title="Returning Sessions" value={format(returningSessions)} tone="emerald" tag="LOOP" />
+                  <Stat title="Field Pass Exports" value={format(count('eng_field_pass_download'))} tone="amber" tag="PASS" />
+                </div>
+                <div className="mt-3">
+                  <MetricList title="Site-Wide Sessions by Device (Approx)" rows={deviceRows} tone="cyan" />
+                </div>
+              </div>
+
+              {/* Offline, Audio & Community Actions */}
+              <div className="space-y-2.5">
+                <h4 className="text-[11px] font-mono uppercase tracking-[0.18em] text-[#FFD479]">
+                  Offline Archive, Audio &amp; Investigator Actions
+                </h4>
+                <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3">
+                  <Stat title="Offline Downloads" value={format(count('eng_offline_download'))} tone="cyan" tag="OFF" />
+                  <Stat title="Audio Resumes" value={format(count('eng_audio_resume'))} tone="emerald" tag="PLAY" />
+                  <Stat title="Continue Reading" value={format(count('eng_continue_reading'))} tone="amber" tag="READ" />
+                  <Stat title="ASMR Presets Saved" value={format(count('eng_preset_save'))} tone="cyan" tag="MIX" />
+                  <Stat title="ASMR Mix Shares" value={format(count('eng_mix_share'))} tone="emerald" tag="LINK" />
+                  <Stat title="Case Bookmarks" value={format(count('eng_case_bookmark'))} tone="amber" tag="SAVE" />
+                  <Stat title="Sighting Leads Sent" value={format(count('eng_submission_sent'))} tone="emerald" tag="LEAD" />
+                  <Stat title="Dossier Corrections" value={format(count('eng_correction_sent'))} tone="amber" tag="FIX" />
+                  <Stat title="Live Chat Messages" value={format(count('eng_chat_message'))} tone="cyan" tag="CHAT" />
+                  <Stat title="Outbound TikTok" value={format(count('eng_tiktok_outbound'))} tone="cyan" tag="TT-OUT" />
                 </div>
               </div>
 

@@ -11,6 +11,7 @@ import {
   type NarrationResumeEntry,
   type ReadingProgressEntry,
 } from '../lib/offlineArchive';
+import { trackVisitor } from '../lib/visitorIntelligence';
 
 interface ContinueActivityStripProps {
   onOpenCase: (cf: Pick<CaseCard, 'id' | 'title' | 'caseNumber' | 'municipality'>) => void;
@@ -71,14 +72,15 @@ export const ContinueActivityStrip: React.FC<ContinueActivityStripProps> = ({ on
           <div className="flex items-center gap-1.5 shrink-0">
             <button
               type="button"
-              onClick={() =>
+              onClick={() => {
+                trackVisitor('eng_continue_reading');
                 onOpenCase({
                   id: reading.caseId,
                   caseNumber: reading.caseNumber,
                   title: reading.title,
                   municipality: reading.municipality,
-                })
-              }
+                });
+              }}
               className="min-h-[40px] px-3.5 bg-[#8B0000] hover:bg-[#B32632] text-xs font-medium text-[#E5E5E5] rounded-sm cursor-pointer transition-colors whitespace-nowrap"
             >
               Resume
@@ -114,14 +116,15 @@ export const ContinueActivityStrip: React.FC<ContinueActivityStripProps> = ({ on
             {listeningCase && (
               <button
                 type="button"
-                onClick={() =>
+                onClick={() => {
+                  trackVisitor('eng_audio_resume');
                   onOpenCase({
                     id: listeningCase.id,
                     caseNumber: listeningCase.caseNumber,
                     title: listeningCase.title,
                     municipality: listeningCase.municipality,
-                  })
-                }
+                  });
+                }}
                 className="min-h-[40px] px-3.5 bg-[#1F1A12] hover:bg-[#2C2418] border border-[#C0A36A]/55 text-xs font-medium text-[#EFE3C8] rounded-sm flex items-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap"
               >
                 <Play className="w-3.5 h-3.5 fill-current" />

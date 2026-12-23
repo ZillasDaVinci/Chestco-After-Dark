@@ -26,6 +26,7 @@ import {
   type OfflineReadinessStatus,
 } from '../lib/offlineArchive';
 import { useNarration, type NarrationVoice } from '../lib/narration';
+import { trackVisitor } from '../lib/visitorIntelligence';
 import { CockpitLedBar, useAdminCockpit } from './CockpitGauges';
 
 interface OfflineManagerPanelProps {
@@ -115,6 +116,7 @@ export const OfflineManagerPanel: React.FC<OfflineManagerPanelProps> = ({ onOpen
           onProgress: (p) => setDownloadProgress(p),
         }
       );
+      trackVisitor('eng_offline_download');
       await refreshStatus();
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Download failed. Please try again.');

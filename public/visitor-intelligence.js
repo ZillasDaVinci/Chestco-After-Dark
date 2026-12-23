@@ -54,11 +54,20 @@
       sessionStorage.setItem(key,JSON.stringify({source,campaign,medium,code,at:Date.now()}));
     }
   }catch{/* No attribution when the storage API is unavailable. */}
+  const validPages = new Set(['home','archive','map','submit','profile','case-detail','archivist','newspapers','gallery','municipalities','tiktok','community','chat','interactive','cases','podcast','timeline','statistics','sources','discoveries','discover','support','roadmap','status','live-cameras','investigation-game','other']);
+  function classifyDevice() {
+    const ua = (typeof navigator !== 'undefined' && navigator.userAgent) ? navigator.userAgent : '';
+    const w = typeof window !== 'undefined' && typeof window.innerWidth === 'number' ? window.innerWidth : 0;
+    const coarse = typeof window !== 'undefined' && typeof window.matchMedia === 'function' ? window.matchMedia('(pointer: coarse)').matches : false;
+    if (/ipad|tablet|playbook|silk/i.test(ua) || (/android/i.test(ua) && !/mobile/i.test(ua)) || (coarse && w >= 640 && w <= 1180)) return 'tablet';
+    if (/iphone|ipod|android.*mobile|windows phone|blackberry|mobile/i.test(ua) || (coarse && w > 0 && w < 640)) return 'phone';
+    return 'desktop';
+  }
   function flush() {
     clearTimeout(timer); timer = undefined;
     if (!queue.length) return;
     // Isolate newer metric families during rolling deployments.
-    const family=e=>e.event.startsWith('ambience_')?'ambience':e.event.startsWith('camera_')?'camera':e.event.startsWith('growth_')?'growth':'base';
+    const family=e=>e.event.startsWith('ambience_')?'ambience':e.event.startsWith('camera_')?'camera':e.event.startsWith('growth_')?'growth':e.event.startsWith('eng_')?'eng':'base';
     const batch=family(queue[0]),events=[];
     for(let i=0;i<queue.length&&events.length<16;){
       if(family(queue[i])===batch)events.push(...queue.splice(i,1));
@@ -80,7 +89,15 @@
   function session() {
     const now=Date.now();
     if(!started || now-stored>=1800000) {
-      if(!stored||now-stored>=1800000)push({event:'session_start',...attribution()});
+      if(!stored||now-stored>=1800000) {
+        push({event:'session_start',...attribution()});
+        push({event:'eng_device',dimension:classifyDevice()});
+        try {
+          const seenDay=localStorage.getItem('chestco:growth:first-day');
+          const today=new Date().toISOString().slice(0,10);
+          if(seenDay&&seenDay!==today)push({event:'eng_returning_visitor'});
+        } catch {/* Storage unavailable: skip returning visitor counter. */}
+      }
       started=true;
     }
     stored=now;try{sessionStorage.setItem('chestco-visitor-last',String(now));}catch{}
@@ -105,7 +122,10 @@
     session();
     if(event==='growth_registration'){firstDay(true);return true;}
     if(event==='growth_visitor')return false;
-    if(event==='page_view')firstDay(false);
+    if(event==='page_view'){
+      firstDay(false);
+      dimension=typeof dimension==='string'&&validPages.has(dimension)?dimension:'other';
+    }
     return push({event,...(dimension===undefined?{}:{dimension}),...(value===undefined?{}:{value})});
   }
   // The player supplies only elapsed playback. Real audio can continue in a

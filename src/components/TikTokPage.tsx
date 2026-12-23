@@ -5,6 +5,7 @@ import { User } from 'firebase/auth';
 import { CaseFile, TikTokVideoItem } from '../types';
 import { ARCHIVE_CONSTANTS } from '../data/archiveMedia';
 import { db, handleFirestoreError, OperationType } from '../lib/firebase';
+import { trackVisitor } from '../lib/visitorIntelligence';
 import { CaseCoverPlate } from './CaseCoverPlate';
 
 interface TikTokPageProps {
@@ -121,6 +122,7 @@ export const TikTokPage: React.FC<TikTokPageProps> = ({
             href={ARCHIVE_CONSTANTS.tiktokUrl}
             target="_blank"
             rel="noopener noreferrer"
+            onClick={() => trackVisitor('eng_tiktok_outbound')}
             className="min-h-[44px] px-5 bg-[#8B0000] hover:bg-[#B32632] text-xs font-medium uppercase tracking-wider text-[#E5E5E5] rounded-sm inline-flex items-center gap-2 transition-colors"
           >
             Follow on TikTok <ExternalLink className="w-3.5 h-3.5" />
@@ -283,6 +285,7 @@ export const TikTokPage: React.FC<TikTokPageProps> = ({
                     href={v.videoUrl}
                     target="_blank"
                     rel="noopener noreferrer"
+                    onClick={() => trackVisitor('eng_tiktok_outbound')}
                     className="text-xs font-medium text-[#D8C7A3] hover:text-[#E5E5E5] inline-flex items-center gap-1.5"
                   >
                     <Video className="w-3.5 h-3.5 text-[#B32632]" />
