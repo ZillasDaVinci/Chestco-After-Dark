@@ -57,12 +57,14 @@ const CommunicationsOversight = React.lazy(() => import('./CommunicationsOversig
 
 const CapacityManagementCenter = React.lazy(() => import('./CapacityManagementCenter').then(m => ({default:m.CapacityManagementCenter})));
 
+const PushNotificationCenter = React.lazy(() => import('./PushNotificationCenter').then(m => ({default:m.PushNotificationCenter})));
+
 type AdminSection = 'command' | 'growth' | 'activity' | 'pipeline' | 'submissions' |
-  'broadcast' | 'corrections' | 'tiktok' | 'analytics' | 'health' | 'operations' | 'backup' | 'communications' | 'capacity';
+  'broadcast' | 'push' | 'corrections' | 'tiktok' | 'analytics' | 'health' | 'operations' | 'backup' | 'communications' | 'capacity';
 const ADMIN_SECTION_KEY = 'chestco-admin-section-v1';
 const ADMIN_SECTIONS: AdminSection[] = [
   'command', 'growth', 'activity', 'pipeline', 'submissions', 'corrections',
-  'tiktok', 'analytics', 'health', 'operations', 'backup', 'broadcast', 'communications', 'capacity',
+  'tiktok', 'analytics', 'health', 'operations', 'backup', 'broadcast', 'push', 'communications', 'capacity',
 ];
 
 export const AdminDashboard: React.FC<AdminDashboardProps> = ({
@@ -486,6 +488,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               group: 'Analytics & Live',
               items: [
                 ['broadcast', 'Broadcast Control Center'],
+                ['push', 'Push Notification Center'],
                 ['communications', 'Communications Oversight'],
                 ['activity', 'Activity Journal'],
               ],
@@ -550,6 +553,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       />}
 
       {tab === 'broadcast' && <BroadcastCommandCenter user={user} />}
+      {tab === 'push' && <React.Suspense fallback={<p role="status" className="text-sm font-mono text-[#7CEBFF]">Loading push notification center…</p>}><PushNotificationCenter key={user.uid} user={user} cases={cases} /></React.Suspense>}
       {tab === 'communications' && <React.Suspense fallback={<p role="status" className="text-sm text-[#D8C7A3]">Loading communications oversight…</p>}><CommunicationsOversight key={user.uid} user={user} /></React.Suspense>}
       {tab === 'activity' && <AdminActivity user={user} refresh={journalRefresh} />}
 

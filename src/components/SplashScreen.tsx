@@ -1,5 +1,5 @@
 import React from 'react';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, Eye } from 'lucide-react';
 import { ARCHIVE_CONSTANTS } from '../data/archiveMedia';
 import { MoonPhaseBadge } from './MoonPhaseBadge';
 import { useNightAmbience } from './NightAmbienceProvider';
@@ -8,6 +8,8 @@ interface SplashScreenProps {
   onEnter: () => void;
   reducedMotion: boolean;
   onToggleReducedMotion: () => void;
+  nightVision?: boolean;
+  onToggleNightVision?: () => void;
   caseCount?: number;
 }
 
@@ -34,6 +36,8 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({
   onEnter,
   reducedMotion,
   onToggleReducedMotion,
+  nightVision = false,
+  onToggleNightVision,
   caseCount = 28,
 }) => {
   const { ambienceOn, audioUnlocked, setAmbienceOn } = useNightAmbience();
@@ -52,6 +56,23 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({
       role="dialog"
       aria-label="ChestCo. After Dark title screen"
     >
+      {/* Top-right Night-Vision Red-Light Eye toggle */}
+      {onToggleNightVision && (
+        <button
+          type="button"
+          onClick={onToggleNightVision}
+          aria-pressed={nightVision}
+          aria-label={nightVision ? 'Disable Night-Vision Red-Light Mode' : 'Enable Night-Vision Red-Light Mode'}
+          title={nightVision ? 'Night-Vision Red-Light: ON' : 'Night-Vision Red-Light Mode'}
+          className={`fixed top-[max(1rem,env(safe-area-inset-top,0px))] right-4 md:top-5 md:right-5 z-[60] w-11 h-11 rounded-full backdrop-blur-md flex items-center justify-center transition-all duration-200 cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D8C7A3] ${
+            nightVision
+              ? 'bg-[#2A0507]/85 border border-[#FF4D4D]/80 text-[#FF5E5E] shadow-[0_6px_22px_rgba(0,0,0,0.7),0_0_18px_rgba(255,60,60,0.3)]'
+              : 'bg-[#0D0F14]/70 hover:bg-[#1A150E]/90 border border-[#C0A36A]/55 hover:border-[#FF5E5E]/70 text-[#E4D5B4] hover:text-[#FF6B6B] shadow-[0_6px_20px_rgba(0,0,0,0.65)]'
+          }`}
+        >
+          <Eye className="w-[19px] h-[19px]" aria-hidden="true" />
+        </button>
+      )}
       {/* Atmospheric fog backdrop + flying bats (between bg & dark overlay) + centered Chester County map outline */}
       <div className="fixed inset-0 overflow-hidden pointer-events-none" aria-hidden="true">
         <img

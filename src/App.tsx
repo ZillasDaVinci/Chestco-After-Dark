@@ -170,6 +170,12 @@ const ContinueActivityStrip = React.lazy(() =>
 const InteractiveHub = React.lazy(() =>
   import('./components/InteractiveHub').then((m) => ({ default: m.InteractiveHub }))
 );
+const ArchiveTimelineView = React.lazy(() =>
+  import('./components/ArchiveTimelineView').then((m) => ({ default: m.ArchiveTimelineView }))
+);
+const PushDeliveryBridge = React.lazy(() =>
+  import('./components/PushDeliveryBridge').then((m) => ({ default: m.PushDeliveryBridge }))
+);
 
 function ViewFallback() {
   return (
@@ -185,7 +191,7 @@ const VIEW_SESSION_KEY = 'chestco-current-view-v1';
 type SavedView = { tab: NavTab; subView: SubView; caseId?: string };
 const RESTORABLE_TABS: NavTab[] = ['home', 'archive', 'map', 'submit', 'profile'];
 const RESTORABLE_VIEWS: SubView[] = [
-  null, 'case-detail', 'newspapers', 'gallery', 'archivist', 'admin', 'tiktok', 'municipalities', 'community', 'interactive',
+  null, 'case-detail', 'newspapers', 'gallery', 'archivist', 'admin', 'tiktok', 'municipalities', 'community', 'interactive', 'timeline',
 ];
 
 function restoreCurrentView(): SavedView | null {
@@ -760,6 +766,8 @@ function AppInner() {
           onEnter={() => setShowSplash(false)}
           reducedMotion={reducedMotion}
           onToggleReducedMotion={() => setReducedMotion((v) => !v)}
+          nightVision={nightVision}
+          onToggleNightVision={() => setNightVision((v) => !v)}
           caseCount={allCases.length}
         />
         <FloatingAmbienceButton onSplash reducedMotion={reducedMotion} />
@@ -796,7 +804,7 @@ function AppInner() {
               <button type="button" onClick={()=>{setQuickMenuOpen(false);openSubView('chat');}} className="block w-full text-left px-3 py-2.5 text-sm text-[#D8C7A3] hover:bg-[#9B8050]/15 rounded">LIVE! Chat</button>
               <button type="button" onClick={() => {setQuickMenuOpen(false); openSubView('community');}} className="block w-full text-left px-3 py-2.5 text-sm text-[#D8C7A3] hover:bg-[#9B8050]/15 rounded">After Dark Community</button>
               <button type="button" onClick={() => openInteractive('games')} className="block w-full text-left px-3 py-2.5 text-sm text-[#D8C7A3] hover:bg-[#9B8050]/15 rounded">Games &amp; Interactive</button>
-              <button type="button" onClick={() => openInteractive('timeline')} className="block w-full text-left px-3 py-2.5 text-sm text-[#D8C7A3] hover:bg-[#9B8050]/15 rounded">Interactive Timeline (1725–Now)</button>
+              <button type="button" onClick={() => { setQuickMenuOpen(false); openSubView('timeline'); }} className="block w-full text-left px-3 py-2.5 text-sm text-[#D8C7A3] hover:bg-[#9B8050]/15 rounded">Interactive Timeline (1725–Now)</button>
               <button
                 type="button"
                 aria-pressed={nightVision}
@@ -1084,6 +1092,14 @@ function AppInner() {
               reducedMotion={reducedMotion}
             />
           )}</FullArchive>
+        ) : subView === 'timeline' ? (
+          <FullArchive>{files => (
+            <ArchiveTimelineView
+              cases={files}
+              onOpenCase={openCaseFile}
+              onBackToArchive={() => navigateTab('archive')}
+            />
+          )}</FullArchive>
         ) : activeTab === 'home' ? (
           /* ================= HOME SCREEN ================= */
           <div className="space-y-12">
@@ -1334,23 +1350,13 @@ function AppInner() {
         ) : activeTab === 'archive' ? (
           /* ================= ARCHIVE DIRECTORY ================= */
           <div className="space-y-6 pb-10">
-            <div className="border-b border-[#9B8050]/25 pb-5 flex flex-wrap items-end justify-between gap-4">
-              <div>
-                <p className="text-xs font-mono text-[#9B8050] uppercase tracking-widest mb-1">
-                  Published Dossiers
-                </p>
-                <h2 className="text-3xl sm:text-4xl font-editorial text-[#E5E5E5]">
-                  Chester County Case Archive
-                </h2>
-              </div>
-              <button
-                type="button"
-                onClick={() => openInteractive('timeline')}
-                className="min-h-[40px] px-3.5 py-2 rounded-sm border border-[#9B8050]/40 bg-[#15171B] hover:border-[#D8C7A3] text-xs font-medium text-[#D8C7A3] hover:text-[#E5E5E5] transition-colors cursor-pointer inline-flex items-center gap-2"
-              >
-                <Clock className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Interactive Timeline (1725–Now)</span>
-              </button>
+            <div className="border-b border-[#9B8050]/25 pb-5">
+              <p className="text-xs font-mono text-[#9B8050] uppercase tracking-widest mb-1">
+                Published Dossiers
+              </p>
+              <h2 className="text-3xl sm:text-4xl font-editorial text-[#E5E5E5]">
+                Chester County Case Archive
+              </h2>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3 bg-[#15171B] p-4 border border-[#9B8050]/20 rounded-sm">
@@ -1442,6 +1448,47 @@ function AppInner() {
                 ))}
               </div>
             )}
+
+            {/* Atmospheric Interactive Archive Timeline (1725–Now) Banner at the bottom of the stories */}
+            <section
+              aria-label="Interactive Archive Timeline 1725 to Present"
+              className="relative overflow-hidden rounded-sm border border-[#9B8050]/40 bg-gradient-to-br from-[#191612] via-[#13151A] to-[#08090B] p-6 sm:p-8 shadow-[0_12px_32px_rgba(0,0,0,0.45)]"
+            >
+              <img
+                src={ARCHIVE_CONSTANTS.creekFogBg}
+                alt=""
+                aria-hidden="true"
+                loading="lazy"
+                decoding="async"
+                referrerPolicy="no-referrer"
+                className="absolute inset-0 w-full h-full object-cover opacity-25 pointer-events-none"
+              />
+              <div className="absolute inset-0 bg-gradient-to-r from-[#08090B]/95 via-[#08090B]/80 to-[#08090B]/45 pointer-events-none" />
+              <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+                <div className="space-y-2.5 max-w-2xl">
+                  <p className="text-[11px] font-mono uppercase tracking-[0.22em] text-[#D8C7A3] inline-flex items-center gap-2">
+                    <Clock className="w-3.5 h-3.5 text-[#9B8050]" aria-hidden="true" />
+                    <span>Chronological Archive Index · 1725 – Present</span>
+                  </p>
+                  <h3 className="text-3xl sm:text-4xl font-editorial text-[#E5E5E5] leading-tight">
+                    Interactive Timeline (1725–Now)
+                  </h3>
+                  <p className="text-sm text-[#E5E5E5]/75 leading-relaxed">
+                    Scrub across three centuries of Chester County history — from Revolutionary War battlefields and 19th-century rail tragedies to modern eyewitness dossiers. Filter by era, slide the year ceiling, and jump straight into any case file.
+                  </p>
+                </div>
+                <div className="shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => openSubView('timeline')}
+                    className="min-h-[46px] px-6 py-3 bg-[#8B0000] hover:bg-[#B32632] text-xs font-mono uppercase tracking-[0.18em] text-[#E5E5E5] rounded-sm transition-colors cursor-pointer inline-flex items-center gap-2 shadow-[0_6px_20px_rgba(139,0,0,0.35)]"
+                  >
+                    <Clock className="w-4 h-4" aria-hidden="true" />
+                    <span>Explore Timeline 1725–Now</span>
+                  </button>
+                </div>
+              </div>
+            </section>
 
             <section aria-label="Explore cases by municipality" className="space-y-4 pt-6 border-t border-white/10">
               <h2 className="text-3xl font-editorial text-[#E5E5E5] border-b border-white/10 pb-2">
@@ -1760,6 +1807,20 @@ function AppInner() {
         </div>
       )}
 
+      <Suspense fallback={null}>
+        <PushDeliveryBridge
+          onOpenCaseId={(caseId) => {
+            const target = allCases.find((c) => c.id === caseId);
+            if (target) void openCaseFile(target);
+          }}
+          onOpenUrl={(url) => {
+            if (url === '/timeline/') openSubView('timeline');
+            else if (url === '/archive/') navigateTab('archive');
+            else if (url === '/map/') navigateTab('map');
+            else if (url.startsWith('/')) window.location.assign(url);
+          }}
+        />
+      </Suspense>
       <FloatingAmbienceButton
         avoidMobileBottomComposer={subView === 'archivist'}
         reducedMotion={reducedMotion}

@@ -242,4 +242,5 @@ export type SubView =
   | 'municipalities'
   | 'community'
   | 'chat'
-  | 'interactive';
+  | 'interactive'
+  | 'timeline';

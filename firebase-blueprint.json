@@ -285,6 +285,61 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "PushSubscriber": {
+      "title": "PushSubscriber",
+      "description": "Anonymous device push permission state and platform telemetry (zero PII).",
+      "type": "object",
+      "properties": {
+        "deviceId": { "type": "string", "maxLength": 40, "pattern": "^dev_[a-zA-Z0-9]{16,32}$" },
+        "permission": { "type": "string", "enum": ["granted", "denied", "default", "unsupported"] },
+        "pushAllowed": { "type": "boolean" },
+        "platform": { "type": "string", "enum": ["ios", "android", "mac", "windows", "linux", "other"] },
+        "installedPwa": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["deviceId", "permission", "pushAllowed", "platform", "installedPwa", "createdAt", "updatedAt"]
+    },
+    "PushCampaign": {
+      "title": "PushCampaign",
+      "description": "Administrator-authored multi-channel notification campaign (push, SMS/text, email).",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "maxLength": 140 },
+        "body": { "type": "string", "maxLength": 600 },
+        "smsText": { "type": "string", "maxLength": 320 },
+        "emailSubject": { "type": "string", "maxLength": 160 },
+        "emailBody": { "type": "string", "maxLength": 4000 },
+        "targetUrl": { "type": "string", "maxLength": 300 },
+        "caseId": { "type": "string", "maxLength": 64 },
+        "channels": { "type": "array" },
+        "status": { "type": "string", "enum": ["draft", "live", "archived"] },
+        "priority": { "type": "string", "enum": ["normal", "breaking"] },
+        "aiGenerated": { "type": "boolean" },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "sentAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "body", "channels", "status", "priority", "aiGenerated", "createdBy", "createdAt", "updatedAt"]
+    },
+    "PushInteraction": {
+      "title": "PushInteraction",
+      "description": "Anonymous per-device delivery, click, and dismissal receipt for a live push campaign.",
+      "type": "object",
+      "properties": {
+        "campaignId": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "deviceId": { "type": "string", "maxLength": 40, "pattern": "^dev_[a-zA-Z0-9]{16,32}$" },
+        "delivered": { "type": "boolean" },
+        "nativePushShown": { "type": "boolean" },
+        "clicked": { "type": "boolean" },
+        "dismissed": { "type": "boolean" },
+        "platform": { "type": "string", "enum": ["ios", "android", "mac", "windows", "linux", "other"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["campaignId", "deviceId", "delivered", "nativePushShown", "clicked", "dismissed", "platform", "createdAt", "updatedAt"]
     }
   },
   "firestore": {
@@ -359,6 +414,18 @@
     "/ambienceSessions/{sessionId}": {
       "schema": { "$ref": "#/entities/AmbienceSession" },
       "description": "Admin-readable, privacy-preserving session telemetry for night ambience and ASMR listening analytics."
+    },
+    "/pushSubscribers/{deviceId}": {
+      "schema": { "$ref": "#/entities/PushSubscriber" },
+      "description": "Anonymous browser/device push notification opt-in registry readable only by verified admins."
+    },
+    "/pushCampaigns/{campaignId}": {
+      "schema": { "$ref": "#/entities/PushCampaign" },
+      "description": "Admin-authored push, SMS, and email campaigns; live campaigns are readable by devices for real-time delivery."
+    },
+    "/pushInteractions/{interactionId}": {
+      "schema": { "$ref": "#/entities/PushInteraction" },
+      "description": "Per-device delivery, click, and dismissal receipts for live push campaigns (admin-readable analytics)."
     }
   }
 }

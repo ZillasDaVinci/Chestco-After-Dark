@@ -8,6 +8,7 @@ import {keyFor,loadWorkspace,type Workspace} from '../lib/investigatorWorkspace'
 import {deriveProgression,summarizeWorkspace,WORKSPACE_CHANGE,type AccountCollections} from '../lib/investigatorProgression';
 import {NOTICE_CATEGORIES,DM_UNREAD_EVENT,MAX_RECEIPTS,REFRESH_INTERVAL_MS,noticeKey,parseNoticeState,emptyNoticeState,observeNotices,changeDisposition,changePreference,displayRows,unreadNotices,achievementNotices,watchNotices,mailNotices,combineNotices,type Notice,type NoticeState,type Category,type Disposition} from '../lib/notifications';
 import {emptyRemote,fetchNotifications,publishAnnouncement,retractAnnouncement} from '../lib/notificationService';
+import {getPushOptInGuidance,requestBrowserPushPermission,type PushPermissionState} from '../lib/pushNotifications';
 
 import type {DashboardCommunity} from '../lib/investigatorDashboard';
 
@@ -44,6 +45,8 @@ function SignedNotificationCenter({user,cases,accountCollections,open,onOpen,onC
  const [adminStatus,setAdminStatus]=useState('');
  const [announcementTitle,setAnnouncementTitle]=useState('');
  const [announcementText,setAnnouncementText]=useState('');
+ const [pushPerm,setPushPerm]=useState<PushPermissionState>(()=>getPushOptInGuidance().permission);
+ const [pushBusy,setPushBusy]=useState(false);
  const lastAttempt=useRef(0);const active=useRef(false);const sequence=useRef(0);const inFlight=useRef(false);
  const dashboardSnapshot=useRef<DashboardCommunity>({uid,checkedAt:'',loading:false,community:null,submissions:null,events:null,eventsLimited:false});
  const lastDashboardAttempt=useRef(0);
@@ -131,6 +134,14 @@ function SignedNotificationCenter({user,cases,accountCollections,open,onOpen,onC
   <button type="button" aria-label={unread.length?'Notifications, '+unread.length+' unread':'Notifications'} aria-haspopup="dialog" aria-expanded={open} title="Notifications" className={bellStyle} onClick={onOpen}><Bell size={19}/>{unread.length>0&&<span aria-hidden="true" className="absolute top-0.5 right-0.5 min-w-4 h-4 px-0.5 text-[10px] leading-4 text-center font-bold rounded-full bg-[#8B0000] text-white">{unread.length>99?'99+':unread.length}</span>}</button>
   <Dialog open={open} onClose={onClose}>
    <div className="flex flex-wrap items-center gap-2 justify-between"><p className="text-sm font-medium text-[#D8C7A3]">{unread.length} unread{loading?' · Checking updates…':''}</p><button type="button" className={button} disabled={loading} onClick={()=>{if(Date.now()-lastAttempt.current<30000){setRequestError('Please wait 30 seconds between manual refreshes.');return;}void refresh(true);}}><RefreshCw size={15} className="inline mr-1"/>Refresh</button></div>
+   <div className="rounded border border-[#9B8050]/35 bg-[#0D0F12] p-3 flex flex-wrap items-center justify-between gap-2">
+    <div className="text-xs text-[#E5E5E5]/80">
+     <span className="font-mono uppercase tracking-wider text-[#D8C7A3] block">Device Push Alerts</span>
+     {pushPerm==='granted'?'Push notifications are enabled on this device.':pushPerm==='denied'?'Blocked in browser settings. Re-enable site notifications to receive alerts.':getPushOptInGuidance().needsIosHomeScreen?'Add ChestCo. After Dark to your iPhone Home Screen to enable OS push alerts.':'Enable instant alerts when new dispatches or live anomalies drop.'}
+    </div>
+    {pushPerm==='default'&&<button type="button" disabled={pushBusy} className={button} onClick={async()=>{setPushBusy(true);try{setPushPerm(await requestBrowserPushPermission());}finally{setPushBusy(false);}}}>{pushBusy?'Enabling…':'Allow Push Alerts'}</button>}
+    {pushPerm==='granted'&&<span className="font-mono text-[11px] uppercase tracking-wider text-emerald-300 px-2 py-1 border border-emerald-500/40 rounded">Enabled</span>}
+   </div>
    <p role="status" className="text-xs text-[#E5E5E5]/70">{requestError|| (lastChecked?'Last checked '+new Date(lastChecked).toLocaleString():'Remote notifications not checked yet.')}{remote.errors.length?' Unavailable: '+remote.errors.join(', ')+'.':''}{remote.limited?' Some sources reached their record limit; additional records may be missing.':''}{workspace===null?' Local workspace unavailable.':''}</p>
    <div className="flex flex-wrap gap-2" aria-label="Notification folders">{([['all','All'],['unread','Unread'],['archived','Archived']] as const).map(([id,label])=><button type="button" key={id} aria-pressed={box===id} className={button+(box===id?' bg-[#9B8050]/20':'')} onClick={()=>setBox(id)}>{label}</button>)}<button type="button" className={button} aria-expanded={settings} onClick={()=>setSettings(v=>!v)}><Settings size={15} className="inline mr-1"/>Preferences</button></div>
    {settings&&<fieldset className="rounded border border-[#9B8050]/30 p-3 space-y-2"><legend className="text-[#D8C7A3]">Notification preferences</legend>{NOTICE_CATEGORIES.map(c=><label key={c.id} className="flex items-center gap-3 min-h-[40px] text-sm"><input type="checkbox" className="w-5 h-5 accent-[#9B8050]" checked={prefs[c.id]} disabled={loading} onChange={e=>setPref(c.id,e.target.checked)}/>{c.label}</label>)}<p className="text-xs text-[#E5E5E5]/70">Disabling a category hides its notifications and prevents unnecessary remote checks. Private message alerts are on by default when messaging is enabled, and never store message text or sender details here.</p></fieldset>}

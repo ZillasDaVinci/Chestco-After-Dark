@@ -61,7 +61,7 @@ app.use('/api', (req, res, next) => {
     res.setHeader('Access-Control-Allow-Origin', origin);
     res.setHeader('Vary', 'Origin');
     res.setHeader('Access-Control-Allow-Methods', 'GET,POST,OPTIONS');
-    res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
   }
   if (req.method === 'OPTIONS') {
     res.sendStatus(204);
@@ -555,6 +555,152 @@ app.post('/api/tts', ttsLimiter, async (req, res) => {
     console.error('TTS error:', err);
     const message = err instanceof Error ? err.message : 'Unexpected narration error.';
     res.status(500).json({ error: `Narration failed: ${message}` });
+  }
+});
+
+// Verify Firebase ID token belongs to a verified ChestCo. After Dark admin
+const ADMIN_EMAIL_ALLOWLIST = new Set([
+  'thewhisperafterdark@gmail.com',
+  'zillaswheelsndeals@gmail.com',
+]);
+
+let cachedFirebaseWebKey: string | null = null;
+function getFirebaseWebApiKey(): string | null {
+  if (cachedFirebaseWebKey !== null) return cachedFirebaseWebKey || null;
+  try {
+    const cfgPath = path.resolve(__dirname, 'firebase-applet-config.json');
+    const raw = fs.readFileSync(cfgPath, 'utf8');
+    const parsed = JSON.parse(raw) as { apiKey?: string };
+    cachedFirebaseWebKey = typeof parsed.apiKey === 'string' ? parsed.apiKey.trim() : '';
+  } catch {
+    cachedFirebaseWebKey = '';
+  }
+  return cachedFirebaseWebKey || null;
+}
+
+async function verifyAdminBearerToken(req: express.Request): Promise<{ ok: boolean; email?: string; error?: string }> {
+  const authHeader = typeof req.headers.authorization === 'string' ? req.headers.authorization.trim() : '';
+  const match = authHeader.match(/^Bearer\s+([A-Za-z0-9._\-]+)$/i);
+  if (!match) {
+    return { ok: false, error: 'Administrator sign-in token is required.' };
+  }
+  const webKey = getFirebaseWebApiKey();
+  if (!webKey) {
+    return { ok: false, error: 'Firebase verification config is unavailable.' };
+  }
+  try {
+    const resp = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${encodeURIComponent(webKey)}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ idToken: match[1] }),
+    });
+    if (!resp.ok) {
+      return { ok: false, error: 'Invalid or expired administrator session.' };
+    }
+    const payload = (await resp.json()) as {
+      users?: Array<{ email?: string; emailVerified?: boolean }>;
+    };
+    const account = payload.users?.[0];
+    const email = (account?.email || '').toLowerCase();
+    if (!account?.emailVerified || !ADMIN_EMAIL_ALLOWLIST.has(email)) {
+      return { ok: false, error: 'Verified administrator access required.' };
+    }
+    return { ok: true, email };
+  } catch {
+    return { ok: false, error: 'Unable to verify administrator credentials.' };
+  }
+}
+
+// ADMIN PUSH NOTIFICATION CENTER — AI Multi-Channel Message Generator (Push + SMS + Email)
+app.post('/api/admin/generate-push', adminAiLimiter, async (req, res) => {
+  try {
+    const authCheck = await verifyAdminBearerToken(req);
+    if (!authCheck.ok) {
+      res.status(403).json({ error: authCheck.error || 'Administrator access required.' });
+      return;
+    }
+
+    const { topic, tone, caseContext, audienceNote } = req.body ?? {};
+    const safeTopic = typeof topic === 'string' ? topic.trim().slice(0, 400) : '';
+    const safeTone = typeof tone === 'string' ? tone.trim().slice(0, 80) : 'Atmospheric Archive Alert';
+    const safeCase = typeof caseContext === 'string' ? caseContext.trim().slice(0, 1800) : '';
+    const safeAudience = typeof audienceNote === 'string' ? audienceNote.trim().slice(0, 240) : '';
+
+    if (safeTopic.length < 3 && safeCase.length < 3) {
+      res.status(400).json({ error: 'Enter a topic or pick a Chester County case file to generate messages.' });
+      return;
+    }
+
+    const ai = getGeminiClient();
+    if (!ai) {
+      res.status(503).json({
+        error: 'GEMINI_API_KEY is required in Settings > Secrets to generate AI push messages.',
+      });
+      return;
+    }
+
+    const schema = {
+      type: 'object',
+      properties: {
+        pushTitle: { type: 'string', description: 'Short punchy push notification title (max 60 characters).' },
+        pushBody: { type: 'string', description: 'Compelling push notification body (max 155 characters).' },
+        smsText: { type: 'string', description: 'Concise SMS/text alert (max 160 characters) with chestcoafterdark.com call to action.' },
+        emailSubject: { type: 'string', description: 'Engaging email subject line (max 90 characters).' },
+        emailBody: { type: 'string', description: 'Formatted 2-3 paragraph email dispatch message ready to send to archive subscribers.' },
+      },
+      required: ['pushTitle', 'pushBody', 'smsText', 'emailSubject', 'emailBody'],
+    };
+
+    const prompt = [
+      `Write coordinated Push Notification, SMS/Text, and Email copy for ChestCo. After Dark (Chester County, PA historical & paranormal research archive).`,
+      `TONE / STYLE: ${safeTone}`,
+      safeTopic ? `TOPIC / ANNOUNCEMENT: ${safeTopic}` : '',
+      safeCase ? `CASE FILE CONTEXT:\n${safeCase}` : '',
+      safeAudience ? `AUDIENCE FOCUS: ${safeAudience}` : '',
+      `RULES: Keep it moody, grounded, respectful of real Chester County history, never fabricate historical dates or unverified facts, and make readers want to tap in to explore.`,
+    ]
+      .filter(Boolean)
+      .join('\n\n');
+
+    const interaction = await ai.interactions.create({
+      model: 'gemini-helium',
+      input: prompt,
+      system_instruction:
+        'You are the editorial communications director for ChestCo. After Dark (chestcoafterdark.com). Craft crisp, atmospheric, high-CTR notifications for mobile push, SMS text, and email dispatches.',
+      response_format: {
+        type: 'text',
+        mime_type: 'application/json',
+        schema,
+      },
+      store: false,
+    });
+
+    const rawText = (interaction.output_text || '').trim();
+    let parsed: {
+      pushTitle?: string;
+      pushBody?: string;
+      smsText?: string;
+      emailSubject?: string;
+      emailBody?: string;
+    } = {};
+    try {
+      parsed = JSON.parse(rawText);
+    } catch {
+      res.status(502).json({ error: 'AI returned an unreadable message format. Please try again.' });
+      return;
+    }
+
+    res.json({
+      pushTitle: String(parsed.pushTitle || '').trim().slice(0, 140),
+      pushBody: String(parsed.pushBody || '').trim().slice(0, 600),
+      smsText: String(parsed.smsText || '').trim().slice(0, 320),
+      emailSubject: String(parsed.emailSubject || '').trim().slice(0, 160),
+      emailBody: String(parsed.emailBody || '').trim().slice(0, 4000),
+    });
+  } catch (err) {
+    console.error('Push AI generator error:', err);
+    const message = err instanceof Error ? err.message : 'Unexpected AI message generation error.';
+    res.status(500).json({ error: `AI message generator failed: ${message}` });
   }
 });
 

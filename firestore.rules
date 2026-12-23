@@ -869,5 +869,132 @@ service cloud.firestore {
         ]);
       allow delete: if isValidId(sessionId) && isAdmin();
     }
+
+    // =========================================================================
+    // Push Notification Center (Admin Campaigns, Device Subscribers, Analytics)
+    // =========================================================================
+    function isValidDeviceId(id) {
+      return id is string && id.size() >= 20 && id.size() <= 40 && id.matches('^dev_[a-zA-Z0-9]{16,32}$');
+    }
+
+    function isValidPushPlatform(p) {
+      return p is string && p in ['ios', 'android', 'mac', 'windows', 'linux', 'other'];
+    }
+
+    function isValidPushSubscriber(data) {
+      return data.keys().hasAll(['deviceId', 'permission', 'pushAllowed', 'platform', 'installedPwa', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['deviceId', 'permission', 'pushAllowed', 'platform', 'installedPwa', 'createdAt', 'updatedAt'])
+        && isValidDeviceId(data.deviceId)
+        && data.permission is string && data.permission in ['granted', 'denied', 'default', 'unsupported']
+        && data.pushAllowed is bool
+        && isValidPushPlatform(data.platform)
+        && data.installedPwa is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /pushSubscribers/{deviceId} {
+      allow get: if isValidDeviceId(deviceId) && isAdmin();
+      allow list: if isAdmin() && request.query.limit <= 500;
+      allow create: if isValidDeviceId(deviceId)
+        && isValidPushSubscriber(incoming())
+        && incoming().deviceId == deviceId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidDeviceId(deviceId)
+        && isValidPushSubscriber(incoming())
+        && incoming().deviceId == existing().deviceId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['permission', 'pushAllowed', 'platform', 'installedPwa', 'updatedAt']);
+      allow delete: if isValidDeviceId(deviceId) && isAdmin();
+    }
+
+    function isValidPushCampaign(data) {
+      return data.keys().hasAll(['title', 'body', 'channels', 'status', 'priority', 'aiGenerated', 'createdBy', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'title', 'body', 'smsText', 'emailSubject', 'emailBody',
+          'targetUrl', 'caseId', 'channels', 'status', 'priority',
+          'aiGenerated', 'createdBy', 'createdAt', 'updatedAt', 'sentAt'
+        ])
+        && data.title is string && data.title.size() > 0 && data.title.size() <= 140
+        && data.body is string && data.body.size() > 0 && data.body.size() <= 600
+        && isOptionalString(data, 'smsText', 320)
+        && isOptionalString(data, 'emailSubject', 160)
+        && isOptionalString(data, 'emailBody', 4000)
+        && (!('targetUrl' in data) || (data.targetUrl is string && data.targetUrl.size() <= 300 && (data.targetUrl == '' || data.targetUrl.matches('^/.*') || data.targetUrl.matches('^https://(www\\.)?chestcoafterdark\\.com/.*'))))
+        && (!('caseId' in data) || (data.caseId is string && data.caseId.size() <= 64 && (data.caseId == '' || isValidId(data.caseId))))
+        && data.channels is list && data.channels.size() >= 1 && data.channels.size() <= 3 && data.channels.hasOnly(['push', 'sms', 'email'])
+        && data.status is string && data.status in ['draft', 'live', 'archived']
+        && data.priority is string && data.priority in ['normal', 'breaking']
+        && data.aiGenerated is bool
+        && data.createdBy is string && data.createdBy.size() > 0 && data.createdBy.size() <= 128
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp
+        && (!('sentAt' in data) || data.sentAt is timestamp);
+    }
+
+    match /pushCampaigns/{campaignId} {
+      allow get: if isValidId(campaignId) && (isAdmin() || existing().status == 'live');
+      allow list: if (isAdmin() && request.query.limit <= 200)
+        || (existing().status == 'live' && request.query.limit <= 10);
+      allow create: if isAdmin() && isValidId(campaignId)
+        && isValidPushCampaign(incoming())
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(campaignId)
+        && isValidPushCampaign(incoming())
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'body', 'smsText', 'emailSubject', 'emailBody',
+          'targetUrl', 'caseId', 'channels', 'status', 'priority',
+          'aiGenerated', 'updatedAt', 'sentAt'
+        ]);
+      allow delete: if isValidId(campaignId) && isAdmin();
+    }
+
+    function isValidPushInteraction(data) {
+      return data.keys().hasAll(['campaignId', 'deviceId', 'delivered', 'nativePushShown', 'clicked', 'dismissed', 'platform', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['campaignId', 'deviceId', 'delivered', 'nativePushShown', 'clicked', 'dismissed', 'platform', 'createdAt', 'updatedAt'])
+        && data.campaignId is string && isValidId(data.campaignId)
+        && isValidDeviceId(data.deviceId)
+        && data.delivered is bool
+        && data.nativePushShown is bool
+        && data.clicked is bool
+        && data.dismissed is bool
+        && isValidPushPlatform(data.platform)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /pushInteractions/{interactionId} {
+      allow get: if isValidId(interactionId) && isAdmin();
+      allow list: if isAdmin() && request.query.limit <= 500;
+      allow create: if isValidId(interactionId)
+        && isValidPushInteraction(incoming())
+        && interactionId == incoming().campaignId + '_' + incoming().deviceId
+        && get(/databases/$(database)/documents/pushCampaigns/$(incoming().campaignId)).data.status == 'live'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(interactionId)
+        && isValidPushInteraction(incoming())
+        && interactionId == existing().campaignId + '_' + existing().deviceId
+        && incoming().campaignId == existing().campaignId
+        && incoming().deviceId == existing().deviceId
+        && incoming().platform == existing().platform
+        && incoming().createdAt == existing().createdAt
+        && (!existing().delivered || incoming().delivered)
+        && (!existing().nativePushShown || incoming().nativePushShown)
+        && (!existing().clicked || incoming().clicked)
+        && (!existing().dismissed || incoming().dismissed)
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'delivered', 'nativePushShown', 'clicked', 'dismissed', 'updatedAt'
+        ]);
+      allow delete: if isValidId(interactionId) && isAdmin();
+    }
   }
 }
