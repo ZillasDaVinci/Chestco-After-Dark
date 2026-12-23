@@ -1,6 +1,6 @@
 {
   "name": "Chestco. After Dark",
   "description": "Where History Meets the Unknown. A documented historical and paranormal research archive dedicated exclusively to Chester County, Pennsylvania.",
-  "requestFramePermissions": [],
+  "requestFramePermissions": ["microphone", "camera"],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

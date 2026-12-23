@@ -14,6 +14,7 @@ import {
   Headphones,
   Loader2,
   Play,
+  Printer,
   RotateCcw,
   Share2,
   ShieldAlert,
@@ -337,6 +338,23 @@ export const CaseFileDetail: React.FC<CaseFileDetailProps> = ({
           >
             {isSaved ? <BookmarkCheck className="w-4 h-4 text-[#B32632]" /> : <Bookmark className="w-4 h-4" />}
             {isSaved ? 'Saved' : 'Save Dossier'}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              document.body.classList.add('print-case-sheet-mode');
+              const cleanup = () => {
+                document.body.classList.remove('print-case-sheet-mode');
+                window.removeEventListener('afterprint', cleanup);
+              };
+              window.addEventListener('afterprint', cleanup);
+              window.print();
+              window.setTimeout(cleanup, 1500);
+            }}
+            className="min-h-[42px] px-3.5 py-2 text-xs font-medium bg-[#15171B] hover:bg-[#1D2026] border border-[#9B8050]/35 rounded-sm text-[#D8C7A3] flex items-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap"
+          >
+            <Printer className="w-4 h-4" />
+            Print Field Sheet
           </button>
           {shareUrl&&<button type="button"
             onClick={handleShare}
@@ -1009,6 +1027,100 @@ export const CaseFileDetail: React.FC<CaseFileDetailProps> = ({
           </div>
         </section>
       )}
+
+      {/* Print-Only Ink-Friendly Case Field Sheet (visible only when Print Field Sheet is triggered) */}
+      <section
+        id="chestco-case-field-sheet"
+        aria-hidden="true"
+        className="hidden space-y-4 text-black bg-white"
+      >
+        <div className="border-b-2 border-black pb-3 flex items-start justify-between gap-4">
+          <div>
+            <p className="text-[10px] font-mono uppercase tracking-[0.2em]">
+              ChestCo. After Dark · Official Field Investigation Briefing Sheet
+            </p>
+            <h1 className="text-2xl font-serif font-bold mt-1">{caseFile.title}</h1>
+            <p className="text-xs font-mono mt-0.5">
+              {caseFile.caseNumber} · {caseFile.municipality}
+              {caseFile.historicVillage ? ` (${caseFile.historicVillage})` : ''} · {caseFile.category}
+            </p>
+          </div>
+          <div className="text-right text-[10px] font-mono shrink-0">
+            {caseFile.coordinates && (
+              <p>GPS: {caseFile.coordinates.lat.toFixed(5)}, {caseFile.coordinates.lng.toFixed(5)}</p>
+            )}
+            <p>Access: {caseFile.accessStatus}</p>
+            <p>Era: {caseFile.historicalPeriod}</p>
+          </div>
+        </div>
+
+        <div className="border border-black p-2.5 text-xs">
+          <p className="font-bold uppercase text-[10px] tracking-wider mb-1">Lawful Access &amp; Safety Advisory</p>
+          <p>{caseFile.accessNote}</p>
+        </div>
+
+        <div className="space-y-1.5">
+          <h2 className="text-sm font-bold uppercase tracking-wider border-b border-black pb-0.5">
+            Case Summary
+          </h2>
+          <p className="text-xs leading-relaxed">{caseFile.summary}</p>
+        </div>
+
+        {caseFile.timeline.length > 0 && (
+          <div className="space-y-1.5">
+            <h2 className="text-sm font-bold uppercase tracking-wider border-b border-black pb-0.5">
+              Key Documented Dates
+            </h2>
+            <ul className="text-xs space-y-1">
+              {caseFile.timeline.slice(0, 6).map((t, idx) => (
+                <li key={idx}>
+                  <span className="font-mono font-bold">{t.year}</span> — <span className="font-semibold">{t.title}:</span> {t.description}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+
+        {caseFile.sources.length > 0 && (
+          <div className="space-y-1">
+            <h2 className="text-sm font-bold uppercase tracking-wider border-b border-black pb-0.5">
+              Primary References
+            </h2>
+            <ul className="text-[11px] space-y-0.5">
+              {caseFile.sources.slice(0, 4).map((s, idx) => (
+                <li key={s.id}>
+                  {idx + 1}. {s.title} — {s.publisher}{s.publicationDate ? ` (${s.publicationDate})` : ''}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+
+        <div className="space-y-2 pt-2">
+          <h2 className="text-sm font-bold uppercase tracking-wider border-b border-black pb-0.5">
+            Field Investigator Log &amp; Environmental Notes
+          </h2>
+          <div className="grid grid-cols-3 gap-3 text-[11px] font-mono">
+            <div className="border-b border-black pb-1">Date / Time: ________________</div>
+            <div className="border-b border-black pb-1">Weather / Temp: _____________</div>
+            <div className="border-b border-black pb-1">EMF Baseline: _______________</div>
+          </div>
+          <div className="grid grid-cols-2 gap-3 text-[11px] font-mono pt-1">
+            <div className="border-b border-black pb-1">Equipment Used: ___________________________</div>
+            <div className="border-b border-black pb-1">Audio / EVP Timestamps: ___________________</div>
+          </div>
+          <div className="space-y-4 pt-2">
+            <p className="text-[11px] font-mono font-bold">Field Observations (Public Right-of-Way / Authorized Visit Only):</p>
+            <div className="border-b border-black h-4" />
+            <div className="border-b border-black h-4" />
+            <div className="border-b border-black h-4" />
+            <div className="border-b border-black h-4" />
+          </div>
+          <p className="text-[10px] font-mono pt-2 text-right">
+            chestcoafterdark.com · Respect private property &amp; posted hours · Reviewed {caseFile.dateLastReviewed}
+          </p>
+        </div>
+      </section>
     </article>
   );
 };

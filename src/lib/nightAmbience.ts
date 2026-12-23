@@ -407,8 +407,8 @@ export class NightAmbienceEngine {
         return true;
       }
 
-      const recentlyGestureStarted = Date.now() - this.lastGestureStartAt < 250;
-      if (fromUserGesture && this.createdBeforeGesture && !recentlyGestureStarted) {
+      const recentlyGestureStarted = Date.now() - this.lastGestureStartAt < 180;
+      if (fromUserGesture && (this.createdBeforeGesture || !recentlyGestureStarted)) {
         this.dispose();
       } else {
         if (fromUserGesture) {
@@ -421,7 +421,7 @@ export class NightAmbienceEngine {
             const now = this.ctx.currentTime;
             this.masterGain.gain.cancelScheduledValues(now);
             this.masterGain.gain.setValueAtTime(Math.max(0.0001, this.masterGain.gain.value), now);
-            this.masterGain.gain.exponentialRampToValueAtTime(this.computeMasterTarget(), now + 0.6);
+            this.masterGain.gain.exponentialRampToValueAtTime(this.computeMasterTarget(), now + 0.45);
             this.notifyState();
           })
           .catch(() => {

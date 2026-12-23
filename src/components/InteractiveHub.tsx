@@ -1,6 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   BookOpen,
+  CheckCircle2,
+  Clock,
   Compass,
   Dices,
   ExternalLink,
@@ -8,10 +10,14 @@ import {
   MapPin,
   Moon,
   Plus,
+  RotateCcw,
   Route,
+  Scale,
+  Search,
   Shuffle,
   Trash2,
   Volume2,
+  XCircle,
 } from 'lucide-react';
 import type { ArchiveCategory, CaseFile } from '../types';
 import {
@@ -24,7 +30,129 @@ import { CaseCoverPlate } from './CaseCoverPlate';
 import { MoonDiscSvg } from './MoonPhaseBadge';
 import { useNightAmbience } from './NightAmbienceProvider';
 
-export type InteractiveSection = 'games' | 'roulette' | 'roadtrip' | 'almanac';
+export type InteractiveSection = 'games' | 'timeline' | 'quiz' | 'roulette' | 'roadtrip' | 'almanac';
+
+type TimelineEraId = 'all' | 'colonial' | 'revolutionary' | 'nineteenth' | 'twentieth' | 'modern';
+
+const TIMELINE_ERAS: Array<{ id: TimelineEraId; label: string; min: number; max: number }> = [
+  { id: 'all', label: 'All Eras (1700–Now)', min: 1700, max: 2026 },
+  { id: 'colonial', label: 'Colonial (1700–1775)', min: 1700, max: 1775 },
+  { id: 'revolutionary', label: 'Revolutionary (1776–1799)', min: 1776, max: 1799 },
+  { id: 'nineteenth', label: '19th Century (1800–1899)', min: 1800, max: 1899 },
+  { id: 'twentieth', label: '20th Century (1900–1999)', min: 1900, max: 1999 },
+  { id: 'modern', label: 'Modern (2000–Present)', min: 2000, max: 2026 },
+];
+
+function extractNumericYear(raw: string | undefined): number | null {
+  if (!raw) return null;
+  const match = raw.match(/\b(1[6-9]\d{2}|20[0-2]\d)\b/);
+  return match ? Number(match[1]) : null;
+}
+
+interface QuizQuestion {
+  id: string;
+  caseNumber: string;
+  locationLabel: string;
+  statement: string;
+  answer: 'fact' | 'legend';
+  verdictLabel: string;
+  explanation: string;
+}
+
+const FACT_VS_LEGEND_QUESTIONS: QuizQuestion[] = [
+  {
+    id: 'q-duffys-cut',
+    caseNumber: 'CADA-0004',
+    locationLabel: 'East Whiteland Township · 1832',
+    statement: 'Archaeologists actually excavated human remains of 1832 Irish railroad workers near Mile 59 in East Whiteland Township beginning in 2009.',
+    answer: 'fact',
+    verdictLabel: 'Documented Historical Fact',
+    explanation: 'Confirmed. After the PHMC placed a historical marker near King and Sugartown Roads in 2004, the Duffy’s Cut archaeological team recovered the first documented human remains in 2009.',
+  },
+  {
+    id: 'q-cossart-trees',
+    caseNumber: 'CADA-0011',
+    locationLabel: 'Pennsbury Township · Cossart Road',
+    statement: 'Botanists documented that the crooked, outward-bending trees along Cossart Road (“Devil’s Road”) were shaped by a secret 19th-century cult ritual.',
+    answer: 'legend',
+    verdictLabel: 'Debunked Urban Legend',
+    explanation: 'Urban legend. Classified under Debunked Legends in the archive — arborists attribute the bent trunks to roadside clearing, utility pruning, and trees reaching toward open sunlight.',
+  },
+  {
+    id: 'q-pennhurst-1968',
+    caseNumber: 'CADA-0003',
+    locationLabel: 'East Vincent Township · 1908–1987',
+    statement: 'Bill Baldini’s five-part 1968 television report “Suffer the Little Children” exposed conditions inside Pennhurst, leading to federal litigation and its December 1987 closure.',
+    answer: 'fact',
+    verdictLabel: 'Documented Historical Fact',
+    explanation: 'Confirmed. Opened in November 1908, Pennhurst was exposed by the landmark 1968 broadcast, challenged by the 1974 Halderman class-action lawsuit, and officially closed on December 9, 1987.',
+  },
+  {
+    id: 'q-battle-clouds',
+    caseNumber: 'CADA-0002',
+    locationLabel: 'East Whiteland Township · 1777',
+    statement: 'The 1777 “Battle of the Clouds” got its name because a torrential downpour drenched both armies’ gunpowder and halted a full-scale Revolutionary War battle.',
+    answer: 'fact',
+    verdictLabel: 'Documented Historical Fact',
+    explanation: 'Confirmed. Documented by county historians Futhey and Cope in 1880 and recognized with a PHMC historical marker along Swedesford Road in 2014.',
+  },
+  {
+    id: 'q-ticking-tombstone',
+    caseNumber: 'CADA-0009',
+    locationLabel: 'London Britain Township · Landenberg',
+    statement: 'Chester County burial records confirm a brass pocket watch was intentionally sealed inside the London Tract headstone so visitors would hear it ticking forever.',
+    answer: 'legend',
+    verdictLabel: 'Unverified Folklore',
+    explanation: 'Folklore. While generations of visitors report rhythmic ticking near the historic marker, no burial or church ledger confirms a sealed watch inside the stone.',
+  },
+  {
+    id: 'q-red-rose-ww2',
+    caseNumber: 'CADA-0007',
+    locationLabel: 'Penn Township · 1740–1945',
+    statement: 'During World War II (1941–1945), the colonial 1740 Red Rose Inn housed women employed at the nearby National Fireworks Company.',
+    answer: 'fact',
+    verdictLabel: 'Documented Historical Fact',
+    explanation: 'Confirmed. Built by Samuel Cross in 1740 as a crossroads tavern, the Red Rose Inn served as a WWII boarding house for munitions workers before its township restoration.',
+  },
+  {
+    id: 'q-twin-tunnels-speakeasy',
+    caseNumber: 'CADA-0012',
+    locationLabel: 'East Caln Township · Valley Creek',
+    statement: 'Municipal engineering files verify that Downingtown’s Twin Tunnels were excavated specifically as a hidden Prohibition speakeasy passage.',
+    answer: 'legend',
+    verdictLabel: 'Urban Legend',
+    explanation: 'Legend. The twin stone-masonry arches were built as railroad infrastructure near the East Branch Brandywine Creek; late-night acoustic echoes helped spark local ghost lore.',
+  },
+  {
+    id: 'q-ote-sign',
+    caseNumber: 'CADA-0008',
+    locationLabel: 'Oxford · Southern Chester County',
+    statement: 'Oxford’s historic Octoraro Hotel earned its lasting “OTE” nickname after a storm damaged its exterior sign, leaving only those three letters intact.',
+    answer: 'fact',
+    verdictLabel: 'Documented Local History',
+    explanation: 'Confirmed. A 20th-century storm stripped away the rest of the signage, leaving “OTE” visible and cementing one of Oxford’s most recognizable nicknames.',
+  },
+  {
+    id: 'q-general-warren',
+    caseNumber: 'CADA-0005',
+    locationLabel: 'Malvern · Lancaster Road',
+    statement: 'Established in 1745 by George Aston, the General Warren Inne sat directly along the Revolutionary War corridor between Paoli Battlefield and Valley Forge.',
+    answer: 'fact',
+    verdictLabel: 'Documented Historical Fact',
+    explanation: 'Confirmed. Historian Julius Friedrich Sachse documented the wayside tavern’s 1745 origins and its strategic position during the 1777 Philadelphia Campaign.',
+  },
+  {
+    id: 'q-paoli-nrhp',
+    caseNumber: 'CADA-0001',
+    locationLabel: 'Malvern · September 1777',
+    statement: 'The Paoli Battlefield & Memorial Grounds site is officially listed on the National Register of Historic Places and preserved as a public historical park.',
+    answer: 'fact',
+    verdictLabel: 'Documented Historical Fact',
+    explanation: 'Confirmed. The Revolutionary War encampment and burial ground is recognized on the National Register of Historic Places and open to the public as Paoli Battlefield Historical Park.',
+  },
+];
+
+const QUIZ_STORAGE_KEY = 'chestco_fact_legend_quiz_v1';
 
 interface InteractiveHubProps {
   cases: CaseFile[];
@@ -35,6 +163,8 @@ interface InteractiveHubProps {
 
 const SECTION_TABS: Array<{ id: InteractiveSection; label: string; icon: React.ReactNode }> = [
   { id: 'games', label: 'Games Arcade', icon: <Gamepad2 className="w-4 h-4" /> },
+  { id: 'timeline', label: 'Timeline 1725–Now', icon: <Clock className="w-4 h-4" /> },
+  { id: 'quiz', label: 'Fact vs. Legend', icon: <Scale className="w-4 h-4" /> },
   { id: 'roulette', label: 'Case Roulette', icon: <Dices className="w-4 h-4" /> },
   { id: 'roadtrip', label: 'Road Trip Planner', icon: <Route className="w-4 h-4" /> },
   { id: 'almanac', label: 'Moon Almanac', icon: <Moon className="w-4 h-4" /> },
@@ -117,6 +247,137 @@ export const InteractiveHub: React.FC<InteractiveHubProps> = ({
   useEffect(() => {
     setSection(initialSection);
   }, [initialSection]);
+
+  // --- Fact vs. Legend Archive Quiz State ---
+  const [quizIndex, setQuizIndex] = useState(0);
+  const [quizChoice, setQuizChoice] = useState<'fact' | 'legend' | null>(null);
+  const [quizScore, setQuizScore] = useState(0);
+  const [quizStreak, setQuizStreak] = useState(0);
+  const [quizFinished, setQuizFinished] = useState(false);
+  const [quizBest, setQuizBest] = useState<{ bestScore: number; bestStreak: number }>(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(QUIZ_STORAGE_KEY) || 'null');
+      if (saved && typeof saved === 'object') {
+        return {
+          bestScore: Number(saved.bestScore) || 0,
+          bestStreak: Number(saved.bestStreak) || 0,
+        };
+      }
+    } catch {
+      // ignore storage failure
+    }
+    return { bestScore: 0, bestStreak: 0 };
+  });
+
+  const activeQuestion = FACT_VS_LEGEND_QUESTIONS[quizIndex] || FACT_VS_LEGEND_QUESTIONS[0];
+  const activeQuizCase = useMemo(
+    () => cases.find((c) => c.caseNumber === activeQuestion.caseNumber) || null,
+    [cases, activeQuestion.caseNumber]
+  );
+
+  const handleQuizAnswer = (picked: 'fact' | 'legend') => {
+    if (quizChoice !== null || quizFinished) return;
+    setQuizChoice(picked);
+    const correct = picked === activeQuestion.answer;
+    const nextScore = correct ? quizScore + 1 : quizScore;
+    const nextStreak = correct ? quizStreak + 1 : 0;
+    setQuizScore(nextScore);
+    setQuizStreak(nextStreak);
+
+    const updatedBest = {
+      bestScore: Math.max(quizBest.bestScore, nextScore),
+      bestStreak: Math.max(quizBest.bestStreak, nextStreak),
+    };
+    setQuizBest(updatedBest);
+    try {
+      localStorage.setItem(QUIZ_STORAGE_KEY, JSON.stringify(updatedBest));
+    } catch {
+      // ignore storage failure
+    }
+  };
+
+  const handleQuizNext = () => {
+    if (quizIndex + 1 >= FACT_VS_LEGEND_QUESTIONS.length) {
+      setQuizFinished(true);
+      setQuizChoice(null);
+    } else {
+      setQuizIndex((prev) => prev + 1);
+      setQuizChoice(null);
+    }
+  };
+
+  const handleQuizReset = () => {
+    setQuizIndex(0);
+    setQuizChoice(null);
+    setQuizScore(0);
+    setQuizStreak(0);
+    setQuizFinished(false);
+  };
+
+  // --- Interactive Archive Timeline State (1725-Present) ---
+  const [timelineEra, setTimelineEra] = useState<TimelineEraId>('all');
+  const [timelineMaxYear, setTimelineMaxYear] = useState<number>(2026);
+  const [timelineQuery, setTimelineQuery] = useState('');
+
+  const allTimelineEntries = useMemo(() => {
+    const entries: Array<{
+      id: string;
+      yearNum: number;
+      yearLabel: string;
+      eventType: string;
+      title: string;
+      description: string;
+      caseFile: CaseFile;
+    }> = [];
+
+    for (const c of cases) {
+      if (Array.isArray(c.timeline) && c.timeline.length > 0) {
+        c.timeline.forEach((ev, idx) => {
+          const parsed = extractNumericYear(ev.year) ?? extractNumericYear(c.historicalPeriod) ?? 1850;
+          entries.push({
+            id: `${c.id}-ev-${idx}`,
+            yearNum: parsed,
+            yearLabel: ev.year || String(parsed),
+            eventType: ev.type || 'Historical Record',
+            title: ev.title,
+            description: ev.description,
+            caseFile: c,
+          });
+        });
+      } else {
+        const parsed = extractNumericYear(c.historicalPeriod) ?? 1850;
+        entries.push({
+          id: `${c.id}-fallback`,
+          yearNum: parsed,
+          yearLabel: c.historicalPeriod || String(parsed),
+          eventType: c.category,
+          title: c.title,
+          description: c.summary,
+          caseFile: c,
+        });
+      }
+    }
+
+    return entries.sort((a, b) => a.yearNum - b.yearNum || a.caseFile.caseNumber.localeCompare(b.caseFile.caseNumber));
+  }, [cases]);
+
+  const filteredTimelineEntries = useMemo(() => {
+    const era = TIMELINE_ERAS.find((e) => e.id === timelineEra) ?? TIMELINE_ERAS[0];
+    const q = timelineQuery.trim().toLowerCase();
+    return allTimelineEntries.filter((item) => {
+      if (item.yearNum < era.min || item.yearNum > era.max) return false;
+      if (item.yearNum > timelineMaxYear) return false;
+      if (!q) return true;
+      return (
+        item.title.toLowerCase().includes(q) ||
+        item.description.toLowerCase().includes(q) ||
+        item.caseFile.title.toLowerCase().includes(q) ||
+        item.caseFile.municipality.toLowerCase().includes(q) ||
+        item.caseFile.caseNumber.toLowerCase().includes(q) ||
+        item.yearLabel.toLowerCase().includes(q)
+      );
+    });
+  }, [allTimelineEntries, timelineEra, timelineMaxYear, timelineQuery]);
 
   // --- Case Roulette State ---
   const [rouletteCategory, setRouletteCategory] = useState<'All' | ArchiveCategory>('All');
@@ -434,6 +695,8 @@ export const InteractiveHub: React.FC<InteractiveHubProps> = ({
           {/* Banner 2: Spirit Box EVP Sweeper & Real Mic Field Scanner */}
           <a
             href="./spirit-box-evp.html"
+            data-visitor-event="game_banner_click"
+            onClick={() => trackVisitor('investigation_game')}
             aria-label="Launch Spirit Box EVP Sweeper and real device microphone scanner"
             className="group relative block overflow-hidden rounded-md border border-[#9B8050]/55 bg-[#15171B] p-5 sm:p-7 hover:border-[#FFAA33]/80 hover:shadow-[0_12px_36px_rgba(0,0,0,0.55)] transition-all focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D8C7A3]"
             style={{
@@ -466,13 +729,13 @@ export const InteractiveHub: React.FC<InteractiveHubProps> = ({
                 </div>
                 <div className="min-w-0">
                   <p className="mb-1 text-[10px] sm:text-xs font-mono uppercase tracking-[0.16em] text-[#58D5E8]">
-                    Real Device Mic EVP Scanner · Archive Case Mystery
+                    Real Device Mic EVP Scanner · 3 Rotating Archive Case Mysteries · Offline Ready
                   </p>
                   <h2 className="text-3xl sm:text-4xl font-editorial font-semibold tracking-wide text-[#F5EFE3]">
                     SPIRIT BOX EVP
                   </h2>
                   <p className="mt-1 text-sm text-[#D8C7A3]">
-                    Scan your room with your real microphone for live EVPs, or crack the 4-clue Chester County archive mystery.
+                    Scan your room with your real microphone for live EVPs, or crack 3 rotating Chester County case mysteries (Duffy’s Cut, Pennhurst, and Twin Tunnels).
                   </p>
                 </div>
               </div>
@@ -495,6 +758,177 @@ export const InteractiveHub: React.FC<InteractiveHubProps> = ({
               </span>
             </div>
           </a>
+        </section>
+      )}
+
+      {/* ================= 1B. FACT VS. LEGEND ARCHIVE QUIZ ================= */}
+      {section === 'quiz' && (
+        <section aria-label="Chester County Fact vs. Legend Folklore Quiz" className="space-y-6">
+          <div className="bg-[#15171B] border border-[#9B8050]/35 rounded-sm p-5 sm:p-7 space-y-6">
+            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-white/10 pb-5">
+              <div className="space-y-1.5 max-w-2xl">
+                <p className="text-xs font-mono text-[#9B8050]">
+                  Archival Verification Challenge · {FACT_VS_LEGEND_QUESTIONS.length} Published Chester County Cases
+                </p>
+                <h2 className="font-editorial text-2xl sm:text-4xl text-[#F5EFE3]">
+                  Fact vs. Legend: Chester County Edition
+                </h2>
+                <p className="text-sm text-[#E5E5E5]/75 leading-relaxed">
+                  Separate documented Chester County history from local folklore and debunked legends. Every verdict links directly to its full research dossier.
+                </p>
+              </div>
+              <div className="grid grid-cols-3 gap-2.5 bg-[#0C0E12] border border-white/10 rounded-sm px-4 py-3 font-mono shrink-0">
+                <div>
+                  <p className="text-[10px] text-[#9B8050]">SCORE</p>
+                  <p className="text-lg text-[#F5EFE3] tabular-nums">{quizScore}/{FACT_VS_LEGEND_QUESTIONS.length}</p>
+                </div>
+                <div>
+                  <p className="text-[10px] text-[#9B8050]">STREAK</p>
+                  <p className="text-lg text-[#7AC79C] tabular-nums">{quizStreak}</p>
+                </div>
+                <div>
+                  <p className="text-[10px] text-[#9B8050]">BEST</p>
+                  <p className="text-lg text-[#D8C7A3] tabular-nums">{quizBest.bestScore}/{FACT_VS_LEGEND_QUESTIONS.length}</p>
+                </div>
+              </div>
+            </div>
+
+            {quizFinished ? (
+              <div className="bg-[#0C0E12] border border-[#9B8050]/40 rounded-sm p-6 sm:p-8 space-y-5">
+                <div className="space-y-2">
+                  <p className="text-xs font-mono text-[#C0A36A] uppercase tracking-[0.14em]">
+                    Archive Evaluation Complete
+                  </p>
+                  <h3 className="font-editorial text-3xl text-[#F5EFE3]">
+                    {quizScore >= 9
+                      ? 'Senior County Archivist'
+                      : quizScore >= 7
+                      ? 'Lead Field Historian'
+                      : quizScore >= 5
+                      ? 'Chester County Investigator'
+                      : 'Apprentice Researcher'}
+                  </h3>
+                  <p className="text-sm text-[#E5E5E5]/80">
+                    You verified <span className="text-[#F5EFE3] font-semibold">{quizScore} out of {FACT_VS_LEGEND_QUESTIONS.length}</span> Chester County claims accurately. Best streak on record: <span className="text-[#7AC79C] font-mono">{quizBest.bestStreak}</span>.
+                  </p>
+                </div>
+                <div className="flex flex-wrap gap-3 pt-2">
+                  <button
+                    type="button"
+                    onClick={handleQuizReset}
+                    className="min-h-[44px] px-5 py-2 bg-[#8B0000] hover:bg-[#B32632] text-sm font-medium text-white rounded-sm inline-flex items-center gap-2 cursor-pointer whitespace-nowrap transition-colors"
+                  >
+                    <RotateCcw className="w-4 h-4" />
+                    Play Again
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSection('roulette')}
+                    className="min-h-[44px] px-4 py-2 bg-[#1B1712] hover:bg-[#272017] border border-[#9B8050]/55 text-xs font-medium text-[#EFE3C8] rounded-sm cursor-pointer whitespace-nowrap transition-colors"
+                  >
+                    Explore More Cases in Roulette
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div className="bg-[#0C0E12] border border-white/10 rounded-sm p-5 sm:p-7 space-y-6">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-mono text-[#9B8050]">
+                  <span>
+                    QUESTION {quizIndex + 1} OF {FACT_VS_LEGEND_QUESTIONS.length} · {activeQuestion.caseNumber}
+                  </span>
+                  <span>{activeQuestion.locationLabel}</span>
+                </div>
+
+                {/* Progress bar */}
+                <div className="h-1.5 w-full bg-[#191C22] rounded-sm overflow-hidden">
+                  <div
+                    className="h-full bg-[#C0A36A] transition-all duration-300"
+                    style={{ width: `${((quizIndex + (quizChoice ? 1 : 0)) / FACT_VS_LEGEND_QUESTIONS.length) * 100}%` }}
+                  />
+                </div>
+
+                <blockquote className="font-editorial text-2xl sm:text-3xl text-[#F5EFE3] leading-snug">
+                  “{activeQuestion.statement}”
+                </blockquote>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <button
+                    type="button"
+                    disabled={quizChoice !== null}
+                    onClick={() => handleQuizAnswer('fact')}
+                    className={`min-h-[54px] px-5 py-3 rounded-sm border text-sm font-mono font-semibold uppercase tracking-wider cursor-pointer transition-colors ${
+                      quizChoice === null
+                        ? 'bg-[#141A18] border-[#7AC79C]/40 text-[#D8F3E5] hover:bg-[#1C2A24] hover:border-[#7AC79C]'
+                        : activeQuestion.answer === 'fact'
+                        ? 'bg-[#173626] border-[#7AC79C] text-white'
+                        : quizChoice === 'fact'
+                        ? 'bg-[#361517] border-[#F2A6AC] text-[#F2A6AC]'
+                        : 'bg-[#111318] border-white/10 text-[#E5E5E5]/40'
+                    }`}
+                  >
+                    Documented Fact
+                  </button>
+                  <button
+                    type="button"
+                    disabled={quizChoice !== null}
+                    onClick={() => handleQuizAnswer('legend')}
+                    className={`min-h-[54px] px-5 py-3 rounded-sm border text-sm font-mono font-semibold uppercase tracking-wider cursor-pointer transition-colors ${
+                      quizChoice === null
+                        ? 'bg-[#1B1612] border-[#C0A36A]/45 text-[#EFE3C8] hover:bg-[#292016] hover:border-[#FFAA33]'
+                        : activeQuestion.answer === 'legend'
+                        ? 'bg-[#173626] border-[#7AC79C] text-white'
+                        : quizChoice === 'legend'
+                        ? 'bg-[#361517] border-[#F2A6AC] text-[#F2A6AC]'
+                        : 'bg-[#111318] border-white/10 text-[#E5E5E5]/40'
+                    }`}
+                  >
+                    Urban Legend / Unverified
+                  </button>
+                </div>
+
+                {quizChoice !== null && (
+                  <div
+                    className={`p-4 sm:p-5 rounded-sm border space-y-3 ${
+                      quizChoice === activeQuestion.answer
+                        ? 'bg-[#11241B] border-[#7AC79C]/55'
+                        : 'bg-[#261214] border-[#B32632]/65'
+                    }`}
+                  >
+                    <div className="flex items-center gap-2 font-mono text-xs uppercase tracking-wider">
+                      {quizChoice === activeQuestion.answer ? (
+                        <CheckCircle2 className="w-4 h-4 text-[#7AC79C] shrink-0" />
+                      ) : (
+                        <XCircle className="w-4 h-4 text-[#F2A6AC] shrink-0" />
+                      )}
+                      <span className={quizChoice === activeQuestion.answer ? 'text-[#7AC79C]' : 'text-[#F2A6AC]'}>
+                        {quizChoice === activeQuestion.answer ? 'Correct' : 'Not Quite'} · {activeQuestion.verdictLabel}
+                      </span>
+                    </div>
+                    <p className="text-sm text-[#EFECE4] leading-relaxed">{activeQuestion.explanation}</p>
+                    <div className="flex flex-wrap items-center gap-3 pt-1">
+                      <button
+                        type="button"
+                        onClick={handleQuizNext}
+                        className="min-h-[42px] px-5 py-2 bg-[#8B0000] hover:bg-[#B32632] text-xs font-mono font-semibold uppercase tracking-wider text-white rounded-sm cursor-pointer whitespace-nowrap transition-colors"
+                      >
+                        {quizIndex + 1 >= FACT_VS_LEGEND_QUESTIONS.length ? 'See Final Score' : 'Next Question →'}
+                      </button>
+                      {activeQuizCase && (
+                        <button
+                          type="button"
+                          onClick={() => onOpenCase(activeQuizCase)}
+                          className="min-h-[42px] px-4 py-2 bg-[#16191F] hover:bg-[#22262F] border border-[#9B8050]/50 text-xs font-mono text-[#EFE3C8] rounded-sm inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap transition-colors"
+                        >
+                          <BookOpen className="w-3.5 h-3.5 text-[#C0A36A]" />
+                          Open Case File {activeQuizCase.caseNumber}
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
         </section>
       )}
 
@@ -1011,6 +1445,167 @@ export const InteractiveHub: React.FC<InteractiveHubProps> = ({
               </div>
             </div>
           </div>
+        </section>
+      )}
+
+      {/* ==================== TAB: INTERACTIVE ARCHIVE TIMELINE (1725–PRESENT) ==================== */}
+      {section === 'timeline' && (
+        <section className="space-y-6">
+          <div className="bg-[#15171B] border border-[#9B8050]/25 rounded-sm p-5 sm:p-6 space-y-5">
+            <div className="flex flex-wrap items-end justify-between gap-4 border-b border-white/10 pb-4">
+              <div>
+                <p className="text-[11px] font-mono uppercase tracking-[0.2em] text-[#C0A36A]">
+                  Chronological County Dossier Scrubber
+                </p>
+                <h2 className="font-editorial text-2xl sm:text-3xl text-[#F5EFE3] mt-1">
+                  Chester County Interactive Timeline (1725–Present)
+                </h2>
+                <p className="text-xs sm:text-sm text-[#E5E5E5]/70 mt-1 max-w-2xl">
+                  Scrub through three centuries of documented Chester County history, colonial taverns, Revolutionary War skirmishes, institutional records, and folklore across all {cases.length} published dossiers.
+                </p>
+              </div>
+              <div className="text-right font-mono">
+                <p className="text-[11px] uppercase tracking-wider text-[#9B8050]">Events Matching</p>
+                <p className="text-2xl text-[#EFE3C8] tabular-nums">{filteredTimelineEntries.length}</p>
+              </div>
+            </div>
+
+            {/* Era filter strip */}
+            <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filter timeline by historical era">
+              {TIMELINE_ERAS.map((era) => {
+                const active = timelineEra === era.id;
+                return (
+                  <button
+                    key={era.id}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => {
+                      setTimelineEra(era.id);
+                      if (timelineMaxYear < era.min) {
+                        setTimelineMaxYear(era.max);
+                      }
+                    }}
+                    className={`min-h-[38px] px-3 py-1.5 rounded-sm text-xs font-medium border transition-colors cursor-pointer ${
+                      active
+                        ? 'bg-[#8B0000] border-[#B32632] text-[#F5EFE3]'
+                        : 'bg-[#0F1115] border-[#9B8050]/25 text-[#D8C7A3]/80 hover:border-[#9B8050]/55 hover:text-[#F5EFE3]'
+                    }`}
+                  >
+                    {era.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Year scrubber slider + search */}
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-end">
+              <div className="lg:col-span-7 bg-[#0C0E12] border border-white/10 rounded-sm p-4 space-y-2">
+                <div className="flex items-center justify-between gap-2 text-xs font-mono">
+                  <label htmlFor="archive-timeline-scrubber" className="text-[#9B8050] uppercase tracking-wider">
+                    Timeline Ceiling Scrubber
+                  </label>
+                  <span className="text-[#EFE3C8] tabular-nums">
+                    Showing through year {timelineMaxYear}
+                  </span>
+                </div>
+                <input
+                  id="archive-timeline-scrubber"
+                  type="range"
+                  min={1725}
+                  max={2026}
+                  step={1}
+                  value={timelineMaxYear}
+                  onChange={(e) => setTimelineMaxYear(Number(e.target.value))}
+                  className="w-full accent-[#B32632] cursor-pointer"
+                />
+                <div className="flex justify-between text-[11px] font-mono text-[#9B8050]/80 tabular-nums">
+                  <span>1725</span>
+                  <span>1777</span>
+                  <span>1850</span>
+                  <span>1925</span>
+                  <span>2026</span>
+                </div>
+              </div>
+
+              <div className="lg:col-span-5 space-y-1.5">
+                <label htmlFor="archive-timeline-search" className="block text-[11px] font-mono uppercase tracking-wider text-[#9B8050]">
+                  Filter by Town, Site, or Keyword
+                </label>
+                <div className="relative">
+                  <Search className="w-4 h-4 text-[#9B8050] absolute left-3 top-1/2 -translate-y-1/2" aria-hidden="true" />
+                  <input
+                    id="archive-timeline-search"
+                    type="text"
+                    value={timelineQuery}
+                    onChange={(e) => setTimelineQuery(e.target.value)}
+                    placeholder="e.g. Malvern, 1777, Pennhurst, Brandywine..."
+                    className="w-full min-h-[42px] bg-[#0C0E12] border border-[#9B8050]/35 rounded-sm pl-9 pr-3 text-sm text-[#E5E5E5] focus:outline-none focus:border-[#B32632]"
+                  />
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Chronological vertical rail */}
+          {filteredTimelineEntries.length === 0 ? (
+            <div className="bg-[#15171B] border border-[#9B8050]/20 rounded-sm p-8 text-center space-y-3">
+              <p className="text-sm text-[#D8C7A3]">No timeline records match that era and year range.</p>
+              <button
+                type="button"
+                onClick={() => {
+                  setTimelineEra('all');
+                  setTimelineMaxYear(2026);
+                  setTimelineQuery('');
+                }}
+                className="min-h-[38px] px-4 py-1.5 rounded-sm border border-[#9B8050]/45 text-xs text-[#D8C7A3] hover:text-white cursor-pointer"
+              >
+                Reset Timeline Filters
+              </button>
+            </div>
+          ) : (
+            <div className="relative pl-5 sm:pl-7 border-l border-[#9B8050]/35 space-y-4">
+              {filteredTimelineEntries.map((item) => (
+                <article
+                  key={item.id}
+                  className="relative bg-[#15171B] border border-[#9B8050]/20 hover:border-[#9B8050]/50 rounded-sm p-4 sm:p-5 transition-colors"
+                >
+                  <span
+                    className="absolute -left-[25px] sm:-left-[33px] top-6 w-2.5 h-2.5 rounded-full bg-[#B32632] ring-4 ring-[#08090B]"
+                    aria-hidden="true"
+                  />
+                  <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+                    <div className="space-y-1.5 min-w-0">
+                      <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs font-mono">
+                        <span className="text-[#F5EFE3] font-semibold tabular-nums">{item.yearLabel}</span>
+                        <span className="text-[#9B8050]">·</span>
+                        <span className="text-[#C0A36A]">{item.caseFile.caseNumber}</span>
+                        <span className="text-[#9B8050]">·</span>
+                        <span className="text-[#D8C7A3]/80">{item.caseFile.municipality}</span>
+                        <span className="text-[#9B8050]">·</span>
+                        <span className="text-[#9B8050]">{item.eventType}</span>
+                      </div>
+                      <h3 className="font-editorial text-xl sm:text-2xl text-[#F5EFE3] leading-snug">
+                        {item.title}
+                      </h3>
+                      <p className="text-xs font-medium text-[#D8C7A3]/90">
+                        Dossier: {item.caseFile.title}
+                      </p>
+                      <p className="text-sm text-[#E5E5E5]/78 leading-relaxed max-w-3xl">
+                        {item.description}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => onOpenCase(item.caseFile)}
+                      className="min-h-[38px] px-3.5 py-2 bg-[#0F1115] hover:bg-[#8B0000] border border-[#9B8050]/40 hover:border-[#B32632] text-xs font-medium text-[#D8C7A3] hover:text-white rounded-sm transition-colors cursor-pointer shrink-0 whitespace-nowrap self-start"
+                    >
+                      Open Case File →
+                    </button>
+                  </div>
+                </article>
+              ))}
+            </div>
+          )}
         </section>
       )}
     </div>

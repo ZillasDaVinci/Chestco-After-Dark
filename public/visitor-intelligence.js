@@ -54,7 +54,7 @@
       sessionStorage.setItem(key,JSON.stringify({source,campaign,medium,code,at:Date.now()}));
     }
   }catch{/* No attribution when the storage API is unavailable. */}
-  const validPages = new Set(['home','archive','map','submit','profile','case-detail','archivist','newspapers','gallery','municipalities','tiktok','community','chat','interactive','cases','podcast','timeline','statistics','sources','discoveries','discover','support','roadmap','status','live-cameras','investigation-game','other']);
+  const validPages = new Set(['home','archive','map','submit','profile','case-detail','archivist','newspapers','gallery','municipalities','tiktok','community','chat','interactive','cases','podcast','timeline','statistics','sources','discoveries','discover','support','roadmap','status','live-cameras','investigation-game','spirit-box','other']);
   function classifyDevice() {
     const ua = (typeof navigator !== 'undefined' && navigator.userAgent) ? navigator.userAgent : '';
     const w = typeof window !== 'undefined' && typeof window.innerWidth === 'number' ? window.innerWidth : 0;
@@ -186,7 +186,7 @@
     record('page_view',staticPage);
     if(script.dataset.case)record('dossier_view',script.dataset.case);
     if(staticPage==='live-cameras')record('live_cameras');
-    if(staticPage==='investigation-game')record('investigation_game');
+    if(staticPage==='investigation-game'||staticPage==='spirit-box')record('investigation_game');
   }
   window.addEventListener('load',()=>setTimeout(()=>{
     const n=performance.getEntriesByType('navigation')[0];const ms=Math.round(n?.loadEventEnd||0);

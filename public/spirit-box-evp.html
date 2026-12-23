@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#07080A" />
-  <meta name="description" content="Chesco After Dark: Spirit Box EVP — Real device microphone EVP field scanner and interactive Chester County archive mystery." />
+  <meta name="description" content="Chesco After Dark: Spirit Box EVP — Real device microphone EVP field scanner and 3 selectable Chester County archive mysteries." />
   <link rel="canonical" href="https://chestcoafterdark.com/spirit-box-evp.html" />
   <title>Chesco After Dark: Spirit Box EVP &amp; Real Mic Scanner</title>
   <style>
@@ -246,7 +246,7 @@
       box-shadow: 0 0 16px rgba(255, 64, 52, 0.2);
     }
 
-    /* Mission Briefing Strip (Story Mode) */
+    /* Mission Briefing Strip & 3-Case Selector (Story Mode) */
     .story-brief {
       margin-top: 10px;
       padding: 10px 12px;
@@ -254,7 +254,51 @@
       background: linear-gradient(135deg, rgba(139, 0, 0, 0.22), rgba(15, 17, 21, 0.96));
       border: 1px solid rgba(184, 152, 94, 0.4);
       font-family: var(--mono);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
     }
+
+    .case-selector-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+    }
+    @media (max-width: 480px) {
+      .case-selector-row { grid-template-columns: 1fr; }
+    }
+
+    .case-pick-btn {
+      min-height: 40px;
+      padding: 6px 8px;
+      border-radius: 5px;
+      border: 1px solid rgba(184, 152, 94, 0.28);
+      background: #0d1014;
+      color: #b5ab9a;
+      font-family: var(--mono);
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      justify-content: center;
+      gap: 2px;
+      text-align: left;
+      transition: all 0.14s ease;
+    }
+    .case-pick-btn small { font-size: 9px; font-weight: 400; color: #8c8478; }
+    .case-pick-btn:hover { border-color: var(--amber); color: #fff; }
+    .case-pick-btn.active {
+      border-color: var(--amber);
+      background: linear-gradient(180deg, #331914 0%, #1c0d0c 100%);
+      color: #ffe3b0;
+      box-shadow: 0 0 12px rgba(255, 170, 51, 0.16);
+    }
+    .case-pick-btn.active small { color: #ffca7d; }
+    .case-pick-btn.solved { border-color: rgba(60, 224, 127, 0.55); }
+    .case-pick-btn.solved .case-check { color: var(--green); }
 
     .story-brief-head {
       display: flex;
@@ -262,10 +306,9 @@
       justify-content: space-between;
       gap: 8px;
       font-size: 10px;
-      letter-spacing: 0.14em;
+      letter-spacing: 0.12em;
       text-transform: uppercase;
       color: var(--amber);
-      margin-bottom: 4px;
     }
 
     .story-brief p {
@@ -510,6 +553,24 @@
     }
     .slider-row input { flex: 1; accent-color: var(--amber); cursor: pointer; }
 
+    /* Live Mic Signal Check Bar */
+    .mic-meter-wrap {
+      display: flex; flex-direction: column; gap: 4px;
+      font-family: var(--mono); font-size: 9.5px; color: var(--text-muted);
+    }
+    .mic-meter-head {
+      display: flex; align-items: center; justify-content: space-between; gap: 6px;
+    }
+    .mic-meter-track {
+      height: 8px; border-radius: 4px; background: #07090c;
+      border: 1px solid rgba(88, 213, 232, 0.25); overflow: hidden;
+    }
+    .mic-meter-fill {
+      height: 100%; width: 0%;
+      background: linear-gradient(90deg, #3ce07f 0%, #58d5e8 55%, #ffaa33 82%, #ff3535 100%);
+      transition: width 0.06s linear;
+    }
+
     .mic-select-wrap {
       display: flex; flex-direction: column; gap: 4px;
       font-family: var(--mono); font-size: 9.5px; color: var(--text-muted);
@@ -522,16 +583,30 @@
 
     .mic-error-box {
       display: none;
-      padding: 8px 9px;
+      padding: 9px 10px;
       border-radius: 6px;
-      background: rgba(139, 0, 0, 0.25);
-      border: 1px solid rgba(255, 86, 72, 0.55);
+      background: rgba(139, 0, 0, 0.26);
+      border: 1px solid rgba(255, 86, 72, 0.58);
       font-family: var(--mono);
       font-size: 10.5px;
-      line-height: 1.45;
+      line-height: 1.48;
       color: #ffd4ce;
     }
     .mic-error-box.show { display: block; }
+    .mic-error-link {
+      display: inline-block;
+      margin-top: 7px;
+      padding: 5px 9px;
+      border-radius: 4px;
+      border: 1px solid var(--amber);
+      background: #24150e;
+      color: #ffe3b0;
+      text-decoration: none;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      font-size: 10px;
+    }
 
     /* Rotary Knob */
     .dial-wrap { display: flex; flex-direction: column; align-items: center; gap: 8px; }
@@ -704,7 +779,7 @@
   <main class="stage">
     <nav class="top-nav" aria-label="Return to archive">
       <a href="./" class="nav-back">&larr; Back to ChestCo. After Dark</a>
-      <span class="nav-tag">Standalone Field Instrument</span>
+      <span class="nav-tag">Standalone Field Instrument · Offline Ready</span>
     </nav>
 
     <section id="unit" class="unit" aria-label="Chesco After Dark Spirit Box and Real Mic EVP Scanner">
@@ -732,17 +807,18 @@
         </button>
         <button id="modeGameBtn" type="button" role="tab" aria-selected="false" class="mode-btn">
           <span>ARCHIVE MYSTERY SWEEP</span>
-          <small>Operation Mile 59 · Case Hunt</small>
+          <small>3 Rotating Chester County Cases</small>
         </button>
       </div>
 
-      <!-- Story Briefing (Shown in Mystery Game Mode) -->
+      <!-- 3-Case Selector & Mission Briefing (Shown in Mystery Game Mode) -->
       <div id="storyBrief" class="story-brief hidden">
+        <div id="caseSelectorRow" class="case-selector-row" role="group" aria-label="Select Archive Mystery"></div>
         <div class="story-brief-head">
-          <span>ACTIVE CASE MYSTERY // OPERATION MILE 59</span>
+          <span id="storyBriefTitle">ACTIVE CASE MYSTERY // OPERATION MILE 59</span>
           <span id="clueProgressTag">0 / 4 CLUES DECODED</span>
         </div>
-        <p>
+        <p id="storyBriefCopy">
           At 2:14 AM, four unlogged transmissions began repeating across Chester County's FM dial. Sweep the band, follow the freezing cold spots, lock all 4 audio clues, and identify which real ChestCo. After Dark Case File is trying to reach you.
         </p>
       </div>
@@ -838,6 +914,17 @@
 
           <div id="micErrorBox" class="mic-error-box" role="alert"></div>
 
+          <!-- Live Mic Input Check Bar -->
+          <div class="mic-meter-wrap">
+            <div class="mic-meter-head">
+              <span>LIVE MIC INPUT CHECK</span>
+              <span id="micDbCheck">IDLE</span>
+            </div>
+            <div class="mic-meter-track">
+              <div id="micMeterFill" class="mic-meter-fill"></div>
+            </div>
+          </div>
+
           <div id="micSelectWrap" class="mic-select-wrap hidden">
             <label for="micSelect">ACTIVE INPUT DEVICE</label>
             <select id="micSelect" class="mic-select"></select>
@@ -847,6 +934,12 @@
             <button id="clipNowBtn" type="button" class="btn sm" disabled>CLIP LAST 6s</button>
             <button id="recalBtn" type="button" class="btn sm" disabled>RE-CALIBRATE</button>
           </div>
+
+          <label class="slider-row" for="preampSlider">
+            <span>MIC GAIN</span>
+            <input id="preampSlider" type="range" min="10" max="50" value="22" aria-label="Microphone preamp gain boost" />
+            <span id="preampVal">2.2&times;</span>
+          </label>
 
           <label class="slider-row" for="sensSlider">
             <span>TRIGGER</span>
@@ -862,10 +955,10 @@
         <div class="panel">
           <div class="panel-head">
             <span>REAL FIELD EVP CAPTURE</span>
-            <span id="sttBadge">AUDIO ENGINE</span>
+            <span id="sttBadge">EXCLUSIVE MIC PCM</span>
           </div>
           <p class="real-mic-guide">
-            <strong>100% real room audio — zero fake replies.</strong> After allowing your device's microphone, stay quiet for 3 seconds to lock the room floor. Then tap <strong>ASK &amp; SCAN 5s SILENCE</strong>, speak your question into the room, and hold quiet. Real vocal-band anomalies are saved below for <strong>Raw, Boosted, 0.65× Slow, Reverse, and .WAV download</strong>.
+            <strong>100% real room audio — zero fake replies.</strong> Tap <strong>ENABLE DEVICE MICROPHONE</strong> and accept your browser prompt. Speak once to watch the <strong>LIVE MIC INPUT CHECK</strong> bar jump, then stay quiet for 3 seconds to lock the room floor. Tap <strong>ASK &amp; SCAN 5s SILENCE</strong>, speak your question, and review captured clips below with <strong>Raw, EVP Boost, 0.65&times; Slow, Reverse, and .WAV export</strong>.
           </p>
           <div class="row-2">
             <button id="askQuietBtn" type="button" class="btn sm crimson" disabled>ASK &amp; SCAN 5s SILENCE</button>
@@ -947,7 +1040,7 @@
         <div class="prompt-deck">
           <div class="panel-head">
             <span>INVESTIGATOR PROBES (USE WHEN SIGNAL LOCKS)</span>
-            <span>NEW AUDIO PER CLUE</span>
+            <span>CUSTOM AUDIO PER CLUE</span>
           </div>
           <div class="prompt-grid">
             <button type="button" class="prompt-btn" data-prompt="probe1" disabled>"Who is calling?"</button>
@@ -957,28 +1050,11 @@
           </div>
         </div>
 
-        <!-- Case File Deduction Board (appears once all 4 clues are logged) -->
+        <!-- Dynamic Case File Deduction Board (appears once all 4 clues for active mystery are logged) -->
         <div id="deductionPanel" class="deduction-panel hidden">
           <h3>ALL 4 CLUES DECODED — IDENTIFY THE CHESTCO ARCHIVE CASE FILE</h3>
-          <p>Review your 4 logged transmissions below (57 workers at Mile 59 · August 1832 · King &amp; Sugartown · 2009 excavation). Which real ChestCo. After Dark case file matches?</p>
-          <div class="deduction-grid">
-            <button type="button" class="deduction-choice" data-case="cada-0001">
-              <strong>CADA-0001 · MALVERN</strong>
-              Paoli Battlefield &amp; Memorial Grounds
-            </button>
-            <button type="button" class="deduction-choice" data-case="cada-0003">
-              <strong>CADA-0003 · EAST VINCENT TWP</strong>
-              Pennhurst State School &amp; Hospital
-            </button>
-            <button type="button" class="deduction-choice" data-case="cada-0004">
-              <strong>CADA-0004 · EAST WHITELAND TWP</strong>
-              Duffy's Cut
-            </button>
-            <button type="button" class="deduction-choice" data-case="cada-0012">
-              <strong>CADA-0012 · EAST CALN TWP</strong>
-              Downingtown Twin Tunnels
-            </button>
-          </div>
+          <p id="deductionPrompt"></p>
+          <div id="deductionGrid" class="deduction-grid"></div>
           <div id="deductionFeedback" class="deduction-feedback" aria-live="polite"></div>
         </div>
       </div>
@@ -999,7 +1075,7 @@
           <div id="caseLogPane" class="hidden"></div>
 
           <div class="locker-footer">
-            <button id="resetAllBtn" type="button" class="mini-link">Reset Mystery</button>
+            <button id="resetAllBtn" type="button" class="mini-link">Reset Active Mystery</button>
             <button id="openSolvedBtn" type="button" class="mini-link hidden">View Solved Case Dossier</button>
             <a href="./" class="mini-link">Back to Main Site</a>
           </div>
@@ -1008,17 +1084,15 @@
     </section>
   </main>
 
-  <!-- Mystery Solved Modal (Links straight to real CADA-0004 Case Page!) -->
+  <!-- Dynamic Mystery Solved Modal -->
   <div id="solvedModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="solvedHeading">
     <div class="modal-card">
-      <span class="stamp">CASE MATCH VERIFIED // CADA-0004</span>
-      <h2 id="solvedHeading">Mystery Solved: Duffy's Cut (1832)</h2>
-      <p id="solvedCopy">
-        You cracked Operation Mile 59. All four spirit-box transmissions pointed directly to Case File CADA-0004 — the 57 Irish railroad workers lost at Mile 59 in East Whiteland Township in August 1832, whose remains were first excavated in 2009.
-      </p>
+      <span id="solvedStamp" class="stamp">CASE MATCH VERIFIED</span>
+      <h2 id="solvedHeading">Mystery Solved</h2>
+      <p id="solvedCopy"></p>
       <div id="solvedSummaryList" class="summary-list"></div>
       <div class="modal-actions">
-        <a href="./cases/cada-0004/" class="btn crimson">Open Case File CADA-0004 &rarr;</a>
+        <a id="solvedCaseLink" href="./cases/cada-0004/" class="btn crimson">Open Case File &rarr;</a>
         <button id="modalResetBtn" type="button" class="btn">Replay Mystery</button>
         <button id="modalCloseBtn" type="button" class="btn">Keep Scanning</button>
       </div>
@@ -1030,270 +1104,499 @@
       "use strict";
 
       /* =====================================================================
-       * 1. OPERATION MILE 59: 4-CLUE ARCHIVE MYSTERY (TIES TO CADA-0004)
+       * 1. THREE SELECTABLE CHESTER COUNTY ARCHIVE MYSTERIES (12 AUDIO CLUES)
        * ===================================================================== */
       const MIN_FREQ = 87.5;
       const MAX_FREQ = 108.0;
-      const STORAGE_KEY = "chestco_sb7x_mystery_mile59_v3";
+      const STORAGE_KEY = "chestco_sb7x_mysteries_v4";
       const RING_SECONDS = 6;
-      const TARGET_CASE_ID = "cada-0004";
 
-      const MYSTERY_CLUES = [
+      const MYSTERIES = [
         {
-          id: "clue1",
-          chapter: "CLUE 01 · THE IRON SPIKE",
-          baseFreq: 90.7,
-          driftFreq: 90.7,
-          bandHint: "Lower FM Band (88–92 MHz) · Heavy iron hammer strikes",
-          fx: "railroad_spike",
-          tempDrop: 18,
-          summary: "Fifty-seven track laborers hammering iron spikes at Mile 59.",
-          transmissions: [
-            "...fifty-seven men... iron rails... Mile fifty-nine...",
-            "...cold iron... strike the spike... Mile fifty-nine...",
-            "...fifty-seven... laying track in the cut..."
+          id: "mile59",
+          shortLabel: "CASE I · MILE 59",
+          subLabel: "East Whiteland · 1832",
+          headline: "ACTIVE MYSTERY // OPERATION MILE 59",
+          metaBanner: "OPERATION MILE 59 // 4 AUDIO CLUES",
+          briefing: "At 2:14 AM, four unlogged transmissions began repeating across Chester County's FM dial. Sweep the band, follow the freezing cold spots, lock all 4 audio clues, and identify which real ChestCo. After Dark Case File is trying to reach you.",
+          targetCaseId: "cada-0004",
+          targetCode: "CADA-0004",
+          targetUrl: "./cases/cada-0004/",
+          solvedTitle: "Mystery Solved: Duffy's Cut (1832)",
+          solvedCopy: "You cracked Operation Mile 59. All four spirit-box transmissions pointed directly to Case File CADA-0004 — the 57 Irish railroad workers lost at Mile 59 in East Whiteland Township in August 1832, whose remains were first excavated in 2009.",
+          deductionPrompt: "Review your 4 logged transmissions below (57 workers at Mile 59 · August 1832 · King & Sugartown · 2009 excavation). Which real ChestCo. After Dark case file matches?",
+          wrongHint: "Not a match — check your 4 clues (57 laborers · August 1832 · King & Sugartown · 2009 excavation).",
+          deductionChoices: [
+            { id: "cada-0001", tag: "CADA-0001 · MALVERN", name: "Paoli Battlefield & Memorial Grounds" },
+            { id: "cada-0003", tag: "CADA-0003 · EAST VINCENT TWP", name: "Pennhurst State School & Hospital" },
+            { id: "cada-0004", tag: "CADA-0004 · EAST WHITELAND TWP", name: "Duffy's Cut" },
+            { id: "cada-0012", tag: "CADA-0012 · EAST CALN TWP", name: "Downingtown Twin Tunnels" }
+          ],
+          clues: [
+            {
+              id: "m59_1",
+              chapter: "CLUE 01 · THE IRON SPIKE",
+              baseFreq: 90.7,
+              driftFreq: 90.7,
+              bandHint: "Lower FM Band (88–92 MHz) · Heavy iron hammer strikes",
+              fx: "railroad_spike",
+              tempDrop: 18,
+              summary: "Fifty-seven track laborers hammering iron spikes at Mile 59.",
+              transmissions: [
+                "...fifty-seven men... iron rails... Mile fifty-nine...",
+                "...cold iron... strike the spike... Mile fifty-nine...",
+                "...fifty-seven... laying track in the cut..."
+              ]
+            },
+            {
+              id: "m59_2",
+              chapter: "CLUE 02 · THE QUARANTINE BELL",
+              baseFreq: 95.4,
+              driftFreq: 95.4,
+              bandHint: "Lower-Mid Band (93–98 MHz) · Cracked bronze bell & August storm",
+              fx: "quarantine_bell",
+              tempDrop: 21,
+              summary: "August 1832 — sudden outbreak and isolation inside the deep valley cut.",
+              transmissions: [
+                "...August... eighteen thirty-two... locked in the valley...",
+                "...bell won't stop... eighteen thirty-two... fever in the shanty...",
+                "...nobody came down the ridge... August thirty-two..."
+              ]
+            },
+            {
+              id: "m59_3",
+              chapter: "CLUE 03 · THE SEALED LEDGER",
+              baseFreq: 100.8,
+              driftFreq: 100.8,
+              bandHint: "Upper-Mid Band (99–103 MHz) · Telegraph Morse relay & ledger",
+              fx: "morse_ledger",
+              tempDrop: 23,
+              summary: "Contractor's secret railroad file sealed near King & Sugartown Roads, East Whiteland.",
+              transmissions: [
+                "...hide the contractor's file... King and Sugartown...",
+                "...East Whiteland... sealed in the railroad ledger...",
+                "...keep the report buried... King and Sugartown..."
+              ]
+            },
+            {
+              id: "m59_4",
+              chapter: "CLUE 04 · THE 2009 DIG",
+              baseFreq: 106.1,
+              driftFreq: 106.1,
+              bandHint: "High FM Band (104–108 MHz) · Phantom steam horn & shovel scrape",
+              fx: "steam_excavation",
+              tempDrop: 25,
+              summary: "First human remains excavated beneath the woodland embankment in 2009.",
+              transmissions: [
+                "...two thousand nine... shovels hit bone under the track...",
+                "...the state marker stands at the bend... dig deeper...",
+                "...we are still under the fill... remember our names..."
+              ]
+            }
           ]
         },
         {
-          id: "clue2",
-          chapter: "CLUE 02 · THE QUARANTINE BELL",
-          baseFreq: 95.4,
-          driftFreq: 95.4,
-          bandHint: "Lower-Mid Band (93–98 MHz) · Cracked bronze bell & August storm",
-          fx: "quarantine_bell",
-          tempDrop: 21,
-          summary: "August 1832 — sudden outbreak and isolation inside the deep valley cut.",
-          transmissions: [
-            "...August... eighteen thirty-two... locked in the valley...",
-            "...bell won't stop... eighteen thirty-two... fever in the shanty...",
-            "...nobody came down the ridge... August thirty-two..."
+          id: "sublevelb",
+          shortLabel: "CASE II · SUB-LEVEL B",
+          subLabel: "East Vincent · 1908–1987",
+          headline: "ACTIVE MYSTERY // SUB-LEVEL B",
+          metaBanner: "SUB-LEVEL B // 4 AUDIO CLUES",
+          briefing: "A subterranean repeater beneath a hill above Spring City just keyed up four bursts of cold-corridor static. Sweep 87.5–108.0 MHz, capture all 4 audio fragments, and match the facility to its real ChestCo. After Dark Case File.",
+          targetCaseId: "cada-0003",
+          targetCode: "CADA-0003",
+          targetUrl: "./cases/cada-0003/",
+          solvedTitle: "Mystery Solved: Pennhurst State School & Hospital",
+          solvedCopy: "You decoded Sub-Level B. All four transmissions traced directly to Case File CADA-0003 — Pennhurst in East Vincent Township, opened in 1908, linked by underground brick utility tunnels, exposed by the 1968 television report, and closed in December 1987.",
+          deductionPrompt: "Review your 4 logged transmissions below (1908 opening above Spring City · underground connecting tunnels · 1968 television expose · closed December 1987). Which Case File matches?",
+          wrongHint: "Not a match — check your 4 clues (1908 hill above Spring City · brick tunnels · 1968 broadcast · closed Dec 1987).",
+          deductionChoices: [
+            { id: "cada-0003", tag: "CADA-0003 · EAST VINCENT TWP", name: "Pennhurst State School & Hospital" },
+            { id: "cada-0004", tag: "CADA-0004 · EAST WHITELAND TWP", name: "Duffy's Cut" },
+            { id: "cada-0009", tag: "CADA-0009 · LONDON BRITAIN TWP", name: "The Ticking Tombstone of London Tract" },
+            { id: "cada-0015", tag: "CADA-0015 · PHOENIXVILLE", name: "The Colonial Theatre" }
+          ],
+          clues: [
+            {
+              id: "slb_1",
+              chapter: "CLUE 01 · THE STEEL TUNNEL DOOR",
+              baseFreq: 89.3,
+              driftFreq: 89.3,
+              bandHint: "Lower FM Band (88–92 MHz) · Heavy subterranean steel door slam",
+              fx: "steel_tunnel_door",
+              tempDrop: 19,
+              summary: "Underground brick utility tunnels connecting the hilltop ward buildings in East Vincent.",
+              transmissions: [
+                "...down in the brick tunnels... shut the heavy door...",
+                "...underground passage... between the wards... stay back...",
+                "...echoes under the hill... East Vincent..."
+              ]
+            },
+            {
+              id: "slb_2",
+              chapter: "CLUE 02 · WARD BALLAST HUM",
+              baseFreq: 94.8,
+              driftFreq: 94.8,
+              bandHint: "Lower-Mid Band (93–97 MHz) · Flickering fluorescent buzz & corridor steps",
+              fx: "ballast_footsteps",
+              tempDrop: 21,
+              summary: "Opened in November 1908 on the ridge above Spring City; slow footsteps echo down empty halls.",
+              transmissions: [
+                "...nineteen oh-eight... above Spring City... lights still hum...",
+                "...footsteps down Mayflower hall... nobody is there...",
+                "...cold floor... nineteen oh-eight... count the doors..."
+              ]
+            },
+            {
+              id: "slb_3",
+              chapter: "CLUE 03 · THE 1968 BROADCAST",
+              baseFreq: 101.5,
+              driftFreq: 101.5,
+              bandHint: "Upper-Mid Band (99–103 MHz) · Vintage TV carrier & news chime",
+              fx: "broadcast_1968",
+              tempDrop: 22,
+              summary: "July 1968 five-part television expose brought the hidden wards into public view.",
+              transmissions: [
+                "...nineteen sixty-eight... cameras came through the doors...",
+                "...five-part broadcast... suffer the little children...",
+                "...the whole valley saw it... July sixty-eight..."
+              ]
+            },
+            {
+              id: "slb_4",
+              chapter: "CLUE 04 · DECEMBER 1987 CHAINS",
+              baseFreq: 105.2,
+              driftFreq: 105.2,
+              bandHint: "High FM Band (104–108 MHz) · Heavy padlock chains & iron gate",
+              fx: "padlock_chains",
+              tempDrop: 24,
+              summary: "After a landmark federal lawsuit, the gates finally closed on December 9, 1987.",
+              transmissions: [
+                "...December nine... nineteen eighty-seven... lock the gates...",
+                "...court order signed... the halls went dark in eighty-seven...",
+                "...padlocks on the campus... still not quiet..."
+              ]
+            }
           ]
         },
         {
-          id: "clue3",
-          chapter: "CLUE 03 · THE SEALED LEDGER",
-          baseFreq: 100.8,
-          driftFreq: 100.8,
-          bandHint: "Upper-Mid Band (99–103 MHz) · Telegraph Morse relay & ledger pages",
-          fx: "morse_ledger",
-          tempDrop: 23,
-          summary: "Contractor's secret railroad file sealed near King & Sugartown Roads, East Whiteland.",
-          transmissions: [
-            "...hide the contractor's file... King and Sugartown...",
-            "...East Whiteland... sealed in the railroad ledger...",
-            "...buried beneath the fill... King and Sugartown..."
-          ]
-        },
-        {
-          id: "clue4",
-          chapter: "CLUE 04 · THE MIDNIGHT EXCAVATION",
-          baseFreq: 106.1,
-          driftFreq: 106.1,
-          bandHint: "High FM Band (104–108 MHz) · Phantom steam horn & shovel on stone",
-          fx: "steam_excavation",
-          tempDrop: 26,
-          summary: "First remains excavated in 2009 — points directly to Case File CADA-0004.",
-          transmissions: [
-            "...two thousand nine... they finally dug us out... file zero-zero-zero-four...",
-            "...stone marker on the hill... two thousand nine... open file four...",
-            "...we are not forgotten... East Whiteland... case zero-zero-zero-four..."
+          id: "midnightswitch",
+          shortLabel: "CASE III · MIDNIGHT SWITCH",
+          subLabel: "East Caln · Stone Arches",
+          headline: "ACTIVE MYSTERY // THE MIDNIGHT SWITCH",
+          metaBanner: "MIDNIGHT SWITCH // 4 AUDIO CLUES",
+          briefing: "Near a dark bend by the East Branch Brandywine, twin stone arches are bouncing phantom railroad signals across the FM dial. Capture all 4 acoustic clues and link them to the real ChestCo. After Dark Case File.",
+          targetCaseId: "cada-0012",
+          targetCode: "CADA-0012",
+          targetUrl: "./cases/cada-0012/",
+          solvedTitle: "Mystery Solved: Downingtown Twin Tunnels",
+          solvedCopy: "You cracked The Midnight Switch. All four transmissions pointed directly to Case File CADA-0012 — the 19th-century twin stone masonry railroad arches in East Caln Township near the East Branch Brandywine Creek.",
+          deductionPrompt: "Review your 4 logged transmissions below (twin stone masonry arches · reverberating freight whistle · East Branch Brandywine creek drips · swinging lantern draft). Which Case File matches?",
+          wrongHint: "Not a match — check your 4 clues (twin stone masonry arches · East Caln railroad span · Brandywine Creek · lantern draft).",
+          deductionChoices: [
+            { id: "cada-0011", tag: "CADA-0011 · PENNSBURY TWP", name: "Cossart Road (Devil's Road)" },
+            { id: "cada-0012", tag: "CADA-0012 · EAST CALN TWP", name: "Downingtown Twin Tunnels" },
+            { id: "cada-0001", tag: "CADA-0001 · MALVERN", name: "Paoli Battlefield & Memorial Grounds" },
+            { id: "cada-0003", tag: "CADA-0003 · EAST VINCENT TWP", name: "Pennhurst State School & Hospital" }
+          ],
+          clues: [
+            {
+              id: "msw_1",
+              chapter: "CLUE 01 · TWIN STONE ECHO",
+              baseFreq: 91.6,
+              driftFreq: 91.6,
+              bandHint: "Lower FM Band (89–94 MHz) · Double slapback stone-arch footsteps",
+              fx: "arch_footsteps",
+              tempDrop: 18,
+              summary: "Twin 19th-century stone masonry arches amplify footsteps into ghostly double echoes.",
+              transmissions: [
+                "...two stone arches... footsteps answer themselves...",
+                "...don't walk the north bore alone... stone walls echo...",
+                "...twin masonry vaults... East Caln..."
+              ]
+            },
+            {
+              id: "msw_2",
+              chapter: "CLUE 02 · THE FREIGHT SPAN",
+              baseFreq: 97.2,
+              driftFreq: 97.2,
+              bandHint: "Mid FM Band (95–99 MHz) · Distant locomotive horn inside stone tunnel",
+              fx: "masonry_whistle",
+              tempDrop: 20,
+              summary: "Heavy rail span overhead shakes the cut whenever midnight freight rolls across Chester Valley.",
+              transmissions: [
+                "...iron wheels overhead... midnight freight crossing...",
+                "...whistle through the stone arch... step clear of the bore...",
+                "...tracks rumble above the road... Chester Valley line..."
+              ]
+            },
+            {
+              id: "msw_3",
+              chapter: "CLUE 03 · EAST BRANCH DRIPS",
+              baseFreq: 102.4,
+              driftFreq: 102.4,
+              bandHint: "Upper-Mid Band (100–104 MHz) · Creek rush & echoing masonry drips",
+              fx: "creek_drips",
+              tempDrop: 22,
+              summary: "Damp stonework beside the East Branch Brandywine Creek channels rushing water & fog.",
+              transmissions: [
+                "...East Branch Brandywine... fog rolling under the bridge...",
+                "...water dripping off the keystone... cold mist...",
+                "...down by Downingtown creek... listen to the arch..."
+              ]
+            },
+            {
+              id: "msw_4",
+              chapter: "CLUE 04 · THE SWINGING LANTERN",
+              baseFreq: 107.1,
+              driftFreq: 107.1,
+              bandHint: "High FM Band (105–108 MHz) · Cold wind rush & creaking iron lantern",
+              fx: "lantern_draft",
+              tempDrop: 25,
+              summary: "Witnesses report a sudden freezing draft and a pale swinging lantern light inside the dark bore.",
+              transmissions: [
+                "...red lantern swinging... watchman at the switch...",
+                "...temperature dropped twenty degrees inside the arch...",
+                "...look behind you in the bore... the light went out..."
+              ]
+            }
           ]
         }
       ];
 
       /* =====================================================================
-       * 2. STATE & DOM
+       * 2. DOM REFERENCES & PERSISTENT STATE
        * ===================================================================== */
+      const $ = (id) => document.getElementById(id);
+      const el = {
+        unit: $("unit"),
+        modeRealBtn: $("modeRealBtn"),
+        modeGameBtn: $("modeGameBtn"),
+        storyBrief: $("storyBrief"),
+        caseSelectorRow: $("caseSelectorRow"),
+        storyBriefTitle: $("storyBriefTitle"),
+        storyBriefCopy: $("storyBriefCopy"),
+        clueProgressTag: $("clueProgressTag"),
+        stat1Label: $("stat1Label"),
+        stat1Val: $("stat1Val"),
+        stat2Label: $("stat2Label"),
+        stat2Val: $("stat2Val"),
+        stat3Label: $("stat3Label"),
+        stat3Val: $("stat3Val"),
+        ledBank: $("ledBank"),
+        ledSegs: Array.from(document.querySelectorAll("#ledBank .led-seg")),
+        crtScreen: $("crtScreen"),
+        offTitle: $("offTitle"),
+        offHint: $("offHint"),
+        mainReadout: $("mainReadout"),
+        mainUnit: $("mainUnit"),
+        metaLine1: $("metaLine1"),
+        metaLine2: $("metaLine2"),
+        crtAlert: $("crtAlert"),
+        fmScale: $("fmScale"),
+        fmNeedle: $("fmNeedle"),
+        surgeBanner: $("surgeBanner"),
+        degaussInlineBtn: $("degaussInlineBtn"),
+        specCanvas: $("specCanvas"),
+        scopeCanvas: $("scopeCanvas"),
+        scopeTag: $("scopeTag"),
+        terminal: $("terminal"),
+
+        // Real Mic Deck
+        realModeDeck: $("realModeDeck"),
+        micStateTag: $("micStateTag"),
+        armMicBtn: $("armMicBtn"),
+        armMicText: $("armMicText"),
+        micErrorBox: $("micErrorBox"),
+        micDbCheck: $("micDbCheck"),
+        micMeterFill: $("micMeterFill"),
+        micSelectWrap: $("micSelectWrap"),
+        micSelect: $("micSelect"),
+        clipNowBtn: $("clipNowBtn"),
+        recalBtn: $("recalBtn"),
+        preampSlider: $("preampSlider"),
+        preampVal: $("preampVal"),
+        sensSlider: $("sensSlider"),
+        sensVal: $("sensVal"),
+        whiteNoiseBedBtn: $("whiteNoiseBedBtn"),
+        sttBadge: $("sttBadge"),
+        askQuietBtn: $("askQuietBtn"),
+        openClipsBtn: $("openClipsBtn"),
+
+        // Game Deck
+        gameModeWrap: $("gameModeWrap"),
+        gameScoreTag: $("gameScoreTag"),
+        powerBtn: $("powerBtn"),
+        powerBtnText: $("powerBtnText"),
+        sweepManualBtn: $("sweepManualBtn"),
+        sweepFwdBtn: $("sweepFwdBtn"),
+        sweepRevBtn: $("sweepRevBtn"),
+        echoBtn: $("echoBtn"),
+        degaussBtn: $("degaussBtn"),
+        gainSlider: $("gainSlider"),
+        gainVal: $("gainVal"),
+        gameMicBtn: $("gameMicBtn"),
+        gameMicText: $("gameMicText"),
+        sweepSpeedTag: $("sweepSpeedTag"),
+        tuningKnob: $("tuningKnob"),
+        tuneDownBtn: $("tuneDownBtn"),
+        tuneUpBtn: $("tuneUpBtn"),
+        speedBtn: $("speedBtn"),
+        promptBtns: Array.from(document.querySelectorAll(".prompt-btn")),
+        deductionPanel: $("deductionPanel"),
+        deductionPrompt: $("deductionPrompt"),
+        deductionGrid: $("deductionGrid"),
+        deductionFeedback: $("deductionFeedback"),
+
+        // Evidence Locker & Modal
+        lockerDetails: $("lockerDetails"),
+        lockerBadge: $("lockerBadge"),
+        tabRealClips: $("tabRealClips"),
+        tabCaseLog: $("tabCaseLog"),
+        realClipsPane: $("realClipsPane"),
+        caseLogPane: $("caseLogPane"),
+        resetAllBtn: $("resetAllBtn"),
+        openSolvedBtn: $("openSolvedBtn"),
+        solvedModal: $("solvedModal"),
+        solvedStamp: $("solvedStamp"),
+        solvedHeading: $("solvedHeading"),
+        solvedCopy: $("solvedCopy"),
+        solvedSummaryList: $("solvedSummaryList"),
+        solvedCaseLink: $("solvedCaseLink"),
+        modalResetBtn: $("modalResetBtn"),
+        modalCloseBtn: $("modalCloseBtn")
+      };
+
+      const specCtx = el.specCanvas.getContext("2d");
+      const scopeCtx = el.scopeCanvas.getContext("2d");
+
       let mode = "real"; // "real" | "game"
       let lockerTab = "real";
+      let activeMysteryId = "mile59";
 
+      let store = { activeId: "mile59", cases: {} };
+      try {
+        const parsed = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
+        if (parsed && typeof parsed === "object") {
+          store = {
+            activeId: MYSTERIES.some((m) => m.id === parsed.activeId) ? parsed.activeId : "mile59",
+            cases: parsed.cases && typeof parsed.cases === "object" ? parsed.cases : {}
+          };
+        }
+      } catch {}
+
+      activeMysteryId = store.activeId;
+
+      function getActiveMystery() {
+        return MYSTERIES.find((m) => m.id === activeMysteryId) || MYSTERIES[0];
+      }
+
+      function getCaseSave(id = activeMysteryId) {
+        if (!store.cases[id]) {
+          store.cases[id] = { clues: {}, solved: false, score: 0 };
+        }
+        return store.cases[id];
+      }
+
+      function persistState() {
+        store.activeId = activeMysteryId;
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(store)); } catch {}
+      }
+
+      // Shared Web Audio Engine
       let audioCtx = null;
       let masterGain = null;
       let echoDelay = null;
       let echoWet = null;
+      let staticBand = null;
+      let staticGain = null;
+      let crackleGain = null;
+      let hetOsc = null;
+      let hetGain = null;
+      let carrierBedGain = null;
 
-      // Real Device Microphone state
-      let micArmed = false;
-      let micCalibrating = false;
+      // Real Device Microphone State
       let micStream = null;
       let micSource = null;
+      let micPreampGain = null;
       let micAnalyser = null;
       let micProcessor = null;
       let mediaRecorder = null;
       let recordedChunks = [];
       let micFreqBins = null;
       let micTimeBins = null;
+      let micFloatBins = null;
+      let micArmed = false;
+      let micCalibrating = false;
       let micSampleRate = 44100;
-      let ringBuffer = null;
-      let ringWritePos = 0;
+      let micPreampFactor = 2.2;
       let selectedDeviceId = "";
       let roomFloorDb = -52;
       let triggerDeltaDb = 8;
-      let lastAutoClipAt = 0;
-      let quietScanUntil = 0;
       let carrierBedOn = false;
-      let carrierBedGain = null;
+      let quietScanUntil = 0;
+      let lastAutoClipAt = 0;
+      let ringBuffer = null;
+      let ringWritePos = 0;
       let realClips = [];
       let activePlaybackSource = null;
-      let speechRec = null;
-      let latestSttWords = "";
 
-      // Game Mode state
+      // Mystery Sweep State
       let gamePowerOn = false;
       let frequency = 88.9;
-      let knobAngle = -130;
+      let knobAngle = -120;
       let gainLevel = 0.7;
       let sweepMode = "manual";
       let sweepSpeedMs = 180;
       let sweepTimer = null;
       let echoEnabled = true;
-      let ambientTemp = 54.2;
-      let agitation = 0;
-      let isSurge = false;
       let isGameBusy = false;
-      let gameScore = 0;
+      let isSurge = false;
+      let ambientTemp = 54.0;
+      let agitation = 0;
+      let evpSpikeBoost = 0;
       let gameMicListening = false;
       let gameMicTimer = null;
-      let evpSpikeBoost = 0;
 
-      // Game Audio nodes
-      let staticGain = null;
-      let staticBand = null;
-      let crackleGain = null;
-      let hetOsc = null;
-      let hetGain = null;
-
-      let saveState = loadState(); // { clues: {}, solved: boolean, score: number }
-
-      const el = {
-        unit: document.getElementById("unit"),
-        modeRealBtn: document.getElementById("modeRealBtn"),
-        modeGameBtn: document.getElementById("modeGameBtn"),
-        storyBrief: document.getElementById("storyBrief"),
-        clueProgressTag: document.getElementById("clueProgressTag"),
-        realModeDeck: document.getElementById("realModeDeck"),
-        gameModeWrap: document.getElementById("gameModeWrap"),
-        crtScreen: document.getElementById("crtScreen"),
-        offTitle: document.getElementById("offTitle"),
-        offHint: document.getElementById("offHint"),
-        mainReadout: document.getElementById("mainReadout"),
-        mainUnit: document.getElementById("mainUnit"),
-        metaLine1: document.getElementById("metaLine1"),
-        metaLine2: document.getElementById("metaLine2"),
-        crtAlert: document.getElementById("crtAlert"),
-        fmScale: document.getElementById("fmScale"),
-        fmNeedle: document.getElementById("fmNeedle"),
-        surgeBanner: document.getElementById("surgeBanner"),
-        degaussInlineBtn: document.getElementById("degaussInlineBtn"),
-        specCanvas: document.getElementById("specCanvas"),
-        scopeCanvas: document.getElementById("scopeCanvas"),
-        scopeTag: document.getElementById("scopeTag"),
-        terminal: document.getElementById("terminal"),
-        stat1Label: document.getElementById("stat1Label"),
-        stat1Val: document.getElementById("stat1Val"),
-        stat2Label: document.getElementById("stat2Label"),
-        stat2Val: document.getElementById("stat2Val"),
-        stat3Label: document.getElementById("stat3Label"),
-        stat3Val: document.getElementById("stat3Val"),
-        ledBank: document.getElementById("ledBank"),
-        ledSegs: Array.from(document.querySelectorAll("#ledBank .led-seg")),
-        // Real Mic
-        armMicBtn: document.getElementById("armMicBtn"),
-        armMicText: document.getElementById("armMicText"),
-        micStateTag: document.getElementById("micStateTag"),
-        micErrorBox: document.getElementById("micErrorBox"),
-        micSelectWrap: document.getElementById("micSelectWrap"),
-        micSelect: document.getElementById("micSelect"),
-        clipNowBtn: document.getElementById("clipNowBtn"),
-        recalBtn: document.getElementById("recalBtn"),
-        sensSlider: document.getElementById("sensSlider"),
-        sensVal: document.getElementById("sensVal"),
-        whiteNoiseBedBtn: document.getElementById("whiteNoiseBedBtn"),
-        sttBadge: document.getElementById("sttBadge"),
-        askQuietBtn: document.getElementById("askQuietBtn"),
-        openClipsBtn: document.getElementById("openClipsBtn"),
-        // Game
-        powerBtn: document.getElementById("powerBtn"),
-        powerBtnText: document.getElementById("powerBtnText"),
-        gameScoreTag: document.getElementById("gameScoreTag"),
-        sweepManualBtn: document.getElementById("sweepManualBtn"),
-        sweepFwdBtn: document.getElementById("sweepFwdBtn"),
-        sweepRevBtn: document.getElementById("sweepRevBtn"),
-        echoBtn: document.getElementById("echoBtn"),
-        degaussBtn: document.getElementById("degaussBtn"),
-        gainSlider: document.getElementById("gainSlider"),
-        gainVal: document.getElementById("gainVal"),
-        gameMicBtn: document.getElementById("gameMicBtn"),
-        gameMicText: document.getElementById("gameMicText"),
-        tuningKnob: document.getElementById("tuningKnob"),
-        tuneDownBtn: document.getElementById("tuneDownBtn"),
-        tuneUpBtn: document.getElementById("tuneUpBtn"),
-        speedBtn: document.getElementById("speedBtn"),
-        sweepSpeedTag: document.getElementById("sweepSpeedTag"),
-        promptBtns: Array.from(document.querySelectorAll(".prompt-btn")),
-        deductionPanel: document.getElementById("deductionPanel"),
-        deductionChoices: Array.from(document.querySelectorAll(".deduction-choice")),
-        deductionFeedback: document.getElementById("deductionFeedback"),
-        // Locker & Modal
-        lockerDetails: document.getElementById("lockerDetails"),
-        lockerBadge: document.getElementById("lockerBadge"),
-        tabRealClips: document.getElementById("tabRealClips"),
-        tabCaseLog: document.getElementById("tabCaseLog"),
-        realClipsPane: document.getElementById("realClipsPane"),
-        caseLogPane: document.getElementById("caseLogPane"),
-        resetAllBtn: document.getElementById("resetAllBtn"),
-        openSolvedBtn: document.getElementById("openSolvedBtn"),
-        solvedModal: document.getElementById("solvedModal"),
-        solvedSummaryList: document.getElementById("solvedSummaryList"),
-        modalResetBtn: document.getElementById("modalResetBtn"),
-        modalCloseBtn: document.getElementById("modalCloseBtn")
-      };
-
-      const specCtx = el.specCanvas.getContext("2d");
-      const scopeCtx = el.scopeCanvas.getContext("2d");
-
-      function loadState() {
-        try {
-          const raw = localStorage.getItem(STORAGE_KEY);
-          const parsed = raw ? JSON.parse(raw) : null;
-          if (parsed && typeof parsed === "object" && parsed.clues) return parsed;
-        } catch {}
-        return { clues: {}, solved: false, score: 0 };
-      }
-
-      function persistState() {
-        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(saveState)); } catch {}
-      }
-
-      function showMicError(msg) {
+      function showMicError(msg, allowNewTabHint = false) {
+        el.micErrorBox.innerHTML = "";
         if (!msg) {
           el.micErrorBox.classList.remove("show");
-          el.micErrorBox.textContent = "";
-        } else {
-          el.micErrorBox.textContent = msg;
-          el.micErrorBox.classList.add("show");
+          return;
         }
+        const p = document.createElement("div");
+        p.textContent = msg;
+        el.micErrorBox.appendChild(p);
+        if (allowNewTabHint) {
+          const link = document.createElement("a");
+          link.href = window.location.href;
+          link.target = "_blank";
+          link.rel = "noopener noreferrer";
+          link.className = "mic-error-link";
+          link.textContent = "Open Spirit Box in Standalone Tab ↗";
+          el.micErrorBox.appendChild(link);
+        }
+        el.micErrorBox.classList.add("show");
       }
 
       function logLine(tag, text, opts = {}) {
         const p = document.createElement("p");
-        const t = document.createElement("span");
-        t.className = "t-tag" + (opts.real ? " real" : "");
-        t.textContent = tag;
+        const s = document.createElement("span");
+        s.className = "t-tag" + (opts.real ? " real" : "");
+        s.textContent = tag;
         const body = document.createElement("span");
         if (opts.cls) body.className = opts.cls;
         body.textContent = text;
-        p.appendChild(t);
+        p.appendChild(s);
         p.appendChild(body);
         el.terminal.appendChild(p);
-        while (el.terminal.children.length > 14) el.terminal.removeChild(el.terminal.firstChild);
+        while (el.terminal.children.length > 26) el.terminal.removeChild(el.terminal.firstChild);
         el.terminal.scrollTop = el.terminal.scrollHeight;
       }
 
       /* =====================================================================
        * 3. SHARED WEB AUDIO CORE + ECHO CHAMBER + FM STATIC
        * ===================================================================== */
-      async function ensureAudioContext() {
+      function initAudioGraphSync() {
         if (!audioCtx) {
           const Ctx = window.AudioContext || window.webkitAudioContext;
           if (!Ctx) return null;
@@ -1388,10 +1691,16 @@
           hetGain.connect(masterGain);
           hetOsc.start();
         }
-        if (audioCtx.state === "suspended") {
-          try { await audioCtx.resume(); } catch {}
-        }
         return audioCtx;
+      }
+
+      async function ensureAudioContext() {
+        const ctx = initAudioGraphSync();
+        if (!ctx) return null;
+        if (ctx.state === "suspended") {
+          try { await ctx.resume(); } catch {}
+        }
+        return ctx;
       }
 
       function playClick(freq = 900) {
@@ -1411,13 +1720,12 @@
       }
 
       /* =====================================================================
-       * 4. ROCK-SOLID REAL DEVICE MICROPHONE ARMING & FORENSIC CAPTURE
+       * 4. BULLETPROOF REAL DEVICE MICROPHONE ARMING & FORENSIC CAPTURE
+       *    - Primes AudioContext synchronously inside the click gesture
+       *    - Never starts SpeechRecognition concurrently (prevents OS mic lockout)
+       *    - Adds live preamp gain & input level bar so user sees real voice energy
        * ===================================================================== */
-      const SpeechRecAPI = window.SpeechRecognition || window.webkitSpeechRecognition || null;
-      el.sttBadge.textContent = SpeechRecAPI ? "MIC + LIVE STT" : "REAL MIC PCM";
-
       function stopCurrentMicTracks() {
-        if (speechRec) { try { speechRec.stop(); } catch {} }
         if (mediaRecorder && mediaRecorder.state !== "inactive") {
           try { mediaRecorder.stop(); } catch {}
         }
@@ -1426,6 +1734,10 @@
           try { micProcessor.disconnect(); } catch {}
           micProcessor.onaudioprocess = null;
           micProcessor = null;
+        }
+        if (micPreampGain) {
+          try { micPreampGain.disconnect(); } catch {}
+          micPreampGain = null;
         }
         if (micSource) {
           try { micSource.disconnect(); } catch {}
@@ -1457,45 +1769,27 @@
         } catch {}
       }
 
-      function startSpeechListener() {
-        if (!SpeechRecAPI) return;
-        try {
-          if (!speechRec) {
-            speechRec = new SpeechRecAPI();
-            speechRec.continuous = true;
-            speechRec.interimResults = true;
-            speechRec.lang = "en-US";
-            speechRec.onresult = (ev) => {
-              if (!micArmed || mode !== "real") return;
-              const res = ev.results[ev.results.length - 1];
-              const txt = (res[0]?.transcript || "").trim();
-              if (txt) {
-                latestSttWords = txt;
-                if (res.isFinal) logLine("[LIVE-MIC]", `Heard: "${txt}"`, { real: true, cls: "t-dim" });
-              }
-            };
-            speechRec.onerror = () => {};
-            speechRec.onend = () => {
-              if (micArmed && mode === "real") { try { speechRec.start(); } catch {} }
-            };
-          }
-          speechRec.start();
-        } catch {}
-      }
-
-      // CRITICAL: Calls navigator.mediaDevices.getUserMedia({ audio: true }) FIRST
-      // right inside the click handler so the browser ALWAYS prompts the user for their device mic!
       async function requestAndConnectDeviceMic(deviceId = "") {
         showMicError("");
 
-        if (!window.isSecureContext) {
-          throw new Error("Microphone access requires HTTPS (open this page on chestcoafterdark.com or localhost).");
-        }
-        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-          throw new Error("This browser does not expose navigator.mediaDevices.getUserMedia.");
+        // 1. Prime AudioContext synchronously while still inside the user click gesture!
+        const primedCtx = initAudioGraphSync();
+        if (primedCtx && primedCtx.state === "suspended") {
+          primedCtx.resume().catch(() => {});
         }
 
-        // Standard universal constraint so Android, iOS Safari, Mac, and Windows mics NEVER reject it
+        if (!window.isSecureContext) {
+          const err = new Error("Microphone access requires HTTPS (open this page over https:// or localhost).");
+          err.name = "InsecureContextError";
+          throw err;
+        }
+        if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== "function") {
+          const err = new Error("This browser does not support navigator.mediaDevices.getUserMedia.");
+          err.name = "UnsupportedBrowserError";
+          throw err;
+        }
+
+        // 2. Request universal audio constraint (never fails on iOS Safari / Android / Windows / Mac)
         const constraints = deviceId
           ? { audio: { deviceId: { exact: deviceId } } }
           : { audio: true };
@@ -1505,7 +1799,6 @@
           stream = await navigator.mediaDevices.getUserMedia(constraints);
         } catch (err) {
           if (deviceId) {
-            // Retry with default device if selected device vanished
             stream = await navigator.mediaDevices.getUserMedia({ audio: true });
           } else {
             throw err;
@@ -1523,14 +1816,23 @@
         ringWritePos = 0;
 
         micSource = ctx.createMediaStreamSource(micStream);
+        micPreampGain = ctx.createGain();
+        micPreampGain.gain.value = micPreampFactor;
+
         micAnalyser = ctx.createAnalyser();
         micAnalyser.fftSize = 512;
-        micAnalyser.smoothingTimeConstant = 0.52;
+        micAnalyser.minDecibels = -95;
+        micAnalyser.maxDecibels = -18;
+        micAnalyser.smoothingTimeConstant = 0.45;
+
         micFreqBins = new Uint8Array(micAnalyser.frequencyBinCount);
         micTimeBins = new Uint8Array(micAnalyser.fftSize);
-        micSource.connect(micAnalyser);
+        micFloatBins = new Float32Array(micAnalyser.fftSize);
 
-        // Isolated PCM ring buffer capture (never breaks mic arming if restricted)
+        micSource.connect(micPreampGain);
+        micPreampGain.connect(micAnalyser);
+
+        // Isolated PCM ring buffer capture (never breaks mic arming)
         try {
           if (typeof ctx.createScriptProcessor === "function") {
             micProcessor = ctx.createScriptProcessor(2048, 1, 1);
@@ -1544,7 +1846,7 @@
                 ringWritePos = (ringWritePos + 1) % ringBuffer.length;
               }
             };
-            micSource.connect(micProcessor);
+            micPreampGain.connect(micProcessor);
             micProcessor.connect(muteOut);
             muteOut.connect(ctx.destination);
           }
@@ -1570,22 +1872,57 @@
         }
 
         const activeTrack = micStream.getAudioTracks()[0];
+        if (activeTrack) {
+          activeTrack.onended = () => {
+            if (micArmed) {
+              micArmed = false;
+              el.armMicBtn.classList.remove("active-live");
+              el.armMicText.textContent = "ENABLE DEVICE MICROPHONE";
+              el.micStateTag.textContent = "MIC ENDED";
+              el.micDbCheck.textContent = "DISCONNECTED";
+              el.micMeterFill.style.width = "0%";
+              el.crtScreen.classList.add("powered-off");
+              logLine("[MIC]", "Audio input track ended. Tap ENABLE DEVICE MICROPHONE to reconnect.", { real: true });
+            }
+          };
+        }
         await populateMicDevices(activeTrack);
         return activeTrack?.label || "Device Microphone";
       }
 
       function describeMicError(err) {
         const name = err?.name || "";
+        const rawMsg = err?.message || "";
+        const inFrame = (() => { try { return window.self !== window.top; } catch { return true; } })();
+
         if (name === "NotAllowedError" || name === "PermissionDeniedError") {
-          return "Microphone permission was denied. Tap the lock/microphone icon in your browser address bar, allow Microphone access, then tap ENABLE DEVICE MICROPHONE again.";
+          if (inFrame) {
+            return {
+              text: `Microphone access was blocked inside the embedded frame (${name}${rawMsg ? ": " + rawMsg : ""}). Allow microphone permission in your browser bar or open Spirit Box directly in a standalone tab below.`,
+              suggestTab: true
+            };
+          }
+          return {
+            text: "Microphone permission was denied. Tap the lock or microphone icon in your browser address bar, set Microphone to Allow, then tap ENABLE DEVICE MICROPHONE again.",
+            suggestTab: false
+          };
         }
         if (name === "NotFoundError" || name === "DevicesNotFoundError") {
-          return "No microphone was detected on this device. Connect a mic or headset and try again.";
+          return {
+            text: "No microphone was detected on this device. Connect a headset or enable your built-in mic in system settings, then retry.",
+            suggestTab: false
+          };
         }
         if (name === "NotReadableError" || name === "TrackStartError") {
-          return "Your microphone is currently busy in another app or tab. Close other recording apps and retry.";
+          return {
+            text: "Your microphone is busy in another app or browser tab. Close other recording apps/tabs and try again.",
+            suggestTab: false
+          };
         }
-        return `Could not arm device microphone (${name || err?.message || "unknown error"}). Make sure you opened this tool in its own page over HTTPS and allowed microphone access.`;
+        return {
+          text: `Could not arm device microphone (${name || "Error"}${rawMsg ? ": " + rawMsg : ""}). Ensure HTTPS is active and microphone access is allowed.`,
+          suggestTab: inFrame
+        };
       }
 
       async function toggleRealMicScanner() {
@@ -1598,6 +1935,8 @@
           el.armMicBtn.classList.remove("active-live");
           el.armMicText.textContent = "ENABLE DEVICE MICROPHONE";
           el.micStateTag.textContent = "MIC OFF";
+          el.micDbCheck.textContent = "IDLE";
+          el.micMeterFill.style.width = "0%";
           el.clipNowBtn.disabled = true;
           el.recalBtn.disabled = true;
           el.whiteNoiseBedBtn.disabled = true;
@@ -1615,39 +1954,46 @@
           playClick(960);
           el.armMicBtn.classList.add("active-live");
           el.armMicText.textContent = "STOP MICROPHONE";
-          el.micStateTag.textContent = "MIC ACTIVE";
+          el.micStateTag.textContent = "MIC LIVE";
           el.crtScreen.classList.remove("powered-off");
           el.clipNowBtn.disabled = false;
           el.recalBtn.disabled = false;
           el.whiteNoiseBedBtn.disabled = false;
           el.askQuietBtn.disabled = false;
-          logLine("[MIC-OK]", `Connected to ${micLabel}.`, { real: true });
-          startSpeechListener();
+          logLine("[MIC-OK]", `Connected exclusively to ${micLabel} (${micSampleRate} Hz).`, { real: true });
           calibrateRoomFloor();
         } catch (err) {
           micArmed = false;
           el.armMicText.textContent = "ENABLE DEVICE MICROPHONE";
           el.micStateTag.textContent = "MIC BLOCKED";
-          const friendly = describeMicError(err);
-          showMicError(friendly);
-          logLine("[MIC-ERR]", friendly, { real: true });
+          const info = describeMicError(err);
+          showMicError(info.text, info.suggestTab);
+          logLine("[MIC-ERR]", info.text, { real: true });
         }
       }
 
       function computeVocalBandStats() {
         if (!micAnalyser || !micFreqBins || !micTimeBins) {
-          return { rmsDb: -90, vocalDb: -90, peakHz: 0 };
+          return { rmsDb: -90, vocalDb: -90, peakHz: 0, meterPct: 0 };
         }
-        micAnalyser.getByteTimeDomainData(micTimeBins);
         micAnalyser.getByteFrequencyData(micFreqBins);
+        micAnalyser.getByteTimeDomainData(micTimeBins);
 
         let sumSq = 0;
-        for (let i = 0; i < micTimeBins.length; i++) {
-          const v = (micTimeBins[i] - 128) / 128;
-          sumSq += v * v;
+        if (typeof micAnalyser.getFloatTimeDomainData === "function" && micFloatBins) {
+          micAnalyser.getFloatTimeDomainData(micFloatBins);
+          for (let i = 0; i < micFloatBins.length; i++) sumSq += micFloatBins[i] * micFloatBins[i];
+          sumSq /= micFloatBins.length;
+        } else {
+          for (let i = 0; i < micTimeBins.length; i++) {
+            const v = (micTimeBins[i] - 128) / 128;
+            sumSq += v * v;
+          }
+          sumSq /= micTimeBins.length;
         }
-        const rms = Math.sqrt(sumSq / micTimeBins.length);
+        const rms = Math.sqrt(sumSq);
         const rmsDb = rms > 0.00001 ? 20 * Math.log10(rms) : -90;
+        const meterPct = Math.max(0, Math.min(100, ((rmsDb + 68) / 62) * 100));
 
         const binHz = micSampleRate / micAnalyser.fftSize;
         const lowBin = Math.max(1, Math.floor(300 / binHz));
@@ -1659,8 +2005,8 @@
           if (val > peakVal) { peakVal = val; peakBin = b; }
         }
         const avg = sum / Math.max(1, highBin - lowBin + 1);
-        const vocalDb = avg > 0.5 ? (avg / 255) * 65 - 70 : -85;
-        return { rmsDb, vocalDb, peakHz: Math.round(peakBin * binHz) };
+        const vocalDb = avg > 0.5 ? (avg / 255) * 70 - 76 : -86;
+        return { rmsDb, vocalDb, peakHz: peakVal > 8 ? Math.round(peakBin * binHz) : 0, meterPct };
       }
 
       function calibrateRoomFloor() {
@@ -1673,7 +2019,7 @@
         const step = () => {
           if (!micArmed) return;
           const st = computeVocalBandStats();
-          if (st.vocalDb > -88) samples.push(st.vocalDb);
+          if (st.vocalDb > -89) samples.push(st.vocalDb);
           if (performance.now() - start < 2800) {
             window.setTimeout(step, 120);
           } else {
@@ -1682,7 +2028,7 @@
               samples.sort((a, b) => a - b);
               roomFloorDb = samples[Math.floor(samples.length * 0.6)];
             } else {
-              roomFloorDb = -54;
+              roomFloorDb = -58;
             }
             el.micStateTag.textContent = "SCANNING ROOM";
             el.crtAlert.textContent = "";
@@ -1730,10 +2076,8 @@
           deltaDb: deltaDb || 0,
           durationSec: (pcm.length / micSampleRate).toFixed(1),
           pcm,
-          sampleRate: micSampleRate,
-          transcript: latestSttWords || ""
+          sampleRate: micSampleRate
         };
-        latestSttWords = "";
         realClips.unshift(clip);
         if (realClips.length > 12) realClips.pop();
 
@@ -1769,10 +2113,10 @@
           const lp = ctx.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 3400;
           const peak = ctx.createBiquadFilter(); peak.type = "peaking"; peak.frequency.value = 1450; peak.Q.value = 1.2; peak.gain.value = 10;
           const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -34; comp.ratio.value = 8;
-          const boostGain = ctx.createGain(); boostGain.gain.value = 2.8;
+          const boostGain = ctx.createGain(); boostGain.gain.value = 2.6;
           src.connect(hp); hp.connect(lp); lp.connect(peak); peak.connect(comp); comp.connect(boostGain); boostGain.connect(ctx.destination);
         } else {
-          const rawGain = ctx.createGain(); rawGain.gain.value = 1.4;
+          const rawGain = ctx.createGain(); rawGain.gain.value = 1.3;
           src.connect(rawGain); rawGain.connect(ctx.destination);
         }
 
@@ -1818,11 +2162,12 @@
       }
 
       /* =====================================================================
-       * 5. BRAND-NEW STORY AUDIO SYNTHESIZER (4 UNIQUE MYSTERY SOUNDSCAPES!)
+       * 5. 12 CUSTOM SYNTHESIZED CHESTER COUNTY MYSTERY AUDIO CUES
        * ===================================================================== */
       function getClosestClue() {
-        let best = MYSTERY_CLUES[0], minDiff = Infinity;
-        for (const c of MYSTERY_CLUES) {
+        const list = getActiveMystery().clues;
+        let best = list[0], minDiff = Infinity;
+        for (const c of list) {
           const d = Math.abs(frequency - c.driftFreq);
           if (d < minDiff) { minDiff = d; best = c; }
         }
@@ -1830,9 +2175,11 @@
       }
 
       window.setInterval(() => {
-        for (const c of MYSTERY_CLUES) {
-          const offset = (Math.random() - 0.5) * 0.36;
-          c.driftFreq = Math.round((c.baseFreq + offset) * 10) / 10;
+        for (const m of MYSTERIES) {
+          for (const c of m.clues) {
+            const offset = (Math.random() - 0.5) * 0.34;
+            c.driftFreq = Math.round((c.baseFreq + offset) * 10) / 10;
+          }
         }
       }, 10000);
 
@@ -1904,7 +2251,6 @@
         }
       }
 
-      // 4 BRAND-NEW MYSTERY AUDIO CUES (Railroad Spikes, Quarantine Bell, Telegraph Morse "MILE 59", Phantom Steam Horn + Shovel)
       function playMysteryAudio(fxType) {
         if (!audioCtx || !masterGain) return;
         const t = audioCtx.currentTime;
@@ -1917,11 +2263,10 @@
           return b;
         };
 
+        // --- CASE I: MILE 59 ---
         if (fxType === "railroad_spike") {
-          // Clue 1 (90.7 MHz): Heavy iron sledgehammer strikes on steel railroad rail + howling valley wind
           [0, 0.62, 1.24].forEach((off, idx) => {
-            const freqs = [518, 1294, 2180, 3420];
-            freqs.forEach((f, i) => {
+            [518, 1294, 2180, 3420].forEach((f, i) => {
               const osc = audioCtx.createOscillator();
               const g = audioCtx.createGain();
               osc.type = i === 0 ? "triangle" : "square";
@@ -1931,7 +2276,6 @@
               osc.connect(g); g.connect(dest); g.connect(masterGain);
               osc.start(t + off); osc.stop(t + off + 0.9);
             });
-            // Wooden railroad tie impact thud
             const thud = audioCtx.createOscillator();
             const tg = audioCtx.createGain();
             thud.type = "sine";
@@ -1943,20 +2287,18 @@
             thud.start(t + off); thud.stop(t + off + 0.24);
           });
         } else if (fxType === "quarantine_bell") {
-          // Clue 2 (95.4 MHz): Cracked iron quarantine bell + heavy August rain
           [0, 1.15].forEach((off) => {
             [196, 391, 587, 932, 1480].forEach((f, i) => {
               const osc = audioCtx.createOscillator();
               const g = audioCtx.createGain();
               osc.type = i % 2 ? "sine" : "triangle";
-              osc.frequency.setValueAtTime(f * (i === 2 ? 0.97 : 1), t + off); // cracked detune
+              osc.frequency.setValueAtTime(f * (i === 2 ? 0.97 : 1), t + off);
               g.gain.setValueAtTime(0.22 / (i + 1), t + off);
               g.gain.exponentialRampToValueAtTime(0.0007, t + off + 2.1 - i * 0.22);
               osc.connect(g); g.connect(dest); g.connect(masterGain);
               osc.start(t + off); osc.stop(t + off + 2.2);
             });
           });
-          // August rain hiss wash
           const rain = audioCtx.createBufferSource();
           rain.buffer = makeNoise(2.6);
           const bp = audioCtx.createBiquadFilter(); bp.type = "bandpass"; bp.frequency.value = 1800; bp.Q.value = 0.7;
@@ -1967,8 +2309,7 @@
           rain.connect(bp); bp.connect(rg); rg.connect(masterGain);
           rain.start(t);
         } else if (fxType === "morse_ledger") {
-          // Clue 3 (100.8 MHz): Vintage telegraph Morse code for "5 9" (..... ----.) + fluttering tape static
-          const pattern = [1, 1, 1, 1, 1, 0, 3, 3, 3, 3, 1]; // 5 = 5 dots, 9 = 4 dashes + 1 dot
+          const pattern = [1, 1, 1, 1, 1, 0, 3, 3, 3, 3, 1];
           let cursor = t + 0.05;
           pattern.forEach((unit) => {
             if (unit === 0) { cursor += 0.2; return; }
@@ -1986,7 +2327,6 @@
             cursor += dur + 0.085;
           });
         } else if (fxType === "steam_excavation") {
-          // Clue 4 (106.1 MHz): Distant phantom minor-chord steam locomotive horn + stony shovel scrape
           [146.8, 174.6, 220.0, 293.6].forEach((f, i) => {
             const osc = audioCtx.createOscillator();
             const lpf = audioCtx.createBiquadFilter();
@@ -2001,7 +2341,6 @@
             osc.connect(lpf); lpf.connect(g); g.connect(dest); g.connect(masterGain);
             osc.start(t); osc.stop(t + 2.6);
           });
-          // Stony earth scrape
           const scrape = audioCtx.createBufferSource();
           scrape.buffer = makeNoise(0.9);
           const bp = audioCtx.createBiquadFilter(); bp.type = "bandpass"; bp.frequency.setValueAtTime(900, t + 0.7); bp.frequency.linearRampToValueAtTime(2400, t + 1.4); bp.Q.value = 2.6;
@@ -2011,6 +2350,171 @@
           sg.gain.exponentialRampToValueAtTime(0.001, t + 1.55);
           scrape.connect(bp); bp.connect(sg); sg.connect(masterGain);
           scrape.start(t + 0.7);
+
+        // --- CASE II: SUB-LEVEL B (PENNHURST) ---
+        } else if (fxType === "steel_tunnel_door") {
+          // Heavy subterranean steel door slam + hollow metallic corridor ring
+          const slam = audioCtx.createBufferSource();
+          slam.buffer = makeNoise(0.5);
+          const lp = audioCtx.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 340;
+          const sg = audioCtx.createGain();
+          sg.gain.setValueAtTime(0.65, t);
+          sg.gain.exponentialRampToValueAtTime(0.001, t + 0.48);
+          slam.connect(lp); lp.connect(sg); sg.connect(dest); sg.connect(masterGain);
+          slam.start(t);
+          [92, 184, 311, 619].forEach((f, i) => {
+            const osc = audioCtx.createOscillator();
+            const g = audioCtx.createGain();
+            osc.type = i < 2 ? "sine" : "triangle";
+            osc.frequency.setValueAtTime(f, t);
+            osc.frequency.exponentialRampToValueAtTime(f * 0.72, t + 1.4);
+            g.gain.setValueAtTime(0.32 / (i + 1), t);
+            g.gain.exponentialRampToValueAtTime(0.0008, t + 1.6);
+            osc.connect(g); g.connect(dest); g.connect(masterGain);
+            osc.start(t); osc.stop(t + 1.7);
+          });
+        } else if (fxType === "ballast_footsteps") {
+          // Flickering 60/120Hz fluorescent tube buzz + 3 slow corridor footsteps
+          [60, 120, 240].forEach((f, i) => {
+            const osc = audioCtx.createOscillator();
+            const g = audioCtx.createGain();
+            osc.type = "sawtooth";
+            osc.frequency.setValueAtTime(f, t);
+            g.gain.setValueAtTime(0.045 / (i + 1), t);
+            g.gain.setValueAtTime(0.01, t + 0.45);
+            g.gain.setValueAtTime(0.055 / (i + 1), t + 0.55);
+            g.gain.exponentialRampToValueAtTime(0.001, t + 2.2);
+            osc.connect(g); g.connect(masterGain);
+            osc.start(t); osc.stop(t + 2.25);
+          });
+          [0.2, 0.88, 1.56].forEach((off) => {
+            const step = audioCtx.createBufferSource();
+            step.buffer = makeNoise(0.14);
+            const bp = audioCtx.createBiquadFilter(); bp.type = "bandpass"; bp.frequency.value = 460; bp.Q.value = 1.6;
+            const g = audioCtx.createGain();
+            g.gain.setValueAtTime(0.38, t + off);
+            g.gain.exponentialRampToValueAtTime(0.001, t + off + 0.13);
+            step.connect(bp); bp.connect(g); g.connect(dest); g.connect(masterGain);
+            step.start(t + off);
+          });
+        } else if (fxType === "broadcast_1968") {
+          // 1968 vintage TV test tone + 3-note newsroom chime + static wash
+          const notes = [523.2, 659.2, 440.0];
+          notes.forEach((f, i) => {
+            const osc = audioCtx.createOscillator();
+            const g = audioCtx.createGain();
+            osc.type = "sine";
+            osc.frequency.setValueAtTime(f, t + i * 0.28);
+            g.gain.setValueAtTime(0.18, t + i * 0.28);
+            g.gain.exponentialRampToValueAtTime(0.001, t + i * 0.28 + 0.55);
+            osc.connect(g); g.connect(dest); g.connect(masterGain);
+            osc.start(t + i * 0.28); osc.stop(t + i * 0.28 + 0.6);
+          });
+          const carrier = audioCtx.createOscillator();
+          const cg = audioCtx.createGain();
+          carrier.type = "sine";
+          carrier.frequency.setValueAtTime(1000, t + 0.95);
+          cg.gain.setValueAtTime(0.09, t + 0.95);
+          cg.gain.exponentialRampToValueAtTime(0.001, t + 2.1);
+          carrier.connect(cg); cg.connect(masterGain);
+          carrier.start(t + 0.95); carrier.stop(t + 2.15);
+        } else if (fxType === "padlock_chains") {
+          // Metallic iron chain links rattling + final heavy padlock snap
+          [0, 0.14, 0.28, 0.44, 0.62, 1.05].forEach((off, idx) => {
+            const isSnap = idx === 5;
+            [1420, 2380, 3890].forEach((f, i) => {
+              const osc = audioCtx.createOscillator();
+              const g = audioCtx.createGain();
+              osc.type = "square";
+              osc.frequency.setValueAtTime(f * (isSnap ? 0.78 : 0.92 + Math.random() * 0.16), t + off);
+              g.gain.setValueAtTime((isSnap ? 0.26 : 0.14) / (i + 1), t + off);
+              g.gain.exponentialRampToValueAtTime(0.0008, t + off + (isSnap ? 0.6 : 0.16));
+              osc.connect(g); g.connect(dest); g.connect(masterGain);
+              osc.start(t + off); osc.stop(t + off + (isSnap ? 0.65 : 0.18));
+            });
+          });
+
+        // --- CASE III: MIDNIGHT SWITCH (DOWNINGTOWN TWIN TUNNELS) ---
+        } else if (fxType === "arch_footsteps") {
+          // Double slapback stone-arch footsteps echoing inside twin bores
+          [0, 0.58, 1.16].forEach((off) => {
+            [0, 0.14, 0.31].forEach((echoOff, k) => {
+              const step = audioCtx.createBufferSource();
+              step.buffer = makeNoise(0.11);
+              const bp = audioCtx.createBiquadFilter(); bp.type = "bandpass"; bp.frequency.value = 680 - k * 110; bp.Q.value = 2.2;
+              const g = audioCtx.createGain();
+              g.gain.setValueAtTime(0.36 / (k + 1), t + off + echoOff);
+              g.gain.exponentialRampToValueAtTime(0.001, t + off + echoOff + 0.1);
+              step.connect(bp); bp.connect(g); g.connect(dest); g.connect(masterGain);
+              step.start(t + off + echoOff);
+            });
+          });
+        } else if (fxType === "masonry_whistle") {
+          // Distant freight horn reverberating through twin stone arches
+          [164.8, 207.6, 246.9, 329.6].forEach((f, i) => {
+            const osc = audioCtx.createOscillator();
+            const bp = audioCtx.createBiquadFilter();
+            const g = audioCtx.createGain();
+            osc.type = "sawtooth";
+            osc.frequency.setValueAtTime(f, t);
+            osc.frequency.linearRampToValueAtTime(f * 0.94, t + 2.4);
+            bp.type = "bandpass"; bp.frequency.value = 460; bp.Q.value = 1.4;
+            g.gain.setValueAtTime(0.001, t);
+            g.gain.linearRampToValueAtTime(0.16 / (i + 0.8), t + 0.35);
+            g.gain.exponentialRampToValueAtTime(0.001, t + 2.5);
+            osc.connect(bp); bp.connect(g); g.connect(dest); g.connect(masterGain);
+            osc.start(t); osc.stop(t + 2.6);
+          });
+        } else if (fxType === "creek_drips") {
+          // Brandywine Creek water rush + resonant stone-ceiling water droplets
+          const creek = audioCtx.createBufferSource();
+          creek.buffer = makeNoise(2.4);
+          const bp = audioCtx.createBiquadFilter(); bp.type = "bandpass"; bp.frequency.value = 1250; bp.Q.value = 0.85;
+          const cg = audioCtx.createGain();
+          cg.gain.setValueAtTime(0.001, t);
+          cg.gain.linearRampToValueAtTime(0.18, t + 0.4);
+          cg.gain.exponentialRampToValueAtTime(0.001, t + 2.35);
+          creek.connect(bp); bp.connect(cg); cg.connect(masterGain);
+          creek.start(t);
+          [0.25, 0.72, 1.28, 1.76].forEach((off, idx) => {
+            const osc = audioCtx.createOscillator();
+            const g = audioCtx.createGain();
+            osc.type = "sine";
+            const startF = 680 + idx * 95;
+            osc.frequency.setValueAtTime(startF, t + off);
+            osc.frequency.exponentialRampToValueAtTime(startF * 1.65, t + off + 0.09);
+            g.gain.setValueAtTime(0.24, t + off);
+            g.gain.exponentialRampToValueAtTime(0.001, t + off + 0.14);
+            osc.connect(g); g.connect(dest); g.connect(masterGain);
+            osc.start(t + off); osc.stop(t + off + 0.16);
+          });
+        } else if (fxType === "lantern_draft") {
+          // Cold wind gust sweeping through the arch + creaking rusted lantern bail
+          const wind = audioCtx.createBufferSource();
+          wind.buffer = makeNoise(2.5);
+          const bp = audioCtx.createBiquadFilter();
+          bp.type = "bandpass";
+          bp.frequency.setValueAtTime(320, t);
+          bp.frequency.linearRampToValueAtTime(780, t + 1.1);
+          bp.frequency.linearRampToValueAtTime(290, t + 2.4);
+          bp.Q.value = 4.2;
+          const wg = audioCtx.createGain();
+          wg.gain.setValueAtTime(0.001, t);
+          wg.gain.linearRampToValueAtTime(0.28, t + 0.9);
+          wg.gain.exponentialRampToValueAtTime(0.001, t + 2.45);
+          wind.connect(bp); bp.connect(wg); wg.connect(dest); wg.connect(masterGain);
+          wind.start(t);
+          [0.45, 1.35].forEach((off) => {
+            const creak = audioCtx.createOscillator();
+            const g = audioCtx.createGain();
+            creak.type = "sawtooth";
+            creak.frequency.setValueAtTime(1120, t + off);
+            creak.frequency.linearRampToValueAtTime(740, t + off + 0.32);
+            g.gain.setValueAtTime(0.06, t + off);
+            g.gain.exponentialRampToValueAtTime(0.001, t + off + 0.36);
+            creak.connect(g); g.connect(dest); g.connect(masterGain);
+            creak.start(t + off); creak.stop(t + off + 0.38);
+          });
         } else if (fxType === "solved_chime") {
           [293.6, 440, 587.3, 880].forEach((f, i) => {
             const osc = audioCtx.createOscillator();
@@ -2091,7 +2595,7 @@
         el.surgeBanner.classList.add("show");
         el.degaussBtn.classList.add("crimson", "active-live");
         logLine("[SURGE]", "EMF OVERLOAD! Hit DEGAUSS to stabilize the receiver!", { cls: "t-evp" });
-        playMysteryAudio("railroad_spike");
+        playMysteryAudio("steel_tunnel_door");
         updateGameAudio(false);
       }
 
@@ -2125,6 +2629,7 @@
         logLine("[PROBE]", label, { cls: "t-dim" });
 
         const prox = getClosestClue();
+        const save = getCaseSave();
         if (prox.locked) {
           const clue = prox.clue;
           const phrase = clue.transmissions[Math.floor(Math.random() * clue.transmissions.length)];
@@ -2145,13 +2650,11 @@
               el.crtScreen.classList.remove("evp-hot");
               setGameBusy(false);
 
-              const prev = saveState.clues[clue.id];
+              const prev = save.clues[clue.id];
               const rank = { "Class A": 3, "Class B": 2, "Class C": 1 };
               if (!prev || (rank[grade] || 0) > (rank[prev.grade] || 0)) {
-                saveState.score = (saveState.score || 0) + pts;
-                gameScore = saveState.score;
-                el.gameScoreTag.textContent = `SCORE: ${gameScore}`;
-                saveState.clues[clue.id] = {
+                save.score = (save.score || 0) + pts;
+                save.clues[clue.id] = {
                   freq: clue.baseFreq,
                   chapter: clue.chapter,
                   grade,
@@ -2160,6 +2663,7 @@
                   time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
                 };
                 persistState();
+                renderMysteryUI();
                 renderEvidenceLocker();
               }
 
@@ -2187,6 +2691,7 @@
 
       async function toggleGamePower() {
         gamePowerOn = !gamePowerOn;
+        const active = getActiveMystery();
         if (gamePowerOn) {
           await ensureAudioContext();
           playClick(920);
@@ -2199,7 +2704,7 @@
           el.echoBtn.disabled = false;
           el.degaussBtn.disabled = false;
           setGameBusy(false);
-          logLine("[SB-7X]", "Operation Mile 59 live. Sweep 87.5–108.0 MHz to decode all 4 archive clues.");
+          logLine("[SB-7X]", `${active.shortLabel} live. Sweep 87.5–108.0 MHz to decode all 4 archive clues.`);
         } else {
           setSweepMode("manual");
           if ("speechSynthesis" in window) window.speechSynthesis.cancel();
@@ -2223,11 +2728,86 @@
       }
 
       /* =====================================================================
-       * 6. MODE SWITCHING, DEDUCTION BOARD & EVIDENCE LOCKER
+       * 6. 3-CASE SWITCHER, MODE SWITCHING, DEDUCTION BOARD & LOCKER
        * ===================================================================== */
+      function renderMysteryUI() {
+        const active = getActiveMystery();
+        const save = getCaseSave();
+
+        // Render 3-case selector bar
+        el.caseSelectorRow.innerHTML = "";
+        MYSTERIES.forEach((m) => {
+          const ms = getCaseSave(m.id);
+          const count = m.clues.filter((c) => Boolean(ms.clues[c.id])).length;
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "case-pick-btn" + (m.id === active.id ? " active" : "") + (ms.solved ? " solved" : "");
+          const top = document.createElement("span");
+          top.innerHTML = ms.solved ? `${m.shortLabel} <span class="case-check">&#10003;</span>` : m.shortLabel;
+          const sub = document.createElement("small");
+          sub.textContent = ms.solved ? `SOLVED · ${m.targetCode}` : `${m.subLabel} · ${count}/4`;
+          btn.appendChild(top);
+          btn.appendChild(sub);
+          btn.addEventListener("click", () => {
+            if (activeMysteryId === m.id) return;
+            activeMysteryId = m.id;
+            persistState();
+            agitation = 0;
+            isSurge = false;
+            el.unit.classList.remove("surge-glitch");
+            el.surgeBanner.classList.remove("show");
+            el.deductionFeedback.textContent = "";
+            renderMysteryUI();
+            renderEvidenceLocker();
+            if (mode === "game") {
+              el.metaLine1.textContent = m.metaBanner;
+              logLine("[CASE]", `Loaded ${m.shortLabel}. Sweep 87.5–108.0 MHz for 4 fresh transmissions.`);
+            }
+          });
+          el.caseSelectorRow.appendChild(btn);
+        });
+
+        el.storyBriefTitle.textContent = active.headline;
+        el.storyBriefCopy.textContent = active.briefing;
+        el.deductionPrompt.textContent = active.deductionPrompt;
+        el.gameScoreTag.textContent = `SCORE: ${save.score || 0}`;
+        if (mode === "game") el.metaLine1.textContent = active.metaBanner;
+
+        // Render deduction choices for active mystery
+        el.deductionGrid.innerHTML = "";
+        active.deductionChoices.forEach((choice) => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "deduction-choice" + (save.solved && choice.id === active.targetCaseId ? " correct" : "");
+          btn.innerHTML = `<strong>${choice.tag}</strong>${choice.name}`;
+          btn.addEventListener("click", async () => {
+            await ensureAudioContext();
+            if (choice.id === active.targetCaseId) {
+              btn.classList.add("correct");
+              el.deductionFeedback.textContent = `MATCH CONFIRMED: Case File ${active.targetCode} unlocked!`;
+              if (!save.solved) {
+                save.solved = true;
+                save.score = (save.score || 0) + 500;
+                persistState();
+              }
+              renderMysteryUI();
+              renderEvidenceLocker();
+              playMysteryAudio("solved_chime");
+              window.setTimeout(openSolvedModal, 420);
+            } else {
+              btn.classList.add("wrong");
+              playClick(260);
+              el.deductionFeedback.textContent = active.wrongHint;
+            }
+          });
+          el.deductionGrid.appendChild(btn);
+        });
+      }
+
       function switchMode(next) {
         mode = next;
         const isReal = mode === "real";
+        const active = getActiveMystery();
         el.modeRealBtn.className = "mode-btn" + (isReal ? " active-real" : "");
         el.modeGameBtn.className = "mode-btn" + (!isReal ? " active-game" : "");
         el.modeRealBtn.setAttribute("aria-selected", String(isReal));
@@ -2257,10 +2837,10 @@
         } else {
           el.crtScreen.classList.toggle("powered-off", !gamePowerOn);
           el.offTitle.textContent = "SB-7X RECEIVER OFF";
-          el.offHint.textContent = "Flip POWER ON to sweep 87.5–108.0 MHz, decode all 4 Operation Mile 59 clues, and identify the Chester County Case File.";
+          el.offHint.textContent = "Pick any Chester County mystery above, flip POWER ON, and sweep 87.5–108.0 MHz to decode all 4 clues.";
           el.mainReadout.textContent = frequency.toFixed(1);
           el.mainUnit.textContent = "MHz FM";
-          el.metaLine1.textContent = "OPERATION MILE 59 // 4 AUDIO CLUES";
+          el.metaLine1.textContent = active.metaBanner;
           el.metaLine2.textContent = "FOLLOW COLD SPOTS & SPECTROGRAM";
           el.stat1Label.textContent = "AMBIENT TEMP";
           el.stat2Label.textContent = "AGITATION";
@@ -2280,15 +2860,17 @@
       }
 
       function renderEvidenceLocker() {
-        const clueCount = MYSTERY_CLUES.filter((c) => Boolean(saveState.clues[c.id])).length;
-        el.clueProgressTag.textContent = `${clueCount} / ${MYSTERY_CLUES.length} CLUES DECODED`;
-        el.lockerBadge.textContent = `${realClips.length} REAL CLIPS · ${clueCount}/${MYSTERY_CLUES.length} CLUES`;
+        const active = getActiveMystery();
+        const save = getCaseSave();
+        const clueCount = active.clues.filter((c) => Boolean(save.clues[c.id])).length;
+        el.clueProgressTag.textContent = `${clueCount} / ${active.clues.length} CLUES DECODED`;
+        el.lockerBadge.textContent = `${realClips.length} REAL CLIPS · ${clueCount}/${active.clues.length} CLUES`;
         el.tabRealClips.textContent = `Real Mic Clips (${realClips.length})`;
-        el.tabCaseLog.textContent = `Mystery Clue Log (${clueCount}/${MYSTERY_CLUES.length})`;
-        el.gameScoreTag.textContent = `SCORE: ${saveState.score || 0}`;
+        el.tabCaseLog.textContent = `Mystery Clue Log (${clueCount}/${active.clues.length})`;
+        el.gameScoreTag.textContent = `SCORE: ${save.score || 0}`;
 
-        el.deductionPanel.classList.toggle("hidden", clueCount < MYSTERY_CLUES.length);
-        el.openSolvedBtn.classList.toggle("hidden", !saveState.solved);
+        el.deductionPanel.classList.toggle("hidden", clueCount < active.clues.length);
+        el.openSolvedBtn.classList.toggle("hidden", !save.solved);
 
         // Real Mic Clips Pane
         el.realClipsPane.innerHTML = "";
@@ -2306,9 +2888,7 @@
             top.innerHTML = `<span>#${realClips.length - idx} · ${clip.reason} (${clip.time})</span><span style="color:#58d5e8;">${clip.peakHz} Hz · +${clip.deltaDb.toFixed(1)} dB</span>`;
             const sub = document.createElement("p");
             sub.className = "card-sub";
-            sub.textContent = clip.transcript
-              ? `Real ${clip.durationSec}s mic capture · Live STT heard: "${clip.transcript}"`
-              : `Real ${clip.durationSec}s device microphone audio — inspect with EVP Boost, 0.65× Slow, or Reverse.`;
+            sub.textContent = `Real ${clip.durationSec}s device microphone audio — inspect with EVP Boost, 0.65× Slow, or Reverse.`;
 
             const bar = document.createElement("div");
             bar.className = "forensic-bar";
@@ -2330,8 +2910,8 @@
 
         // Mystery Clue Log Pane
         el.caseLogPane.innerHTML = "";
-        MYSTERY_CLUES.forEach((clue) => {
-          const entry = saveState.clues[clue.id];
+        active.clues.forEach((clue) => {
+          const entry = save.clues[clue.id];
           const card = document.createElement("div");
           card.className = "case-card" + (entry ? " found" : "");
 
@@ -2356,9 +2936,16 @@
       }
 
       function openSolvedModal() {
+        const active = getActiveMystery();
+        const save = getCaseSave();
+        el.solvedStamp.textContent = `CASE MATCH VERIFIED // ${active.targetCode}`;
+        el.solvedHeading.textContent = active.solvedTitle;
+        el.solvedCopy.textContent = active.solvedCopy;
+        el.solvedCaseLink.href = active.targetUrl;
+        el.solvedCaseLink.textContent = `Open Case File ${active.targetCode} →`;
         el.solvedSummaryList.innerHTML = "";
-        MYSTERY_CLUES.forEach((clue) => {
-          const e = saveState.clues[clue.id];
+        active.clues.forEach((clue) => {
+          const e = save.clues[clue.id];
           const row = document.createElement("div");
           row.className = "summary-row";
           row.innerHTML = `<strong>${clue.baseFreq.toFixed(1)} MHz · ${clue.chapter} [${e?.grade || "Logged"}]</strong><span>${clue.summary}</span>`;
@@ -2407,6 +2994,8 @@
             el.mainReadout.textContent = `+${deltaDb.toFixed(1)}`;
             el.stat2Val.textContent = stats.peakHz ? `${stats.peakHz} Hz` : "QUIET";
             el.stat2Val.className = "v" + (deltaDb >= triggerDeltaDb ? " danger" : " ok");
+            el.micDbCheck.textContent = `${stats.rmsDb.toFixed(0)} dBFS`;
+            el.micMeterFill.style.width = `${stats.meterPct.toFixed(0)}%`;
 
             const nowMs = Date.now();
             const inQuiet = nowMs < quietScanUntil;
@@ -2450,6 +3039,8 @@
             el.ledSegs.forEach((s) => { s.className = "led-seg"; });
           }
         } else if (gamePowerOn) {
+          const active = getActiveMystery();
+          const save = getCaseSave();
           const prox = getClosestClue();
           const targetTemp = 54.2 - prox.strength * prox.clue.tempDrop - (isGameBusy ? 6 : 0);
           ambientTemp += (targetTemp - ambientTemp) * 0.04;
@@ -2459,8 +3050,8 @@
           el.stat1Val.className = "v" + (ambientTemp <= 39 ? " cold" : "");
           el.stat2Val.textContent = `${Math.round(agitation)}%`;
           el.stat2Val.className = "v" + (agitation >= 70 ? " danger" : "");
-          const count = MYSTERY_CLUES.filter((c) => Boolean(saveState.clues[c.id])).length;
-          el.stat3Val.textContent = `${count} / ${MYSTERY_CLUES.length}`;
+          const count = active.clues.filter((c) => Boolean(save.clues[c.id])).length;
+          el.stat3Val.textContent = `${count} / ${active.clues.length}`;
 
           if (!isSurge && !isGameBusy) {
             el.crtAlert.textContent = prox.locked
@@ -2532,7 +3123,8 @@
           logLine("[MIC]", `Switched input device to ${label}.`, { real: true });
           calibrateRoomFloor();
         } catch (err) {
-          showMicError(describeMicError(err));
+          const info = describeMicError(err);
+          showMicError(info.text, info.suggestTab);
         }
       });
 
@@ -2541,6 +3133,13 @@
         if (!micArmed) return;
         const st = computeVocalBandStats();
         void captureRealMicClip("Manual 6s Capture", st.peakHz, Math.max(0, st.vocalDb - roomFloorDb));
+      });
+      el.preampSlider.addEventListener("input", () => {
+        micPreampFactor = Number(el.preampSlider.value) / 10;
+        el.preampVal.textContent = `${micPreampFactor.toFixed(1)}×`;
+        if (micPreampGain && audioCtx) {
+          micPreampGain.gain.setTargetAtTime(micPreampFactor, audioCtx.currentTime, 0.03);
+        }
       });
       el.sensSlider.addEventListener("input", () => {
         triggerDeltaDb = Number(el.sensSlider.value);
@@ -2627,35 +3226,15 @@
             el.gameMicText.textContent = "VOICE ASK / DECODE CLUE";
             runMysteryProbe(peakLoud > 0.65 ? "Voice inquiry (LOUD!)" : "Voice inquiry transmitted", peakLoud);
           }, 2400);
-        } catch {
-          runMysteryProbe('"Who is calling?" (no-mic fallback)', 0.15);
+        } catch (err) {
+          const info = describeMicError(err);
+          logLine("[MIC-FALLBACK]", `${info.text} Running probe automatically...`, { cls: "t-dim" });
+          runMysteryProbe('"Who is calling?" (preset fallback)', 0.15);
         }
       });
 
       el.promptBtns.forEach((btn) => {
         btn.addEventListener("click", () => runMysteryProbe(btn.textContent || "Probe", 0.15));
-      });
-
-      // Deduction choices (Identify the matching real Chester County archive case)
-      el.deductionChoices.forEach((btn) => {
-        btn.addEventListener("click", async () => {
-          const picked = btn.getAttribute("data-case");
-          await ensureAudioContext();
-          if (picked === TARGET_CASE_ID) {
-            btn.classList.add("correct");
-            el.deductionFeedback.textContent = "MATCH CONFIRMED: Case File CADA-0004 (Duffy's Cut, 1832) unlocked!";
-            saveState.solved = true;
-            saveState.score = (saveState.score || 0) + 500;
-            persistState();
-            renderEvidenceLocker();
-            playMysteryAudio("solved_chime");
-            window.setTimeout(openSolvedModal, 450);
-          } else {
-            btn.classList.add("wrong");
-            playClick(260);
-            el.deductionFeedback.textContent = "Not a match — check your 4 clues (57 laborers · August 1832 · King & Sugartown · 2009 excavation).";
-          }
-        });
       });
 
       // Fine-tune +/- buttons
@@ -2716,19 +3295,20 @@
       el.modalCloseBtn.addEventListener("click", () => el.solvedModal.classList.remove("open"));
 
       const doReset = () => {
-        saveState = { clues: {}, solved: false, score: 0 };
-        gameScore = 0;
+        const active = getActiveMystery();
+        store.cases[active.id] = { clues: {}, solved: false, score: 0 };
         persistState();
-        el.deductionChoices.forEach((b) => b.classList.remove("wrong", "correct"));
         el.deductionFeedback.textContent = "";
         el.solvedModal.classList.remove("open");
+        renderMysteryUI();
         renderEvidenceLocker();
-        logLine("[RESET]", "Operation Mile 59 reset. Sweep all 4 bands to decode fresh clues.");
+        logLine("[RESET]", `${active.shortLabel} reset. Sweep all 4 bands to decode fresh clues.`);
       };
       el.resetAllBtn.addEventListener("click", doReset);
       el.modalResetBtn.addEventListener("click", doReset);
 
       setFrequency(88.9, false);
+      renderMysteryUI();
       renderEvidenceLocker();
       switchMode("real");
       renderLoop();

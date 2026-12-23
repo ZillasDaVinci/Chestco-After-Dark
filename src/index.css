@@ -392,7 +392,88 @@
     max-width: calc(100vw - 32px) !important;
     box-shadow: none !important;
   }
+
+  /* Ink-friendly black-on-white Printable Case Field Sheet */
+  body.print-case-sheet-mode {
+    background: #ffffff !important;
+    color: #111111 !important;
+  }
+  body.print-case-sheet-mode * {
+    visibility: hidden !important;
+  }
+  body.print-case-sheet-mode #chestco-case-field-sheet,
+  body.print-case-sheet-mode #chestco-case-field-sheet * {
+    visibility: visible !important;
+    color: #111111 !important;
+    border-color: #444444 !important;
+    background-color: transparent !important;
+    box-shadow: none !important;
+  }
+  body.print-case-sheet-mode #chestco-case-field-sheet {
+    display: block !important;
+    position: absolute !important;
+    left: 0 !important;
+    top: 0 !important;
+    width: 100% !important;
+    padding: 0.4in !important;
+    background: #ffffff !important;
+  }
+  .night-vision-veil {
+    display: none !important;
+  }
 }
+
+/* ==========================================================================
+   Night-Vision Red-Light Mode (Field Investigation / Dark-Adapted Eyes)
+   Never applies CSS filter on html/body so position:fixed elements stay intact.
+   ========================================================================== */
+.night-vision-veil {
+  pointer-events: none;
+  position: fixed;
+  inset: 0;
+  z-index: 85;
+  background: radial-gradient(circle at 50% 35%, rgba(120, 0, 0, 0.22), rgba(55, 0, 0, 0.46));
+  mix-blend-mode: multiply;
+}
+
+html.night-vision-mode,
+html.night-vision-mode body {
+  background-color: #060102 !important;
+  color: #e25555 !important;
+}
+
+html.night-vision-mode header,
+html.night-vision-mode nav,
+html.night-vision-mode aside,
+html.night-vision-mode main,
+html.night-vision-mode footer {
+  color: #e25555;
+}
+
+html.night-vision-mode .text-\[\#E5E5E5\],
+html.night-vision-mode .text-white {
+  color: #ee6a6a !important;
+}
+
+html.night-vision-mode .text-\[\#D8C7A3\],
+html.night-vision-mode .text-\[\#9B8050\],
+html.night-vision-mode .text-\[\#C0A36A\] {
+  color: #c94141 !important;
+}
+
+html.night-vision-mode .bg-\[\#08090B\],
+html.night-vision-mode .bg-\[\#0F1115\],
+html.night-vision-mode .bg-\[\#101214\],
+html.night-vision-mode .bg-\[\#15171B\],
+html.night-vision-mode .bg-\[\#1D2026\] {
+  background-color: #0b0203 !important;
+}
+
+html.night-vision-mode img,
+html.night-vision-mode .leaflet-tile-pane {
+  filter: sepia(1) hue-rotate(-52deg) saturate(3.2) brightness(0.62) contrast(1.08);
+}
+
 
 
 

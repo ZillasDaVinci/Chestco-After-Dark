@@ -13,6 +13,7 @@ function walk(dir) {
     let page=rel.split('/')[0], caseId='';
     if(rel==='feed-lab.html')page='live-cameras';
     else if(rel==='paranormal-watch-lab.html')page='investigation-game';
+    else if(rel==='spirit-box-evp.html')page='spirit-box';
     else if(!pages.has(page))continue;
     const m=rel.match(/^cases\/cada-(\d{4})\/index\.html$/);
     if(m){page='case-detail';caseId='CADA-'+m[1];}

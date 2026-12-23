@@ -6,7 +6,9 @@ import { InviteContext, useInvite, registerProfile, recordActivity } from './lib
 import React, { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Archive,
+  Clock,
   Compass,
+  Eye,
   Gamepad2,
   Home as HomeIcon,
   Image as ImageIcon,
@@ -214,6 +216,22 @@ function AppInner() {
     () => !restoredView && window.location.hash !== '#archive-home'
   );
   const [reducedMotion, setReducedMotion] = useState(false);
+  const [nightVision, setNightVision] = useState<boolean>(() => {
+    try {
+      return window.localStorage.getItem('chestco_night_vision_v1') === '1';
+    } catch {
+      return false;
+    }
+  });
+
+  useEffect(() => {
+    document.documentElement.classList.toggle('night-vision-mode', nightVision);
+    try {
+      window.localStorage.setItem('chestco_night_vision_v1', nightVision ? '1' : '0');
+    } catch {
+      // Ignore storage failures
+    }
+  }, [nightVision]);
 
   const [quickMenuOpen, setQuickMenuOpen] = useState(false);
   useEffect(() => {
@@ -745,6 +763,7 @@ function AppInner() {
           caseCount={allCases.length}
         />
         <FloatingAmbienceButton onSplash reducedMotion={reducedMotion} />
+        {nightVision && <div className="night-vision-veil" aria-hidden="true" />}
       </div>
     );
   }
@@ -752,6 +771,7 @@ function AppInner() {
   return (
     <InviteContext.Provider value={invite}>
     <div className={`min-h-screen bg-[#08090B] text-[#E5E5E5] flex flex-col pt-[calc(56px+var(--header-top-pad))] ${reducedMotion ? 'reduced-motion' : ''}`}>
+      {nightVision && <div className="night-vision-veil" aria-hidden="true" />}
       {/* Persistent Top Header (matches Featured Case File mist backdrop; extra top headroom in iOS installed PWA) */}
       <header className={`fixed top-0 left-0 right-0 pt-header-safe bg-[#15171B] border-b border-[#9B8050]/25 ${quickMenuOpen ? 'z-50' : 'z-30'}`}>
         <div className="absolute inset-0 overflow-hidden pointer-events-none" aria-hidden="true">
@@ -776,6 +796,21 @@ function AppInner() {
               <button type="button" onClick={()=>{setQuickMenuOpen(false);openSubView('chat');}} className="block w-full text-left px-3 py-2.5 text-sm text-[#D8C7A3] hover:bg-[#9B8050]/15 rounded">LIVE! Chat</button>
               <button type="button" onClick={() => {setQuickMenuOpen(false); openSubView('community');}} className="block w-full text-left px-3 py-2.5 text-sm text-[#D8C7A3] hover:bg-[#9B8050]/15 rounded">After Dark Community</button>
               <button type="button" onClick={() => openInteractive('games')} className="block w-full text-left px-3 py-2.5 text-sm text-[#D8C7A3] hover:bg-[#9B8050]/15 rounded">Games &amp; Interactive</button>
+              <button type="button" onClick={() => openInteractive('timeline')} className="block w-full text-left px-3 py-2.5 text-sm text-[#D8C7A3] hover:bg-[#9B8050]/15 rounded">Interactive Timeline (1725–Now)</button>
+              <button
+                type="button"
+                aria-pressed={nightVision}
+                onClick={() => {
+                  setNightVision((v) => !v);
+                  showToast(!nightVision ? 'Night-Vision Red-Light Mode enabled.' : 'Night-Vision Mode off.');
+                }}
+                className="flex w-full items-center justify-between text-left px-3 py-2.5 text-sm text-[#D8C7A3] hover:bg-[#9B8050]/15 rounded"
+              >
+                <span>Night-Vision Red-Light Mode</span>
+                <span className="font-mono text-[10px] uppercase tracking-wider px-1.5 py-0.5 rounded-sm border border-[#9B8050]/40">
+                  {nightVision ? 'ON' : 'OFF'}
+                </span>
+              </button>
               <PWAInstallMenuItem onAction={() => setQuickMenuOpen(false)} />
               {([['home','Home'],['archive','Historical archive'],['map','Location map'],['submit','Submit an experience'],['profile','Profile']] as const).map(([id,label]) => <button key={id} type="button" onClick={() => {setQuickMenuOpen(false); navigateTab(id);}} className="block w-full text-left px-3 py-2.5 text-sm text-[#E5E5E5] hover:bg-[#9B8050]/15 rounded">{label}</button>)}
               <div className="border-t border-[#9B8050]/25 my-2" />
@@ -836,9 +871,26 @@ function AppInner() {
           <PWAInstallNavTab />
         </nav>
 
-        {/* Zone 3: Moon phase, Notifications, Games (mobile), Live feeds, TikTok videos and Archivist */}
+        {/* Zone 3: Moon phase, Night Vision, Notifications, Games (mobile), Live feeds, TikTok videos and Archivist */}
         <div className="flex items-center gap-0.5 sm:gap-2 shrink-0">
           <MoonPhaseBadge variant="header" onOpenAlmanac={() => openInteractive('almanac')} />
+          <button
+            type="button"
+            onClick={() => {
+              setNightVision((v) => !v);
+              showToast(!nightVision ? 'Night-Vision Red-Light Mode enabled.' : 'Night-Vision Mode off.');
+            }}
+            aria-pressed={nightVision}
+            aria-label={nightVision ? 'Disable Night-Vision Red-Light Mode' : 'Enable Night-Vision Red-Light Mode'}
+            title={nightVision ? 'Night-Vision Red-Light: ON' : 'Night-Vision Red-Light Mode'}
+            className={`min-w-[32px] sm:min-w-[36px] min-h-[40px] flex items-center justify-center text-sm font-medium cursor-pointer transition-colors ${
+              nightVision
+                ? 'text-[#FF4D4D] border-b border-[#FF3B3B]'
+                : 'text-[#D8C7A3] hover:text-[#E5E5E5]'
+            }`}
+          >
+            <Eye className="w-[18px] h-[18px]" aria-hidden="true" />
+          </button>
           {(user?.emailVerified&&!user.isAnonymous||notificationOpen)&&<Suspense fallback={null}><NotificationCenter user={user} cases={allCases} accountCollections={collectionScope} dashboardRequest={dashboardRequest} onDashboardSummary={setDashboardCommunity} open={notificationOpen} onOpen={()=>{setQuickMenuOpen(false);setNotificationOpen(true);}} onClose={()=>setNotificationOpen(false)} onNavigate={(action,caseId,category)=>{if(category==='messages')openDashboardSection('messaging');else if(action==='community')openSubView('community');else if(action==='case'){const target=allCases.find(c=>c.id===caseId);if(target)void openCaseFile(target);}else navigateTab('profile');}}/></Suspense>}
           <button
             type="button"
@@ -1278,13 +1330,23 @@ function AppInner() {
         ) : activeTab === 'archive' ? (
           /* ================= ARCHIVE DIRECTORY ================= */
           <div className="space-y-6 pb-10">
-            <div className="border-b border-[#9B8050]/25 pb-5">
-              <p className="text-xs font-mono text-[#9B8050] uppercase tracking-widest mb-1">
-                Published Dossiers
-              </p>
-              <h2 className="text-3xl sm:text-4xl font-editorial text-[#E5E5E5]">
-                Chester County Case Archive
-              </h2>
+            <div className="border-b border-[#9B8050]/25 pb-5 flex flex-wrap items-end justify-between gap-4">
+              <div>
+                <p className="text-xs font-mono text-[#9B8050] uppercase tracking-widest mb-1">
+                  Published Dossiers
+                </p>
+                <h2 className="text-3xl sm:text-4xl font-editorial text-[#E5E5E5]">
+                  Chester County Case Archive
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => openInteractive('timeline')}
+                className="min-h-[40px] px-3.5 py-2 rounded-sm border border-[#9B8050]/40 bg-[#15171B] hover:border-[#D8C7A3] text-xs font-medium text-[#D8C7A3] hover:text-[#E5E5E5] transition-colors cursor-pointer inline-flex items-center gap-2"
+              >
+                <Clock className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Interactive Timeline (1725–Now)</span>
+              </button>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3 bg-[#15171B] p-4 border border-[#9B8050]/20 rounded-sm">

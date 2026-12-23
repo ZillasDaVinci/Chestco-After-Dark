@@ -1,7 +1,8 @@
 import React from 'react';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, Power, Volume2 } from 'lucide-react';
 import { ARCHIVE_CONSTANTS } from '../data/archiveMedia';
 import { MoonPhaseBadge } from './MoonPhaseBadge';
+import { useNightAmbience } from './NightAmbienceProvider';
 
 interface SplashScreenProps {
   onEnter: () => void;
@@ -35,6 +36,17 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({
   onToggleReducedMotion,
   caseCount = 28,
 }) => {
+  const { ambienceOn, audioUnlocked, toggleAmbience, setAmbienceOn } = useNightAmbience();
+  const soundPlaying = ambienceOn && audioUnlocked;
+
+  const handleEnterClick = () => {
+    // Synchronously unlock iOS Safari Web Audio inside the button tap if soundscape is enabled
+    if (ambienceOn && !audioUnlocked) {
+      setAmbienceOn(true);
+    }
+    onEnter();
+  };
+
   return (
     <div
       className="fixed inset-0 z-50 flex flex-col items-center justify-start sm:justify-center bg-[#08090B] text-[#E5E5E5] overflow-y-auto px-6 py-6"
@@ -160,10 +172,52 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({
           <div className={`h-full bg-[#B32632] ${reducedMotion ? 'w-full' : 'unlock-bar'}`} />
         </div>
 
-        <div className="mt-7 flex flex-col items-center gap-3.5 w-full">
+        <div className="mt-6 flex flex-col items-center gap-3 w-full">
+          {/* Direct iOS/Safari-blessed ASMR Soundscape Power Switch */}
           <button
             type="button"
-            onClick={onEnter}
+            data-ambience-toggle="true"
+            onClick={toggleAmbience}
+            aria-pressed={soundPlaying}
+            className={`w-full max-w-[260px] min-h-[48px] px-4 py-2.5 rounded-sm border transition-all duration-150 cursor-pointer flex items-center justify-between gap-2.5 text-left shadow-lg shadow-black/50 ${
+              soundPlaying
+                ? 'bg-[#171A17] border-[#9B8050]/75 text-[#E5E5E5]'
+                : 'bg-[#15171B]/95 border-[#9B8050]/45 hover:border-[#D8C7A3] text-[#D8C7A3]'
+            }`}
+          >
+            <span className="flex items-center gap-2.5 min-w-0">
+              <span
+                className={`w-7 h-7 rounded-sm flex items-center justify-center shrink-0 border ${
+                  soundPlaying
+                    ? 'bg-[#9B8050]/20 border-[#D8C7A3]/60 text-[#D8C7A3]'
+                    : 'bg-[#08090B] border-[#9B8050]/35 text-[#9B8050]'
+                }`}
+              >
+                {soundPlaying ? <Volume2 className="w-4 h-4" /> : <Power className="w-4 h-4" />}
+              </span>
+              <span className="min-w-0">
+                <span className="block text-[11px] font-mono uppercase tracking-[0.14em] leading-tight text-[#E5E5E5]">
+                  {soundPlaying ? 'Night ASMR: ON' : 'Power ON Night ASMR'}
+                </span>
+                <span className="block text-[11px] text-[#D8C7A3]/75 truncate">
+                  {soundPlaying ? 'Playing · Tap to mute' : 'Tap to start rain, wind & crickets'}
+                </span>
+              </span>
+            </span>
+            <span
+              className={`text-[10px] font-mono uppercase px-1.5 py-0.5 rounded-sm border shrink-0 ${
+                soundPlaying
+                  ? 'border-[#D8C7A3]/50 bg-[#9B8050]/20 text-[#E5E5E5]'
+                  : 'border-[#B32632]/60 bg-[#8B0000]/30 text-[#E5E5E5]'
+              }`}
+            >
+              {soundPlaying ? 'ON' : 'OFF'}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleEnterClick}
             className="w-full max-w-[260px] min-h-[50px] px-8 py-3 bg-[#8B0000] hover:bg-[#B32632] active:scale-[0.99] text-[#E5E5E5] text-sm font-medium tracking-wider uppercase rounded-sm transition-all duration-150 cursor-pointer border border-[#B32632]/70 shadow-xl shadow-black/60 inline-flex items-center justify-center gap-2.5"
           >
             <span>Enter the Archives</span>

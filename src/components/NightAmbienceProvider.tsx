@@ -445,10 +445,16 @@ export const NightAmbienceProvider: React.FC<{ children: React.ReactNode }> = ({
     }
   }, [narrationPlaying]);
 
-  // Default ON: attempt immediate playback on load, and unlock reliably on the very first
-  // iOS-blessed user gesture (touchstart / touchend / click / keydown) whenever blocked or interrupted.
+  // Default ON: attempt immediate playback on desktop load, and unlock reliably on the very first
+  // iOS-blessed user gesture (touchend / click / keydown — never touchstart, which iOS Safari often rejects
+  // for Web Audio unlock while poisoning subsequent touchend/click retries).
   useEffect(() => {
-    if (readDefaultEnabled()) {
+    const isIOS =
+      typeof navigator !== 'undefined' &&
+      (/iPad|iPhone|iPod/.test(navigator.userAgent) ||
+        (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1));
+
+    if (readDefaultEnabled() && !isIOS) {
       const engine = ensureEngine();
       engine.start(false);
       setAudioUnlocked(engine.isAudioUnlocked());
@@ -456,13 +462,13 @@ export const NightAmbienceProvider: React.FC<{ children: React.ReactNode }> = ({
 
     const unlockOnGesture = (event: Event) => {
       const target = event.target as HTMLElement | null;
-      // Let the floating button's own click handler handle direct button taps cleanly
+      // Let explicit ambience power switches handle direct button taps cleanly
       if (target?.closest('[data-ambience-toggle="true"]')) return;
       if (!ambienceOnRef.current) return;
       const engine = ensureEngine();
       if (engine.isAudioUnlocked()) return;
 
-      engine.resume();
+      engine.start(true);
       setAudioUnlocked(engine.isAudioUnlocked());
       window.setTimeout(() => {
         const unlocked = Boolean(engineRef.current?.isAudioUnlocked());
@@ -473,15 +479,11 @@ export const NightAmbienceProvider: React.FC<{ children: React.ReactNode }> = ({
       }, 140);
     };
 
-    // Keep lightweight capture listeners active so iOS autoplay blocks and interruptions
-    // (locking screen, switching apps) seamlessly unlock on the very first touch.
-    window.addEventListener('touchstart', unlockOnGesture, { capture: true, passive: true });
     window.addEventListener('touchend', unlockOnGesture, { capture: true, passive: true });
     window.addEventListener('click', unlockOnGesture, { capture: true, passive: true });
     window.addEventListener('keydown', unlockOnGesture, { capture: true, passive: true });
 
     return () => {
-      window.removeEventListener('touchstart', unlockOnGesture, true);
       window.removeEventListener('touchend', unlockOnGesture, true);
       window.removeEventListener('click', unlockOnGesture, true);
       window.removeEventListener('keydown', unlockOnGesture, true);

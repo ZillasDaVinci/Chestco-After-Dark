@@ -97,7 +97,7 @@ export default defineConfig(({command}) => {
           globPatterns: ['**/*.{js,css,html,ico,svg,woff,woff2,webmanifest}'],
           globIgnores: ['audio/**','**/manifest.webmanifest','**/feed-lab.html','**/app-release.json'],
           navigateFallback: `${base}index.html`,
-          navigateFallbackDenylist: [/\/(?:cases|municipalities|timeline|podcast|statistics|sources|discoveries|discover|support|roadmap|status|privacy|editorial|achievements|trust)(?:\/|\?|$)/, /\/(?:feed-lab|paranormal-watch-lab)\.html(?:\?|$)/, /^\/api\//, /\/(?:manifest\.webmanifest|app-release\.json)(?:\?|$)/, /\/audio\//, /\/thumbs\//, /\/src\/assets\/images\//],
+          navigateFallbackDenylist: [/\/(?:cases|municipalities|timeline|podcast|statistics|sources|discoveries|discover|support|roadmap|status|privacy|editorial|achievements|trust)(?:\/|\?|$)/, /\/(?:feed-lab|paranormal-watch-lab|spirit-box-evp)\.html(?:\?|$)/, /^\/api\//, /\/(?:manifest\.webmanifest|app-release\.json)(?:\?|$)/, /\/audio\//, /\/thumbs\//, /\/src\/assets\/images\//],
           maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
           runtimeCaching: [
             // Fresh release metadata and manifest: never return an earlier precache entry.
