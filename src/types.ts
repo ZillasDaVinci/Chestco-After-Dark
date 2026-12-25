@@ -246,4 +246,5 @@ export type SubView =
   | 'community'
   | 'chat'
   | 'interactive'
-  | 'timeline';
+  | 'podcast'
+  | 'live-feeds';

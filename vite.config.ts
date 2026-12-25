@@ -224,6 +224,12 @@ export default defineConfig(({command}) => {
         output: {
           manualChunks(id) {
             if (!id.includes('node_modules')) return undefined;
+            if (id.includes('/node_modules/leaflet/')) {
+              return 'vendor-map';
+            }
+            if (id.includes('/node_modules/@firebase/firestore/')) {
+              return 'vendor-firestore';
+            }
             if (id.includes('/node_modules/firebase/') || id.includes('/node_modules/@firebase/')) {
               return 'vendor-firebase';
             }

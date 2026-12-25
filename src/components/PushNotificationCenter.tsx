@@ -94,10 +94,10 @@ const AI_TONES = [
 
 const DESTINATION_PRESETS = [
   { value: '', label: 'Notification Center (Default)' },
-  { value: '/archive/', label: 'Case Archive Directory' },
-  { value: '/timeline/', label: 'Interactive Timeline (1725–Now)' },
+  { value: '/archive/', label: 'Case Archive & Timeline' },
+  { value: '/podcast/', label: 'The After Dark Podcast' },
   { value: '/map/', label: 'Interactive County Map' },
-  { value: '/feed-lab.html', label: 'Live Paranormal Cameras' },
+  { value: '/feed-lab.html', label: 'Live Feeds Station' },
   { value: '/spirit-box-evp.html', label: 'Spirit Box EVP Scanner' },
 ] as const;
 

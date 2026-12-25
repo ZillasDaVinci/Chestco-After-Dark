@@ -1,0 +1,212 @@
+{
+  "episodes": [
+    {
+      "caseNumber": "CADA-0001",
+      "bytes": 4115373
+    },
+    {
+      "caseNumber": "CADA-0002",
+      "bytes": 2853933
+    },
+    {
+      "caseNumber": "CADA-0003",
+      "bytes": 4531437
+    },
+    {
+      "caseNumber": "CADA-0004",
+      "bytes": 3660333
+    },
+    {
+      "caseNumber": "CADA-0005",
+      "bytes": 3319533
+    },
+    {
+      "caseNumber": "CADA-0006",
+      "bytes": 2704941
+    },
+    {
+      "caseNumber": "CADA-0007",
+      "bytes": 2996205
+    },
+    {
+      "caseNumber": "CADA-0008",
+      "bytes": 1939629
+    },
+    {
+      "caseNumber": "CADA-0009",
+      "bytes": 3534381
+    },
+    {
+      "caseNumber": "CADA-0010",
+      "bytes": 3553005
+    },
+    {
+      "caseNumber": "CADA-0011",
+      "bytes": 3003117
+    },
+    {
+      "caseNumber": "CADA-0012",
+      "bytes": 3265197
+    },
+    {
+      "caseNumber": "CADA-0013",
+      "bytes": 3287853
+    },
+    {
+      "caseNumber": "CADA-0014",
+      "bytes": 3047277
+    },
+    {
+      "caseNumber": "CADA-0015",
+      "bytes": 2921325
+    },
+    {
+      "caseNumber": "CADA-0016",
+      "bytes": 2663661
+    },
+    {
+      "caseNumber": "CADA-0017",
+      "bytes": 4023021
+    },
+    {
+      "caseNumber": "CADA-0018",
+      "bytes": 3311469
+    },
+    {
+      "caseNumber": "CADA-0019",
+      "bytes": 3126957
+    },
+    {
+      "caseNumber": "CADA-0020",
+      "bytes": 2493741
+    },
+    {
+      "caseNumber": "CADA-0021",
+      "bytes": 3572205
+    },
+    {
+      "caseNumber": "CADA-0022",
+      "bytes": 3133101
+    },
+    {
+      "caseNumber": "CADA-0023",
+      "bytes": 2597037
+    },
+    {
+      "caseNumber": "CADA-0024",
+      "bytes": 2729325
+    },
+    {
+      "caseNumber": "CADA-0025",
+      "bytes": 2561517
+    },
+    {
+      "caseNumber": "CADA-0026",
+      "bytes": 2968365
+    },
+    {
+      "caseNumber": "CADA-0027",
+      "bytes": 2899437
+    },
+    {
+      "caseNumber": "CADA-0028",
+      "bytes": 2938797
+    },
+    {
+      "caseNumber": "CADA-0029",
+      "bytes": 3901869
+    },
+    {
+      "caseNumber": "CADA-0030",
+      "bytes": 3617901
+    },
+    {
+      "caseNumber": "CADA-0031",
+      "bytes": 3244845
+    },
+    {
+      "caseNumber": "CADA-0032",
+      "bytes": 3703341
+    },
+    {
+      "caseNumber": "CADA-0033",
+      "bytes": 3651309
+    },
+    {
+      "caseNumber": "CADA-0034",
+      "bytes": 3576621
+    },
+    {
+      "caseNumber": "CADA-0035",
+      "bytes": 3902253
+    },
+    {
+      "caseNumber": "CADA-0036",
+      "bytes": 3827757
+    },
+    {
+      "caseNumber": "CADA-0037",
+      "bytes": 3847917
+    },
+    {
+      "caseNumber": "CADA-0038",
+      "bytes": 3270573
+    },
+    {
+      "caseNumber": "CADA-0039",
+      "bytes": 3351213
+    },
+    {
+      "caseNumber": "CADA-0040",
+      "bytes": 3820461
+    },
+    {
+      "caseNumber": "CADA-0041",
+      "bytes": 3994413
+    },
+    {
+      "caseNumber": "CADA-0042",
+      "bytes": 3746733
+    },
+    {
+      "caseNumber": "CADA-0043",
+      "bytes": 3228141
+    },
+    {
+      "caseNumber": "CADA-0044",
+      "bytes": 3402093
+    },
+    {
+      "caseNumber": "CADA-0045",
+      "bytes": 4141293
+    },
+    {
+      "caseNumber": "CADA-0046",
+      "bytes": 3997869
+    },
+    {
+      "caseNumber": "CADA-0047",
+      "bytes": 4268205
+    },
+    {
+      "caseNumber": "CADA-0048",
+      "bytes": 4639533
+    },
+    {
+      "caseNumber": "CADA-0049",
+      "bytes": 4171245
+    },
+    {
+      "caseNumber": "CADA-0050",
+      "bytes": 3782445
+    },
+    {
+      "caseNumber": "CADA-0051",
+      "bytes": 4336941
+    }
+  ],
+  "totalAudioBytes": 175177143,
+  "averageEpisodeBytes": 3434845.9411764704,
+  "estimatedFullCatalogDownloadsAt75GB": 428,
+  "actualBandwidth": null
+}

@@ -36,14 +36,37 @@ type Camera = {
 
 const CAMERAS: Camera[] = [
   {
-    "id": "CAM-13",
-    "place": "Beaver Creek",
-    "name": "Reservoir Lower Staff",
+    "id": "CAM-15",
+    "place": "West Chester",
+    "name": "Historic Chester County Courthouse",
     "region": "Chester County, PA",
-    "provider": "OpenCCTV / USGS",
-    "source": "https://www.opencctv.org/cameras/united-states/pennsylvania/beaver-creek-reservoir-lower-staff-409592",
-    "embed": "https://opencctv.org/embed/409592",
-    "providerNote": "Provider reported unavailable; playback unverified"
+    "provider": "FOX 29 / WetMet",
+    "source": "https://www.fox29.com/west-chester-webcam",
+    "embed": "https://api.wetmet.net/widgets/stream/frame.php?uid=03c793d2cc56746d5a7f622d90f6a4c9",
+    "providerNote": "Primary Chester County live feed (FOX 29 / WetMet)",
+    "verifiedAt": "2026-12-24"
+  },
+  {
+    "id": "CAM-01",
+    "place": "Jim Thorpe",
+    "name": "Historic Railroad Station",
+    "region": "Carbon County, PA",
+    "provider": "Pocono Mountains Visitors Bureau / WMVision",
+    "source": "https://www.poconomountains.com/listing/jim-thorpe-visitors-center/11009/",
+    "embed": "https://api.wetmet.net/widgets/stream/frame.php?uid=332cbf7de134369d6f773f3af9f7b365",
+    "providerNote": "Nighttime playback previously verified",
+    "verifiedAt": "2026-12-20"
+  },
+  {
+    "id": "CAM-07",
+    "place": "Honesdale",
+    "name": "Historic Hillside & Town Panorama",
+    "region": "Wayne County, PA",
+    "provider": "Pocono Mountains Visitors Bureau / WMVision",
+    "source": "https://www.poconomountains.com/plan-your-vacation/explore-our-area/honesdale/",
+    "embed": "https://api.wetmet.net/widgets/stream/frame.php?uid=38ff18533a334ea42efef3bc9eddf574",
+    "providerNote": "Nighttime playback previously verified",
+    "verifiedAt": "2026-12-20"
   },
   {
     "id": "CAM-14",
@@ -56,16 +79,6 @@ const CAMERAS: Camera[] = [
     "providerNote": "Current playback unverified"
   },
   {
-    "id": "CAM-15",
-    "place": "West Chester",
-    "name": "Historic Chester County Courthouse",
-    "region": "Chester County, PA",
-    "provider": "FOX 29 / WetMet",
-    "source": "https://www.fox29.com/west-chester-webcam",
-    "embed": "https://api.wetmet.net/widgets/stream/frame.php?uid=03c793d2cc56746d5a7f622d90f6a4c9",
-    "providerNote": "Current playback unverified"
-  },
-  {
     "id": "CAM-11",
     "place": "North East",
     "name": "Freeport Beach — Lake Erie",
@@ -74,17 +87,6 @@ const CAMERAS: Camera[] = [
     "source": "https://couchtourist.com/cams/united-states/pennsylvania/freeport-beach-north-east/",
     "embed": "https://couchtourist.com/embed/cam/79073/",
     "providerNote": "Current playback unverified"
-  },
-  {
-    "id": "CAM-01",
-    "place": "Jim Thorpe",
-    "name": "Historic Railroad Station",
-    "region": "Carbon County, PA",
-    "provider": "Pocono Mountains Visitors Bureau / WMVision",
-    "source": "https://www.poconomountains.com/listing/jim-thorpe-visitors-center/11009/",
-    "embed": "https://api.wetmet.net/widgets/stream/frame.php?uid=332cbf7de134369d6f773f3af9f7b365",
-    "providerNote": "Nighttime playback previously verified",
-    "verifiedAt": "2026-12-20"
   },
   {
     "id": "CAM-02",
@@ -137,17 +139,6 @@ const CAMERAS: Camera[] = [
     "providerNote": "Current playback unverified"
   },
   {
-    "id": "CAM-07",
-    "place": "Honesdale",
-    "name": "Historic Hillside & Town Panorama",
-    "region": "Wayne County, PA",
-    "provider": "Pocono Mountains Visitors Bureau / WMVision",
-    "source": "https://www.poconomountains.com/plan-your-vacation/explore-our-area/honesdale/",
-    "embed": "https://api.wetmet.net/widgets/stream/frame.php?uid=38ff18533a334ea42efef3bc9eddf574",
-    "providerNote": "Nighttime playback previously verified",
-    "verifiedAt": "2026-12-20"
-  },
-  {
     "id": "CAM-08",
     "place": "Lake Arthur",
     "name": "Osprey Nest & Lake",
@@ -186,6 +177,16 @@ const CAMERAS: Camera[] = [
     "source": "https://www.watchthiscam.com/cam/deer-and-wildlife-in-the-backwoods",
     "embed": "https://www.watchthiscam.com/embed/deer-and-wildlife-in-the-backwoods",
     "providerNote": "Current playback unverified"
+  },
+  {
+    "id": "CAM-13",
+    "place": "Beaver Creek",
+    "name": "Reservoir Lower Staff",
+    "region": "Chester County, PA",
+    "provider": "OpenCCTV / USGS",
+    "source": "https://www.opencctv.org/cameras/united-states/pennsylvania/beaver-creek-reservoir-lower-staff-409592",
+    "embed": "https://opencctv.org/embed/409592",
+    "providerNote": "Provider intermittently unavailable; playback unverified"
   }
 ];
 

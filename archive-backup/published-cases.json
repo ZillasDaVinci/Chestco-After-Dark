@@ -6265,5 +6265,784 @@
     ],
     "coverImage": "/src/assets/images/cada_0046_st_peters_great_valley_1797694563911.jpg",
     "coverCaption": "Illustrative atmospheric artwork created specifically for St. Peter’s Church in the Great Valley — not a historical photograph."
+  },
+  {
+    "id": "cada-0047",
+    "caseNumber": "CADA-0047",
+    "title": "Oakbourne Mansion & Water Tower",
+    "alternateNames": [
+      "James C. Smith Memorial Home",
+      "Oakbourne Park Mansion"
+    ],
+    "municipality": "Westtown Township",
+    "historicVillage": "Oakbourne",
+    "category": "Haunted Buildings",
+    "subcategory": "Victorian Estate & Former Convalescent Home",
+    "historicalPeriod": "1882 — Present",
+    "earliestDocumentedAccount": "1882–1884 (Estate construction); 1897–1971 (Convalescent home era)",
+    "currentStatus": "Public Township Park & Historic Event Venue",
+    "accessStatus": "Public",
+    "accessNote": "Oakbourne Park grounds (1014 S. Concord Rd, Westtown Township) are open dawn to dusk; interior mansion access is by scheduled rental, tour, or township event only.",
+    "classifications": [
+      "Historically Documented",
+      "Published Folklore"
+    ],
+    "workflowStage": "Published",
+    "dateAdded": "2026-12-24",
+    "dateLastReviewed": "2026-12-24",
+    "featured": true,
+    "coordinates": {
+      "lat": 39.9412,
+      "lng": -75.5697,
+      "approximate": false
+    },
+    "summary": "Constructed between 1882 and 1884 in High Victorian Queen Anne Revival stone by architect T. Roney Williamson for Philadelphia philanthropist James C. Smith, Oakbourne Mansion and its castle-like 65-foot stone water tower served for over seven decades (1897–1971) as the James C. Smith Memorial Home—a quiet convalescent retreat for recovering women—before becoming Westtown Township’s Oakbourne Park in 1974. Local lore associates its grand oak staircase, former patient rooms, and brooding stone tower with twilight footsteps and lingering Victorian presence.",
+    "historicalRecord": {
+      "constructionDate": "1882–1884 (mansion and stone water tower)",
+      "originalPurpose": "Gilded Age country estate later bequeathed as a charitable convalescent retreat",
+      "formerOwners": "James C. Smith estate; Philadelphia Protestant Episcopal City Mission (1897–1971); Westtown Township (1974–present)",
+      "significance": "One of Westtown Township’s defining architectural landmarks, pairing T. Roney Williamson’s stone Queen Anne Revival residence with a rare intact 19th-century crenellated stone water tower and 90+ acres of preserved parkland.",
+      "documentedEvents": [
+        "1882–1884: Philadelphia architect T. Roney Williamson designs and builds Oakbourne Mansion and the adjacent stone water tower for James C. Smith.",
+        "1897: Following Smith’s bequest, the estate opens as the James C. Smith Memorial Home under the Philadelphia Protestant Episcopal City Mission, hosting recovering women from Philadelphia hospitals.",
+        "1971: Convalescent home operations conclude after 74 years of charitable service.",
+        "1974: Westtown Township acquires the mansion, water tower, and surrounding acreage to establish Oakbourne Park."
+      ],
+      "architecture": "High Victorian Queen Anne Revival fieldstone mansion with broad porches, carved oak stairways, and an iconic ~65-foot turreted stone water tower.",
+      "currentCondition": "Preserved municipal historic mansion and active public park.",
+      "figures": [
+        "James C. Smith",
+        "T. Roney Williamson (architect)",
+        "Episcopal City Mission matrons & convalescing residents"
+      ]
+    },
+    "legend": {
+      "overview": "Generations of Westtown and West Chester residents have linked Oakbourne’s seven-decade convalescent era and Gothic-looking stone water tower to quiet ghost stories—most notably soft footsteps descending the carved oak staircase after closing, sudden chilly drafts in upper rooms that once held recovery beds, and the silhouette of a Victorian woman glimpsed near the water tower’s arched upper windows at dusk.",
+      "earliestPublished": "Late 20th- and 21st-century Chester County parkland folklore and local haunted-landmark features.",
+      "variations": [
+        "Stories of gentle footsteps and rustling skirts in upper hallways during quiet evening cleanups.",
+        "Park walkers reporting an eerie watchfulness near the stone water tower at twilight."
+      ]
+    },
+    "reportedActivity": [
+      {
+        "summary": "Event staff and evening visitors occasionally report unexplained creaks on the main staircase, cold air pockets in upstairs parlors, and fleeting shadows framed in the stone water tower openings.",
+        "period": "Late 20th century — present",
+        "attribution": "Local Westtown oral tradition and regional heritage lore",
+        "evidenceType": "Oral Tradition / Secondary folklore summaries"
+      }
+    ],
+    "factVsFolklore": {
+      "historicalFact": [
+        "Designed by Philadelphia architect T. Roney Williamson and constructed 1882–1884 for James C. Smith.",
+        "Operated from 1897 to 1971 as the James C. Smith Memorial Home, a convalescent retreat run by the Philadelphia Protestant Episcopal City Mission.",
+        "Purchased by Westtown Township in 1974 and preserved as Oakbourne Park."
+      ],
+      "documentedFolklore": [
+        "Tales of phantom footsteps on the grand oak staircase and cool drafts in former convalescent rooms.",
+        "Local legends describing a watching silhouette at the high windows of the 1880s stone water tower."
+      ],
+      "reportedExperience": [
+        "Informal anecdotal accounts from evening park walkers and venue visitors describing unexplained sounds and sudden temperature shifts."
+      ],
+      "disputedClaim": [
+        "Rumors labeling Oakbourne a harsh asylum are historically inaccurate; archival records confirm it functioned as a charitable convalescent rest home rather than a psychiatric institution."
+      ],
+      "unknown": [
+        "Whether any specific former patient or matron inspired the recurring Victorian figure described in local folklore."
+      ]
+    },
+    "alternativeExplanations": [
+      "Century-old oak staircases, tall masonry chimneys, and uninsulated stone walls naturally expand, creak, and funnel chilly drafts after sunset.",
+      "The crenellated stone water tower creates strong visual expectations of a Gothic castle, priming pareidolia in fading twilight."
+    ],
+    "timeline": [
+      {
+        "year": "1882–1884",
+        "title": "Mansion & Water Tower Built",
+        "description": "T. Roney Williamson completes the Queen Anne Revival estate and stone water tower for James C. Smith.",
+        "type": "Construction"
+      },
+      {
+        "year": "1897",
+        "title": "Convalescent Home Opens",
+        "description": "Opens as the James C. Smith Memorial Home for recovering women.",
+        "type": "Historical Event"
+      },
+      {
+        "year": "1971",
+        "title": "Memorial Home Closes",
+        "description": "Concludes 74 years of Episcopal City Mission operation.",
+        "type": "Historical Event"
+      },
+      {
+        "year": "1974",
+        "title": "Oakbourne Park Established",
+        "description": "Westtown Township acquires and preserves the mansion and surrounding parkland.",
+        "type": "Preservation"
+      }
+    ],
+    "media": [
+      {
+        "id": "med-0047-a",
+        "title": "Oakbourne Mansion & Park Historic Overview — Citation",
+        "sourceInstitution": "Westtown Township / Friends of Oakbourne",
+        "licensingStatus": "Rights Reserved — Citation Only",
+        "sourceUrl": "https://www.westtownpa.org",
+        "notes": "Municipal history detailing T. Roney Williamson’s 1882–1884 design, the 1897–1971 James C. Smith Memorial Home, and 1974 parkland acquisition.",
+        "type": "Modern Reference"
+      }
+    ],
+    "sources": [
+      {
+        "id": "src-0047-1",
+        "title": "Oakbourne Park & Mansion History",
+        "publisher": "Westtown Township",
+        "url": "https://www.westtownpa.org",
+        "dateAccessed": "2026-12-24",
+        "sourceClassification": "Government / NRHP",
+        "claimsSupported": "1882–1884 construction, T. Roney Williamson attribution, James C. Smith Memorial Home tenure (1897–1971), and 1974 township preservation."
+      },
+      {
+        "id": "src-0047-2",
+        "title": "Oakbourne Water Tower & Estate Preservation Notes",
+        "publisher": "Friends of Oakbourne / Chester County Preservation Network",
+        "url": "https://www.chesco.org",
+        "dateAccessed": "2026-12-24",
+        "sourceClassification": "Historical Society Archive",
+        "claimsSupported": "Stone water tower architectural features and historic parkland context."
+      }
+    ],
+    "relatedCaseIds": [
+      "cada-0013",
+      "cada-0040",
+      "cada-0033"
+    ],
+    "coverImage": "/src/assets/images/cada_0047_oakbourne_mansion_1798162077478.jpg",
+    "coverCaption": "Illustrative atmospheric artwork created specifically for Oakbourne Mansion & Water Tower (Westtown Township) — not a historical photograph."
+  },
+  {
+    "id": "cada-0048",
+    "caseNumber": "CADA-0048",
+    "title": "Moore Hall (William Moore Estate)",
+    "alternateNames": [
+      "Moore Hall Estate",
+      "Judge William Moore Manor"
+    ],
+    "municipality": "Schuylkill Township",
+    "historicVillage": "Pickering Creek / Valley Forge corridor",
+    "category": "Dark Historical Sites",
+    "subcategory": "Colonial Georgian Manor & Revolutionary War Site",
+    "historicalPeriod": "1722 / 1740 — Present",
+    "earliestDocumentedAccount": "1722 (Estate founding); 1778 (Continental Congress Committee sessions); 1974 (NRHP listing)",
+    "currentStatus": "Preserved Private Historic Estate (NRHP #74001771)",
+    "accessStatus": "Private Property",
+    "accessNote": "Moore Hall stands on private property along Valley Forge Road overlooking Pickering Creek in Schuylkill Township. View strictly from public roads and never trespass.",
+    "classifications": [
+      "Historically Documented",
+      "Published Folklore"
+    ],
+    "workflowStage": "Published",
+    "dateAdded": "2026-12-24",
+    "dateLastReviewed": "2026-12-24",
+    "coordinates": {
+      "lat": 40.1194,
+      "lng": -75.5028,
+      "approximate": false
+    },
+    "summary": "Built atop a commanding ridge above Pickering Creek by outspoken colonial magistrate Judge William Moore—with core estate roots in 1722 and the Georgian fieldstone manor rising around 1740—Moore Hall witnessed bitter Loyalist-Patriot feuds, served as Colonel Clement Biddle’s headquarters and a three-month meeting seat for the Continental Congress during the 1778 Valley Forge winter, and later became the summer estate of Pennsylvania Governor Samuel W. Pennypacker. Schuylkill Township folklore casts the proud, defiant judge as a restless presence still watching over his valley.",
+    "historicalRecord": {
+      "constructionDate": "Estate established ca. 1722; Georgian stone manor built ca. 1740 (expanded 18th–19th centuries)",
+      "originalPurpose": "Colonial gentry plantation, magisterial seat, and later Revolutionary War headquarters",
+      "formerOwners": "Judge William Moore (1699–1783); later private estates including Pennsylvania Governor Samuel W. Pennypacker",
+      "significance": "Listed on the National Register of Historic Places on November 19, 1974 (NRHP #74001771). Site of pivotal 1778 Congressional Committee deliberations that reorganized Continental Army supply and command during the Valley Forge encampment.",
+      "documentedEvents": [
+        "ca. 1722–1740: William Moore establishes the Pickering Creek estate and constructs the stately Georgian fieldstone manor.",
+        "1750s–1770s: Judge Moore becomes one of colonial Chester County’s most polarizing royalists, clashing bitterly with Assembly leaders and Patriot neighbors including the Wayne family.",
+        "Winter–Spring 1778: Continental Army Forage Master General Col. Clement Biddle occupies Moore Hall as headquarters while a Committee of the Continental Congress meets there for roughly three months to inspect Valley Forge.",
+        "Early 20th century: Former Pennsylvania Governor and historian Samuel W. Pennypacker maintains Moore Hall as a country retreat.",
+        "November 19, 1974: Formally added to the National Register of Historic Places (NRHP #74001771)."
+      ],
+      "architecture": "Two-and-a-half-story Colonial Georgian Pennsylvania fieldstone manor overlooking Pickering Creek valley.",
+      "currentCondition": "Privately owned and historically preserved landmark.",
+      "figures": [
+        "Judge William Moore",
+        "Col. Clement Biddle",
+        "Gov. Samuel W. Pennypacker",
+        "Gen. Anthony Wayne (historical rival)"
+      ]
+    },
+    "legend": {
+      "overview": "Pickering Creek and Schuylkill Township lore preserves the stormy reputation of Judge William Moore—remembered as an imperious Loyalist who refused to bend even as Revolutionary officers quartered inside his halls. Regional ghost traditions speak of a stern colonial figure pacing the upper ridge above the creek, faint hoofbeats of winter couriers riding along Valley Forge Road toward Valley Forge, and pale mist clinging stubbornly to the creek hollow beneath the manor.",
+      "earliestPublished": "19th-century Chester County biographical memoirs (including Pennypacker histories) and modern regional haunted-history lore.",
+      "variations": [
+        "Accounts of muffled horse-and-carriage noises heard on quiet winter evenings along the historic Pickering Creek crossing.",
+        "Local stories portraying Judge Moore’s proud spirit keeping vigil over his seized colonial manor."
+      ]
+    },
+    "reportedActivity": [
+      {
+        "summary": "Local lore along Valley Forge Road and Pickering Creek describes eerie winter acoustics, drifting valley mist mistaken for figures on the ridge, and stories of Judge Moore’s stern presence.",
+        "period": "19th century — present",
+        "attribution": "Schuylkill Township oral tradition and regional historical lore",
+        "evidenceType": "Published Folklore / Oral Tradition"
+      }
+    ],
+    "factVsFolklore": {
+      "historicalFact": [
+        "Estate established around 1722 by Judge William Moore; Georgian stone manor constructed ca. 1740.",
+        "Served in early 1778 as Col. Clement Biddle’s headquarters and the three-month meeting site of the Continental Congress Committee at Valley Forge.",
+        "Listed on the National Register of Historic Places on November 19, 1974 (NRHP #74001771).",
+        "Owned in the early 20th century by Pennsylvania Governor Samuel W. Pennypacker."
+      ],
+      "documentedFolklore": [
+        "Stories of Judge William Moore’s defiant ghost pacing the ridge above Pickering Creek.",
+        "Tales of phantom Revolutionary couriers riding between Moore Hall and the Valley Forge encampment."
+      ],
+      "reportedExperience": [
+        "Informal passing observations of strange winter valley mists and echoing hoof-like sounds along the creek road."
+      ],
+      "disputedClaim": [
+        "No verified archival diary from 1778 or Governor Pennypacker’s papers documents a literal ghostly apparition inside the manor."
+      ],
+      "unknown": [
+        "Exact decade when local tales of Judge Moore’s political feud first evolved into ghost stories."
+      ]
+    },
+    "alternativeExplanations": [
+      "Pickering Creek’s steep wooded valley channels wind and distant highway acoustics, producing hollow rhythmic echoes after dark.",
+      "Thermal inversions over Pickering Creek generate dense, sharply contoured mist plumes that appear figure-like in headlights or moonlight."
+    ],
+    "timeline": [
+      {
+        "year": "ca. 1722",
+        "title": "Estate Founded",
+        "description": "William Moore acquires the Pickering Creek tract in Schuylkill Township.",
+        "type": "Historical Event"
+      },
+      {
+        "year": "ca. 1740",
+        "title": "Georgian Manor Built",
+        "description": "Fieldstone Moore Hall completed overlooking the creek valley.",
+        "type": "Construction"
+      },
+      {
+        "year": "1778",
+        "title": "Valley Forge Committee Seat",
+        "description": "Col. Clement Biddle quarters here while the Continental Congress Committee meets for three months.",
+        "type": "Historical Event"
+      },
+      {
+        "year": "Nov. 19, 1974",
+        "title": "NRHP Listing",
+        "description": "Moore Hall listed on the National Register of Historic Places (#74001771).",
+        "type": "Preservation"
+      }
+    ],
+    "media": [
+      {
+        "id": "med-0048-a",
+        "title": "National Register Nomination #74001771 — Citation",
+        "sourceInstitution": "National Park Service / PA Historical & Museum Commission",
+        "licensingStatus": "Public Domain",
+        "sourceUrl": "https://npgallery.nps.gov",
+        "notes": "Official 1974 NRHP documentation covering William Moore, the 1740 Georgian manor, and 1778 Congressional Committee sessions.",
+        "type": "Document Scan"
+      }
+    ],
+    "sources": [
+      {
+        "id": "src-0048-1",
+        "title": "Moore Hall — National Register of Historic Places (#74001771)",
+        "publisher": "National Park Service / PHMC",
+        "publicationDate": "1974-11-19",
+        "url": "https://npgallery.nps.gov",
+        "dateAccessed": "2026-12-24",
+        "sourceClassification": "Government / NRHP",
+        "claimsSupported": "1722 estate origin, ca. 1740 Georgian architecture, Col. Clement Biddle HQ, Congressional Committee meetings, and Gov. Pennypacker ownership."
+      },
+      {
+        "id": "src-0048-2",
+        "title": "Moore Hall & Pickering Creek Heritage",
+        "publisher": "Schuylkill Township Historical Commission / HMDB",
+        "url": "https://www.hmdb.org",
+        "dateAccessed": "2026-12-24",
+        "sourceClassification": "Historical Society Archive",
+        "claimsSupported": "William Moore’s colonial magistracy, Loyalist-Patriot tensions, and Valley Forge encampment connections."
+      }
+    ],
+    "relatedCaseIds": [
+      "cada-0001",
+      "cada-0016",
+      "cada-0036"
+    ],
+    "coverImage": "/src/assets/images/cada_0048_moore_hall_1798162077479.jpg",
+    "coverCaption": "Illustrative atmospheric artwork created specifically for Moore Hall (Schuylkill Township) — not a historical photograph."
+  },
+  {
+    "id": "cada-0049",
+    "caseNumber": "CADA-0049",
+    "title": "Coventryville Historic District & Coventry Forge",
+    "alternateNames": [
+      "Coventry Forge",
+      "Coventry Hall (Oakleigh)",
+      "French Creek Ironworks"
+    ],
+    "municipality": "South Coventry Township",
+    "historicVillage": "Coventryville",
+    "category": "Dark Historical Sites",
+    "subcategory": "Colonial Iron Forge & Historic Village",
+    "historicalPeriod": "1717 — Present",
+    "earliestDocumentedAccount": "1717 (Coventry Forge founding); 1725 (Mordecai Lincoln partnership); 1978 (NRHP District)",
+    "currentStatus": "Preserved Historic Village & NRHP District (#78002375)",
+    "accessStatus": "Public",
+    "accessNote": "Coventryville’s public country roads and French Creek corridor are open for scenic daylight drives; historic residences including Coventry Hall are privately owned—do not trespass.",
+    "classifications": [
+      "Historically Documented",
+      "Published Folklore"
+    ],
+    "workflowStage": "Published",
+    "dateAdded": "2026-12-24",
+    "dateLastReviewed": "2026-12-24",
+    "coordinates": {
+      "lat": 40.1753,
+      "lng": -75.6542,
+      "approximate": false
+    },
+    "summary": "Founded in 1717 by English Quaker ironmaster Samuel Nutt along the rushing waters of French Creek, Coventry Forge was the first iron forge in Chester County and only the second ironworks in Pennsylvania—briefly part-owned in 1725 by Mordecai Lincoln, great-great-grandfather of President Abraham Lincoln. Anchored by 18th-century Coventry Hall and preserved as the Coventryville Historic District (NRHP 1978), the secluded creek valley carries quiet northern Chester County folklore of phantom forge hammers ringing through still autumn nights.",
+    "historicalRecord": {
+      "constructionDate": "1717 (Coventry Forge); ca. 1730–1750 with 1798–1803 Federal additions (Coventry Hall)",
+      "originalPurpose": "Colonial charcoal iron forge, ironmaster’s manor, and French Creek industrial village",
+      "formerOwners": "Samuel Nutt; Mordecai Lincoln (1725 part-owner); William Branson; Robert Grace; later village families",
+      "significance": "Birthplace of Chester County’s iron industry. Coventry Hall was listed individually on the NRHP in 1974 and the surrounding Coventryville Historic District was listed in 1978 (NRHP #78002375).",
+      "documentedEvents": [
+        "1717: Samuel Nutt establishes Coventry Forge on French Creek—the first iron forge in Chester County and second in colonial Pennsylvania.",
+        "1725: Mordecai Lincoln (Abraham Lincoln’s great-great-grandfather) becomes a part-owner and ironworker at the Coventry Forge enterprise.",
+        "ca. 1730–1803: Coventry Hall (Oakleigh) rises as the ironmaster’s landmark residence, expanded with Federal stone wings around 1798–1803.",
+        "1974 & 1978: Coventry Hall (1974) and the Coventryville Historic District (1978, NRHP #78002375) receive National Register protection."
+      ],
+      "architecture": "18th- and 19th-century Pennsylvania fieldstone farmhouses, ironmaster’s manor, church, stone bridge approaches, and remnants of colonial mill races along French Creek.",
+      "currentCondition": "Intact rural historic district in South Coventry Township.",
+      "figures": [
+        "Samuel Nutt",
+        "Mordecai Lincoln",
+        "William Branson",
+        "Robert Grace"
+      ]
+    },
+    "legend": {
+      "overview": "Long after the water-powered tilt-hammers of Coventry Forge fell silent and the charcoal hearths cooled, French Creek valley lore preserved tales of faint, rhythmic metallic pounding drifting down the wooded hollow on cold October nights—along with dim lantern glows spotted near old stone raceways and quiet colonial figures seen walking beside the Coventryville bridge.",
+      "earliestPublished": "Northern Chester County iron-plantation heritage chronicles and French Creek oral tradition.",
+      "variations": [
+        "Accounts of muffled rhythmic thuds resembling a distant water-driven forge hammer echoing along French Creek.",
+        "Stories of pale swaying lights glimpsed near former charcoal-collier trails above the village."
+      ]
+    },
+    "reportedActivity": [
+      {
+        "summary": "Evening walkers and rural residents along French Creek occasionally recount rhythmic knocking echoes near the old forge raceway and eerie quiet around the historic stone bridge and village churchyard.",
+        "period": "19th century — present",
+        "attribution": "French Creek valley oral tradition and local heritage chronicles",
+        "evidenceType": "Oral Tradition / Published Folklore"
+      }
+    ],
+    "factVsFolklore": {
+      "historicalFact": [
+        "Coventry Forge was established in 1717 by Samuel Nutt—the first iron forge in Chester County and second in Pennsylvania.",
+        "Mordecai Lincoln, great-great-grandfather of Abraham Lincoln, was a documented part-owner and ironworker here in 1725.",
+        "Coventry Hall (1974) and the Coventryville Historic District (1978, NRHP #78002375) are listed on the National Register of Historic Places."
+      ],
+      "documentedFolklore": [
+        "Legends of ghostly tilt-hammer blows echoing across French Creek centuries after the forge closed.",
+        "Tales of phantom colliers’ lanterns drifting through the wooded hillsides above Coventryville."
+      ],
+      "reportedExperience": [
+        "Informal local anecdotes of rhythmic nocturnal creek acoustics and unusual stillness near the historic village center."
+      ],
+      "disputedClaim": [
+        "No archival record or modern acoustic study verifies paranormal sound sources along French Creek."
+      ],
+      "unknown": [
+        "Exact early date when phantom-forge-hammer tales first circulated among South Coventry residents."
+      ]
+    },
+    "alternativeExplanations": [
+      "Fast-moving water spilling over submerged masonry dams and old stone mill-race remnants creates surprisingly rhythmic thumping sounds in a narrow wooded valley.",
+      "Temperature drops at dusk cause dead hardwoods in the French Creek ravine to crack sharply, mimicking distant metallic strikes."
+    ],
+    "timeline": [
+      {
+        "year": "1717",
+        "title": "Coventry Forge Founded",
+        "description": "Samuel Nutt establishes Chester County’s first iron forge along French Creek.",
+        "type": "Construction"
+      },
+      {
+        "year": "1725",
+        "title": "Mordecai Lincoln Partnership",
+        "description": "Abraham Lincoln’s great-great-grandfather becomes part-owner and ironworker.",
+        "type": "Historical Event"
+      },
+      {
+        "year": "ca. 1730–1803",
+        "title": "Coventry Hall Era",
+        "description": "Ironmaster’s stone residence built and expanded with Federal additions.",
+        "type": "Construction"
+      },
+      {
+        "year": "1978",
+        "title": "NRHP Historic District",
+        "description": "Coventryville Historic District officially listed on the National Register (#78002375).",
+        "type": "Preservation"
+      }
+    ],
+    "media": [
+      {
+        "id": "med-0049-a",
+        "title": "Coventryville Historic District NRHP #78002375 — Citation",
+        "sourceInstitution": "National Park Service / PHMC",
+        "licensingStatus": "Public Domain",
+        "sourceUrl": "https://npgallery.nps.gov",
+        "notes": "National Register documentation for Coventryville Historic District, Coventry Forge (1717), and Coventry Hall.",
+        "type": "Document Scan"
+      }
+    ],
+    "sources": [
+      {
+        "id": "src-0049-1",
+        "title": "Coventryville Historic District — National Register (#78002375)",
+        "publisher": "National Park Service / PHMC",
+        "publicationDate": "1978",
+        "url": "https://npgallery.nps.gov",
+        "dateAccessed": "2026-12-24",
+        "sourceClassification": "Government / NRHP",
+        "claimsSupported": "1717 Samuel Nutt founding, 1725 Mordecai Lincoln association, Coventry Hall dates, and 1978 district listing."
+      },
+      {
+        "id": "src-0049-2",
+        "title": "Coventry Forge Pennsylvania Historical Marker",
+        "publisher": "ExplorePAhistory / PHMC",
+        "url": "https://explorepahistory.com",
+        "dateAccessed": "2026-12-24",
+        "sourceClassification": "Government / NRHP",
+        "claimsSupported": "Status as Chester County’s first iron forge and second ironworks in Pennsylvania."
+      }
+    ],
+    "relatedCaseIds": [
+      "cada-0035",
+      "cada-0039",
+      "cada-0016"
+    ],
+    "coverImage": "/src/assets/images/cada_0049_coventryville_forge_1798162077912.jpg",
+    "coverCaption": "Illustrative atmospheric artwork created specifically for Coventryville Historic District & Coventry Forge (South Coventry Township) — not a historical photograph."
+  },
+  {
+    "id": "cada-0050",
+    "caseNumber": "CADA-0050",
+    "title": "Old Kennett Meetinghouse & Attic Loft",
+    "alternateNames": [
+      "Old Kennett Friends Meeting",
+      "Kennett Meetinghouse (1731)"
+    ],
+    "municipality": "Kennett Township",
+    "historicVillage": "Hamorton / Old Baltimore Pike corridor",
+    "category": "Haunted Locations",
+    "subcategory": "Colonial Quaker Meetinghouse & Burial Ground",
+    "historicalPeriod": "1710 / 1731 — Present",
+    "earliestDocumentedAccount": "1710 (Congregation established); 1731 (Stone meetinghouse); Sept. 11, 1777 (Brandywine advance)",
+    "currentStatus": "Preserved Historic Quaker Meetinghouse & Burial Ground",
+    "accessStatus": "Public",
+    "accessNote": "Located along U.S. Route 1 (Baltimore Pike) in Kennett Township. Active historic Quaker site and solemn burial ground—visit respectfully during daylight hours only.",
+    "classifications": [
+      "Historically Documented",
+      "Published Folklore"
+    ],
+    "workflowStage": "Published",
+    "dateAdded": "2026-12-24",
+    "dateLastReviewed": "2026-12-24",
+    "coordinates": {
+      "lat": 39.8606,
+      "lng": -75.6611,
+      "approximate": false
+    },
+    "summary": "Rooted in a ca. 1710 Quaker congregation on William Penn grant land conveyed by Ezekiel Harlan and housed since 1731 in its surviving plain fieldstone sanctuary, Old Kennett Meetinghouse stood directly along the September 11, 1777 advance corridor of General Wilhelm von Knyphausen’s British and Hessian column opening the Battle of Brandywine. Famous for its virtually untouched 18th-century interior and dim upper attic loft, the meetinghouse and walled burial ground hold solemn southern Chester County folklore of phantom footsteps overhead and misty wartime silhouettes.",
+    "historicalRecord": {
+      "constructionDate": "ca. 1710 (original log meetinghouse); 1731 (surviving stone meetinghouse, later enlarged)",
+      "originalPurpose": "Religious Society of Friends (Quaker) place of worship and colonial burial ground",
+      "formerOwners": "Kennett Monthly Meeting / Philadelphia Yearly Meeting of Friends",
+      "significance": "One of southern Chester County’s oldest standing colonial stone meetinghouses, preserving unadorned 18th-century Quaker carpentry, an intact upper loft, and direct proximity to the opening skirmishes of the Battle of Brandywine.",
+      "documentedEvents": [
+        "ca. 1710: Quakers establish Old Kennett Meeting on land originating in a William Penn grant held by Ezekiel Harlan.",
+        "1731: Surviving fieldstone meetinghouse erected along the old Nottingham / Baltimore Pike corridor.",
+        "September 11, 1777: General Wilhelm von Knyphausen’s British and Hessian division marches past Old Kennett from Kennett Square toward Chadds Ford, engaging Continental light troops along the surrounding ridges in the opening phase of the Battle of Brandywine.",
+        "19th–21st centuries: Preserved as a historic Quaker worship site and seasonal meetinghouse alongside Longwood and the Brandywine corridor."
+      ],
+      "architecture": "Unadorned 1731 colonial Pennsylvania fieldstone Quaker meetinghouse with wooden benches, shuttered windows, walled graveyard, and dimly lit rough-timber upper loft.",
+      "currentCondition": "Well-preserved historic meetinghouse open for periodic worship and heritage visits.",
+      "figures": [
+        "Ezekiel Harlan",
+        "Gen. Wilhelm von Knyphausen (1777 advance)",
+        "Brig. Gen. William Maxwell (Continental vanguard)"
+      ]
+    },
+    "legend": {
+      "overview": "Regional Brandywine Valley ghost lore highlights Old Kennett Meetinghouse’s silent walled graveyard and dark, rarely disturbed upper attic loft—recounting tales of slow, heavy footsteps pacing across the loft boards when the sanctuary below stands empty, unexplained whispers during autumn twilights, and pale misty shapes lingering beside the 18th-century stone wall on September mornings.",
+      "earliestPublished": "Brandywine Valley historic-landmark lore and southern Chester County oral tradition.",
+      "variations": [
+        "Tales linking the attic loft to Revolutionary-era scouts or wounded soldiers sheltering above the meeting room during the Brandywine campaign.",
+        "Stories of drifting morning mist along the stone cemetery wall resembling silent colonial onlookers."
+      ]
+    },
+    "reportedActivity": [
+      {
+        "summary": "Visitors and local lore cite unexplained creaking footsteps in the dark upper loft, sudden stillness inside the walled burial ground, and misty outlines seen along the Baltimore Pike roadside in early autumn.",
+        "period": "19th century — present",
+        "attribution": "Kennett Township & Brandywine Valley oral tradition",
+        "evidenceType": "Oral Tradition / Published Folklore"
+      }
+    ],
+    "factVsFolklore": {
+      "historicalFact": [
+        "Congregation founded ca. 1710 on land conveyed by Ezekiel Harlan; surviving stone meetinghouse completed in 1731.",
+        "Stood directly on the September 11, 1777 British and Hessian approach route opening the Battle of Brandywine.",
+        "Preserves an authentic, largely unaltered colonial interior and upper wooden loft."
+      ],
+      "documentedFolklore": [
+        "Stories of phantom footsteps pacing across the untouched 1731 attic loft.",
+        "Lore of misty colonial figures glimpsed along the old burial ground wall on September mornings."
+      ],
+      "reportedExperience": [
+        "Informal heritage-tour and visitor accounts describing eerie creaks overhead and a heavy hush in the graveyard."
+      ],
+      "disputedClaim": [
+        "No verified contemporary 1777 Quaker meeting minutes record apparitions or a formal hospital occupation inside the upper loft."
+      ],
+      "unknown": [
+        "Exact number of unmarked early colonial Quaker burials resting inside the stone-walled yard."
+      ]
+    },
+    "alternativeExplanations": [
+      "Unheated 1731 oak rafters and wide plank loft flooring shift and creak audibly whenever outside temperatures rise or drop.",
+      "Heavy vehicle traffic on adjacent U.S. Route 1 transmits subtle low-frequency vibrations into the stone walls and upper floorboards."
+    ],
+    "timeline": [
+      {
+        "year": "ca. 1710",
+        "title": "Old Kennett Founded",
+        "description": "Quaker congregation establishes an early meetinghouse on Ezekiel Harlan’s tract.",
+        "type": "Historical Event"
+      },
+      {
+        "year": "1731",
+        "title": "Stone Meetinghouse Built",
+        "description": "Surviving colonial fieldstone sanctuary and timber loft completed.",
+        "type": "Construction"
+      },
+      {
+        "year": "Sept. 11, 1777",
+        "title": "Battle of Brandywine Advance",
+        "description": "Knyphausen’s column marches past Old Kennett toward Chadds Ford.",
+        "type": "Historical Event"
+      },
+      {
+        "year": "20th–21st Centuries",
+        "title": "Historic Preservation",
+        "description": "Maintained as a rare intact colonial Quaker landmark along the Brandywine corridor.",
+        "type": "Preservation"
+      }
+    ],
+    "media": [
+      {
+        "id": "med-0050-a",
+        "title": "Old Kennett Meetinghouse Historic Survey — Citation",
+        "sourceInstitution": "Brandywine Battlefield Task Force / Kennett Township Historical Commission",
+        "licensingStatus": "Rights Reserved — Citation Only",
+        "sourceUrl": "https://www.kennett.pa.us",
+        "notes": "Historical documentation of the 1710 founding, 1731 fieldstone building, and Sept. 11, 1777 Brandywine advance corridor.",
+        "type": "Modern Reference"
+      }
+    ],
+    "sources": [
+      {
+        "id": "src-0050-1",
+        "title": "Old Kennett Meetinghouse — Brandywine Battlefield Heritage",
+        "publisher": "Chester County Planning Commission / Brandywine Battlefield Task Force",
+        "url": "https://www.chescoplanning.org",
+        "dateAccessed": "2026-12-24",
+        "sourceClassification": "Government / NRHP",
+        "claimsSupported": "1710 congregation origin, 1731 stone structure, Ezekiel Harlan land history, and Sept. 11, 1777 military corridor."
+      },
+      {
+        "id": "src-0050-2",
+        "title": "Old Kennett Meetinghouse Historical Marker",
+        "publisher": "Historical Marker Database (HMDB)",
+        "url": "https://www.hmdb.org",
+        "dateAccessed": "2026-12-24",
+        "sourceClassification": "Historical Society Archive",
+        "claimsSupported": "Colonial Quaker heritage and Battle of Brandywine advance context."
+      }
+    ],
+    "relatedCaseIds": [
+      "cada-0037",
+      "cada-0017",
+      "cada-0018"
+    ],
+    "coverImage": "/src/assets/images/cada_0050_old_kennett_meetinghouse_1798162077760.jpg",
+    "coverCaption": "Illustrative atmospheric artwork created specifically for Old Kennett Meetinghouse & Attic Loft (Kennett Township) — not a historical photograph."
+  },
+  {
+    "id": "cada-0051",
+    "caseNumber": "CADA-0051",
+    "title": "Okehocking Preserve & Historic Sugartown Crossroads",
+    "alternateNames": [
+      "Okehocking Historic District",
+      "Historic Sugartown Village"
+    ],
+    "municipality": "Willistown Township",
+    "historicVillage": "Sugartown / Ridley Creek Valley",
+    "category": "Haunted Locations",
+    "subcategory": "Historic Lenape Reserve & 19th-Century Crossroads Village",
+    "historicalPeriod": "1702 / 1790 — Present",
+    "earliestDocumentedAccount": "1702–1703 (William Penn Okehocking tract); ca. 1790 (Sugartown crossroads); 1984 & 1993 (NRHP)",
+    "currentStatus": "Public Nature Preserve & Restored Historic Village (NRHP)",
+    "accessStatus": "Public",
+    "accessNote": "Okehocking Preserve trails (West Chester Pike) are open dawn to dusk; Historic Sugartown (Boot & Sugartown Roads) offers seasonal public tours and open exterior grounds. Respect posted hours and private neighbors.",
+    "classifications": [
+      "Historically Documented",
+      "Published Folklore"
+    ],
+    "workflowStage": "Published",
+    "dateAdded": "2026-12-24",
+    "dateLastReviewed": "2026-12-24",
+    "coordinates": {
+      "lat": 39.9854,
+      "lng": -75.4793,
+      "approximate": false
+    },
+    "summary": "Spanning two closely linked Willistown Township National Register landmarks along the Ridley Creek valley, this dossier unites the Okehocking Historic District (NRHP 1993)—site of William Penn’s 1702–1703 500-acre land grant to the Okehocking band of the Unami Lenape—with nearby Historic Sugartown (NRHP 1984), a preserved ca. 1790 crossroads village with an 1880s general store, carriage museum, and schoolhouse. Local Willistown lore speaks of an uncanny twilight hush across the creek meadows and faint phantom wagon wheels rolling through the fog-draped Sugartown crossroads.",
+    "historicalRecord": {
+      "constructionDate": "1702–1703 (Okehocking tract); ca. 1790–1880s (Sugartown village & Willistown stone farmsteads)",
+      "originalPurpose": "Colonial Lenape land reserve, Quaker agrarian valley, and 19th-century rural crossroads village",
+      "formerOwners": "Okehocking Lenape community (early 18th century); Garrett and Willistown Quaker families; Willistown Township & Historic Sugartown Inc.",
+      "significance": "Okehocking represents the only known colonial land tract in Pennsylvania explicitly reserved by William Penn for a Native American community (NRHP August 2, 1993), while neighboring Historic Sugartown (NRHP 1984) preserves a rare intact 19th-century Chester County crossroads village.",
+      "documentedEvents": [
+        "1702–1703: William Penn sets aside a 500-acre tract along Ridley Creek in Willistown Township for the Okehocking band of the Unami Lenape.",
+        "1730s: Facing colonial settlement pressure, the Okehocking community relocates westward; colonial Quaker farms and the 1798 Willistown Friends Meetinghouse take shape nearby.",
+        "ca. 1790–1880s: Historic Sugartown develops at the intersection of Boot and Sugartown Roads, anchored by the William Garrett General Store (1880s), carriage house, bookbindery, and schoolhouse.",
+        "1984 & August 2, 1993: Historic Sugartown (1984) and the Okehocking Historic District (1993) are listed on the National Register of Historic Places."
+      ],
+      "architecture": "Preserved Ridley Creek valley stone farmsteads, 19th-century clapboard and stone crossroads commercial buildings, general store, and historic carriage structures.",
+      "currentCondition": "Actively preserved as Willistown Township’s Okehocking Preserve and Historic Sugartown museum village.",
+      "figures": [
+        "William Penn",
+        "Okehocking band of the Unami Lenape",
+        "William Garrett (Sugartown storekeeper)"
+      ]
+    },
+    "legend": {
+      "overview": "Willistown Township oral traditions blend deep historical reverence for the Ridley Creek valley with classic rural crossroads folklore. Late-afternoon walkers in Okehocking Preserve describe sudden pockets of profound stillness along the creek bends, while local tales around the Historic Sugartown intersection tell of faint wooden carriage wheels, muffled hoofbeats, and lantern-like flickers seen near the 1880s General Store when autumn valley mist blankets Boot and Sugartown Roads.",
+      "earliestPublished": "Willistown Township local heritage chronicles and Main Line / Chester County folklore collections.",
+      "variations": [
+        "Accounts of echoing hoofbeats and creaking wagon axles fading out along Sugartown Road on foggy evenings.",
+        "Reports of an unusually heavy, watchful quiet along the lower Ridley Creek footbridges at dusk."
+      ]
+    },
+    "reportedActivity": [
+      {
+        "summary": "Trail walkers and local residents occasionally report unexplained twilight stillness in the Ridley Creek meadows and faint nostalgic carriage-like noises near the Historic Sugartown crossroads after sunset.",
+        "period": "20th century — present",
+        "attribution": "Willistown Township community lore and local heritage anecdotes",
+        "evidenceType": "Oral Tradition / Published Folklore"
+      }
+    ],
+    "factVsFolklore": {
+      "historicalFact": [
+        "William Penn reserved a 500-acre tract in Willistown Township in 1702–1703 for the Okehocking band of the Unami Lenape.",
+        "Okehocking Historic District was listed on the National Register of Historic Places on August 2, 1993.",
+        "Historic Sugartown originated around 1790 and was listed on the National Register of Historic Places in 1984."
+      ],
+      "documentedFolklore": [
+        "Crossroads stories of phantom wooden wagon wheels and hoofbeats drifting through fog at Boot and Sugartown Roads.",
+        "Trail-walker impressions of uncanny quiet and watchful atmosphere in the Ridley Creek meadows at dusk."
+      ],
+      "reportedExperience": [
+        "Informal dusk observations shared by nearby Willistown walkers and local history enthusiasts."
+      ],
+      "disputedClaim": [
+        "Sensational online claims attempting to invent cursed burial-ground legends for Okehocking lack historical or archaeological support and are explicitly rejected by this archive."
+      ],
+      "unknown": [
+        "Exact year the earliest crossroads ghost anecdote at Historic Sugartown entered local circulation."
+      ]
+    },
+    "alternativeExplanations": [
+      "Willistown Township remains active equestrian country; distant real horses, trailers, and gravel driveways easily produce authentic hoofbeats and rolling creaks across misty valleys.",
+      "Dense evening fog pooling along Ridley Creek dampens ambient road sound, creating sudden perceptual zones of eerie stillness."
+    ],
+    "timeline": [
+      {
+        "year": "1702–1703",
+        "title": "Okehocking Land Grant",
+        "description": "William Penn reserves 500 acres along Ridley Creek for the Okehocking Lenape.",
+        "type": "Historical Event"
+      },
+      {
+        "year": "ca. 1790",
+        "title": "Sugartown Crossroads Founded",
+        "description": "Rural village takes shape at Boot and Sugartown Roads.",
+        "type": "Construction"
+      },
+      {
+        "year": "1880s",
+        "title": "Garrett General Store Era",
+        "description": "William Garrett General Store anchors the thriving 19th-century village.",
+        "type": "Construction"
+      },
+      {
+        "year": "1984 & 1993",
+        "title": "Dual NRHP Recognition",
+        "description": "Historic Sugartown (1984) and Okehocking Historic District (Aug. 2, 1993) join the National Register.",
+        "type": "Preservation"
+      }
+    ],
+    "media": [
+      {
+        "id": "med-0051-a",
+        "title": "Okehocking & Historic Sugartown NRHP Records — Citation",
+        "sourceInstitution": "National Park Service / Historic Sugartown Inc. / Willistown Township",
+        "licensingStatus": "Public Domain",
+        "sourceUrl": "https://historicsugartown.org",
+        "notes": "Historical documentation covering the 1702–1703 Penn Okehocking reserve and the 1790–1880s Sugartown crossroads village.",
+        "type": "Modern Reference"
+      }
+    ],
+    "sources": [
+      {
+        "id": "src-0051-1",
+        "title": "Okehocking Historic District — National Register (Aug. 2, 1993)",
+        "publisher": "National Park Service / Willistown Township",
+        "publicationDate": "1993-08-02",
+        "url": "https://www.willistown.pa.us",
+        "dateAccessed": "2026-12-24",
+        "sourceClassification": "Government / NRHP",
+        "claimsSupported": "1702–1703 William Penn 500-acre Okehocking Lenape grant, Ridley Creek historic landscape, and 1993 NRHP listing."
+      },
+      {
+        "id": "src-0051-2",
+        "title": "Historic Sugartown Village History (NRHP 1984)",
+        "publisher": "Historic Sugartown Inc.",
+        "url": "https://historicsugartown.org",
+        "dateAccessed": "2026-12-24",
+        "sourceClassification": "Historical Society Archive",
+        "claimsSupported": "ca. 1790 crossroads founding, 1880s William Garrett General Store, carriage museum, and 1984 NRHP listing."
+      }
+    ],
+    "relatedCaseIds": [
+      "cada-0001",
+      "cada-0034",
+      "cada-0046"
+    ],
+    "coverImage": "/src/assets/images/cada_0051_okehocking_sugartown_1798162077397.jpg",
+    "coverCaption": "Illustrative atmospheric artwork created specifically for Okehocking Preserve & Historic Sugartown Crossroads (Willistown Township) — not a historical photograph."
   }
 ]

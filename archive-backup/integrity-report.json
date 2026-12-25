@@ -1,11 +1,11 @@
 {
   "stats": {
-    "publishedCases": 46,
-    "municipalitiesRepresented": 27,
+    "publishedCases": 51,
+    "municipalitiesRepresented": 32,
     "municipalitiesInDirectory": 73,
-    "narratedSections": 361,
-    "recordings": 722,
-    "podcastEpisodes": 46
+    "narratedSections": 401,
+    "recordings": 802,
+    "podcastEpisodes": 51
   },
   "warnings": []
 }

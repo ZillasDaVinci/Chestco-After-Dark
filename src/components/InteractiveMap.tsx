@@ -5,6 +5,7 @@ import {
   ArrowUp,
   Compass,
   ExternalLink,
+  Flame,
   MapPin,
   Minus,
   Navigation,
@@ -30,6 +31,7 @@ import {
   optimizeRoadTripOrder,
 } from '../data/verifiedDirections';
 import { CaseCoverPlate } from './CaseCoverPlate';
+import { NearMeRadar } from './NearMeRadar';
 
 interface InteractiveMapProps {
   cases: CaseFile[];
@@ -233,6 +235,11 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({ cases, onOpenCas
   const [routeNotice, setRouteNotice] = useState<string>('');
   const [pickerCaseId, setPickerCaseId] = useState<string>('');
 
+  // Era Activity Heatmap Overlay state
+  const [heatmapOpen, setHeatmapOpen] = useState(false);
+  const [heatmapEra, setHeatmapEra] = useState<'all' | 'colonial' | 'nineteenth' | 'twentieth' | 'modern'>('all');
+  const [heatmapMaxYear, setHeatmapMaxYear] = useState<number>(2026);
+
   // Pan & Zoom state
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
@@ -311,15 +318,41 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({ cases, onOpenCas
     return ['All', ...unique];
   }, [cases]);
 
+  const getCaseEarliestYear = (c: CaseFile): number => {
+    const nums: number[] = [];
+    const scan = (raw?: string) => {
+      if (!raw) return;
+      const matches = raw.match(/\b(1[6-9]\d{2}|20[0-2]\d)\b/g);
+      if (matches) matches.forEach((m) => nums.push(Number(m)));
+    };
+    scan(c.historicalPeriod);
+    if (Array.isArray(c.timeline)) {
+      for (const item of c.timeline) scan(item.year);
+    }
+    return nums.length > 0 ? Math.min(...nums) : 1850;
+  };
+
   const filteredCases = useMemo(() => {
+    const eraBounds: Record<typeof heatmapEra, [number, number]> = {
+      all: [1650, 2026],
+      colonial: [1650, 1799],
+      nineteenth: [1800, 1899],
+      twentieth: [1900, 1999],
+      modern: [2000, 2026],
+    };
+    const [minY, maxY] = eraBounds[heatmapEra];
     return cases.filter((c) => {
       if (!c.coordinates) return false;
       if (selectedCategory !== 'All' && c.category !== selectedCategory) return false;
       if (selectedMunicipality !== 'All' && c.municipality !== selectedMunicipality) return false;
       if (publicOnly && c.accessStatus !== 'Public') return false;
+      if (heatmapOpen) {
+        const y = getCaseEarliestYear(c);
+        if (y < minY || y > maxY || y > heatmapMaxYear) return false;
+      }
       return true;
     });
-  }, [cases, selectedCategory, selectedMunicipality, publicOnly]);
+  }, [cases, selectedCategory, selectedMunicipality, publicOnly, heatmapOpen, heatmapEra, heatmapMaxYear]);
 
   const countyPath = useMemo(() => toPath(COUNTY_BOUNDARY, true), []);
 
@@ -491,6 +524,20 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({ cases, onOpenCas
         <div className="flex flex-wrap items-center gap-2.5 self-start md:self-auto">
           <button
             type="button"
+            onClick={() => setHeatmapOpen((v) => !v)}
+            aria-pressed={heatmapOpen}
+            className={`min-h-[42px] px-4 py-2 text-xs font-medium border rounded-sm flex items-center gap-2 cursor-pointer whitespace-nowrap transition-colors ${
+              heatmapOpen
+                ? 'bg-[#3B1216] hover:bg-[#4D171C] border-[#B32632] text-[#F5EFE3]'
+                : 'bg-[#15171B] hover:bg-[#1D2026] border-[#9B8050]/45 text-[#D8C7A3]'
+            }`}
+          >
+            <Flame className={`w-3.5 h-3.5 ${heatmapOpen ? 'text-[#FF6B4A]' : 'text-[#C0A36A]'}`} />
+            {heatmapOpen ? 'Heatmap: ON' : 'Activity Heatmap'}
+          </button>
+
+          <button
+            type="button"
             onClick={() => setRoadTripOpen((v) => !v)}
             aria-expanded={roadTripOpen}
             className={`min-h-[42px] px-4 py-2 text-xs font-medium border rounded-sm flex items-center gap-2 cursor-pointer whitespace-nowrap transition-colors ${
@@ -562,6 +609,67 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({ cases, onOpenCas
         <p className="text-xs text-[#D8C7A3] bg-[#15171B] border border-[#9B8050]/25 rounded-sm px-3 py-2">
           {nearStatus}
         </p>
+      )}
+
+      {/* Interactive Era Activity Heatmap Controls */}
+      {heatmapOpen && (
+        <section
+          aria-label="Chester County Haunting Heatmap Controls"
+          className="bg-[#12141A] border border-[#B32632]/45 rounded-sm p-4 space-y-3"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Flame className="w-4 h-4 text-[#FF6B4A]" />
+              <span className="text-xs font-mono uppercase tracking-[0.16em] text-[#EFE3C8]">
+                Chester County Haunting Density Heatmap
+              </span>
+            </div>
+            <span className="text-xs font-mono text-[#D8C7A3] tabular-nums">
+              {filteredCases.length} active hotspots through {heatmapMaxYear}
+            </span>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {(
+              [
+                { id: 'all', label: 'All Eras (1725–Now)' },
+                { id: 'colonial', label: '18th C. (1700–1799)' },
+                { id: 'nineteenth', label: '19th C. (1800–1899)' },
+                { id: 'twentieth', label: '20th C. (1900–1999)' },
+                { id: 'modern', label: '21st C. (2000–Now)' },
+              ] as const
+            ).map((era) => (
+              <button
+                key={era.id}
+                type="button"
+                onClick={() => setHeatmapEra(era.id)}
+                className={`min-h-[34px] px-3 py-1 rounded-sm border text-[11px] font-mono cursor-pointer whitespace-nowrap transition-colors ${
+                  heatmapEra === era.id
+                    ? 'bg-[#8B0000] border-[#B32632] text-white'
+                    : 'bg-[#090B0F] border-white/15 text-[#D8C7A3] hover:border-[#C0A36A]/60'
+                }`}
+              >
+                {era.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex flex-col sm:flex-row sm:items-center gap-3 pt-1">
+            <label className="text-[11px] font-mono text-[#9B8050] shrink-0">
+              Timeline Cutoff: <strong className="text-[#F5EFE3] tabular-nums">{heatmapMaxYear}</strong>
+            </label>
+            <input
+              type="range"
+              min={1725}
+              max={2026}
+              value={heatmapMaxYear}
+              onChange={(e) => setHeatmapMaxYear(Number(e.target.value))}
+              aria-label="Heatmap timeline cutoff year"
+              className="flex-1 accent-[#B32632] cursor-pointer"
+            />
+            <span className="text-[11px] font-mono text-[#9B8050] shrink-0 tabular-nums">1725 — 2026</span>
+          </div>
+        </section>
       )}
 
       {/* Haunted Road Trip Route Builder Panel */}
@@ -893,6 +1001,11 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({ cases, onOpenCas
                 <stop offset="0%" stopColor="#1D2028" />
                 <stop offset="100%" stopColor="#101217" />
               </radialGradient>
+              <radialGradient id="heatHotspot" cx="50%" cy="50%" r="50%">
+                <stop offset="0%" stopColor="#FF5A36" stopOpacity="0.58" />
+                <stop offset="45%" stopColor="#B32632" stopOpacity="0.28" />
+                <stop offset="100%" stopColor="#8B0000" stopOpacity="0" />
+              </radialGradient>
             </defs>
 
             <rect width={SVG_W} height={SVG_H} fill="url(#atlasGrid)" />
@@ -999,6 +1112,26 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({ cases, onOpenCas
                   </g>
                 );
               })}
+
+              {/* Interactive Activity Heatmap Layer */}
+              {heatmapOpen && (
+                <g pointerEvents="none" style={{ mixBlendMode: 'screen' }}>
+                  {filteredCases.map((c) => {
+                    if (!c.coordinates) return null;
+                    const [hx, hy] = project(c.coordinates.lat, c.coordinates.lng);
+                    const weight = Math.min(1.5, 0.85 + (c.reportedActivity?.length || 1) * 0.14);
+                    return (
+                      <circle
+                        key={`heat-${c.id}`}
+                        cx={hx}
+                        cy={hy}
+                        r={(58 * weight) / Math.sqrt(zoom)}
+                        fill="url(#heatHotspot)"
+                      />
+                    );
+                  })}
+                </g>
+              )}
 
               {/* Plotted Case File Markers */}
               {filteredCases.map((c) => {
@@ -1256,6 +1389,11 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({ cases, onOpenCas
             </div>
           </div>
         </aside>
+      </div>
+
+      {/* Integrated Near Me Now Proximity Radar */}
+      <div className="pt-4 border-t border-[#9B8050]/25">
+        <NearMeRadar cases={cases} onOpenCase={onOpenCase} />
       </div>
     </div>
   );

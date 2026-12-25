@@ -732,5 +732,90 @@
         "requiresReview": false
       }
     ]
+  },
+  {
+    "id": "cada-0047",
+    "citations": [
+      {
+        "title": "Oakbourne Park & Mansion History",
+        "hasPublisher": true,
+        "hasLink": true,
+        "requiresReview": false
+      },
+      {
+        "title": "Oakbourne Water Tower & Estate Preservation Notes",
+        "hasPublisher": true,
+        "hasLink": true,
+        "requiresReview": false
+      }
+    ]
+  },
+  {
+    "id": "cada-0048",
+    "citations": [
+      {
+        "title": "Moore Hall — National Register of Historic Places (#74001771)",
+        "hasPublisher": true,
+        "hasLink": true,
+        "requiresReview": false
+      },
+      {
+        "title": "Moore Hall & Pickering Creek Heritage",
+        "hasPublisher": true,
+        "hasLink": true,
+        "requiresReview": false
+      }
+    ]
+  },
+  {
+    "id": "cada-0049",
+    "citations": [
+      {
+        "title": "Coventryville Historic District — National Register (#78002375)",
+        "hasPublisher": true,
+        "hasLink": true,
+        "requiresReview": false
+      },
+      {
+        "title": "Coventry Forge Pennsylvania Historical Marker",
+        "hasPublisher": true,
+        "hasLink": true,
+        "requiresReview": false
+      }
+    ]
+  },
+  {
+    "id": "cada-0050",
+    "citations": [
+      {
+        "title": "Old Kennett Meetinghouse — Brandywine Battlefield Heritage",
+        "hasPublisher": true,
+        "hasLink": true,
+        "requiresReview": false
+      },
+      {
+        "title": "Old Kennett Meetinghouse Historical Marker",
+        "hasPublisher": true,
+        "hasLink": true,
+        "requiresReview": false
+      }
+    ]
+  },
+  {
+    "id": "cada-0051",
+    "citations": [
+      {
+        "title": "Okehocking Historic District — National Register (Aug. 2, 1993)",
+        "hasPublisher": true,
+        "hasLink": true,
+        "requiresReview": false
+      },
+      {
+        "title": "Historic Sugartown Village History (NRHP 1984)",
+        "hasPublisher": true,
+        "hasLink": true,
+        "requiresReview": false
+      }
+    ]
   }
 ]

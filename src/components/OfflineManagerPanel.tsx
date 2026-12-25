@@ -230,7 +230,7 @@ export const OfflineManagerPanel: React.FC<OfflineManagerPanelProps> = ({ onOpen
             <p className={`text-xs mt-0.5 leading-relaxed ${cockpit ? 'font-mono text-[#8FB1C6]' : 'text-[#E5E5E5]/70'}`}>
               {readiness?.allCasesTextReady
                 ? `Verified: the core app shell and all ${totalCases} historical dossiers (${readiness.precacheEntries} cached archive assets) are stored on this device for zero-signal field reading.`
-                : 'Browse once online or install the app to finish caching the full 46-case archive bundle for offline access.'}
+                : `Browse once online or install the app to finish caching the full ${totalCases}-case archive bundle for offline access.`}
             </p>
           </div>
         </div>
@@ -475,7 +475,7 @@ export const OfflineManagerPanel: React.FC<OfflineManagerPanelProps> = ({ onOpen
               type="text"
               value={pickerQuery}
               onChange={(e) => setPickerQuery(e.target.value)}
-              placeholder="Search any of the 46 cases to download..."
+              placeholder={`Search any of the ${totalCases} cases to download...`}
               className={
                 cockpit
                   ? 'w-full min-h-[40px] bg-[#04080D] border border-[#25546D] rounded-[2px] pl-9 pr-3 font-mono text-xs text-[#EAF7FF] placeholder:text-[#5B8196] focus:outline-none focus:border-[#34D8F8]'

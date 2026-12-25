@@ -8,6 +8,7 @@
   <link rel="canonical" href="https://chestcoafterdark.com/feed-lab.html" />
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="icon" type="image/png" href="./assets/aistudio/927085F8-C40B-473C-93A2-3A8828E09501_b20f1b65.png" />
+  <link rel="preload" as="image" href="./assets/live-feeds-backdrop.jpg" fetchpriority="high" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,400&family=DM+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
@@ -16,16 +17,20 @@
     :root {
       color-scheme: dark;
       --bg: #08090B;
-      --surface: #121418;
-      --surface-elevated: #171A20;
+      --surface: #12141A;
+      --surface-deep: #0C0E13;
+      --surface-elevated: #181B23;
       --gold: #9B8050;
-      --gold-light: #D8C7A3;
+      --gold-bright: #C0A36A;
+      --gold-light: #E8D9B9;
       --crimson: #B32632;
       --crimson-dark: #8B0000;
-      --text: #E5E5E5;
-      --muted: #A9A6A0;
+      --emerald: #52C49A;
+      --text: #F2ECE0;
+      --text-soft: #CFC9BC;
+      --muted: #989288;
       --line: rgba(155, 128, 80, 0.24);
-      --line-strong: rgba(155, 128, 80, 0.5);
+      --line-strong: rgba(192, 163, 106, 0.48);
       --font-editorial: 'Cormorant Garamond', Georgia, 'Times New Roman', serif;
       --font-sans: 'DM Sans', system-ui, -apple-system, sans-serif;
       --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
@@ -37,25 +42,13 @@
       margin: 0;
       min-height: 100dvh;
       background:
-        radial-gradient(ellipse 80% 45% at 50% 0%, rgba(139, 0, 0, 0.14), transparent 65%),
-        radial-gradient(ellipse 70% 40% at 85% 20%, rgba(155, 128, 80, 0.08), transparent 65%),
+        radial-gradient(ellipse 80% 42% at 50% 0%, rgba(139, 0, 0, 0.14), transparent 65%),
+        radial-gradient(ellipse 65% 36% at 88% 12%, rgba(155, 128, 80, 0.08), transparent 65%),
         var(--bg);
       color: var(--text);
       font: 15px/1.55 var(--font-sans);
-      padding-bottom: calc(32px + env(safe-area-inset-bottom));
+      padding-bottom: calc(40px + env(safe-area-inset-bottom));
       -webkit-font-smoothing: antialiased;
-    }
-
-    /* Subtle film grain */
-    body::before {
-      content: '';
-      position: fixed;
-      inset: 0;
-      pointer-events: none;
-      z-index: 0;
-      opacity: 0.035;
-      background-image: radial-gradient(rgba(216, 199, 163, 0.8) 0.5px, transparent 0.5px);
-      background-size: 3px 3px;
     }
 
     a { color: var(--gold-light); text-decoration: none; }
@@ -65,41 +58,41 @@
       outline-offset: 2px;
     }
 
-    /* Sticky Header */
+    /* Sticky Editorial Header */
     .topbar {
       position: sticky;
       top: 0;
       z-index: 30;
       height: calc(58px + env(safe-area-inset-top, 0px));
-      padding: env(safe-area-inset-top, 0px) max(12px, env(safe-area-inset-right, 0px)) 0 max(12px, env(safe-area-inset-left, 0px));
-      background: rgba(8, 9, 11, 0.96);
-      backdrop-filter: blur(10px);
-      -webkit-backdrop-filter: blur(10px);
+      padding: env(safe-area-inset-top, 0px) max(14px, env(safe-area-inset-right, 0px)) 0 max(14px, env(safe-area-inset-left, 0px));
+      background: rgba(8, 9, 11, 0.94);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
       border-bottom: 1px solid var(--line);
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 10px;
+      gap: 12px;
     }
     .brand {
       display: inline-flex;
       align-items: center;
-      gap: 8px;
+      gap: 9px;
       min-width: 0;
       color: var(--text);
-      font: 600 clamp(17px, 3vw, 22px)/1 var(--font-editorial);
+      font: 600 clamp(17px, 2.8vw, 22px)/1 var(--font-editorial);
       letter-spacing: -0.01em;
     }
     .brand img {
       width: 30px;
       height: 30px;
       border-radius: 50%;
-      border: 1px solid rgba(155, 128, 80, 0.55);
+      border: 1px solid rgba(192, 163, 106, 0.55);
       object-fit: cover;
       flex-shrink: 0;
     }
     .brand .back-chevron {
-      color: var(--gold-light);
+      color: var(--gold-bright);
       font-size: 20px;
       line-height: 1;
     }
@@ -120,18 +113,18 @@
       justify-content: center;
       gap: 6px;
       min-height: 38px;
-      padding: 0 12px;
-      border-radius: 4px;
+      padding: 0 13px;
+      border-radius: 2px;
       background: var(--surface);
       border: 1px solid var(--line);
       color: var(--gold-light);
-      font-size: 12px;
-      font-weight: 500;
+      font: 500 12px/1 var(--font-sans);
       white-space: nowrap;
       transition: border-color .16s ease, background .16s ease, color .16s ease;
     }
     .nav-btn:hover {
-      border-color: var(--gold-light);
+      border-color: var(--gold-bright);
+      background: var(--surface-elevated);
       color: #fff;
     }
     .nav-btn.primary {
@@ -146,291 +139,262 @@
     main {
       position: relative;
       z-index: 1;
-      max-width: 1180px;
+      max-width: 1200px;
       margin: 0 auto;
-      padding: 22px clamp(14px, 3vw, 28px) 16px;
+      padding: 20px clamp(14px, 3vw, 28px) 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
     }
 
-    /* Section header */
-    .eyebrow {
-      font: 500 11px/1 var(--font-mono);
-      letter-spacing: 0.2em;
-      text-transform: uppercase;
-      color: var(--gold);
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
+    /* Podcast-Studio Style Atmospheric Hero */
+    .studio-hero {
+      position: relative;
+      overflow: hidden;
+      border-radius: 2px;
+      border: 1px solid rgba(155, 128, 80, 0.34);
+      background: var(--surface-deep);
+      min-height: 280px;
+      display: flex;
+      align-items: flex-end;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.58);
     }
-    .eyebrow-dot {
-      width: 6px;
-      height: 6px;
-      border-radius: 50%;
-      background: var(--crimson);
-      box-shadow: 0 0 8px rgba(179, 38, 50, 0.85);
+    .studio-hero-bg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: center 42%;
+      opacity: 0.48;
+      pointer-events: none;
     }
-    .page-head {
+    .studio-hero-scrim {
+      position: absolute;
+      inset: 0;
+      background:
+        linear-gradient(100deg, rgba(8, 9, 11, 0.95) 0%, rgba(8, 9, 11, 0.80) 52%, rgba(8, 9, 11, 0.45) 100%),
+        linear-gradient(180deg, rgba(8, 9, 11, 0.18) 0%, rgba(8, 9, 11, 0.96) 100%);
+      pointer-events: none;
+    }
+    .studio-hero-inner {
+      position: relative;
+      z-index: 2;
+      width: 100%;
+      padding: clamp(22px, 4vw, 40px);
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+    .hero-top-row {
       display: flex;
       flex-wrap: wrap;
       align-items: flex-end;
       justify-content: space-between;
-      gap: 16px;
-      margin-bottom: 20px;
+      gap: 18px;
+    }
+    .eyebrow {
+      font: 500 11px/1.2 var(--font-mono);
+      letter-spacing: 0.22em;
+      text-transform: uppercase;
+      color: var(--gold-bright);
+      display: block;
     }
     h1 {
-      margin: 8px 0 4px;
-      font: 600 clamp(32px, 5vw, 48px)/1.02 var(--font-editorial);
+      margin: 8px 0 0;
+      font: 600 clamp(32px, 5vw, 54px)/1.04 var(--font-editorial);
       letter-spacing: -0.015em;
-      color: #F2ECE0;
+      color: #F7F1E5;
+      max-width: 720px;
     }
     .subtitle {
-      margin: 0;
-      color: var(--muted);
-      font-size: 14px;
-      max-width: 640px;
+      margin: 10px 0 0;
+      color: var(--text-soft);
+      font-size: 14.5px;
+      line-height: 1.62;
+      max-width: 660px;
     }
-
-    /* Ghost Hunt Dedicated Entry Banner */
-    .hunt-entry {
-      position: relative;
-      overflow: hidden;
+    .hero-actions {
       display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
       align-items: center;
-      justify-content: space-between;
-      gap: 18px;
-      margin-bottom: 24px;
-      padding: 18px 20px;
-      background:
-        linear-gradient(120deg, rgba(139, 0, 0, 0.22) 0%, rgba(18, 20, 24, 0.96) 55%, rgba(155, 128, 80, 0.12) 100%);
-      border: 1px solid rgba(179, 38, 50, 0.45);
-      border-radius: 6px;
-      color: var(--text);
-      transition: border-color .2s ease, transform .2s ease, box-shadow .2s ease;
     }
-    .hunt-entry:hover {
-      border-color: var(--gold-light);
-      box-shadow: 0 10px 34px rgba(0, 0, 0, 0.5), 0 0 24px rgba(179, 38, 50, 0.16);
-      transform: translateY(-1px);
-    }
-    .hunt-entry-left {
-      display: flex;
-      align-items: center;
-      gap: 16px;
-      min-width: 0;
-    }
-    .radar-icon-wrap {
-      position: relative;
-      width: 68px;
-      height: 68px;
-      flex-shrink: 0;
-      display: grid;
-      place-items: center;
-      border-radius: 50%;
-      background: radial-gradient(circle, rgba(179, 38, 50, 0.18), rgba(8, 9, 11, 0.95) 72%);
-      border: 1px solid rgba(216, 199, 163, 0.45);
-      box-shadow: 0 0 24px rgba(179, 38, 50, 0.22);
-    }
-    .radar-icon-wrap::after {
-      content: '';
-      position: absolute;
-      inset: -5px;
-      border-radius: 50%;
-      border: 1px solid rgba(216, 199, 163, 0.28);
-      animation: radarPulse 3s ease-out infinite;
-    }
-    @keyframes radarPulse {
-      0% { transform: scale(0.96); opacity: 0.65; }
-      75% { transform: scale(1.18); opacity: 0; }
-      100% { transform: scale(1.18); opacity: 0; }
-    }
-    .hunt-copy { min-width: 0; }
-    .hunt-kicker {
-      font: 500 10px/1 var(--font-mono);
-      letter-spacing: 0.18em;
-      text-transform: uppercase;
-      color: #F2A6AC;
-      margin-bottom: 4px;
-    }
-    .hunt-title {
-      font: 700 clamp(22px, 3.2vw, 28px)/1.05 var(--font-editorial);
-      letter-spacing: 0.04em;
-      color: #F5EFE3;
-      margin: 0;
-    }
-    .hunt-subtitle {
-      font-size: 13px;
-      color: var(--gold-light);
-      margin: 3px 0 0;
-    }
-    .hunt-cta {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      min-height: 44px;
-      padding: 0 18px;
-      border-radius: 4px;
-      background: var(--crimson-dark);
-      border: 1px solid var(--crimson);
-      color: #fff;
-      font-size: 12px;
-      font-weight: 600;
-      letter-spacing: 0.08em;
-      text-transform: uppercase;
-      white-space: nowrap;
-      flex-shrink: 0;
-    }
-
-    /* Main Surveillance Grid */
-    .station-grid {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) 320px;
-      gap: 18px;
-      align-items: start;
-    }
-
-    /* Monitor Card */
-    .monitor-shell {
-      background: var(--surface);
-      border: 1px solid var(--line-strong);
-      border-radius: 6px;
-      overflow: hidden;
-      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
-    }
-    .monitor-header {
-      padding: 10px 14px;
-      background: rgba(8, 9, 11, 0.85);
-      border-bottom: 1px solid var(--line);
+    .studio-ledger {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      font: 500 11px/1.2 var(--font-mono);
-      letter-spacing: 0.08em;
+      gap: 8px 14px;
+      padding-top: 14px;
+      border-top: 1px solid rgba(155, 128, 80, 0.24);
+      font: 400 11px/1.4 var(--font-mono);
+      letter-spacing: 0.1em;
       text-transform: uppercase;
+      color: #C7BEA9;
+      font-variant-numeric: tabular-nums;
+    }
+    .studio-ledger .sep {
+      color: rgba(155, 128, 80, 0.55);
+    }
+    .studio-ledger strong {
+      color: var(--gold-light);
+      font-weight: 500;
+    }
+
+    /* Main Broadcast Stage */
+    .station-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.55fr) minmax(300px, 0.9fr);
+      gap: 20px;
+      align-items: stretch;
+    }
+
+    .monitor-shell {
+      background: var(--surface);
+      border: 1px solid rgba(155, 128, 80, 0.30);
+      border-radius: 2px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.52);
+    }
+    .monitor-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 13px 16px;
+      background: var(--surface-deep);
+      border-bottom: 1px solid var(--line);
     }
     .monitor-id {
+      font: 500 11.5px/1.2 var(--font-mono);
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
       color: var(--gold-light);
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
     }
     .status-pill {
       display: inline-flex;
       align-items: center;
-      gap: 6px;
-      padding: 3px 8px;
-      border-radius: 3px;
-      font: 500 10px/1 var(--font-mono);
-      letter-spacing: 0.1em;
+      gap: 7px;
+      font: 500 10.5px/1 var(--font-mono);
+      letter-spacing: 0.14em;
       text-transform: uppercase;
-      border: 1px solid var(--line);
       color: var(--gold-light);
-      background: rgba(155, 128, 80, 0.12);
+      white-space: nowrap;
+      flex-shrink: 0;
     }
-    .status-pill.live {
-      color: #A7F3C8;
-      border-color: rgba(74, 222, 128, 0.35);
-      background: rgba(20, 83, 45, 0.28);
-    }
-    .status-pill.offline, .status-pill.pending {
-      color: #F2D3A0;
-      border-color: rgba(155, 128, 80, 0.45);
-      background: rgba(155, 128, 80, 0.12);
-    }
-    .status-pill.restricted {
-      color: #F4B3B8;
-      border-color: rgba(179, 38, 50, 0.45);
-      background: rgba(139, 0, 0, 0.22);
-    }
-    .status-dot {
+    .status-pill .status-dot {
       width: 6px;
       height: 6px;
       border-radius: 50%;
-      background: currentColor;
+      background: var(--gold-bright);
     }
+    .status-pill.live { color: var(--emerald); }
+    .status-pill.live .status-dot { background: var(--emerald); }
+    .status-pill.offline { color: #E28890; }
+    .status-pill.offline .status-dot { background: var(--crimson); }
+    .status-pill.external, .status-pill.pending { color: var(--gold-light); }
 
-    .broadcast-viewport { position: relative; isolation: isolate; }
-    #broadcast-overlay {
-      position: absolute; inset: 0; z-index: 10;
-      display: flex; align-items: center; justify-content: center;
-      background: #000; color: #b9a477;
-      font: 600 clamp(12px, 2.5vw, 16px) system-ui, sans-serif;
-      letter-spacing: .12em; text-align: center; padding: 16px;
-      pointer-events: auto;
+    .broadcast-viewport {
+      position: relative;
+      isolation: isolate;
+      background: #040507;
     }
-    #broadcast-overlay[hidden] { display: none; }
     .screen-frame {
       position: relative;
       width: 100%;
       aspect-ratio: 16 / 9;
-      min-height: 230px;
-      background: #000;
+      background: #040507;
       overflow: hidden;
     }
     .screen-frame iframe {
-      position: relative;
-      z-index: 1;
+      position: absolute;
+      inset: 0;
       width: 100%;
       height: 100%;
       border: 0;
       display: block;
+      background: #040507;
     }
-    .screen-frame iframe.refresh-pending { position: absolute; inset: 0; z-index: 0; opacity: 0; pointer-events: none; }
-    /* Restrained surveillance corner ticks */
-    .corner {
-      position: absolute;
-      width: 16px;
-      height: 16px;
-      border-color: rgba(216, 199, 163, 0.45);
-      border-style: solid;
-      z-index: 3;
+    .screen-frame iframe.refresh-pending {
+      opacity: 0;
       pointer-events: none;
     }
-    .corner.tl { top: 8px; left: 8px; border-width: 1.5px 0 0 1.5px; }
-    .corner.tr { top: 8px; right: 8px; border-width: 1.5px 1.5px 0 0; }
-    .corner.bl { bottom: 8px; left: 8px; border-width: 0 0 1.5px 1.5px; }
-    .corner.br { bottom: 8px; right: 8px; border-width: 0 1.5px 1.5px 0; }
+    .corner {
+      position: absolute;
+      width: 14px;
+      height: 14px;
+      z-index: 3;
+      pointer-events: none;
+      border-color: rgba(192, 163, 106, 0.42);
+      border-style: solid;
+      border-width: 0;
+    }
+    .corner.tl { top: 10px; left: 10px; border-top-width: 1px; border-left-width: 1px; }
+    .corner.tr { top: 10px; right: 10px; border-top-width: 1px; border-right-width: 1px; }
+    .corner.bl { bottom: 10px; left: 10px; border-bottom-width: 1px; border-left-width: 1px; }
+    .corner.br { bottom: 10px; right: 10px; border-bottom-width: 1px; border-right-width: 1px; }
+
+    #broadcast-overlay {
+      position: absolute;
+      inset: 0;
+      z-index: 20;
+      background: #000;
+      color: var(--gold-light);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 20px;
+      font: 500 12px/1.5 var(--font-mono);
+      letter-spacing: 0.22em;
+      text-transform: uppercase;
+    }
+    #broadcast-overlay[hidden] { display: none; }
 
     .screen-placeholder {
       position: absolute;
       inset: 0;
-      z-index: 2;
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
       text-align: center;
       padding: 24px;
-      background:
-        radial-gradient(circle at 50% 45%, rgba(155, 128, 80, 0.08), transparent 60%),
-        #07080A;
-      color: var(--muted);
-      gap: 8px;
+      gap: 10px;
+      color: var(--text-soft);
+      background: radial-gradient(circle at 50% 45%, rgba(155, 128, 80, 0.08), #040507 72%);
     }
     .screen-placeholder strong {
-      font: 600 22px/1.15 var(--font-editorial);
-      color: var(--gold-light);
+      font: 600 24px/1.15 var(--font-editorial);
+      color: var(--text);
     }
     .screen-placeholder p {
       margin: 0;
-      max-width: 420px;
-      font-size: 13px;
-      line-height: 1.5;
+      max-width: 440px;
+      font-size: 13.5px;
+      color: var(--muted);
     }
 
     .monitor-controls {
-      padding: 12px 14px;
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
       gap: 10px;
-      background: rgba(8, 9, 11, 0.72);
+      padding: 12px 16px;
+      background: var(--surface-deep);
       border-top: 1px solid var(--line);
     }
     .control-group {
       display: flex;
       flex-wrap: wrap;
+      align-items: center;
       gap: 8px;
     }
     .ctrl-btn {
@@ -438,18 +402,37 @@
       align-items: center;
       justify-content: center;
       gap: 6px;
-      min-height: 40px;
-      padding: 0 14px;
-      border-radius: 4px;
-      background: var(--surface-elevated);
+      min-height: 38px;
+      padding: 0 13px;
+      border-radius: 2px;
+      background: var(--surface);
       border: 1px solid var(--line);
       color: var(--gold-light);
-      font-size: 12px;
-      font-weight: 500;
-      transition: background .15s ease, border-color .15s ease, color .15s ease;
+      font: 500 12px/1 var(--font-mono);
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      white-space: nowrap;
+      transition: border-color .16s ease, background .16s ease, color .16s ease;
     }
     .ctrl-btn:hover:not(:disabled) {
-      background: #231416;
+      border-color: var(--gold-bright);
+      background: var(--surface-elevated);
+      color: #fff;
+    }
+    .ctrl-btn.primary {
+      background: rgba(139, 0, 0, 0.82);
+      border-color: rgba(179, 38, 50, 0.78);
+      color: #fff;
+    }
+    .ctrl-btn.primary:hover:not(:disabled) {
+      background: var(--crimson);
+    }
+    .ctrl-btn.danger {
+      border-color: rgba(179, 38, 50, 0.45);
+      color: #EFA3A9;
+    }
+    .ctrl-btn.danger:hover:not(:disabled) {
+      background: rgba(139, 0, 0, 0.35);
       border-color: var(--crimson);
       color: #fff;
     }
@@ -457,157 +440,161 @@
       opacity: 0.4;
       cursor: not-allowed;
     }
-    .ctrl-btn.danger {
-      color: #F4B3B8;
+
+    /* Editorial Camera Inspector Panel */
+    .inspector {
+      background: linear-gradient(180deg, #141720 0%, #0D0F14 100%);
+      border: 1px solid rgba(155, 128, 80, 0.28);
+      border-radius: 2px;
+      padding: 22px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 18px;
+    }
+    .inspector .loc {
+      margin: 0;
+      font: 500 11px/1.2 var(--font-mono);
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      color: var(--gold-bright);
+    }
+    .inspector h2 {
+      margin: 6px 0 0;
+      font: 600 clamp(26px, 3vw, 34px)/1.08 var(--font-editorial);
+      color: var(--text);
+    }
+    .inspector #detail {
+      margin: 0;
+      font-size: 13.5px;
+      line-height: 1.6;
+      color: var(--text-soft);
+    }
+    .meta-list {
+      display: flex;
+      flex-direction: column;
+      border-top: 1px solid var(--line);
+    }
+    .meta-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 14px;
+      padding: 10px 0;
+      border-bottom: 1px solid rgba(155, 128, 80, 0.16);
+      font-size: 12.5px;
+    }
+    .meta-row span {
+      font: 500 10.5px/1.2 var(--font-mono);
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--muted);
+      flex-shrink: 0;
+    }
+    .meta-row strong {
+      font-weight: 500;
+      color: var(--gold-light);
+      text-align: right;
+    }
+    .tracking-note {
+      padding-top: 12px;
+      border-top: 1px solid var(--line);
+      font-size: 12px;
+      line-height: 1.55;
+      color: var(--muted);
+    }
+    .tracking-note strong {
+      display: block;
+      margin-bottom: 4px;
+      font: 500 10.5px/1.2 var(--font-mono);
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--gold-bright);
     }
 
-    /* Info Inspector Panel */
-    .inspector {
-      background: var(--surface);
-      border: 1px solid var(--line);
-      border-radius: 6px;
-      padding: 18px;
+    /* Camera Directory */
+    .directory-section {
       display: flex;
       flex-direction: column;
       gap: 14px;
     }
-    .inspector h2 {
-      margin: 0;
-      font: 600 28px/1.05 var(--font-editorial);
-      color: #F2ECE0;
-    }
-    .inspector .loc {
-      margin: -6px 0 0;
-      font: 500 11px/1.3 var(--font-mono);
-      letter-spacing: 0.1em;
-      text-transform: uppercase;
-      color: var(--gold);
-    }
-    .inspector p {
-      margin: 0;
-      font-size: 13.5px;
-      color: #C7C3BC;
-      line-height: 1.55;
-    }
-    .meta-list {
-      border-top: 1px solid rgba(255, 255, 255, 0.08);
-      padding-top: 12px;
-      display: grid;
-      gap: 10px;
-    }
-    .meta-row {
-      display: flex;
-      flex-direction: column;
-      gap: 2px;
-    }
-    .meta-row span {
-      font: 500 10px/1 var(--font-mono);
-      letter-spacing: 0.14em;
-      text-transform: uppercase;
-      color: var(--gold);
-    }
-    .meta-row strong {
-      font-size: 13px;
-      font-weight: 500;
-      color: var(--text);
-    }
-    .tracking-note {
-      padding: 11px 12px;
-      border-radius: 4px;
-      background: #0A0B0E;
-      border: 1px solid rgba(155, 128, 80, 0.22);
-      font-size: 12px;
-      color: var(--muted);
-      line-height: 1.5;
-    }
-    .tracking-note strong {
-      display: block;
-      font: 500 10px/1.2 var(--font-mono);
-      letter-spacing: 0.14em;
-      text-transform: uppercase;
-      color: var(--gold-light);
-      margin-bottom: 4px;
-    }
-
-    /* Camera Selector Cards */
     .directory-head {
-      margin: 28px 0 12px;
       display: flex;
       flex-wrap: wrap;
       align-items: baseline;
       justify-content: space-between;
-      gap: 8px;
+      gap: 10px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--line);
     }
     .directory-head h3 {
       margin: 0;
-      font: 600 24px/1.1 var(--font-editorial);
-      color: var(--gold-light);
+      font: 600 clamp(24px, 3vw, 32px)/1.1 var(--font-editorial);
+      color: var(--text);
     }
     .camera-grid {
       display: grid;
       grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 10px;
+      gap: 12px;
     }
     .cam-card {
       text-align: left;
-      padding: 14px;
-      border-radius: 5px;
       background: var(--surface);
-      border: 1px solid var(--line);
+      border: 1px solid rgba(155, 128, 80, 0.22);
+      border-radius: 2px;
+      padding: 15px 16px;
       display: flex;
       flex-direction: column;
       gap: 6px;
-      transition: background .15s ease, border-color .15s ease;
+      transition: border-color .16s ease, background .16s ease, transform .16s ease;
     }
     .cam-card:hover {
-      background: var(--surface-elevated);
       border-color: var(--line-strong);
+      background: var(--surface-elevated);
     }
     .cam-card[aria-pressed="true"] {
-      background: linear-gradient(180deg, rgba(139, 0, 0, 0.22), rgba(18, 20, 24, 0.98));
       border-color: var(--crimson);
-      box-shadow: inset 3px 0 0 var(--crimson);
+      background: linear-gradient(155deg, rgba(139, 0, 0, 0.22), rgba(18, 20, 26, 0.98) 65%);
+      box-shadow: inset 0 0 0 1px rgba(179, 38, 50, 0.35);
     }
     .cam-card-top {
       display: flex;
-      align-items: center;
+      align-items: baseline;
       justify-content: space-between;
       gap: 8px;
     }
     .cam-card .place {
-      font: 600 20px/1.1 var(--font-editorial);
-      color: #F2ECE0;
+      font: 600 20px/1.15 var(--font-editorial);
+      color: var(--text);
     }
     .cam-card .name {
-      font-size: 12.5px;
-      color: var(--muted);
+      font-size: 13px;
+      color: var(--text-soft);
       line-height: 1.4;
     }
     .cam-card .source-tag {
       margin-top: auto;
-      padding-top: 6px;
-      font: 500 10px/1 var(--font-mono);
-      letter-spacing: 0.1em;
+      padding-top: 8px;
+      border-top: 1px solid rgba(255, 255, 255, 0.06);
+      font: 400 10.5px/1.3 var(--font-mono);
+      letter-spacing: 0.08em;
       text-transform: uppercase;
       color: var(--gold);
     }
 
-    /* Notice + Footer */
     .policy-note {
-      margin-top: 22px;
-      padding: 13px 16px;
-      border-radius: 5px;
-      background: rgba(18, 20, 24, 0.9);
+      padding: 15px 18px;
+      border-radius: 2px;
+      background: var(--surface-deep);
       border: 1px solid var(--line);
       font-size: 12.5px;
       color: var(--muted);
-      line-height: 1.55;
+      line-height: 1.6;
     }
     .policy-note strong { color: var(--gold-light); }
 
     footer {
-      margin-top: 26px;
-      padding-top: 16px;
+      padding-top: 18px;
       border-top: 1px solid var(--line);
       display: flex;
       flex-wrap: wrap;
@@ -621,7 +608,7 @@
     .footer-links {
       display: flex;
       flex-wrap: wrap;
-      gap: 16px;
+      gap: 18px;
     }
 
     @media (max-width: 960px) {
@@ -629,22 +616,18 @@
       .camera-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
     @media (max-width: 640px) {
-      .hunt-entry {
-        flex-direction: column;
-        align-items: stretch;
-        padding: 16px;
-      }
-      .hunt-cta { justify-content: center; width: 100%; }
+      .studio-hero { min-height: 240px; }
       .camera-grid { grid-template-columns: 1fr; }
       .nav-btn.hide-xs { display: none; }
-      .radar-icon-wrap { width: 58px; height: 58px; }
+      .monitor-controls { flex-direction: column; align-items: stretch; }
+      .control-group { width: 100%; }
+      .control-group .ctrl-btn { flex: 1; }
     }
     @media (max-width: 360px) {
       .brand img { display: none; }
       .nav-btn { padding: 0 9px; font-size: 11px; }
     }
     @media (prefers-reduced-motion: reduce) {
-      .radar-icon-wrap::after { animation: none; }
       * { transition: none !important; }
     }
   </style>
@@ -657,54 +640,53 @@
       <span class="label">ChestCo. After Dark</span>
     </a>
     <div class="top-actions">
-      <a class="nav-btn hide-xs" href="./cases/">Archive</a>
+      <a class="nav-btn hide-xs" href="./#archive-home">Archive</a>
+      <a class="nav-btn hide-xs" href="./podcast/">Podcast</a>
       <a class="nav-btn primary" href="paranormal-watch-lab.html">Ghost Hunt</a>
     </div>
   </header>
 
   <main>
-    <div class="page-head">
-      <div>
-        <span class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span> Paranormal Watch · Live Feeds</span>
-        <h1>Field Surveillance Station</h1>
-        <p class="subtitle">
-          Public Pennsylvania camera network connected to the ChestCo. After Dark archive. Personal device cameras are never activated on this page.
-        </p>
-      </div>
-    </div>
-
-    <!-- Dedicated Ghost Hunt Game Entry -->
-    <a class="hunt-entry" href="paranormal-watch-lab.html" aria-label="Open Ghost Hunt device-camera scanner game">
-      <div class="hunt-entry-left">
-        <div class="radar-icon-wrap" aria-hidden="true">
-          <svg width="46" height="46" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
-            <circle cx="32" cy="32" r="28" stroke="#9B8050" stroke-opacity="0.45" stroke-width="1.2" stroke-dasharray="4 4"/>
-            <circle cx="32" cy="32" r="20" stroke="#D8C7A3" stroke-opacity="0.55" stroke-width="1.1"/>
-            <circle cx="32" cy="32" r="12" stroke="#B32632" stroke-opacity="0.7" stroke-width="1.1"/>
-            <line x1="32" y1="32" x2="50" y2="16" stroke="#B32632" stroke-width="1.6" stroke-linecap="round"/>
-            <path d="M23 35c0-6.2 4-11 9-11s9 4.8 9 11v7.5c0 1-1.1 1.5-1.9.9l-2.1-1.6-2.2 1.8a1.2 1.2 0 0 1-1.6 0L32 42l-1.2 1.6a1.2 1.2 0 0 1-1.6 0l-2.2-1.8-2.1 1.6c-.8.6-1.9.1-1.9-.9V35Z" fill="#E5E5E5" fill-opacity="0.92"/>
-            <circle cx="29" cy="33" r="1.4" fill="#08090B"/>
-            <circle cx="35" cy="33" r="1.4" fill="#08090B"/>
-          </svg>
+    <!-- Podcast-Style Atmospheric Studio Hero -->
+    <section class="studio-hero" aria-label="Live Feeds Broadcast Studio">
+      <img
+        class="studio-hero-bg"
+        src="./assets/live-feeds-backdrop.jpg"
+        alt=""
+        aria-hidden="true"
+        decoding="async"
+      />
+      <div class="studio-hero-scrim" aria-hidden="true"></div>
+      <div class="studio-hero-inner">
+        <div class="hero-top-row">
+          <div>
+            <span class="eyebrow">Paranormal Watch · Live Broadcast Studio</span>
+            <h1>Live Field Surveillance Feeds</h1>
+            <p class="subtitle">
+              Authorized public Pennsylvania camera streams curated for the ChestCo. After Dark archive — starting with downtown West Chester and verified regional night feeds. Personal device cameras are never activated here.
+            </p>
+          </div>
+          <div class="hero-actions">
+            <a class="nav-btn" href="./podcast/">After Dark Podcast</a>
+            <a class="nav-btn primary" href="paranormal-watch-lab.html">Launch Ghost Hunt</a>
+          </div>
         </div>
-        <div class="hunt-copy">
-          <div class="hunt-kicker">Interactive Device-Camera Game</div>
-          <h2 class="hunt-title">GHOST HUNT</h2>
-          <p class="hunt-subtitle">Turn your camera into a paranormal scanner.</p>
+        <div class="studio-ledger" aria-label="Station overview">
+          <span><strong>15</strong> Public Feeds</span>
+          <span class="sep" aria-hidden="true">·</span>
+          <span>Primary Node: <strong>West Chester, PA</strong></span>
+          <span class="sep" aria-hidden="true">·</span>
+          <span id="broadcast-link-state">Broadcast Sync: <strong>Connecting</strong></span>
         </div>
       </div>
-      <span class="hunt-cta">
-        Launch Scanner
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
-      </span>
-    </a>
+    </section>
 
     <!-- Main Monitor + Camera Inspector -->
     <section class="station-grid" aria-label="Live camera monitor">
       <div class="monitor-shell">
         <div class="monitor-header">
-          <span class="monitor-id" id="monitor-id">CAM-01 // INITIALIZING</span>
-          <span class="status-pill" id="monitor-status"><span class="status-dot"></span><span id="monitor-status-text">Loading</span></span>
+          <span class="monitor-id" id="monitor-id">CAM-15 · INITIALIZING</span>
+          <span class="status-pill" id="monitor-status"><span class="status-dot" aria-hidden="true"></span><span id="monitor-status-text">Loading</span></span>
         </div>
 
         <div class="broadcast-viewport">
@@ -719,6 +701,7 @@
 
         <div class="monitor-controls">
           <div class="control-group">
+            <button type="button" class="ctrl-btn primary" id="next-feed">Next Feed ▸</button>
             <button type="button" class="ctrl-btn" id="reload">Retry Feed</button>
             <button type="button" class="ctrl-btn danger" id="stop">Stop Feed</button>
           </div>
@@ -727,50 +710,54 @@
       </div>
 
       <aside class="inspector" aria-live="polite">
-        <div>
-          <p class="loc" id="cam-region">Pennsylvania</p>
-          <h2 id="title">Select a Camera</h2>
-        </div>
-        <p id="detail"></p>
+        <div style="display:flex;flex-direction:column;gap:14px;">
+          <div>
+            <p class="loc" id="cam-region">Chester County, PA</p>
+            <h2 id="title">Select a Camera</h2>
+          </div>
+          <p id="detail"></p>
 
-        <div class="meta-list">
-          <div class="meta-row">
-            <span>Feed Status</span>
-            <strong id="meta-status">—</strong>
-          </div>
-          <div class="meta-row">
-            <span>Provider</span>
-            <strong id="meta-provider">—</strong>
-          </div>
-          <div class="meta-row">
-            <span>Authorization</span>
-            <strong id="meta-auth">—</strong>
+          <div class="meta-list">
+            <div class="meta-row">
+              <span>Feed Status</span>
+              <strong id="meta-status">—</strong>
+            </div>
+            <div class="meta-row">
+              <span>Provider</span>
+              <strong id="meta-provider">—</strong>
+            </div>
+            <div class="meta-row">
+              <span>Authorization</span>
+              <strong id="meta-auth">—</strong>
+            </div>
           </div>
         </div>
 
         <div class="tracking-note">
-          <strong>Motion Analysis</strong>
+          <strong>Stream Note</strong>
           <span id="meta-tracking">Cross-origin public embeds do not expose raw video pixels to browser computer vision. Ordinary viewing remains available when supported by the provider.</span>
         </div>
       </aside>
     </section>
 
     <!-- Camera Selection Grid -->
-    <div class="directory-head">
-      <h3>Camera Directory</h3>
-      <span class="eyebrow" style="letter-spacing:0.12em" id="camera-directory-count">Configured cameras</span>
-    </div>
-    <div class="camera-grid" id="list" role="group" aria-label="Select a camera feed"></div>
+    <section class="directory-section" aria-label="Camera directory">
+      <div class="directory-head">
+        <h3>Camera Directory</h3>
+        <span class="eyebrow" style="letter-spacing:0.14em" id="camera-directory-count">Configured cameras</span>
+      </div>
+      <div class="camera-grid" id="list" role="group" aria-label="Select a camera feed"></div>
+    </section>
 
     <div class="policy-note">
-      <strong>Authorization &amp; Accuracy Notice:</strong> ChestCo. After Dark only displays currently active, publicly embeddable third-party feeds and never invents live streams or displays prerecorded footage as live. If an embed appears blank, tap play inside the player or open the official source directly.
+      <strong>Authorization &amp; Accuracy Notice:</strong> ChestCo. After Dark only displays publicly embeddable third-party camera players and never invents live streams or labels prerecorded footage as live. If a third-party player requires interaction or is temporarily offline at the source, tap Play inside the frame, switch with Next Feed, or open the official source link directly.
     </div>
 
     <footer>
       <div id="credit"></div>
       <div class="footer-links">
         <a href="paranormal-watch-lab.html">Ghost Hunt Game</a>
-        <a href="./cases/">Historical Cases</a>
+        <a href="./podcast/">The After Dark Podcast</a>
         <a href="./#archive-home">← Back to Home</a>
       </div>
     </footer>
@@ -782,19 +769,51 @@
 
       const cams = [
   {
-    "id": "CAM-13",
-    "slugHash": "beaver-creek",
-    "place": "Beaver Creek",
-    "name": "Reservoir Lower Staff",
+    "id": "CAM-15",
+    "slugHash": "west-chester",
+    "place": "West Chester",
+    "name": "Historic Chester County Courthouse",
     "region": "Chester County, PA",
-    "direct": "https://www.opencctv.org/cameras/united-states/pennsylvania/beaver-creek-reservoir-lower-staff-409592",
-    "embedUrl": "https://opencctv.org/embed/409592",
-    "provider": "OpenCCTV / USGS",
-    "desc": "Periodically refreshed images; provider currently reports feed unavailable.",
+    "direct": "https://www.fox29.com/west-chester-webcam",
+    "embedUrl": "https://api.wetmet.net/widgets/stream/frame.php?uid=03c793d2cc56746d5a7f622d90f6a4c9",
+    "provider": "FOX 29 / WetMet",
+    "desc": "Official live camera overlooking downtown West Chester and the Historic Chester County Courthouse.",
     "status": "live",
-    "statusLabel": "Playback unverified",
-    "authLabel": "Public source; playback unverified",
+    "statusLabel": "Provider live player",
+    "authLabel": "Official public embed",
     "trackingText": "Restricted — cross-origin player prevents pixel analysis."
+  },
+  {
+    "id": "CAM-01",
+    "slugHash": "jim-thorpe",
+    "legacySlugHash": "phoenixville",
+    "place": "Jim Thorpe",
+    "name": "Historic Railroad Station",
+    "region": "Carbon County, PA",
+    "direct": "https://www.poconomountains.com/listing/jim-thorpe-visitors-center/11009/",
+    "embedUrl": "https://api.wetmet.net/widgets/stream/frame.php?uid=332cbf7de134369d6f773f3af9f7b365",
+    "provider": "Pocono Mountains Visitors Bureau / WMVision",
+    "desc": "Official live camera overlooking Jim Thorpe's historic railroad station and downtown. Nighttime playback verified; visibility depends on lighting and weather.",
+    "status": "live",
+    "statusLabel": "Provider live player",
+    "authLabel": "Official public embed",
+    "trackingText": "Restricted — cross-origin player prevents browser-side pixel analysis."
+  },
+  {
+    "id": "CAM-07",
+    "slugHash": "honesdale",
+    "legacySlugHash": "north-huntingdon",
+    "place": "Honesdale",
+    "name": "Historic Hillside & Town Panorama",
+    "region": "Wayne County, PA",
+    "direct": "https://www.poconomountains.com/plan-your-vacation/explore-our-area/honesdale/",
+    "embedUrl": "https://api.wetmet.net/widgets/stream/frame.php?uid=38ff18533a334ea42efef3bc9eddf574",
+    "provider": "Pocono Mountains Visitors Bureau / WMVision",
+    "desc": "Official live scenic panorama over historic Honesdale and the surrounding hillside. Nighttime playback verified; visibility depends on lighting and weather.",
+    "status": "live",
+    "statusLabel": "Provider live player",
+    "authLabel": "Official public embed",
+    "trackingText": "Restricted — cross-origin player prevents browser-side pixel analysis."
   },
   {
     "id": "CAM-14",
@@ -814,21 +833,6 @@
     "trackingText": "Restricted — cross-origin iframe prevents browser-side pixel analysis."
   },
   {
-    "id": "CAM-15",
-    "slugHash": "west-chester",
-    "place": "West Chester",
-    "name": "Historic Chester County Courthouse",
-    "region": "Chester County, PA",
-    "direct": "https://www.fox29.com/west-chester-webcam",
-    "embedUrl": "https://api.wetmet.net/widgets/stream/frame.php?uid=03c793d2cc56746d5a7f622d90f6a4c9",
-    "provider": "FOX 29 / WetMet",
-    "desc": "Official weather camera player overlooking downtown West Chester.",
-    "status": "live",
-    "statusLabel": "Provider player",
-    "authLabel": "Public source; playback unverified",
-    "trackingText": "Restricted — cross-origin player prevents pixel analysis."
-  },
-  {
     "id": "CAM-11",
     "slugHash": "freeport-beach",
     "place": "North East",
@@ -842,22 +846,6 @@
     "statusLabel": "Public Embed",
     "authLabel": "Third-party public embed",
     "trackingText": "Restricted — cross-origin iframe prevents browser-side pixel analysis."
-  },
-  {
-    "id": "CAM-01",
-    "slugHash": "jim-thorpe",
-    "legacySlugHash": "phoenixville",
-    "place": "Jim Thorpe",
-    "name": "Historic Railroad Station",
-    "region": "Carbon County, PA",
-    "direct": "https://www.poconomountains.com/listing/jim-thorpe-visitors-center/11009/",
-    "embedUrl": "https://api.wetmet.net/widgets/stream/frame.php?uid=332cbf7de134369d6f773f3af9f7b365",
-    "provider": "Pocono Mountains Visitors Bureau / WMVision",
-    "desc": "Official live camera overlooking Jim Thorpe's historic railroad station and downtown. Nighttime playback verified; visibility depends on lighting and weather.",
-    "status": "live",
-    "statusLabel": "Provider live player",
-    "authLabel": "Official public embed",
-    "trackingText": "Restricted — cross-origin player prevents browser-side pixel analysis."
   },
   {
     "id": "CAM-02",
@@ -931,22 +919,6 @@
     "trackingText": "Restricted — cross-origin iframe prevents browser-side pixel analysis."
   },
   {
-    "id": "CAM-07",
-    "slugHash": "honesdale",
-    "legacySlugHash": "north-huntingdon",
-    "place": "Honesdale",
-    "name": "Historic Hillside & Town Panorama",
-    "region": "Wayne County, PA",
-    "direct": "https://www.poconomountains.com/plan-your-vacation/explore-our-area/honesdale/",
-    "embedUrl": "https://api.wetmet.net/widgets/stream/frame.php?uid=38ff18533a334ea42efef3bc9eddf574",
-    "provider": "Pocono Mountains Visitors Bureau / WMVision",
-    "desc": "Official live scenic panorama over historic Honesdale and the surrounding hillside. Nighttime playback verified; visibility depends on lighting and weather.",
-    "status": "live",
-    "statusLabel": "Provider live player",
-    "authLabel": "Official public embed",
-    "trackingText": "Restricted — cross-origin player prevents browser-side pixel analysis."
-  },
-  {
     "id": "CAM-08",
     "slugHash": "lake-arthur",
     "place": "Lake Arthur",
@@ -1003,6 +975,21 @@
     "authLabel": "Third-party public embed",
     "provider": "Watch This Cam",
     "trackingText": "Restricted — external stream player does not permit browser canvas frame extraction."
+  },
+  {
+    "id": "CAM-13",
+    "slugHash": "beaver-creek",
+    "place": "Beaver Creek",
+    "name": "Reservoir Lower Staff",
+    "region": "Chester County, PA",
+    "direct": "https://www.opencctv.org/cameras/united-states/pennsylvania/beaver-creek-reservoir-lower-staff-409592",
+    "embedUrl": "https://opencctv.org/embed/409592",
+    "provider": "OpenCCTV / USGS",
+    "desc": "Periodically refreshed images; provider intermittently reports feed unavailable.",
+    "status": "live",
+    "statusLabel": "Playback unverified",
+    "authLabel": "Public source; playback unverified",
+    "trackingText": "Restricted — cross-origin player prevents pixel analysis."
   }
 ];
 
@@ -1042,6 +1029,11 @@
           screen.setAttribute('aria-hidden','true');
           if(document.fullscreenElement && screen.contains(document.fullscreenElement))void document.exitFullscreen?.().catch(()=>{});
         }else screen.removeAttribute('aria-hidden');
+        const linkState=el('broadcast-link-state');
+        if(linkState){
+          const label=!broadcastState?(broadcastCheck==='loading'?'Verifying':'Suspended'):broadcastState.blackout?'Master Blackout':broadcastState.disabled.includes(cams[activeIndex]?.id)?'Camera Covered':'Verified Live';
+          linkState.innerHTML='Broadcast Sync: <strong>'+label+'</strong>';
+        }
         syncExposure();
       }
       const REFRESH_INTERVAL_MS = 5 * 60 * 1000;
@@ -1160,7 +1152,7 @@
         const watchBase = 'https://www.watchthiscam.com/';
         const couchBase = 'https://couchtourist.com/';
 
-        el('monitor-id').textContent = `${cam.id} // ${cam.place.toUpperCase()}`;
+        el('monitor-id').textContent = `${cam.id} · ${cam.place.toUpperCase()}`;
         el('cam-region').textContent = cam.region;
         el('title').textContent = cam.place;
         el('detail').textContent = `${cam.name} — ${cam.desc}`;
@@ -1200,8 +1192,8 @@
           clearCorners(screen);
           const iframe = document.createElement('iframe');
           iframe.title = `${cam.place} — ${cam.name}`;
-          iframe.loading = 'lazy';
-          iframe.allow = 'autoplay; fullscreen; encrypted-media; picture-in-picture';
+          iframe.loading = 'eager';
+          iframe.allow = 'autoplay; fullscreen; encrypted-media; picture-in-picture; clipboard-write';
           iframe.allowFullscreen = true;
           iframe.referrerPolicy = 'strict-origin-when-cross-origin';
           iframe.src = embedUrl;
@@ -1271,6 +1263,11 @@
         list.appendChild(btn);
       });
 
+      el('next-feed').addEventListener('click', () => {
+        const nextIdx = (activeIndex + 1) % cams.length;
+        metric('camera_select', cams[nextIdx].id);
+        show(nextIdx);
+      });
       el('reload').addEventListener('click', () => {
         metric('camera_retry',cams[activeIndex].id);
         if (feedStopped) show(activeIndex);
@@ -1295,14 +1292,15 @@
         }
       });
 
-      // Hash routing support
+      // Hash routing support — defaults to CAM-15 (West Chester Courthouse, index 0)
       const hash = location.hash.replace('#', '').toLowerCase();
       const matched = cams.findIndex((c) => c.slugHash === hash || c.legacySlugHash === hash);
       show(matched >= 0 ? matched : 0);
       // The permanent opaque cover sits OUTSIDE the replaceable player. Reloading,
       // selecting a camera, and refreshing a third-party iframe cannot remove it.
       // Fail covered until the shared public setting is verified.
-      const broadcastEndpoint='https://chestco-ai-archivist.zillaswheelsndeals.workers.dev/api/visitor-intelligence?broadcast=1';
+      const broadcastEndpoint=(typeof location!=='undefined'&&location&&location.hostname&&!['chestcoafterdark.com','www.chestcoafterdark.com','zillasdavinci.github.io'].includes(location.hostname.toLowerCase()))?'/api/worker/api/visitor-intelligence?broadcast=1':'https://chestco-ai-archivist.zillaswheelsndeals.workers.dev/api/visitor-intelligence?broadcast=1';
+      const isPreviewHost=typeof location!=='undefined'&&location&&location.hostname&&!['chestcoafterdark.com','www.chestcoafterdark.com','zillasdavinci.github.io'].includes(location.hostname.toLowerCase());
       const socketEndpoint='wss://chestco-broadcast-relay.zillaswheelsndeals.workers.dev/broadcast';
       let broadcastTimer, broadcastFetching=false, broadcastSocket=null, reconnectTimer, reconnectAttempt=0, socketDeadline, broadcastController;
       let latestRevision=-1, socketReady=false, broadcastGeneration=0;
@@ -1327,7 +1325,7 @@
         broadcastController=controller;
         const timeout=setTimeout(()=>controller.abort(),7000);
         try{
-          const response=await fetch(broadcastEndpoint,{cache:'no-store',credentials:'omit',signal:controller.signal});
+          const response=await fetch(broadcastEndpoint,{cache:'no-store',credentials:isPreviewHost?'include':'omit',signal:controller.signal});
           if(!response.ok)throw Error('Broadcast state unavailable');
           const state=await response.json();
           if(generation===broadcastGeneration)acceptBroadcast(state);
@@ -1364,8 +1362,13 @@
         ws.onerror=()=>{if(broadcastSocket===ws)try{ws.close();}catch{}};
         ws.onclose=()=>{
           if(broadcastSocket!==ws)return;
+          const wasReady=socketReady;
           clearTimeout(socketDeadline);broadcastSocket=null;socketReady=false;
-          if(!document.hidden){coverBroadcast('loading');void checkBroadcast();scheduleReconnect();}
+          if(!document.hidden){
+            if(wasReady||!broadcastState)coverBroadcast('loading');
+            void checkBroadcast();
+            scheduleReconnect();
+          }
         };
       }
       function scheduleReconnect(){

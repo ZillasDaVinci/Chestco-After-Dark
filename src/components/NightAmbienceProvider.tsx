@@ -5,6 +5,7 @@ import {
   Check,
   CloudLightning,
   CloudRain,
+  Eye,
   Flame,
   Moon,
   Share2,
@@ -594,6 +595,10 @@ interface FloatingAmbienceButtonProps {
   avoidMobileBottomComposer?: boolean;
   /** Respect user's reduced-motion setting. */
   reducedMotion?: boolean;
+  /** Night-Vision Red-Light filter state (rendered directly above the sound icon). */
+  nightVision?: boolean;
+  /** Toggle handler for Night-Vision Red-Light filter. */
+  onToggleNightVision?: () => void;
 }
 
 const SLEEP_OPTIONS: Array<{ label: string; value: SleepTimerMinutes | null }> = [
@@ -613,6 +618,8 @@ export const FloatingAmbienceButton: React.FC<FloatingAmbienceButtonProps> = ({
   onSplash = false,
   avoidMobileBottomComposer = false,
   reducedMotion = false,
+  nightVision = false,
+  onToggleNightVision,
 }) => {
   const {
     ambienceOn,
@@ -1055,6 +1062,26 @@ export const FloatingAmbienceButton: React.FC<FloatingAmbienceButtonProps> = ({
         </div>
       )}
 
+      {/* Vertical stack: Night-Vision Red-Light Eye directly above the floating Soundscape button */}
+      <div className="flex flex-col items-start gap-2">
+        {onToggleNightVision && (
+          <button
+            type="button"
+            data-ambience-toggle="true"
+            onClick={onToggleNightVision}
+            aria-pressed={nightVision}
+            aria-label={nightVision ? 'Disable Night-Vision Red-Light Mode' : 'Enable Night-Vision Red-Light Mode'}
+            title={nightVision ? 'Night-Vision Red-Light: ON' : 'Night-Vision Red-Light Mode'}
+            className={`w-11 h-11 rounded-full backdrop-blur-md flex items-center justify-center transition-all duration-200 cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D8C7A3] ${
+              nightVision
+                ? 'bg-[#2A0507]/85 border border-[#FF4D4D]/80 text-[#FF5E5E] shadow-[0_6px_22px_rgba(0,0,0,0.7),0_0_18px_rgba(255,60,60,0.3)]'
+                : 'bg-[#0D0F14]/70 hover:bg-[#1A150E]/90 border border-[#C0A36A]/55 hover:border-[#FF5E5E]/70 text-[#E4D5B4] hover:text-[#FF6B6B] shadow-[0_6px_20px_rgba(0,0,0,0.65)]'
+            }`}
+          >
+            <Eye className="w-[18px] h-[18px]" aria-hidden="true" />
+          </button>
+        )}
+
       {/* Floating Compact Dual Control (Mute/Unmute + Mixer/Timer Toggle) */}
       <div
         className={`flex items-center rounded-full backdrop-blur-md transition-all duration-200 ${
@@ -1127,6 +1154,7 @@ export const FloatingAmbienceButton: React.FC<FloatingAmbienceButtonProps> = ({
             </span>
           )}
         </button>
+      </div>
       </div>
     </div>
   );

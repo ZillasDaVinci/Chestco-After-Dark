@@ -267,6 +267,34 @@ export const VERIFIED_DIRECTIONS: Record<string, VerifiedDirectionInfo> = {
     lng: -75.5258,
     caution: 'Active Episcopal churchyard & colonial burial ground; daylight/dusk visits only, quiet respect required.',
   },
+  'cada-0047': {
+    address: '1014 S Concord Rd, West Chester, PA 19382',
+    mapsQuery: 'Oakbourne Mansion, 1014 S Concord Rd, West Chester, PA 19382',
+    lat: 39.9412,
+    lng: -75.5697,
+    caution: 'Public Oakbourne Park grounds open dawn to dusk; mansion interior by scheduled rental or township event only.',
+  },
+  'cada-0049': {
+    address: '1549 Coventryville Rd, Pottstown, PA 19465',
+    mapsQuery: 'Coventryville Historic District, Coventryville Rd, Pottstown, PA 19465',
+    lat: 40.1753,
+    lng: -75.6542,
+    caution: 'Historic village along narrow rural French Creek roads; stay on public roads and respect private residences.',
+  },
+  'cada-0050': {
+    address: '1040 E Baltimore Pike, Kennett Square, PA 19348',
+    mapsQuery: 'Old Kennett Meetinghouse, 1040 E Baltimore Pike, Kennett Square, PA 19348',
+    lat: 39.8606,
+    lng: -75.6611,
+    caution: 'Historic Quaker meetinghouse & walled burial ground off Route 1; respectful daylight visits only.',
+  },
+  'cada-0051': {
+    address: '5316 West Chester Pike, Newtown Square, PA 19073',
+    mapsQuery: 'Okehocking Preserve, 5316 West Chester Pike, Newtown Square, PA 19073',
+    lat: 39.9854,
+    lng: -75.4793,
+    caution: 'Public Okehocking Preserve trails open dawn to dusk; Historic Sugartown sits ~1 mile northwest at Boot & Sugartown Rds.',
+  },
 };
 
 export interface CuratedRoadTripPreset {

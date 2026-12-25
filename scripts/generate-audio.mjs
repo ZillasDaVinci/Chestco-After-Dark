@@ -605,10 +605,11 @@ async function main() {
   }
 
   const kokoroEntry = ensureToolsInstalled();
-  console.log(`Loading Kokoro-82M-v1.0-ONNX (q8 CPU) for ${tasks.length} recording(s)...`);
+  const kokoroDtype = process.env.KOKORO_DTYPE || 'q8';
+  console.log(`Loading Kokoro-82M-v1.0-ONNX (${kokoroDtype} CPU) for ${tasks.length} recording(s)...`);
   const { KokoroTTS } = await import(pathToFileURL(kokoroEntry).href);
   const tts = await KokoroTTS.from_pretrained('onnx-community/Kokoro-82M-v1.0-ONNX', {
-    dtype: 'q8',
+    dtype: kokoroDtype,
     device: 'cpu',
   });
 

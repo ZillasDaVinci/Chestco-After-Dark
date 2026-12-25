@@ -1,27 +1,27 @@
 {
   "version": "1.0.0",
-  "updatedAt": "2026-12-19T22:29:23.869Z",
-  "totalCases": 46,
-  "totalSections": 361,
-  "totalRecordingsBothVoices": 722,
+  "updatedAt": "2026-12-25T00:58:56.302Z",
+  "totalCases": 51,
+  "totalSections": 401,
+  "totalRecordingsBothVoices": 802,
   "editorialOverrides": 8,
-  "totalWords": 34164,
+  "totalWords": 39591,
   "sectionCounts": {
-    "overview": 46,
-    "history": 46,
-    "legend": 46,
-    "activity": 41,
-    "alternatives": 44,
-    "fact-vs-folklore": 46,
-    "timeline": 46,
-    "sources": 46
+    "overview": 51,
+    "history": 51,
+    "legend": 51,
+    "activity": 46,
+    "alternatives": 49,
+    "fact-vs-folklore": 51,
+    "timeline": 51,
+    "sources": 51
   },
   "storageProjection": {
-    "estimatedMinutesOneVoice": 230.8,
-    "estimatedMinutesBothVoices": 461.7,
-    "estimatedMB64kbpsMono": 221.6,
-    "estimatedMB80kbpsMono": 277,
-    "estimatedMB96kbpsMono": 332.4,
+    "estimatedMinutesOneVoice": 267.5,
+    "estimatedMinutesBothVoices": 535,
+    "estimatedMB64kbpsMono": 256.8,
+    "estimatedMB80kbpsMono": 321,
+    "estimatedMB96kbpsMono": 385.2,
     "githubPagesLimitMB": 1024,
     "githubIndividualFileLimitMB": 100,
     "githubMonthlyBandwidthSoftLimitGB": 100,
@@ -2604,6 +2604,291 @@
           "scriptHash": "b6d5c26761d85357",
           "wordCount": 118,
           "estimatedDurationSec": 48,
+          "source": "documentary-generated"
+        }
+      }
+    },
+    {
+      "caseId": "cada-0047",
+      "caseNumber": "CADA-0047",
+      "title": "Oakbourne Mansion & Water Tower",
+      "sectionCount": 8,
+      "wordCount": 1047,
+      "sections": {
+        "overview": {
+          "scriptHash": "bfb6c91d6264e63e",
+          "wordCount": 146,
+          "estimatedDurationSec": 59,
+          "source": "documentary-generated"
+        },
+        "history": {
+          "scriptHash": "b57c2f6ffdf60439",
+          "wordCount": 220,
+          "estimatedDurationSec": 89,
+          "source": "documentary-generated"
+        },
+        "legend": {
+          "scriptHash": "8cbafe6ca55f8091",
+          "wordCount": 122,
+          "estimatedDurationSec": 49,
+          "source": "documentary-generated"
+        },
+        "activity": {
+          "scriptHash": "fffaedef95e033a8",
+          "wordCount": 86,
+          "estimatedDurationSec": 35,
+          "source": "documentary-generated"
+        },
+        "alternatives": {
+          "scriptHash": "63d0a79ade3d6b34",
+          "wordCount": 72,
+          "estimatedDurationSec": 29,
+          "source": "documentary-generated"
+        },
+        "fact-vs-folklore": {
+          "scriptHash": "ad44fbb57755dfca",
+          "wordCount": 206,
+          "estimatedDurationSec": 84,
+          "source": "documentary-generated"
+        },
+        "timeline": {
+          "scriptHash": "959f7744bb1951d5",
+          "wordCount": 88,
+          "estimatedDurationSec": 36,
+          "source": "documentary-generated"
+        },
+        "sources": {
+          "scriptHash": "c012e422ee11d15f",
+          "wordCount": 107,
+          "estimatedDurationSec": 43,
+          "source": "documentary-generated"
+        }
+      }
+    },
+    {
+      "caseId": "cada-0048",
+      "caseNumber": "CADA-0048",
+      "title": "Moore Hall (William Moore Estate)",
+      "sectionCount": 8,
+      "wordCount": 1128,
+      "sections": {
+        "overview": {
+          "scriptHash": "1a5aba3233c737df",
+          "wordCount": 165,
+          "estimatedDurationSec": 67,
+          "source": "documentary-generated"
+        },
+        "history": {
+          "scriptHash": "bdda28c0c3b083fc",
+          "wordCount": 254,
+          "estimatedDurationSec": 103,
+          "source": "documentary-generated"
+        },
+        "legend": {
+          "scriptHash": "c8dee8be3a82b167",
+          "wordCount": 137,
+          "estimatedDurationSec": 56,
+          "source": "documentary-generated"
+        },
+        "activity": {
+          "scriptHash": "e6170fd966500f1f",
+          "wordCount": 84,
+          "estimatedDurationSec": 34,
+          "source": "documentary-generated"
+        },
+        "alternatives": {
+          "scriptHash": "900752db8ae4a380",
+          "wordCount": 70,
+          "estimatedDurationSec": 28,
+          "source": "documentary-generated"
+        },
+        "fact-vs-folklore": {
+          "scriptHash": "bff112da4f54c4e9",
+          "wordCount": 210,
+          "estimatedDurationSec": 85,
+          "source": "documentary-generated"
+        },
+        "timeline": {
+          "scriptHash": "66062ec77fc21645",
+          "wordCount": 89,
+          "estimatedDurationSec": 36,
+          "source": "documentary-generated"
+        },
+        "sources": {
+          "scriptHash": "a90e52ad6de4f408",
+          "wordCount": 119,
+          "estimatedDurationSec": 48,
+          "source": "documentary-generated"
+        }
+      }
+    },
+    {
+      "caseId": "cada-0049",
+      "caseNumber": "CADA-0049",
+      "title": "Coventryville Historic District & Coventry Forge",
+      "sectionCount": 8,
+      "wordCount": 1059,
+      "sections": {
+        "overview": {
+          "scriptHash": "d7567183d9cbdf34",
+          "wordCount": 149,
+          "estimatedDurationSec": 60,
+          "source": "documentary-generated"
+        },
+        "history": {
+          "scriptHash": "b829136d2e39ef95",
+          "wordCount": 234,
+          "estimatedDurationSec": 95,
+          "source": "documentary-generated"
+        },
+        "legend": {
+          "scriptHash": "402dd8c33b0def81",
+          "wordCount": 116,
+          "estimatedDurationSec": 47,
+          "source": "documentary-generated"
+        },
+        "activity": {
+          "scriptHash": "16db9828e6e8a11b",
+          "wordCount": 86,
+          "estimatedDurationSec": 35,
+          "source": "documentary-generated"
+        },
+        "alternatives": {
+          "scriptHash": "1e3bfed8f7d51ea9",
+          "wordCount": 77,
+          "estimatedDurationSec": 31,
+          "source": "documentary-generated"
+        },
+        "fact-vs-folklore": {
+          "scriptHash": "a9d2db7a3cedab79",
+          "wordCount": 196,
+          "estimatedDurationSec": 79,
+          "source": "documentary-generated"
+        },
+        "timeline": {
+          "scriptHash": "ce097e15f3d8815e",
+          "wordCount": 83,
+          "estimatedDurationSec": 34,
+          "source": "documentary-generated"
+        },
+        "sources": {
+          "scriptHash": "fcf552f0623acdda",
+          "wordCount": 118,
+          "estimatedDurationSec": 48,
+          "source": "documentary-generated"
+        }
+      }
+    },
+    {
+      "caseId": "cada-0050",
+      "caseNumber": "CADA-0050",
+      "title": "Old Kennett Meetinghouse & Attic Loft",
+      "sectionCount": 8,
+      "wordCount": 1048,
+      "sections": {
+        "overview": {
+          "scriptHash": "aa085922f72b1415",
+          "wordCount": 155,
+          "estimatedDurationSec": 63,
+          "source": "documentary-generated"
+        },
+        "history": {
+          "scriptHash": "0ebf3e260a39d8b7",
+          "wordCount": 233,
+          "estimatedDurationSec": 94,
+          "source": "documentary-generated"
+        },
+        "legend": {
+          "scriptHash": "d2b53ad89f59a183",
+          "wordCount": 120,
+          "estimatedDurationSec": 49,
+          "source": "documentary-generated"
+        },
+        "activity": {
+          "scriptHash": "874de69e86c21cf6",
+          "wordCount": 87,
+          "estimatedDurationSec": 35,
+          "source": "documentary-generated"
+        },
+        "alternatives": {
+          "scriptHash": "e59c76cd47603f7e",
+          "wordCount": 75,
+          "estimatedDurationSec": 30,
+          "source": "documentary-generated"
+        },
+        "fact-vs-folklore": {
+          "scriptHash": "b368aa77892e2bde",
+          "wordCount": 185,
+          "estimatedDurationSec": 75,
+          "source": "documentary-generated"
+        },
+        "timeline": {
+          "scriptHash": "fde4ccdb4b91672c",
+          "wordCount": 84,
+          "estimatedDurationSec": 34,
+          "source": "documentary-generated"
+        },
+        "sources": {
+          "scriptHash": "aff41020581a590a",
+          "wordCount": 109,
+          "estimatedDurationSec": 44,
+          "source": "documentary-generated"
+        }
+      }
+    },
+    {
+      "caseId": "cada-0051",
+      "caseNumber": "CADA-0051",
+      "title": "Okehocking Preserve & Historic Sugartown Crossroads",
+      "sectionCount": 8,
+      "wordCount": 1145,
+      "sections": {
+        "overview": {
+          "scriptHash": "9afd00b441938370",
+          "wordCount": 164,
+          "estimatedDurationSec": 66,
+          "source": "documentary-generated"
+        },
+        "history": {
+          "scriptHash": "1e21878e2836ff5a",
+          "wordCount": 267,
+          "estimatedDurationSec": 108,
+          "source": "documentary-generated"
+        },
+        "legend": {
+          "scriptHash": "734f28446829f5bd",
+          "wordCount": 133,
+          "estimatedDurationSec": 54,
+          "source": "documentary-generated"
+        },
+        "activity": {
+          "scriptHash": "80f6d8700627d0cb",
+          "wordCount": 83,
+          "estimatedDurationSec": 34,
+          "source": "documentary-generated"
+        },
+        "alternatives": {
+          "scriptHash": "325cd68a14347bd6",
+          "wordCount": 77,
+          "estimatedDurationSec": 31,
+          "source": "documentary-generated"
+        },
+        "fact-vs-folklore": {
+          "scriptHash": "ae9be9f0c1cc8459",
+          "wordCount": 201,
+          "estimatedDurationSec": 81,
+          "source": "documentary-generated"
+        },
+        "timeline": {
+          "scriptHash": "a12c594014a22bf8",
+          "wordCount": 93,
+          "estimatedDurationSec": 38,
+          "source": "documentary-generated"
+        },
+        "sources": {
+          "scriptHash": "911968aab61ad50c",
+          "wordCount": 127,
+          "estimatedDurationSec": 51,
           "source": "documentary-generated"
         }
       }

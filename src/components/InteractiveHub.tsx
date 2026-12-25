@@ -1,26 +1,14 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Award,
   BookOpen,
-  Camera,
   CheckCircle2,
-  Compass,
   Dices,
-  ExternalLink,
-  Flame,
   Gamepad2,
-  GitBranch,
-  Headphones,
-  MapPin,
   Moon,
-  Plus,
-  Radar,
   RotateCcw,
-  Route,
   Scale,
   Shuffle,
   Sparkles,
-  Trash2,
   Volume2,
   XCircle,
 } from 'lucide-react';
@@ -31,38 +19,19 @@ import {
   getUpcomingLunarMilestones,
 } from '../lib/moonPhase';
 import { trackVisitor } from '../lib/visitorIntelligence';
-import { CaseConnectionWeb } from './CaseConnectionWeb';
 import { CaseCoverPlate } from './CaseCoverPlate';
-import { HauntedPassport } from './HauntedPassport';
 import { MoonDiscSvg } from './MoonPhaseBadge';
-import { NearMeRadar } from './NearMeRadar';
 import { useNightAmbience } from './NightAmbienceProvider';
 
 const CaseOfTheNightTrivia = React.lazy(() =>
   import('./CaseOfTheNightTrivia').then((m) => ({ default: m.CaseOfTheNightTrivia })),
 );
-const CarModeAudioPlaylist = React.lazy(() =>
-  import('./CarModeAudioPlaylist').then((m) => ({ default: m.CarModeAudioPlaylist })),
-);
-const HauntingHeatmapSlider = React.lazy(() =>
-  import('./HauntingHeatmapSlider').then((m) => ({ default: m.HauntingHeatmapSlider })),
-);
-const EvidenceSketchBoard = React.lazy(() =>
-  import('./EvidenceSketchBoard').then((m) => ({ default: m.EvidenceSketchBoard })),
-);
 
 export type InteractiveSection =
   | 'games'
   | 'daily-trivia'
-  | 'car-audio'
-  | 'heatmap'
-  | 'evidence'
-  | 'radar'
-  | 'passport'
-  | 'web'
   | 'quiz'
   | 'roulette'
-  | 'roadtrip'
   | 'almanac';
 
 interface QuizQuestion {
@@ -180,13 +149,6 @@ interface InteractiveHubProps {
 const SECTION_TABS: Array<{ id: InteractiveSection; label: string; icon: React.ReactNode }> = [
   { id: 'games', label: 'Games Arcade', icon: <Gamepad2 className="w-4 h-4" /> },
   { id: 'daily-trivia', label: 'Daily Trivia', icon: <Sparkles className="w-4 h-4" /> },
-  { id: 'roadtrip', label: 'Ghost Tour Builder', icon: <Route className="w-4 h-4" /> },
-  { id: 'car-audio', label: 'Car Audio Tour', icon: <Headphones className="w-4 h-4" /> },
-  { id: 'heatmap', label: 'Era Heatmap', icon: <Flame className="w-4 h-4" /> },
-  { id: 'evidence', label: 'Evidence Board', icon: <Camera className="w-4 h-4" /> },
-  { id: 'radar', label: 'Near Me Radar', icon: <Radar className="w-4 h-4" /> },
-  { id: 'passport', label: 'Field Passport', icon: <Award className="w-4 h-4" /> },
-  { id: 'web', label: 'Connection Web', icon: <GitBranch className="w-4 h-4" /> },
   { id: 'quiz', label: 'Fact vs. Legend', icon: <Scale className="w-4 h-4" /> },
   { id: 'roulette', label: 'Case Roulette', icon: <Dices className="w-4 h-4" /> },
   { id: 'almanac', label: 'Moon Almanac', icon: <Moon className="w-4 h-4" /> },
@@ -203,71 +165,6 @@ const ROULETTE_CATEGORIES: Array<'All' | ArchiveCategory> = [
   'Debunked Legends',
 ];
 
-function haversineMiles(lat1: number, lon1: number, lat2: number, lon2: number): number {
-  const toRad = (deg: number) => (deg * Math.PI) / 180;
-  const R = 3958.8;
-  const dLat = toRad(lat2 - lat1);
-  const dLon = toRad(lon2 - lon1);
-  const a =
-    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
-  return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-}
-
-function optimizeStopOrder(stops: CaseFile[]): CaseFile[] {
-  if (stops.length <= 2) return stops;
-  const remaining = [...stops];
-  // Start from westernmost or first selected stop
-  const ordered: CaseFile[] = [remaining.shift()!];
-  while (remaining.length > 0) {
-    const last = ordered[ordered.length - 1];
-    const lastCoords = last.coordinates;
-    if (!lastCoords) {
-      ordered.push(remaining.shift()!);
-      continue;
-    }
-    let bestIdx = 0;
-    let bestDist = Infinity;
-    remaining.forEach((cand, idx) => {
-      if (!cand.coordinates) return;
-      const d = haversineMiles(lastCoords.lat, lastCoords.lng, cand.coordinates.lat, cand.coordinates.lng);
-      if (d < bestDist) {
-        bestDist = d;
-        bestIdx = idx;
-      }
-    });
-    ordered.push(remaining.splice(bestIdx, 1)[0]);
-  }
-  return ordered;
-}
-
-function buildGoogleMapsRouteUrl(stops: CaseFile[]): string {
-  const valid = stops.filter((s) => s.coordinates);
-  if (valid.length === 0) return 'https://www.google.com/maps/search/Chester+County+PA';
-  if (valid.length === 1) {
-    const c = valid[0].coordinates!;
-    return `https://www.google.com/maps/search/?api=1&query=${c.lat.toFixed(5)},${c.lng.toFixed(5)}`;
-  }
-  const parts = valid.map((s) => `${s.coordinates!.lat.toFixed(5)},${s.coordinates!.lng.toFixed(5)}`);
-  const origin = encodeURIComponent(parts[0]);
-  const destination = encodeURIComponent(parts[parts.length - 1]);
-  const waypoints = parts.slice(1, -1).map(encodeURIComponent).join('|');
-  return `https://www.google.com/maps/dir/?api=1&origin=${origin}&destination=${destination}${
-    waypoints ? `&waypoints=${waypoints}` : ''
-  }&travelmode=driving`;
-}
-
-function buildAppleMapsRouteUrl(stops: CaseFile[]): string {
-  const valid = stops.filter((s) => s.coordinates);
-  if (valid.length === 0) return 'https://maps.apple.com/?q=Chester+County+PA';
-  const last = valid[valid.length - 1].coordinates!;
-  const first = valid[0].coordinates!;
-  if (valid.length === 1) {
-    return `https://maps.apple.com/?ll=${first.lat.toFixed(5)},${first.lng.toFixed(5)}&q=${encodeURIComponent(valid[0].title)}`;
-  }
-  return `https://maps.apple.com/?saddr=${first.lat.toFixed(5)},${first.lng.toFixed(5)}&daddr=${last.lat.toFixed(5)},${last.lng.toFixed(5)}&dirflg=d`;
-}
-
 export const InteractiveHub: React.FC<InteractiveHubProps> = ({
   cases,
   onOpenCase,
@@ -275,7 +172,6 @@ export const InteractiveHub: React.FC<InteractiveHubProps> = ({
   reducedMotion = false,
 }) => {
   const [section, setSection] = useState<InteractiveSection>(initialSection);
-  const [audioTourQueueIds, setAudioTourQueueIds] = useState<string[] | undefined>(undefined);
   const { setAmbienceOn } = useNightAmbience();
 
   useEffect(() => {
@@ -397,99 +293,6 @@ export const InteractiveHub: React.FC<InteractiveHubProps> = ({
     };
     step();
   };
-
-  // --- Haunted Road Trip Planner State ---
-  const publicDrivableCases = useMemo(
-    () =>
-      cases.filter(
-        (c) =>
-          Boolean(c.coordinates) &&
-          (c.accessStatus === 'Public' || c.accessStatus === 'By Appointment')
-      ),
-    [cases]
-  );
-
-  const [selectedStopIds, setSelectedStopIds] = useState<string[]>(() =>
-    publicDrivableCases.slice(0, 3).map((c) => c.id)
-  );
-  const [tripSearch, setTripSearch] = useState('');
-
-  const orderedStops = useMemo(() => {
-    const chosen = selectedStopIds
-      .map((id) => publicDrivableCases.find((c) => c.id === id))
-      .filter((c): c is CaseFile => Boolean(c));
-    return optimizeStopOrder(chosen);
-  }, [publicDrivableCases, selectedStopIds]);
-
-  const routeLegs = useMemo(() => {
-    const legs: Array<{ from: CaseFile; to: CaseFile; miles: number }> = [];
-    for (let i = 0; i < orderedStops.length - 1; i++) {
-      const a = orderedStops[i];
-      const b = orderedStops[i + 1];
-      if (a.coordinates && b.coordinates) {
-        // Road-distance multiplier ~1.24x straight-line distance in Chester County
-        const miles =
-          haversineMiles(a.coordinates.lat, a.coordinates.lng, b.coordinates.lat, b.coordinates.lng) * 1.24;
-        legs.push({ from: a, to: b, miles });
-      }
-    }
-    return legs;
-  }, [orderedStops]);
-
-  const totalMiles = routeLegs.reduce((sum, leg) => sum + leg.miles, 0);
-  const estDriveMins = Math.round((totalMiles / 28) * 60);
-
-  const toggleStop = (id: string) => {
-    setSelectedStopIds((prev) => {
-      if (prev.includes(id)) return prev.filter((x) => x !== id);
-      if (prev.length >= 6) return prev;
-      return [...prev, id];
-    });
-  };
-
-  const applyCuratedLoop = (matcher: (c: CaseFile) => boolean) => {
-    const matches = publicDrivableCases.filter(matcher).slice(0, 4);
-    if (matches.length >= 2) {
-      setSelectedStopIds(matches.map((c) => c.id));
-    } else {
-      setSelectedStopIds(publicDrivableCases.slice(0, 4).map((c) => c.id));
-    }
-  };
-
-  const filteredTripCatalog = useMemo(() => {
-    const q = tripSearch.trim().toLowerCase();
-    return publicDrivableCases.filter((c) => {
-      if (!q) return true;
-      return (
-        c.title.toLowerCase().includes(q) ||
-        c.municipality.toLowerCase().includes(q) ||
-        c.caseNumber.toLowerCase().includes(q)
-      );
-    });
-  }, [publicDrivableCases, tripSearch]);
-
-  // SVG bounding coordinates for selected road-trip stops
-  const svgPoints = useMemo(() => {
-    const pts = orderedStops
-      .map((s) => (s.coordinates ? { stop: s, lat: s.coordinates.lat, lng: s.coordinates.lng } : null))
-      .filter((x): x is { stop: CaseFile; lat: number; lng: number } => Boolean(x));
-    if (pts.length === 0) return [];
-    const lats = pts.map((p) => p.lat);
-    const lngs = pts.map((p) => p.lng);
-    const minLat = Math.min(...lats);
-    const maxLat = Math.max(...lats);
-    const minLng = Math.min(...lngs);
-    const maxLng = Math.max(...lngs);
-    const latSpan = Math.max(0.05, maxLat - minLat);
-    const lngSpan = Math.max(0.07, maxLng - minLng);
-
-    return pts.map((p, idx) => ({
-      ...p,
-      index: idx + 1,
-      x: 42 + ((p.lng - minLng) / lngSpan) * 336,
-      y: 168 - ((p.lat - minLat) / latSpan) * 124,
-    }));
-  }, [orderedStops]);
 
   // --- Moon Almanac Data ---
   const now = useMemo(() => new Date(), []);
@@ -730,61 +533,10 @@ export const InteractiveHub: React.FC<InteractiveHubProps> = ({
         </section>
       )}
 
-      {/* ================= 1A. CASE CONNECTION WEB (CORKBOARD MODE) ================= */}
-      {section === 'web' && (
-        <CaseConnectionWeb
-          cases={cases}
-          onOpenCase={onOpenCase}
-          reducedMotion={reducedMotion}
-        />
-      )}
-
-      {/* ================= 1A2. NEAR ME NOW PROXIMITY RADAR ================= */}
-      {section === 'radar' && (
-        <NearMeRadar
-          cases={cases}
-          onOpenCase={onOpenCase}
-          reducedMotion={reducedMotion}
-        />
-      )}
-
-      {/* ================= 1A3. HAUNTED CHESTER COUNTY PASSPORT ================= */}
-      {section === 'passport' && (
-        <HauntedPassport
-          cases={cases}
-          onOpenCase={onOpenCase}
-        />
-      )}
-
-      {/* ================= 1A4. CASE OF THE NIGHT DAILY TRIVIA ================= */}
+      {/* ================= 1A. CASE OF THE NIGHT DAILY TRIVIA ================= */}
       {section === 'daily-trivia' && (
         <React.Suspense fallback={<p className="text-xs font-mono text-[#D8C7A3] py-6">Loading Case of the Night Daily Trivia...</p>}>
           <CaseOfTheNightTrivia cases={cases} onOpenCase={onOpenCase} />
-        </React.Suspense>
-      )}
-
-      {/* ================= 1A5. CAR-MODE AUDIO PLAYLIST ================= */}
-      {section === 'car-audio' && (
-        <React.Suspense fallback={<p className="text-xs font-mono text-[#D8C7A3] py-6">Loading Car-Mode Archive Audio Deck...</p>}>
-          <CarModeAudioPlaylist
-            cases={cases}
-            initialQueueIds={audioTourQueueIds}
-            onOpenCase={onOpenCase}
-          />
-        </React.Suspense>
-      )}
-
-      {/* ================= 1A6. HAUNTING HEATMAP & ERA SLIDER ================= */}
-      {section === 'heatmap' && (
-        <React.Suspense fallback={<p className="text-xs font-mono text-[#D8C7A3] py-6">Loading 1725–2026 Haunting Heatmap...</p>}>
-          <HauntingHeatmapSlider cases={cases} onOpenCase={onOpenCase} />
-        </React.Suspense>
-      )}
-
-      {/* ================= 1A7. COMMUNITY EVIDENCE & SKETCH BOARD ================= */}
-      {section === 'evidence' && (
-        <React.Suspense fallback={<p className="text-xs font-mono text-[#D8C7A3] py-6">Loading Community Evidence &amp; Sketch Board...</p>}>
-          <EvidenceSketchBoard cases={cases} onOpenCase={onOpenCase} />
         </React.Suspense>
       )}
 
@@ -1086,296 +838,7 @@ export const InteractiveHub: React.FC<InteractiveHubProps> = ({
         </section>
       )}
 
-      {/* ================= 3. PUBLIC-ACCESS HAUNTED ROAD TRIP PLANNER ================= */}
-      {section === 'roadtrip' && (
-        <section aria-label="Chester County Public-Access Haunted Road Trip Planner" className="space-y-6">
-          <div className="bg-[#15171B] border border-[#9B8050]/35 rounded-sm p-5 sm:p-7 space-y-6">
-            <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 border-b border-white/10 pb-5">
-              <div className="max-w-2xl space-y-1.5">
-                <p className="text-xs font-mono text-[#9B8050]">
-                  Public &amp; By-Appointment Sites Only · {publicDrivableCases.length} Eligible Stops
-                </p>
-                <h2 className="font-editorial text-2xl sm:text-4xl text-[#F5EFE3]">
-                  Haunted Chester County Road Trip Planner
-                </h2>
-                <p className="text-sm text-[#E5E5E5]/75 leading-relaxed">
-                  Select up to 6 public-access historic locations. The planner orders your route for minimal back-road backtracking and builds a one-click Google Maps driving loop. Always observe posted park hours and respect private property.
-                </p>
-              </div>
-              <div className="flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  onClick={() =>
-                    applyCuratedLoop((c) => /revolution|battle|paoli|brandywine|valley forge|1777/i.test(`${c.title} ${c.historicalPeriod} ${c.summary}`))
-                  }
-                  className="min-h-[40px] px-3 py-1.5 text-xs font-mono bg-[#0C0E12] hover:bg-[#1C1F26] border border-[#9B8050]/45 text-[#D8C7A3] rounded-sm cursor-pointer whitespace-nowrap"
-                >
-                  Revolutionary Spirits
-                </button>
-                <button
-                  type="button"
-                  onClick={() =>
-                    applyCuratedLoop((c) => /tavern|inn|hotel|bar|stagecoach/i.test(`${c.title} ${c.category} ${c.summary}`))
-                  }
-                  className="min-h-[40px] px-3 py-1.5 text-xs font-mono bg-[#0C0E12] hover:bg-[#1C1F26] border border-[#9B8050]/45 text-[#D8C7A3] rounded-sm cursor-pointer whitespace-nowrap"
-                >
-                  Haunted Taverns
-                </button>
-                <button
-                  type="button"
-                  onClick={() =>
-                    applyCuratedLoop((c) => /asylum|pennhurst|tunnel|cut|hospital|prison|railroad/i.test(`${c.title} ${c.category} ${c.summary}`))
-                  }
-                  className="min-h-[40px] px-3 py-1.5 text-xs font-mono bg-[#0C0E12] hover:bg-[#1C1F26] border border-[#9B8050]/45 text-[#D8C7A3] rounded-sm cursor-pointer whitespace-nowrap"
-                >
-                  Asylums &amp; Tunnels
-                </button>
-                <button
-                  type="button"
-                  onClick={() =>
-                    applyCuratedLoop((c) => /west chester|chadds ford|kennett|birmingham|thornbury/i.test(c.municipality))
-                  }
-                  className="min-h-[40px] px-3 py-1.5 text-xs font-mono bg-[#0C0E12] hover:bg-[#1C1F26] border border-[#9B8050]/45 text-[#D8C7A3] rounded-sm cursor-pointer whitespace-nowrap"
-                >
-                  Brandywine Loop
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setSelectedStopIds([])}
-                  className="min-h-[40px] px-3 py-1.5 text-xs font-mono bg-[#0C0E12] hover:bg-[#1C1F26] border border-white/15 text-[#E5E5E5]/75 rounded-sm cursor-pointer whitespace-nowrap"
-                >
-                  Clear Route
-                </button>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-              {/* Left: Active Optimized Itinerary + Inline Route Plot */}
-              <div className="lg:col-span-7 space-y-4">
-                {/* Summary Strip */}
-                <div className="grid grid-cols-3 gap-3 bg-[#0C0E12] border border-white/10 rounded-sm p-4 font-mono">
-                  <div>
-                    <p className="text-[11px] text-[#9B8050]">Stops Planned</p>
-                    <p className="text-xl text-[#F5EFE3] tabular-nums mt-0.5">{orderedStops.length} / 6</p>
-                  </div>
-                  <div>
-                    <p className="text-[11px] text-[#9B8050]">Est. Route Miles</p>
-                    <p className="text-xl text-[#D8C7A3] tabular-nums mt-0.5">
-                      {orderedStops.length >= 2 ? `${totalMiles.toFixed(1)} mi` : '—'}
-                    </p>
-                  </div>
-                  <div>
-                    <p className="text-[11px] text-[#9B8050]">Est. Drive Time</p>
-                    <p className="text-xl text-[#7AC79C] tabular-nums mt-0.5">
-                      {orderedStops.length >= 2 ? `${estDriveMins} min` : '—'}
-                    </p>
-                  </div>
-                </div>
-
-                {/* Inline SVG Waypoint Route Preview */}
-                {svgPoints.length > 0 && (
-                  <div className="bg-[#0A0D12] border border-[#9B8050]/30 rounded-sm p-3">
-                    <svg
-                      viewBox="0 0 420 200"
-                      className="w-full h-48"
-                      role="img"
-                      aria-label="Schematic driving route between selected Chester County stops"
-                    >
-                      {/* Subtle grid */}
-                      <path
-                        d="M0 50 H420 M0 100 H420 M0 150 H420 M105 0 V200 M210 0 V200 M315 0 V200"
-                        stroke="rgba(155,128,80,0.12)"
-                        strokeWidth="1"
-                      />
-                      {/* Route line */}
-                      {svgPoints.length >= 2 && (
-                        <polyline
-                          fill="none"
-                          stroke="#C0A36A"
-                          strokeWidth="2.5"
-                          strokeDasharray="6 4"
-                          points={svgPoints.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ')}
-                        />
-                      )}
-                      {svgPoints.map((p) => (
-                        <g key={p.stop.id}>
-                          <circle cx={p.x} cy={p.y} r="10" fill="#8B0000" stroke="#EFE3C8" strokeWidth="1.8" />
-                          <text
-                            x={p.x}
-                            y={p.y + 3.5}
-                            textAnchor="middle"
-                            fill="#FFFFFF"
-                            fontSize="10"
-                            fontFamily="JetBrains Mono, monospace"
-                            fontWeight="700"
-                          >
-                            {p.index}
-                          </text>
-                          <text
-                            x={p.x}
-                            y={p.y - 14}
-                            textAnchor="middle"
-                            fill="#D8C7A3"
-                            fontSize="9"
-                            fontFamily="JetBrains Mono, monospace"
-                          >
-                            {p.stop.municipality.slice(0, 16)}
-                          </text>
-                        </g>
-                      ))}
-                    </svg>
-                  </div>
-                )}
-
-                {/* Ordered Stop List */}
-                {orderedStops.length === 0 ? (
-                  <p className="text-sm text-[#E5E5E5]/65 bg-[#0C0E12] border border-white/10 rounded-sm p-5">
-                    Pick at least 2 public-access stops from the Chester County list on the right to build your driving route.
-                  </p>
-                ) : (
-                  <div className="divide-y divide-white/10 border border-white/10 bg-[#0C0E12] rounded-sm">
-                    {orderedStops.map((stop, idx) => {
-                      const nextLeg = routeLegs[idx];
-                      return (
-                        <div key={stop.id} className="p-4 flex items-start justify-between gap-3">
-                          <div className="flex items-start gap-3 min-w-0">
-                            <span className="w-7 h-7 rounded-sm bg-[#8B0000] text-white font-mono text-xs font-bold flex items-center justify-center shrink-0 mt-0.5 tabular-nums">
-                              {idx + 1}
-                            </span>
-                            <div className="min-w-0">
-                              <p className="text-xs font-mono text-[#9B8050]">
-                                {stop.caseNumber} · {stop.municipality} · {stop.accessStatus}
-                              </p>
-                              <button
-                                type="button"
-                                onClick={() => onOpenCase(stop)}
-                                className="text-left text-base font-editorial text-[#F5EFE3] hover:text-[#D8C7A3] cursor-pointer"
-                              >
-                                {stop.title}
-                              </button>
-                              <p className="text-xs text-[#E5E5E5]/60 mt-0.5">{stop.accessNote}</p>
-                              {nextLeg && (
-                                <p className="text-[11px] font-mono text-[#7AC79C] mt-1.5 tabular-nums">
-                                  Next leg → ~{nextLeg.miles.toFixed(1)} miles to {nextLeg.to.municipality}
-                                </p>
-                              )}
-                            </div>
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => toggleStop(stop.id)}
-                            aria-label={`Remove ${stop.title} from road trip`}
-                            className="min-h-[36px] min-w-[36px] flex items-center justify-center text-[#E5E5E5]/55 hover:text-[#F2A6AC] cursor-pointer shrink-0"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-
-                {orderedStops.length > 0 && (
-                  <div className="flex flex-wrap items-center gap-3">
-                    <a
-                      href={buildGoogleMapsRouteUrl(orderedStops)}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="min-h-[44px] px-5 py-2 bg-[#8B0000] hover:bg-[#B32632] text-sm font-medium text-white rounded-sm inline-flex items-center gap-2 whitespace-nowrap transition-colors"
-                    >
-                      <Compass className="w-4 h-4" />
-                      Google Maps Route
-                      <ExternalLink className="w-3.5 h-3.5" />
-                    </a>
-                    <a
-                      href={buildAppleMapsRouteUrl(orderedStops)}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="min-h-[44px] px-4 py-2 bg-[#16191F] hover:bg-[#22262F] border border-[#9B8050]/50 text-xs font-mono text-[#EFE3C8] rounded-sm inline-flex items-center gap-2 whitespace-nowrap transition-colors"
-                    >
-                      <MapPin className="w-3.5 h-3.5 text-[#C0A36A]" />
-                      Apple Maps
-                      <ExternalLink className="w-3 h-3" />
-                    </a>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setAudioTourQueueIds(orderedStops.map((s) => s.id));
-                        setSection('car-audio');
-                      }}
-                      className="min-h-[44px] px-4 py-2 bg-[#1B1712] hover:bg-[#272017] border border-[#C0A36A]/65 text-xs font-mono text-[#EFE3C8] rounded-sm inline-flex items-center gap-2 cursor-pointer whitespace-nowrap transition-colors"
-                    >
-                      <Headphones className="w-3.5 h-3.5 text-[#C0A36A]" />
-                      Start Car Audio Tour ({orderedStops.length})
-                    </button>
-                    <span className="text-xs text-[#E5E5E5]/60">
-                      Coordinates use public roads &amp; historical site markers.
-                    </span>
-                  </div>
-                )}
-              </div>
-
-              {/* Right: Addable Public-Access Sites */}
-              <div className="lg:col-span-5 bg-[#0C0E12] border border-white/10 rounded-sm p-4 space-y-3">
-                <div className="space-y-2">
-                  <label htmlFor="roadtrip-search" className="block text-xs font-mono text-[#9B8050]">
-                    Add Public-Access Stops (Max 6)
-                  </label>
-                  <input
-                    id="roadtrip-search"
-                    type="text"
-                    value={tripSearch}
-                    onChange={(e) => setTripSearch(e.target.value)}
-                    placeholder="Filter by town or case name..."
-                    className="w-full min-h-[40px] bg-[#15171B] border border-white/15 rounded-sm px-3 text-xs text-[#F5EFE3] focus:outline-none focus:border-[#C0A36A]"
-                  />
-                </div>
-
-                <div className="max-h-[420px] overflow-y-auto divide-y divide-white/10 pr-1">
-                  {filteredTripCatalog.map((c) => {
-                    const added = selectedStopIds.includes(c.id);
-                    const disabled = !added && selectedStopIds.length >= 6;
-                    return (
-                      <div key={c.id} className="py-2.5 flex items-center justify-between gap-2.5">
-                        <div className="min-w-0">
-                          <p className="text-[11px] font-mono text-[#9B8050] truncate">
-                            {c.municipality} · {c.accessStatus}
-                          </p>
-                          <p className="text-xs text-[#F5EFE3] truncate">{c.title}</p>
-                        </div>
-                        <button
-                          type="button"
-                          disabled={disabled}
-                          onClick={() => toggleStop(c.id)}
-                          className={`min-h-[34px] px-2.5 py-1 text-xs font-mono rounded-sm border inline-flex items-center gap-1 cursor-pointer shrink-0 whitespace-nowrap transition-colors ${
-                            added
-                              ? 'bg-[#251E14] border-[#C0A36A] text-[#EFE3C8]'
-                              : 'bg-[#15171B] border-white/15 text-[#D8C7A3] hover:border-[#C0A36A] disabled:opacity-35'
-                          }`}
-                        >
-                          {added ? (
-                            <>
-                              <MapPin className="w-3 h-3" />
-                              Added
-                            </>
-                          ) : (
-                            <>
-                              <Plus className="w-3 h-3" />
-                              Add
-                            </>
-                          )}
-                        </button>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            </div>
-          </div>
-        </section>
-      )}
-
-      {/* ================= 4. CHESTER COUNTY MOON-PHASE & HAUNTED ALMANAC ================= */}
+      {/* ================= 3. CHESTER COUNTY MOON-PHASE & HAUNTED ALMANAC ================= */}
       {section === 'almanac' && (
         <section aria-label="Chester County Moon-Phase and Haunted Almanac" className="space-y-6">
           {/* Tonight's Lunar Observatory */}
@@ -1486,7 +949,7 @@ export const InteractiveHub: React.FC<InteractiveHubProps> = ({
                   Chronicle Highlights from the Chester County Archive
                 </h3>
                 <p className="text-xs text-[#E5E5E5]/65 mt-0.5">
-                  Documented dates drawn directly from the published 46-case historical timelines.
+                  Documented dates drawn directly from the published {cases.length}-case historical timelines.
                 </p>
               </div>
               <div className="divide-y divide-white/10">

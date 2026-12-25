@@ -25,7 +25,7 @@ import {
   formatAuthError,
   OperationType,
 } from '../lib/firebase';
-import { Shield, Send, Trash2, Lock, VolumeX, MessageCircle, Wifi, Check, CheckCheck } from 'lucide-react';
+import { Shield, Send, Trash2, Lock, VolumeX, MessageCircle, Radio, Wifi, Check, CheckCheck } from 'lucide-react';
 import { trackVisitor } from '../lib/visitorIntelligence';
 import {
   ChatMediaBar,
@@ -546,21 +546,71 @@ export function LiveChat() {
     .map((t) => t.username);
 
   return (
-    <section className="space-y-4 pb-6">
-      <header className="rounded-lg border border-[#9B8050]/40 bg-gradient-to-br from-[#30291D] to-[#101214] p-5">
-        <p className="text-xs tracking-widest text-[#C0A36A]">REAL-TIME COMMUNITY</p>
-        <h2 className="text-3xl font-editorial">LIVE! Chat</h2>
-        <p className="text-sm text-[#E5E5E5]/80 mt-1">
-          Verified profiles only. Messages are linked to your account ID. Recent messages are visible for 24 hours; administrators can purge older records.
-        </p>
+    <section className="space-y-5 pb-8" aria-label="ChestCo. After Dark Live Chat">
+      {/* ================= ATMOSPHERIC DISPATCH STUDIO HERO ================= */}
+      <header className="relative overflow-hidden rounded-sm border border-[#9B8050]/35 bg-[#0D0F14]">
+        <img
+          src={`${import.meta.env.BASE_URL}assets/live-chat-backdrop.jpg`}
+          alt="Late-night Pennsylvania stone dispatch desk with shortwave radio and field logbook"
+          className="absolute inset-0 w-full h-full object-cover opacity-50"
+        />
+        <div className="absolute inset-0 bg-gradient-to-r from-[#08090B]/95 via-[#08090B]/82 to-[#08090B]/55" />
+        <div className="absolute inset-0 bg-gradient-to-t from-[#08090B] via-transparent to-[#08090B]/40" />
+
+        <div className="relative z-10 p-6 sm:p-9 lg:p-10 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="text-xs font-mono tracking-[0.2em] uppercase text-[#D8C7A3] flex items-center gap-2">
+              <Radio className="w-3.5 h-3.5 text-[#B32632] shrink-0" />
+              Real-Time Community Dispatch · Chester County
+            </p>
+            {uid && hasValidUsername && (
+              <span className="text-xs font-mono text-[#D8C7A3] tabular-nums">
+                Active Room: <strong className="text-[#F5EFE3] capitalize">#{room}</strong> ·{' '}
+                <span className={connectionState === 'connected' ? 'text-[#7AC79C]' : 'text-[#E6BD63]'}>
+                  {connectionState === 'connected' ? 'Connected' : connectionState === 'error' ? 'Offline' : 'Connecting'}
+                </span>
+              </span>
+            )}
+          </div>
+
+          <div className="space-y-2 max-w-2xl">
+            <h2 className="font-editorial text-4xl sm:text-5xl font-semibold text-[#F5EFE3] leading-[1.06]">
+              LIVE! Chat
+            </h2>
+            <p className="text-sm sm:text-base text-[#E5E5E5]/85 leading-relaxed">
+              Verified investigator profiles only. Messages are linked to your account ID and stay visible for 24 hours; administrators can moderate rooms or purge older records.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 pt-1 text-xs font-mono text-[#D8C7A3] tabular-nums">
+            <span>{rooms.length} Topic Channels</span>
+            <span className="text-[#9B8050]">·</span>
+            <span>24-Hour Rolling Log</span>
+            <span className="text-[#9B8050]">·</span>
+            <span>Live Reactions &amp; Read Receipts</span>
+          </div>
+        </div>
       </header>
 
       {!authReady ? (
         <p role="status" className="text-sm text-[#D8C7A3]/75">Checking sign-in status…</p>
       ) : !uid ? (
-        <button className={btnCls} disabled={busy} onClick={handleSignIn}>
-          Sign in with Google
-        </button>
+        <div className="rounded-sm border border-[#9B8050]/30 bg-[#12141A] p-6 sm:p-7 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="space-y-1">
+            <h3 className="font-editorial text-2xl text-[#F5EFE3]">Sign in to join the dispatch rooms</h3>
+            <p className="text-xs text-[#E5E5E5]/70">
+              Verified Google accounts keep live channels spam-free and preserve your investigator handle.
+            </p>
+          </div>
+          <button
+            type="button"
+            className="min-h-[44px] px-5 py-2.5 bg-[#8B0000] hover:bg-[#B32632] border border-[#B32632] text-xs font-mono uppercase tracking-wider text-white rounded-sm cursor-pointer whitespace-nowrap transition-colors disabled:opacity-50"
+            disabled={busy}
+            onClick={handleSignIn}
+          >
+            Sign in with Google
+          </button>
+        </div>
       ) : !profileLoaded ? (
         <p role="status" className="text-sm text-[#D8C7A3]/75">Loading your chat profile…</p>
       ) : !hasValidUsername ? (
@@ -605,9 +655,10 @@ export function LiveChat() {
                   key={r}
                   type="button"
                   className={
-                    btnCls +
-                    ' capitalize min-h-[44px] shrink-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E6BD63] ' +
-                    (active ? 'bg-[#9B8050]/25 border-[#D8C7A3] text-[#E5E5E5]' : '')
+                    'capitalize min-h-[44px] px-4 py-2 rounded-sm border text-xs font-mono shrink-0 transition-colors cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E6BD63] ' +
+                    (active
+                      ? 'bg-[#8B0000] border-[#B32632] text-white'
+                      : 'bg-[#12141A] border-[#9B8050]/30 text-[#D8C7A3] hover:text-[#F5EFE3] hover:border-[#C0A36A]/60')
                   }
                   aria-pressed={active}
                   onClick={() => {
@@ -647,16 +698,16 @@ export function LiveChat() {
             </div>
           )}
 
-          <div className="overflow-hidden rounded-2xl border border-[#9B8050]/35 bg-[#0D1015] shadow-[0_20px_55px_rgba(0,0,0,.3)]">
-            <div className="flex items-center justify-between gap-3 border-b border-white/10 bg-[#1B1D23] px-4 py-3 sm:px-5">
+          <div className="overflow-hidden rounded-sm border border-[#9B8050]/35 bg-[#0C0E13] shadow-[0_24px_60px_rgba(0,0,0,0.55)]">
+            <div className="flex items-center justify-between gap-3 border-b border-[#9B8050]/20 bg-[#141720] px-4 py-3.5 sm:px-5">
               <div className="flex min-w-0 items-center gap-3">
-                <div className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl border border-[#9B8050]/35 bg-[#332B20] text-[#E6C58A]"><MessageCircle size={21}/></div>
+                <div className="grid h-10 w-10 shrink-0 place-items-center rounded-sm border border-[#9B8050]/40 bg-[#1F1A14] text-[#E4D5B4]"><MessageCircle size={19}/></div>
                 <div className="min-w-0">
-                  <h3 className="truncate text-base font-semibold capitalize text-[#F1E6D1]">#{room}</h3>
-                  <p role="status" className="flex items-center gap-1.5 text-xs text-white/55"><Wifi size={12} className={connectionState === 'connected' ? 'text-emerald-400' : 'text-amber-400'}/> {connectionState === 'connected' ? 'Live room' : connectionState === 'error' ? 'Connection unavailable' : 'Connecting…'} · {visibleMessages.length} recent messages</p>
+                  <h3 className="truncate font-editorial text-xl capitalize text-[#F5EFE3] leading-tight">#{room}</h3>
+                  <p role="status" className="flex items-center gap-1.5 text-xs font-mono text-[#D8C7A3]/70"><Wifi size={12} className={connectionState === 'connected' ? 'text-[#7AC79C]' : 'text-[#E6BD63]'}/> {connectionState === 'connected' ? 'Live room' : connectionState === 'error' ? 'Connection unavailable' : 'Connecting…'} · {visibleMessages.length} recent messages</p>
                 </div>
               </div>
-              <span className={'shrink-0 rounded-full px-2.5 py-1 text-[11px] font-semibold '+(locked?'bg-amber-950 text-amber-200':'bg-emerald-950/80 text-emerald-300')}>{locked?'Locked':'Live'}</span>
+              <span className={'shrink-0 rounded-sm border px-2.5 py-1 text-[11px] font-mono uppercase tracking-wider '+(locked?'border-amber-500/40 bg-amber-950/60 text-amber-200':'border-[#7AC79C]/40 bg-[#11241B] text-[#7AC79C]')}>{locked?'Locked':'Live'}</span>
             </div>
             <div
               ref={thread}

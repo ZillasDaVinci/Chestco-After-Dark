@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ArrowRight, ChevronDown, Eye, Monitor, SlidersHorizontal, Timer, Volume2 } from 'lucide-react';
+import { ArrowRight, ChevronDown, SlidersHorizontal, Timer, Volume2 } from 'lucide-react';
 import { ARCHIVE_CONSTANTS } from '../data/archiveMedia';
 import { SOUNDSCAPE_PRESETS, matchSoundscapePresetId } from '../lib/nightAmbience';
 import { MoonPhaseBadge } from './MoonPhaseBadge';
@@ -38,8 +38,6 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({
   onEnter,
   reducedMotion,
   onToggleReducedMotion,
-  nightVision = false,
-  onToggleNightVision,
   screenSaverMode = false,
   caseCount = 28,
 }) => {
@@ -54,19 +52,15 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({
     setSleepTimer,
     setMixerOpen,
   } = useNightAmbience();
-  const [wakeLocked, setWakeLocked] = useState(false);
   const [soundscapeExpanded, setSoundscapeExpanded] = useState(false);
   const activePresetId = matchSoundscapePresetId(mix);
   const activePresetLabel =
     SOUNDSCAPE_PRESETS.find((p) => p.id === activePresetId)?.label ?? 'Custom Mix';
 
-  // Keep the screen awake while idle in Screen Saver Mode (supported on iOS 16.4+, Android, desktop)
+  // Keep the screen awake silently while idle in Screen Saver Mode (iOS 16.4+, Android, desktop)
   useEffect(() => {
-    if (!screenSaverMode) {
-      setWakeLocked(false);
-      return;
-    }
-    type WakeLockSentinelLike = { release: () => Promise<void>; addEventListener?: (type: string, cb: () => void) => void };
+    if (!screenSaverMode) return;
+    type WakeLockSentinelLike = { release: () => Promise<void> };
     type NavWithWakeLock = Navigator & { wakeLock?: { request: (type: 'screen') => Promise<WakeLockSentinelLike> } };
     const nav = navigator as NavWithWakeLock;
     if (!nav.wakeLock?.request) return;
@@ -80,14 +74,9 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({
         sentinel = await nav.wakeLock!.request('screen');
         if (!active) {
           void sentinel.release().catch(() => undefined);
-          return;
         }
-        setWakeLocked(true);
-        sentinel.addEventListener?.('release', () => {
-          if (active) setWakeLocked(false);
-        });
       } catch {
-        if (active) setWakeLocked(false);
+        // Wake Lock unavailable or declined — continue silently
       }
     };
 
@@ -104,7 +93,6 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({
         void sentinel.release().catch(() => undefined);
         sentinel = null;
       }
-      setWakeLocked(false);
     };
   }, [screenSaverMode]);
 
@@ -122,23 +110,6 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({
       role="dialog"
       aria-label="ChestCo. After Dark title screen"
     >
-      {/* Top-right Night-Vision Red-Light Eye toggle */}
-      {onToggleNightVision && (
-        <button
-          type="button"
-          onClick={onToggleNightVision}
-          aria-pressed={nightVision}
-          aria-label={nightVision ? 'Disable Night-Vision Red-Light Mode' : 'Enable Night-Vision Red-Light Mode'}
-          title={nightVision ? 'Night-Vision Red-Light: ON' : 'Night-Vision Red-Light Mode'}
-          className={`fixed top-[max(1rem,env(safe-area-inset-top,0px))] right-4 md:top-5 md:right-5 z-[60] w-11 h-11 rounded-full backdrop-blur-md flex items-center justify-center transition-all duration-200 cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D8C7A3] ${
-            nightVision
-              ? 'bg-[#2A0507]/85 border border-[#FF4D4D]/80 text-[#FF5E5E] shadow-[0_6px_22px_rgba(0,0,0,0.7),0_0_18px_rgba(255,60,60,0.3)]'
-              : 'bg-[#0D0F14]/70 hover:bg-[#1A150E]/90 border border-[#C0A36A]/55 hover:border-[#FF5E5E]/70 text-[#E4D5B4] hover:text-[#FF6B6B] shadow-[0_6px_20px_rgba(0,0,0,0.65)]'
-          }`}
-        >
-          <Eye className="w-[19px] h-[19px]" aria-hidden="true" />
-        </button>
-      )}
       {/* Atmospheric fog backdrop + flying bats (between bg & dark overlay) + centered Chester County map outline */}
       <div className="fixed inset-0 overflow-hidden pointer-events-none" aria-hidden="true">
         <img
@@ -225,13 +196,6 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({
       </div>
 
       <div className="relative z-10 flex flex-col items-center text-center max-w-md w-full shrink-0 my-auto">
-        {screenSaverMode && (
-          <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-[#C0A36A]/45 bg-[#12141A]/85 px-3.5 py-1.5 backdrop-blur-md text-[10px] font-mono uppercase tracking-[0.2em] text-[#E4D5B4] shadow-lg shadow-black/50">
-            <Monitor className="w-3.5 h-3.5 text-[#D8C7A3]" aria-hidden="true" />
-            <span>Screen Saver Mode{wakeLocked ? ' · Screen Awake' : ''}</span>
-          </div>
-        )}
-
         {/* Official badge logo */}
         <div className="w-36 h-36 sm:w-44 sm:h-44 rounded-[26%] overflow-hidden shadow-2xl shadow-black/95 mb-6 bg-[#08090B]">
           <img

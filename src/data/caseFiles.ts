@@ -1932,6 +1932,26 @@ const ARTWORK_MAP: Record<string, { image: string; caption: string }> = {
     image: '/src/assets/images/cada_0046_st_peters_great_valley_1797694563911.jpg',
     caption: 'Illustrative atmospheric artwork created specifically for St. Peter’s Church in the Great Valley — not a historical photograph.',
   },
+  'cada-0047': {
+    image: '/src/assets/images/cada_0047_oakbourne_mansion_1798162077478.jpg',
+    caption: 'Illustrative atmospheric artwork created specifically for Oakbourne Mansion & Water Tower (Westtown Township) — not a historical photograph.',
+  },
+  'cada-0048': {
+    image: '/src/assets/images/cada_0048_moore_hall_1798162077479.jpg',
+    caption: 'Illustrative atmospheric artwork created specifically for Moore Hall (Schuylkill Township) — not a historical photograph.',
+  },
+  'cada-0049': {
+    image: '/src/assets/images/cada_0049_coventryville_forge_1798162077912.jpg',
+    caption: 'Illustrative atmospheric artwork created specifically for Coventryville Historic District & Coventry Forge (South Coventry Township) — not a historical photograph.',
+  },
+  'cada-0050': {
+    image: '/src/assets/images/cada_0050_old_kennett_meetinghouse_1798162077760.jpg',
+    caption: 'Illustrative atmospheric artwork created specifically for Old Kennett Meetinghouse & Attic Loft (Kennett Township) — not a historical photograph.',
+  },
+  'cada-0051': {
+    image: '/src/assets/images/cada_0051_okehocking_sugartown_1798162077397.jpg',
+    caption: 'Illustrative atmospheric artwork created specifically for Okehocking Preserve & Historic Sugartown Crossroads (Willistown Township) — not a historical photograph.',
+  },
 };
 
 export const INITIAL_CASE_FILES: CaseFile[] = [...BASE_CASE_FILES, ...ADDITIONAL_CASE_FILES].map((cf) => {

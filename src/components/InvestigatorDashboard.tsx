@@ -1,6 +1,5 @@
 import React,{useEffect,useMemo,useState} from 'react';
 import {InviteContext,referralUrl} from '../lib/referrals';
-import {NewsletterPreference} from './NewsletterPreference';
 import type {User} from 'firebase/auth';
 import type {CaseFile} from '../types';
 import {Award,Bell,BookOpen,Bookmark,Calendar,ClipboardList,Compass,Eye,Inbox,RefreshCw,Clock} from 'lucide-react';
@@ -137,7 +136,6 @@ function SignedDashboard({user,cases,accountCollections,community,cockpitTheme=f
    <div className="flex flex-wrap gap-2">{data.badges.filter(b=>'threshold' in b).map(b=><span key={b.title} className={cockpitTheme?'rounded-[2px] border border-[#1E445A] bg-[#060B10] px-2 py-1 font-mono text-[11px] text-[#6EE7FF]':'rounded border border-[#9B8050]/35 px-2 py-1 text-xs text-[#D8C7A3]'}>{b.state==='unknown'?'? ':b.state==='earned'?'★ ':'○ '}{b.title} ({b.threshold})</span>)}</div>
    <p className={cockpitTheme?'text-[11px] font-mono text-[#618296]':'text-xs text-[#E5E5E5]/65'}>{invite?'Your private invitation code earns credit when someone creates a new verified profile. Your name, email and account ID stay off the link.':'Your referral code is unavailable. You can still share the archive, but this general link earns no credit.'}</p>
   </section>
-  <NewsletterPreference user={user}/>
   <section className={shell} aria-label="Getting started">
    <h3 className={title}><Compass size={17}/>Getting started</h3>
    <p className={muted}>Build your investigator profile by completing these first research milestones.</p>

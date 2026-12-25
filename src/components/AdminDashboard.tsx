@@ -13,15 +13,8 @@ import {
 import { User } from 'firebase/auth';
 import { apiUrl, workerApiUrl } from '../lib/assets';
 import { formatCountryName, formatRegionName } from '../lib/geoNames';
-import { InstallIntelligence } from './InstallIntelligence';
 import type { PlatformReport } from '../lib/installIntelligence';
-import { AdvancedVisitorIntelligence } from './AdvancedVisitorIntelligence';
-import { PlatformHealth } from './PlatformHealth';
-import { ResearchOperations } from './ResearchOperations';
 import { CockpitDigitalReadout, CockpitLedBar, CockpitRadialGauge, CockpitSignalBars } from './CockpitGauges';
-import { IntelligenceOverview } from './IntelligenceOverview';
-import { BroadcastCommandCenter } from './BroadcastCommandCenter';
-import { AdminActivity } from './AdminActivity';
 import { recordAdminActivity } from '../lib/adminActivity';
 import type { ActivityInput } from '../lib/adminActivity';
 import {
@@ -53,12 +46,16 @@ interface AdminDashboardProps {
   onRefreshArchive: () => void;
 }
 
+const InstallIntelligence = React.lazy(() => import('./InstallIntelligence').then(m => ({default:m.InstallIntelligence})));
+const AdvancedVisitorIntelligence = React.lazy(() => import('./AdvancedVisitorIntelligence').then(m => ({default:m.AdvancedVisitorIntelligence})));
+const PlatformHealth = React.lazy(() => import('./PlatformHealth').then(m => ({default:m.PlatformHealth})));
+const ResearchOperations = React.lazy(() => import('./ResearchOperations').then(m => ({default:m.ResearchOperations})));
+const IntelligenceOverview = React.lazy(() => import('./IntelligenceOverview').then(m => ({default:m.IntelligenceOverview})));
+const BroadcastCommandCenter = React.lazy(() => import('./BroadcastCommandCenter').then(m => ({default:m.BroadcastCommandCenter})));
+const AdminActivity = React.lazy(() => import('./AdminActivity').then(m => ({default:m.AdminActivity})));
 const CommunicationsOversight = React.lazy(() => import('./CommunicationsOversight').then(m => ({default:m.CommunicationsOversight})));
-
 const CapacityManagementCenter = React.lazy(() => import('./CapacityManagementCenter').then(m => ({default:m.CapacityManagementCenter})));
-
 const PushNotificationCenter = React.lazy(() => import('./PushNotificationCenter').then(m => ({default:m.PushNotificationCenter})));
-
 const AdminSiteControls = React.lazy(() => import('./AdminSiteControls').then(m => ({default:m.AdminSiteControls})));
 const AdminMemberDirectory = React.lazy(() => import('./AdminMemberDirectory').then(m => ({default:m.AdminMemberDirectory})));
 const AdminContentAuditor = React.lazy(() => import('./AdminContentAuditor').then(m => ({default:m.AdminContentAuditor})));
@@ -699,28 +696,32 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         ))}
       </nav>
 
-      {(tab === 'command' || tab === 'growth') && <IntelligenceOverview
-        mode={tab}
-        user={user}
-        cases={cases}
-        tiktokVideosCount={tiktokVideos.length}
-        drafts={drafts}
-        corrections={corrections}
-        submissions={submissions}
-        queueError={queueError}
-        queueBusy={queueBusy}
-        onRefreshQueues={() => { void loadAdminQueues(); }}
-        onNavigate={setTab}
-      />}
+      {(tab === 'command' || tab === 'growth') && (
+        <React.Suspense fallback={<p role="status" className="text-sm font-mono text-[#7CEBFF]">Loading command overview…</p>}>
+          <IntelligenceOverview
+            mode={tab}
+            user={user}
+            cases={cases}
+            tiktokVideosCount={tiktokVideos.length}
+            drafts={drafts}
+            corrections={corrections}
+            submissions={submissions}
+            queueError={queueError}
+            queueBusy={queueBusy}
+            onRefreshQueues={() => { void loadAdminQueues(); }}
+            onNavigate={setTab}
+          />
+        </React.Suspense>
+      )}
 
-      {tab === 'broadcast' && <BroadcastCommandCenter user={user} />}
+      {tab === 'broadcast' && <React.Suspense fallback={<p role="status" className="text-sm font-mono text-[#7CEBFF]">Loading broadcast command center…</p>}><BroadcastCommandCenter user={user} /></React.Suspense>}
       {tab === 'controls' && <React.Suspense fallback={<p role="status" className="text-sm font-mono text-[#7CEBFF]">Loading live site controls…</p>}><AdminSiteControls user={user} cases={cases} /></React.Suspense>}
       {tab === 'members' && <React.Suspense fallback={<p role="status" className="text-sm font-mono text-[#7CEBFF]">Loading member directory…</p>}><AdminMemberDirectory user={user} /></React.Suspense>}
       {tab === 'auditor' && <React.Suspense fallback={<p role="status" className="text-sm font-mono text-[#7CEBFF]">Loading content integrity auditor…</p>}><AdminContentAuditor cases={cases} /></React.Suspense>}
       {tab === 'auditlog' && <React.Suspense fallback={<p role="status" className="text-sm font-mono text-[#7CEBFF]">Loading admin audit log…</p>}><AdminAuditLog /></React.Suspense>}
       {tab === 'push' && <React.Suspense fallback={<p role="status" className="text-sm font-mono text-[#7CEBFF]">Loading push notification center…</p>}><PushNotificationCenter key={user.uid} user={user} cases={cases} /></React.Suspense>}
       {tab === 'communications' && <React.Suspense fallback={<p role="status" className="text-sm text-[#D8C7A3]">Loading communications oversight…</p>}><CommunicationsOversight key={user.uid} user={user} /></React.Suspense>}
-      {tab === 'activity' && <AdminActivity user={user} refresh={journalRefresh} />}
+      {tab === 'activity' && <React.Suspense fallback={<p role="status" className="text-sm font-mono text-[#7CEBFF]">Loading activity journal…</p>}><AdminActivity user={user} refresh={journalRefresh} /></React.Suspense>}
 
       {(['pipeline', 'submissions', 'corrections'] as AdminSection[]).includes(tab) &&
         <div className="flex flex-wrap items-center justify-between gap-2 border border-[#9B8050]/25 p-3 text-xs text-[#D8C7A3]">
@@ -1280,21 +1281,23 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               />
             </div>
 
-            <InstallIntelligence
-              onPlatformReport={setInstallPlatformReport}
-              user={user}
-              range={analyticsRange}
-              refresh={analyticsRefresh}
-              visits={analytics?.totals?.visitsAvailable ? analytics.totals.visits : undefined}
-            />
-            <AdvancedVisitorIntelligence
-              platformReport={installPlatformReport}
-              onRegionsLoaded={handleRegionsLoaded}
-              user={user}
-              range={analyticsRange}
-              refresh={analyticsRefresh}
-              cases={cases}
-            />
+            <React.Suspense fallback={<p role="status" className="text-sm font-mono text-[#7CEBFF]">Loading installation &amp; visitor intelligence…</p>}>
+              <InstallIntelligence
+                onPlatformReport={setInstallPlatformReport}
+                user={user}
+                range={analyticsRange}
+                refresh={analyticsRefresh}
+                visits={analytics?.totals?.visitsAvailable ? analytics.totals.visits : undefined}
+              />
+              <AdvancedVisitorIntelligence
+                platformReport={installPlatformReport}
+                onRegionsLoaded={handleRegionsLoaded}
+                user={user}
+                range={analyticsRange}
+                refresh={analyticsRefresh}
+                cases={cases}
+              />
+            </React.Suspense>
 
             {analytics && (
               <>
@@ -1461,18 +1464,22 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         );
       })()}
 
-      {tab === 'health' && <PlatformHealth />}
+      {tab === 'health' && <React.Suspense fallback={<p role="status" className="text-sm font-mono text-[#7CEBFF]">Loading platform health…</p>}><PlatformHealth /></React.Suspense>}
       {tab === 'capacity' && <React.Suspense fallback={<p role="status" className="text-sm text-[#D8C7A3]">Loading capacity management…</p>}><CapacityManagementCenter key={user.uid} user={user} /></React.Suspense>}
 
-      {tab === 'operations' && <ResearchOperations
-        cases={cases}
-        drafts={drafts}
-        corrections={corrections}
-        submissions={submissions}
-        queueError={queueError}
-        queueBusy={queueBusy}
-        onRefresh={() => { void loadAdminQueues(); }}
-      />}
+      {tab === 'operations' && (
+        <React.Suspense fallback={<p role="status" className="text-sm font-mono text-[#7CEBFF]">Loading research operations…</p>}>
+          <ResearchOperations
+            cases={cases}
+            drafts={drafts}
+            corrections={corrections}
+            submissions={submissions}
+            queueError={queueError}
+            queueBusy={queueBusy}
+            onRefresh={() => { void loadAdminQueues(); }}
+          />
+        </React.Suspense>
+      )}
 
       {tab === 'backup' && (
         <div className="p-6 bg-[#15171B] border border-[#9B8050]/25 rounded-sm space-y-4 max-w-2xl">

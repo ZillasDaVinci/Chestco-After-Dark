@@ -275,7 +275,9 @@ app.all('/api/worker/*', async (req, res) => {
   if (reqOrigin) {
     try {
       const originHost = new URL(reqOrigin).host;
-      if (!reqHost || originHost !== reqHost) {
+      const isLocalProxyHost = /^(localhost|127\.0\.0\.1)(:\d+)?$/i.test(reqHost);
+      const isTrustedPreviewOrigin = /^ais-(dev|pre)-[a-z0-9-]+\.us-west2\.run\.app$/i.test(originHost);
+      if (!reqHost || (originHost !== reqHost && !(isLocalProxyHost && isTrustedPreviewOrigin))) {
         res.status(403).json({ error: 'Cross-origin proxy request denied.' });
         return;
       }
@@ -307,7 +309,18 @@ app.all('/api/worker/*', async (req, res) => {
     upstreamHeaders['Content-Type'] = 'application/json';
   }
 
+  const isPublicBroadcastRead =
+    req.method === 'GET' &&
+    targetPath === '/api/visitor-intelligence' &&
+    req.query.broadcast === '1' &&
+    req.query.admin !== '1';
+
   if (workerBreaker.isOpen()) {
+    if (isPublicBroadcastRead) {
+      res.setHeader('Cache-Control', 'no-store');
+      res.status(200).json({ blackout: false, disabled: [], updated: 0, previewFallback: true });
+      return;
+    }
     res.status(503).json({ error: 'Upstream worker temporarily cooling down. Please retry in a few seconds.' });
     return;
   }
@@ -333,6 +346,11 @@ app.all('/api/worker/*', async (req, res) => {
     res.status(upstream.status).send(text);
   } catch (err) {
     workerBreaker.recordFailure();
+    if (isPublicBroadcastRead) {
+      res.setHeader('Cache-Control', 'no-store');
+      res.status(200).json({ blackout: false, disabled: [], updated: 0, previewFallback: true });
+      return;
+    }
     const isAbort = err instanceof Error && err.name === 'AbortError';
     res.status(isAbort ? 504 : 502).json({
       error: isAbort ? 'Upstream Cloudflare Worker timed out.' : 'Unable to reach Cloudflare Worker.',
@@ -910,6 +928,18 @@ async function startServer() {
         iconRevision: '5',
         label: 'ChestCo. After Dark application update',
       });
+    });
+    // Always serve feed-lab.html uncached in dev preview so broadcast sync updates apply immediately
+    const publicFeedLabPath = path.resolve(__dirname, 'public', 'feed-lab.html');
+    app.get('/feed-lab.html', (_req, res, next) => {
+      if (fs.existsSync(publicFeedLabPath)) {
+        res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+        res.setHeader('Pragma', 'no-cache');
+        res.setHeader('Expires', '0');
+        res.sendFile(publicFeedLabPath);
+        return;
+      }
+      next();
     });
     // Serve generated static /podcast/ and archive directory pages in dev preview so clicking Podcast works immediately
     const distRoot = path.resolve(__dirname, 'dist');

@@ -7,20 +7,23 @@ import React, { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Archive,
   Award,
+  ChevronDown,
   Clock,
   Compass,
-  Eye,
-  Flame,
   Gamepad2,
+  GitBranch,
+  Headphones,
   Home as HomeIcon,
   Image as ImageIcon,
   Map as MapIcon,
+  MessageSquare,
   Monitor,
   Newspaper,
   Menu,
-  Radar,
+  Radio,
   Search,
   Send,
+  Settings,
   Shield,
   Sparkles,
   User as UserIcon,
@@ -29,7 +32,6 @@ import {
   Zap,
 } from 'lucide-react';
 import type { InteractiveSection } from './components/InteractiveHub';
-import type { QuickCommandAction } from './components/QuickSearchPalette';
 import { fuzzyFilterCases } from './lib/fuzzySearch';
 import { applyCaseDossierSeo, applyDefaultArchiveSeo } from './lib/seoMetadata';
 import { useFieldSaver } from './lib/fieldSaver';
@@ -93,6 +95,11 @@ import {
 } from './components/PWAControls';
 
 const { cases: allCases, categories: CATEGORY_LIST } = catalog;
+const MUNICIPALITY_CASE_COUNTS = allCases.reduce<Record<string, number>>((acc, c) => {
+  if (c.municipality) acc[c.municipality] = (acc[c.municipality] || 0) + 1;
+  return acc;
+}, {});
+const ARCHIVE_MUNICIPALITIES = Object.keys(MUNICIPALITY_CASE_COUNTS).sort((a, b) => a.localeCompare(b));
 type CaseLink = Pick<CaseFile, 'id' | 'title' | 'caseNumber' | 'municipality'>;
 
 // Keep search, artwork, counts and the featured case available immediately.
@@ -188,18 +195,75 @@ const ContinueActivityStrip = React.lazy(() =>
 const InteractiveHub = React.lazy(() =>
   import('./components/InteractiveHub').then((m) => ({ default: m.InteractiveHub }))
 );
-const ArchiveTimelineView = React.lazy(() =>
-  import('./components/ArchiveTimelineView').then((m) => ({ default: m.ArchiveTimelineView }))
-);
 const PushDeliveryBridge = React.lazy(() =>
   import('./components/PushDeliveryBridge').then((m) => ({ default: m.PushDeliveryBridge }))
 );
-const QuickSearchPalette = React.lazy(() =>
-  import('./components/QuickSearchPalette').then((m) => ({ default: m.QuickSearchPalette }))
+const PodcastStudioView = React.lazy(() =>
+  import('./components/PodcastStudioView').then((m) => ({ default: m.PodcastStudioView }))
 );
-const RedLightFieldTorch = React.lazy(() =>
-  import('./components/RedLightFieldTorch').then((m) => ({ default: m.RedLightFieldTorch }))
+const LiveFeedsView = React.lazy(() =>
+  import('./components/LiveFeedsView').then((m) => ({ default: m.LiveFeedsView }))
 );
+const NewsletterPreference = React.lazy(() =>
+  import('./components/NewsletterPreference').then((m) => ({ default: m.NewsletterPreference }))
+);
+const CaseConnectionWeb = React.lazy(() =>
+  import('./components/CaseConnectionWeb').then((m) => ({ default: m.CaseConnectionWeb }))
+);
+
+type SearchToolAction = 'radar' | 'passport' | 'web' | 'evidence' | 'podcast' | 'map' | 'timeline';
+
+interface SearchFieldTool {
+  id: SearchToolAction;
+  label: string;
+  subtitle: string;
+  keywords: string;
+}
+
+const SEARCH_FIELD_TOOLS: SearchFieldTool[] = [
+  {
+    id: 'podcast',
+    label: 'The After Dark Podcast',
+    subtitle: 'Chaptered audio episodes for all documented dossiers',
+    keywords: 'podcast audio listen episode narrator michael heart broadcast studio',
+  },
+  {
+    id: 'radar',
+    label: 'Near Me Now Radar & Heatmap',
+    subtitle: 'Live GPS proximity radar & era heatmap on the Field Map',
+    keywords: 'near me gps radar nearby distance location find heatmap',
+  },
+  {
+    id: 'passport',
+    label: 'Haunted Chester County Passport',
+    subtitle: 'Check-in wax seals & explorer milestones in Community',
+    keywords: 'passport stamp seal badge check in explorer community',
+  },
+  {
+    id: 'web',
+    label: 'Case Connection Web',
+    subtitle: 'Visual red-thread board linking cases on the Case Archive',
+    keywords: 'web corkboard connections links threads graph archive',
+  },
+  {
+    id: 'evidence',
+    label: 'Evidence & Field Sketch Board',
+    subtitle: 'Moderated field plates & sketches on Submit an Experience',
+    keywords: 'evidence photo sketch board gallery pictures submit',
+  },
+  {
+    id: 'map',
+    label: 'Chester County Field Map',
+    subtitle: 'County-wide vector atlas, heatmap & public-access markers',
+    keywords: 'map atlas pins coordinates gps road trip',
+  },
+  {
+    id: 'timeline',
+    label: 'Archive Timeline Filter (1725–Now)',
+    subtitle: 'Era tabs & year slider built into the Case Archive',
+    keywords: 'timeline chronology history 1725 era dates',
+  },
+];
 
 function ViewFallback() {
   return (
@@ -232,7 +296,7 @@ const VIEW_SESSION_KEY = 'chestco-current-view-v1';
 type SavedView = { tab: NavTab; subView: SubView; caseId?: string };
 const RESTORABLE_TABS: NavTab[] = ['home', 'archive', 'map', 'submit', 'profile'];
 const RESTORABLE_VIEWS: SubView[] = [
-  null, 'case-detail', 'newspapers', 'gallery', 'archivist', 'admin', 'tiktok', 'municipalities', 'community', 'interactive', 'timeline',
+  null, 'case-detail', 'newspapers', 'gallery', 'archivist', 'admin', 'tiktok', 'municipalities', 'community', 'interactive', 'podcast', 'live-feeds',
 ];
 
 function restoreCurrentView(): SavedView | null {
@@ -271,6 +335,13 @@ function AppInner() {
     }
     return { open: false, campaignId: null };
   });
+  const initialPodcastRoute = useMemo(() => {
+    try {
+      return /^\/podcast\/?$/i.test(window.location.pathname);
+    } catch {
+      return false;
+    }
+  }, []);
   const initialScreenSaver = useMemo(() => {
     try {
       return new URLSearchParams(window.location.search).get('screensaver') === '1';
@@ -280,7 +351,9 @@ function AppInner() {
   }, []);
   const [screenSaverMode, setScreenSaverMode] = useState<boolean>(initialScreenSaver);
   const [showSplash, setShowSplash] = useState(
-    () => initialScreenSaver || (!initialPushRoute.open && !restoredView && window.location.hash !== '#archive-home')
+    () =>
+      initialScreenSaver ||
+      (!initialPodcastRoute && !initialPushRoute.open && !restoredView && window.location.hash !== '#archive-home')
   );
   useEffect(() => {
     if (!initialScreenSaver) return;
@@ -380,8 +453,13 @@ function AppInner() {
   }, [quickMenuOpen]);
   const [workspaceCaseId,setWorkspaceCaseId]=useState<string|undefined>();
   const [activeTab, setActiveTab] = useState<NavTab>(restoredView?.tab ?? 'home');
-  const [subView, setSubView] = useState<SubView>(restoredView?.subView ?? null);
+  const [subView, setSubView] = useState<SubView>(initialPodcastRoute ? 'podcast' : (restoredView?.subView ?? null));
   const [interactiveSection, setInteractiveSection] = useState<InteractiveSection>('games');
+  const [profileTab, setProfileTab] = useState<'profile' | 'field-log' | 'messages' | 'settings'>('profile');
+  const [menuSettingsOpen, setMenuSettingsOpen] = useState(false);
+  const [showFieldPass, setShowFieldPass] = useState(false);
+  const [showOfflineManager, setShowOfflineManager] = useState(false);
+  const [showWorkspace, setShowWorkspace] = useState(false);
   const [selectedCase, setSelectedCase] = useState<CaseLink | null>(
     () => restoredView?.subView === 'case-detail'
       ? allCases.find((c) => c.id === restoredView.caseId) ?? null
@@ -403,23 +481,32 @@ function AppInner() {
     }
   }, [showSplash, activeTab, subView, selectedCase]);
 
-  // Global search & archive filters
+  // Unified Global Archive Search & filters
   const [searchQuery, setSearchQuery] = useState('');
   const [archiveCategory, setArchiveCategory] = useState<'All' | ArchiveCategory>('All');
   const [archiveMunicipality, setArchiveMunicipality] = useState<string>('All');
+  const [archiveEra, setArchiveEra] = useState<'all' | 'colonial' | 'nineteenth' | 'twentieth' | 'modern'>('all');
+  const [archiveMaxYear, setArchiveMaxYear] = useState<number>(2026);
+  const [archiveSort, setArchiveSort] = useState<'newest' | 'oldest' | 'era-newest' | 'era-oldest' | 'title'>('newest');
+  const [archiveWebOpen, setArchiveWebOpen] = useState<boolean>(true);
+  const [communityInitialView, setCommunityInitialView] = useState<'field' | 'polls' | 'passport'>('field');
   const [searchOpen, setSearchOpen] = useState(false);
-  const [quickSearchOpen, setQuickSearchOpen] = useState(false);
-  const [redTorchOpen, setRedTorchOpen] = useState(false);
+  const [homeSearchFocused, setHomeSearchFocused] = useState(false);
+  const [searchHighlightIdx, setSearchHighlightIdx] = useState(0);
   const fieldSaver = useFieldSaver();
 
-  // Global keyboard shortcut: '/' or Cmd/Ctrl+K opens instant fuzzy Quick Search Palette
+  useEffect(() => {
+    setSearchHighlightIdx(0);
+  }, [searchQuery, searchOpen]);
+
+  // Global keyboard shortcut: '/' or Cmd/Ctrl+K opens unified Global Archive Search
   useEffect(() => {
     if (showSplash) return;
     const onGlobalKeyDown = (event: KeyboardEvent) => {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
         event.preventDefault();
         setQuickMenuOpen(false);
-        setQuickSearchOpen((v) => !v);
+        setSearchOpen((v) => !v);
         return;
       }
       if (event.key === '/' && !event.metaKey && !event.ctrlKey && !event.altKey) {
@@ -435,7 +522,7 @@ function AppInner() {
         }
         event.preventDefault();
         setQuickMenuOpen(false);
-        setQuickSearchOpen(true);
+        setSearchOpen(true);
       }
     };
     window.addEventListener('keydown', onGlobalKeyDown);
@@ -674,12 +761,20 @@ function AppInner() {
     }
   };
 
-  // Defer non-critical Firestore connectivity & TikTok load slightly so initial paint is instant
+  // Defer non-critical Firestore connectivity & TikTok load until browser is idle so first paint is instant
   useEffect(() => {
-    const t = window.setTimeout(() => {
+    const runDeferred = () => {
       testConnection();
       void loadTikToks();
-    }, 180);
+    };
+    let idleId: number | null = null;
+    let fallbackTimer: number | null = null;
+    const ric = (globalThis as { requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number }).requestIdleCallback;
+    if (typeof ric === 'function') {
+      idleId = ric(runDeferred, { timeout: 900 });
+    } else {
+      fallbackTimer = window.setTimeout(runDeferred, 320);
+    }
     const unsub = onAuthStateChanged(auth, async (nextUser) => {
       setUser(nextUser);
       setSyncedProfile('');
@@ -760,7 +855,11 @@ function AppInner() {
       }
     });
     return () => {
-      window.clearTimeout(t);
+      const cic = (globalThis as { cancelIdleCallback?: (id: number) => void }).cancelIdleCallback;
+      if (idleId !== null && typeof cic === 'function') {
+        cic(idleId);
+      }
+      if (fallbackTimer !== null) window.clearTimeout(fallbackTimer);
       unsub();
     };
   }, []);
@@ -882,14 +981,46 @@ function AppInner() {
   }, [showSplash, dailyCase?.coverImage, fieldSaver.active]);
 
   const filteredCases = useMemo(() => {
+    const eraRanges: Record<typeof archiveEra, [number, number]> = {
+      all: [1650, 2026],
+      colonial: [1650, 1799],
+      nineteenth: [1800, 1899],
+      twentieth: [1900, 1999],
+      modern: [2000, 2026],
+    };
+    const [eraMin, eraMax] = eraRanges[archiveEra];
     const scoped = allCases.filter((c) => {
       if (archiveCategory !== 'All' && c.category !== archiveCategory) return false;
       if (archiveMunicipality !== 'All' && c.municipality !== archiveMunicipality) return false;
+      const yr = c.earliestYear ?? 1850;
+      if (yr < eraMin || yr > eraMax || yr > archiveMaxYear) return false;
       return true;
     });
-    if (!searchQuery.trim()) return scoped;
-    return fuzzyFilterCases(scoped, searchQuery).map((hit) => hit.caseItem);
-  }, [allCases, archiveCategory, archiveMunicipality, searchQuery]);
+    if (searchQuery.trim()) {
+      return fuzzyFilterCases(scoped, searchQuery).map((hit) => hit.caseItem);
+    }
+    const caseNumVal = (cn: string) => Number(cn.replace(/\D/g, '')) || 0;
+    const dateVal = (d?: string) => (d ? Date.parse(d) || 0 : 0);
+    return [...scoped].sort((a, b) => {
+      if (archiveSort === 'newest') {
+        const diff = dateVal(b.dateAdded || b.dateLastReviewed) - dateVal(a.dateAdded || a.dateLastReviewed);
+        return diff !== 0 ? diff : caseNumVal(b.caseNumber) - caseNumVal(a.caseNumber);
+      }
+      if (archiveSort === 'oldest') {
+        const diff = dateVal(a.dateAdded || a.dateLastReviewed) - dateVal(b.dateAdded || b.dateLastReviewed);
+        return diff !== 0 ? diff : caseNumVal(a.caseNumber) - caseNumVal(b.caseNumber);
+      }
+      if (archiveSort === 'era-newest') {
+        const diff = (b.earliestYear ?? 1850) - (a.earliestYear ?? 1850);
+        return diff !== 0 ? diff : caseNumVal(b.caseNumber) - caseNumVal(a.caseNumber);
+      }
+      if (archiveSort === 'era-oldest') {
+        const diff = (a.earliestYear ?? 1850) - (b.earliestYear ?? 1850);
+        return diff !== 0 ? diff : caseNumVal(a.caseNumber) - caseNumVal(b.caseNumber);
+      }
+      return a.title.localeCompare(b.title);
+    });
+  }, [allCases, archiveCategory, archiveMunicipality, archiveEra, archiveMaxYear, archiveSort, searchQuery]);
 
   const navigateTab = (tab: NavTab) => {
     setWorkspaceCaseId(undefined);
@@ -968,10 +1099,21 @@ function AppInner() {
   };
 
   const openDashboardSection = (section:DashboardSection) => {
+    setActiveTab('profile');
+    setSubView(null);
+    setSelectedCase(null);
+    if (section === 'messaging') {
+      setProfileTab('messages');
+    } else {
+      setProfileTab('field-log');
+      if (section === 'workspace') setShowWorkspace(true);
+    }
     setSectionRequests(previous=>({...previous,[section]:previous[section]+1}));
-    const target=document.getElementById('profile-'+section);
-    target?.focus({preventScroll:true});
-    target?.scrollIntoView({behavior:reducedMotion?'auto':'smooth',block:'start'});
+    window.setTimeout(() => {
+      const target=document.getElementById('profile-'+section);
+      target?.focus({preventScroll:true});
+      target?.scrollIntoView({behavior:reducedMotion?'auto':'smooth',block:'start'});
+    }, 60);
   };
   const handleSignIn = async () => {
     setAuthError('');
@@ -996,7 +1138,29 @@ function AppInner() {
     showToast('Signed out.');
   };
 
-  // Search overlay quick results (typo-tolerant fuzzy matching)
+  const handleTogglePushAlerts = () => {
+    if (pushOptedOut) {
+      void optInToPushAlerts().then((res) => {
+        setPushOptedOut(false);
+        showToast(
+          res.permission === 'granted'
+            ? 'Push alerts opted in (OS & in-app notifications active).'
+            : 'Push alerts opted in for this device.',
+        );
+      });
+    } else {
+      void optOutOfPushAlerts().then(() => {
+        setPushOptedOut(true);
+        if (user && user.emailVerified && userProfile.notificationsEnrolled) {
+          void handleSaveProfile({ ...userProfile, notificationsEnrolled: false }).catch(() => undefined);
+        } else {
+          showToast('Opted out of push alerts on this device.');
+        }
+      });
+    }
+  };
+
+  // Unified Global Archive Search: typo-tolerant fuzzy case hits + matching field tools
   const searchResults = useMemo(() => {
     if (!searchQuery.trim()) return [];
     return fuzzyFilterCases(allCases, searchQuery)
@@ -1004,14 +1168,44 @@ function AppInner() {
       .map((hit) => hit.caseItem);
   }, [allCases, searchQuery]);
 
-  const handleQuickCommand = (action: QuickCommandAction) => {
+  const matchingSearchTools = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return SEARCH_FIELD_TOOLS.slice(0, 4);
+    return SEARCH_FIELD_TOOLS.filter((tool) =>
+      `${tool.label} ${tool.subtitle} ${tool.keywords}`.toLowerCase().includes(q)
+    ).slice(0, 4);
+  }, [searchQuery]);
+
+  const unifiedSearchEntries = useMemo(() => {
+    const items: Array<
+      | { kind: 'case'; id: string; caseItem: CaseCard }
+      | { kind: 'tool'; id: string; tool: SearchFieldTool }
+    > = searchResults.map((caseItem) => ({ kind: 'case', id: `case:${caseItem.id}`, caseItem }));
+    for (const tool of matchingSearchTools) {
+      items.push({ kind: 'tool', id: `tool:${tool.id}`, tool });
+    }
+    return items;
+  }, [searchResults, matchingSearchTools]);
+
+  const handleSearchToolAction = (action: SearchToolAction) => {
     setQuickMenuOpen(false);
-    if (action === 'radar') openInteractive('radar');
-    else if (action === 'passport') openInteractive('passport');
-    else if (action === 'web') openInteractive('web');
-    else if (action === 'torch') setRedTorchOpen(true);
-    else if (action === 'map') navigateTab('map');
-    else if (action === 'timeline') openSubView('timeline');
+    setSearchOpen(false);
+    setHomeSearchFocused(false);
+    if (action === 'radar' || action === 'map') navigateTab('map');
+    else if (action === 'passport') {
+      setCommunityInitialView('passport');
+      openSubView('community');
+    } else if (action === 'web') {
+      setArchiveWebOpen(true);
+      navigateTab('archive');
+    } else if (action === 'evidence') navigateTab('submit');
+    else if (action === 'podcast') openSubView('podcast');
+    else if (action === 'timeline') {
+      navigateTab('archive');
+      window.setTimeout(() => {
+        document.getElementById('archive-timeline-filter')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }, 120);
+    }
   };
 
   const { ambienceOn, audioUnlocked, setAmbienceOn } = useNightAmbience();
@@ -1019,8 +1213,6 @@ function AppInner() {
   const openScreenSaverMode = () => {
     setQuickMenuOpen(false);
     setSearchOpen(false);
-    setQuickSearchOpen(false);
-    setRedTorchOpen(false);
     setNotificationOpen(false);
     if (ambienceOn && !audioUnlocked) {
       setAmbienceOn(true);
@@ -1039,15 +1231,18 @@ function AppInner() {
           }}
           reducedMotion={reducedMotion}
           onToggleReducedMotion={() => setReducedMotion((v) => !v)}
-          nightVision={nightVision}
-          onToggleNightVision={() => setNightVision((v) => !v)}
           screenSaverMode={screenSaverMode}
           caseCount={allCases.length}
         />
         <Suspense fallback={null}>
           <PushDeliveryBridge onOpenNotificationCenter={openNotificationCenterFromPush} />
         </Suspense>
-        <FloatingAmbienceButton onSplash reducedMotion={reducedMotion} />
+        <FloatingAmbienceButton
+          onSplash
+          reducedMotion={reducedMotion}
+          nightVision={nightVision}
+          onToggleNightVision={() => setNightVision((v) => !v)}
+        />
         {nightVision && <div className="night-vision-veil" aria-hidden="true" />}
       </div>
     );
@@ -1075,161 +1270,228 @@ function AppInner() {
           </button>
           {quickMenuOpen && <>
             <button type="button" aria-label="Dismiss archive menu" onClick={() => setQuickMenuOpen(false)} className="fixed inset-0 top-[calc(56px+var(--header-top-pad))] bg-black/60 z-[64] touch-none overscroll-none" />
-            <nav id="archive-quick-menu" aria-label="Explore archive" className="absolute top-full left-[max(0.5rem,env(safe-area-inset-left,0px))] sm:left-4 z-[66] w-[min(320px,calc(100vw-16px))] max-h-[calc(100dvh-132px-var(--header-top-pad)-env(safe-area-inset-bottom,0px))] md:max-h-[calc(100dvh-76px-var(--header-top-pad))] overflow-y-auto overscroll-contain touch-pan-y ios-scroll bg-[#08090B] border border-[#9B8050]/50 rounded-b-lg shadow-xl p-3 pb-5">
-              <p className="px-3 py-2 text-xs uppercase tracking-widest text-[#D8C7A3]">Explore ChestCo. After Dark</p>
-              <AppRefreshMenuItem />
+            <nav id="archive-quick-menu" aria-label="Explore archive" className="absolute top-full left-[max(0.5rem,env(safe-area-inset-left,0px))] sm:left-4 z-[66] w-[min(320px,calc(100vw-16px))] max-h-[calc(100dvh-132px-var(--header-top-pad)-env(safe-area-inset-bottom,0px))] md:max-h-[calc(100dvh-76px-var(--header-top-pad))] overflow-y-auto overscroll-contain touch-pan-y ios-scroll bg-[#08090B] border border-[#9B8050]/50 rounded-b-lg shadow-xl p-3 pb-5 space-y-1">
+              {/* Primary Community & Broadcast */}
+              <p className="px-3 pt-1 pb-1.5 text-[10px] font-mono uppercase tracking-[0.2em] text-[#9B8050]">
+                Community &amp; Broadcast
+              </p>
               <button
                 type="button"
                 onClick={() => {
                   setQuickMenuOpen(false);
-                  setQuickSearchOpen(true);
+                  openSubView('chat');
                 }}
-                className="flex w-full min-h-[44px] items-center justify-between text-left px-3 py-2.5 text-sm text-[#D8C7A3] hover:bg-[#9B8050]/15 rounded cursor-pointer"
+                className="flex w-full min-h-[42px] items-center justify-between text-left px-3 py-2 text-sm font-medium text-[#F5EFE3] hover:bg-[#9B8050]/15 rounded cursor-pointer"
               >
-                <span className="inline-flex items-center gap-2">
-                  <Search className="w-4 h-4 text-[#9B8050] shrink-0" aria-hidden="true" />
-                  <span>Quick Search</span>
-                </span>
-                <span className="font-mono text-[10px] uppercase tracking-wider px-1.5 py-0.5 rounded-sm border border-[#9B8050]/40">
-                  / · ⌘K
-                </span>
-              </button>
-              <button type="button" onClick={()=>{setQuickMenuOpen(false);openSubView('chat');}} className="block w-full text-left px-3 py-2.5 text-sm text-[#D8C7A3] hover:bg-[#9B8050]/15 rounded">LIVE! Chat</button>
-              <button type="button" onClick={() => {setQuickMenuOpen(false); openSubView('community');}} className="block w-full text-left px-3 py-2.5 text-sm text-[#D8C7A3] hover:bg-[#9B8050]/15 rounded">After Dark Community</button>
-              <button type="button" onClick={() => openInteractive('games')} className="block w-full text-left px-3 py-2.5 text-sm text-[#D8C7A3] hover:bg-[#9B8050]/15 rounded">Games &amp; Interactive</button>
-              <button
-                type="button"
-                onClick={() => openInteractive('radar')}
-                className="flex w-full min-h-[44px] items-center justify-between text-left px-3 py-2.5 text-sm text-[#D8C7A3] hover:bg-[#9B8050]/15 rounded cursor-pointer"
-              >
-                <span className="inline-flex items-center gap-2">
-                  <Radar className="w-4 h-4 text-[#D43B47] shrink-0" aria-hidden="true" />
-                  <span>Near Me Now Radar</span>
-                </span>
-                <span className="font-mono text-[10px] uppercase tracking-wider px-1.5 py-0.5 rounded-sm border border-[#B32632]/45 text-[#F2A6AC]">
-                  GPS
-                </span>
-              </button>
-              <button
-                type="button"
-                onClick={() => openInteractive('passport')}
-                className="flex w-full min-h-[44px] items-center justify-between text-left px-3 py-2.5 text-sm text-[#D8C7A3] hover:bg-[#9B8050]/15 rounded cursor-pointer"
-              >
-                <span className="inline-flex items-center gap-2">
-                  <Award className="w-4 h-4 text-[#D8C7A3] shrink-0" aria-hidden="true" />
-                  <span>Haunted Passport &amp; Stamps</span>
+                <span className="inline-flex items-center gap-2.5">
+                  <MessageSquare className="w-4 h-4 text-[#D43B47] shrink-0" aria-hidden="true" />
+                  <span>LIVE! Chat</span>
                 </span>
               </button>
               <button
                 type="button"
                 onClick={() => {
                   setQuickMenuOpen(false);
-                  setRedTorchOpen(true);
+                  openSubView('live-feeds');
                 }}
-                className="flex w-full min-h-[44px] items-center justify-between text-left px-3 py-2.5 text-sm text-[#D8C7A3] hover:bg-[#9B8050]/15 rounded cursor-pointer"
+                className="flex w-full min-h-[42px] items-center gap-2.5 text-left px-3 py-2 text-sm font-medium text-[#F5EFE3] hover:bg-[#9B8050]/15 rounded cursor-pointer"
               >
-                <span className="inline-flex items-center gap-2">
-                  <Flame className="w-4 h-4 text-[#FF6B6B] shrink-0" aria-hidden="true" />
-                  <span>Red-Light Field Torch &amp; Compass</span>
-                </span>
-              </button>
-              <button type="button" onClick={() => { setQuickMenuOpen(false); openSubView('timeline'); }} className="block w-full text-left px-3 py-2.5 text-sm text-[#D8C7A3] hover:bg-[#9B8050]/15 rounded">Interactive Timeline (1725–Now)</button>
-              <button
-                type="button"
-                aria-pressed={nightVision}
-                onClick={() => {
-                  setNightVision((v) => !v);
-                  showToast(!nightVision ? 'Night-Vision Red-Light Mode enabled.' : 'Night-Vision Mode off.');
-                }}
-                className="flex w-full items-center justify-between text-left px-3 py-2.5 text-sm text-[#D8C7A3] hover:bg-[#9B8050]/15 rounded"
-              >
-                <span>Night-Vision Red-Light Mode</span>
-                <span className="font-mono text-[10px] uppercase tracking-wider px-1.5 py-0.5 rounded-sm border border-[#9B8050]/40">
-                  {nightVision ? 'ON' : 'OFF'}
-                </span>
+                <Video className="w-4 h-4 text-[#D43B47] shrink-0" aria-hidden="true" />
+                <span>Live Feeds</span>
               </button>
               <button
                 type="button"
-                aria-pressed={fieldSaver.active}
                 onClick={() => {
-                  const next = !fieldSaver.active;
-                  fieldSaver.toggle();
-                  showToast(
-                    next
-                      ? 'Field Saver Mode ON — reduced data, battery & animation load.'
-                      : 'Field Saver Mode OFF — full archive fidelity restored.'
-                  );
+                  setQuickMenuOpen(false);
+                  setCommunityInitialView('field');
+                  openSubView('community');
                 }}
-                className="flex w-full min-h-[44px] items-center justify-between text-left px-3 py-2.5 text-sm text-[#D8C7A3] hover:bg-[#9B8050]/15 rounded cursor-pointer"
+                className="flex w-full min-h-[42px] items-center gap-2.5 text-left px-3 py-2 text-sm font-medium text-[#F5EFE3] hover:bg-[#9B8050]/15 rounded cursor-pointer"
               >
-                <span className="inline-flex items-center gap-2">
-                  <Zap className="w-4 h-4 text-[#9B8050] shrink-0" aria-hidden="true" />
-                  <span>Field Saver (Data &amp; Battery)</span>
-                </span>
-                <span
-                  className={`font-mono text-[10px] uppercase tracking-wider px-1.5 py-0.5 rounded-sm border ${
-                    fieldSaver.active
-                      ? 'border-emerald-500/45 text-emerald-300'
-                      : 'border-[#9B8050]/40'
-                  }`}
+                <Shield className="w-4 h-4 text-[#C0A36A] shrink-0" aria-hidden="true" />
+                <span>After Dark Community</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setQuickMenuOpen(false);
+                  openSubView('podcast');
+                }}
+                className="flex w-full min-h-[42px] items-center gap-2.5 text-left px-3 py-2 text-sm font-medium text-[#F5EFE3] hover:bg-[#9B8050]/15 rounded cursor-pointer"
+              >
+                <Headphones className="w-4 h-4 text-[#C0A36A] shrink-0" aria-hidden="true" />
+                <span>The After Dark Podcast</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => openInteractive('games')}
+                className="flex w-full min-h-[42px] items-center gap-2.5 text-left px-3 py-2 text-sm font-medium text-[#F5EFE3] hover:bg-[#9B8050]/15 rounded cursor-pointer"
+              >
+                <Gamepad2 className="w-4 h-4 text-[#C0A36A] shrink-0" aria-hidden="true" />
+                <span>Games &amp; Interactive</span>
+              </button>
+
+              <div className="border-t border-[#9B8050]/20 my-2" />
+
+              {/* Core Archive Navigation */}
+              <p className="px-3 pt-1 pb-1 text-[10px] font-mono uppercase tracking-[0.2em] text-[#9B8050]">
+                Archive &amp; Field Tools
+              </p>
+              {(
+                [
+                  ['home', 'Home'],
+                  ['profile', 'Profile'],
+                  ['archive', 'Historical Archive'],
+                  ['map', 'Location Map'],
+                  ['submit', 'Submit an Experience'],
+                ] as const
+              ).map(([id, label]) => (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => {
+                    setQuickMenuOpen(false);
+                    navigateTab(id);
+                  }}
+                  className="block w-full min-h-[40px] text-left px-3 py-2 text-sm text-[#E5E5E5] hover:bg-[#9B8050]/15 rounded cursor-pointer"
                 >
-                  {fieldSaver.active ? (fieldSaver.preference === 'auto' ? 'AUTO' : 'ON') : 'OFF'}
-                </span>
-              </button>
-              <button
-                type="button"
-                onClick={openScreenSaverMode}
-                className="flex w-full items-center justify-between text-left px-3 py-2.5 text-sm text-[#D8C7A3] hover:bg-[#9B8050]/15 rounded cursor-pointer"
-              >
-                <span className="inline-flex items-center gap-2">
-                  <Monitor className="w-4 h-4 text-[#9B8050] shrink-0" aria-hidden="true" />
-                  <span>Screen Saver Mode</span>
-                </span>
-                <span className="font-mono text-[10px] uppercase tracking-wider px-1.5 py-0.5 rounded-sm border border-[#9B8050]/40">
-                  IDLE
-                </span>
-              </button>
-              <button
-                type="button"
-                aria-pressed={!pushOptedOut}
-                onClick={() => {
-                  if (pushOptedOut) {
-                    void optInToPushAlerts().then((res) => {
-                      setPushOptedOut(false);
+                  {label}
+                </button>
+              ))}
+
+              <div className="border-t border-[#9B8050]/20 my-2" />
+
+              {/* Live Instruments & Reference */}
+              <p className="px-3 pt-1 pb-1 text-[10px] font-mono uppercase tracking-[0.2em] text-[#9B8050]">
+                Live Scanners &amp; Reference
+              </p>
+              {(
+                [
+                  ['/paranormal-watch-lab.html', 'Ghost Hunt (Camera Game)'],
+                  ['/spirit-box-evp.html', 'Spirit Box EVP Scanner'],
+                  ['/sources/', 'Research Sources'],
+                  ['/statistics/', 'Archive Statistics'],
+                  ['/trust/', 'Trust & Safety'],
+                ] as const
+              ).map(([href, label]) => (
+                <a
+                  key={href}
+                  href={href}
+                  onClick={() => setQuickMenuOpen(false)}
+                  className="block px-3 py-2 text-sm text-[#D8C7A3]/90 hover:bg-[#9B8050]/15 rounded"
+                >
+                  {label}
+                </a>
+              ))}
+
+              <div className="border-t border-[#9B8050]/20 my-2" />
+
+              {/* Collapsible Settings Drawer inside Hamburger Menu */}
+              <div>
+                <button
+                  type="button"
+                  aria-expanded={menuSettingsOpen}
+                  onClick={() => setMenuSettingsOpen((v) => !v)}
+                  className="flex w-full min-h-[44px] items-center justify-between px-3 py-2.5 text-sm font-medium text-[#EFE3C8] bg-[#12151C] hover:bg-[#1B1F29] border border-[#9B8050]/30 rounded cursor-pointer"
+                >
+                  <span className="inline-flex items-center gap-2">
+                    <Settings className="w-4 h-4 text-[#C0A36A] shrink-0" aria-hidden="true" />
+                    <span>Settings</span>
+                  </span>
+                  <ChevronDown
+                    className={`w-4 h-4 text-[#9B8050] transition-transform ${menuSettingsOpen ? 'rotate-180' : ''}`}
+                    aria-hidden="true"
+                  />
+                </button>
+
+                <div className={menuSettingsOpen ? 'mt-2 space-y-1 pl-1 border-l border-[#9B8050]/25' : 'hidden'}>
+                  <button
+                    type="button"
+                    aria-pressed={nightVision}
+                    onClick={() => {
+                      setNightVision((v) => !v);
+                      showToast(!nightVision ? 'Night-Vision Red-Light Mode enabled.' : 'Night-Vision Mode off.');
+                    }}
+                    className="flex w-full min-h-[40px] items-center justify-between text-left px-3 py-2 text-xs text-[#D8C7A3] hover:bg-[#9B8050]/15 rounded cursor-pointer"
+                  >
+                    <span>Night-Vision Red-Light</span>
+                    <span className="font-mono text-[10px] uppercase tracking-wider px-1.5 py-0.5 rounded-sm border border-[#9B8050]/40">
+                      {nightVision ? 'ON' : 'OFF'}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={fieldSaver.active}
+                    onClick={() => {
+                      const next = !fieldSaver.active;
+                      fieldSaver.toggle();
                       showToast(
-                        res.permission === 'granted'
-                          ? 'Push alerts opted in (OS & in-app notifications active).'
-                          : 'Push alerts opted in for this device.',
+                        next
+                          ? 'Field Saver Mode ON — reduced data, battery & animation load.'
+                          : 'Field Saver Mode OFF — full archive fidelity restored.'
                       );
-                    });
-                  } else {
-                    void optOutOfPushAlerts().then(() => {
-                      setPushOptedOut(true);
-                      if (user && user.emailVerified && userProfile.notificationsEnrolled) {
-                        void handleSaveProfile({ ...userProfile, notificationsEnrolled: false }).catch(() => undefined);
-                      } else {
-                        showToast('Opted out of push alerts on this device.');
-                      }
-                    });
-                  }
-                }}
-                className="flex w-full items-center justify-between text-left px-3 py-2.5 text-sm text-[#D8C7A3] hover:bg-[#9B8050]/15 rounded"
-              >
-                <span>Push Dispatch Alerts</span>
-                <span
-                  className={`font-mono text-[10px] uppercase tracking-wider px-1.5 py-0.5 rounded-sm border ${
-                    pushOptedOut
-                      ? 'border-red-500/45 text-red-300'
-                      : 'border-emerald-500/45 text-emerald-300'
-                  }`}
-                >
-                  {pushOptedOut ? 'OPTED OUT' : 'OPTED IN'}
-                </span>
-              </button>
-              <PWAInstallMenuItem onAction={() => setQuickMenuOpen(false)} />
-              {([['home','Home'],['archive','Historical archive'],['map','Location map'],['submit','Submit an experience'],['profile','Profile']] as const).map(([id,label]) => <button key={id} type="button" onClick={() => {setQuickMenuOpen(false); navigateTab(id);}} className="block w-full text-left px-3 py-2.5 text-sm text-[#E5E5E5] hover:bg-[#9B8050]/15 rounded">{label}</button>)}
-              <div className="border-t border-[#9B8050]/25 my-2" />
-              {[['/cases/','Historical case files'],['/podcast/','Podcast'],['/municipalities/','Explore municipalities'],['/discoveries/','Latest discoveries'],['/timeline/','Historical timelines'],['/sources/','Research sources'],['/feed-lab.html','Live cameras'],['/paranormal-watch-lab.html','Ghost Hunt (Camera game)'],['/spirit-box-evp.html','Spirit Box EVP Scanner'],['/support/','Support the archive'],['/roadmap/','Research roadmap'],['/statistics/','Archive statistics'],['/trust/','Trust & Safety']].map(([href,label]) => <a key={href} href={href} onClick={() => setQuickMenuOpen(false)} className="block px-3 py-2.5 text-sm text-[#D8C7A3] hover:bg-[#9B8050]/15 rounded">{label}</a>)}
+                    }}
+                    className="flex w-full min-h-[40px] items-center justify-between text-left px-3 py-2 text-xs text-[#D8C7A3] hover:bg-[#9B8050]/15 rounded cursor-pointer"
+                  >
+                    <span className="inline-flex items-center gap-1.5">
+                      <Zap className="w-3.5 h-3.5 text-[#9B8050] shrink-0" aria-hidden="true" />
+                      <span>Field Saver (Data &amp; Battery)</span>
+                    </span>
+                    <span
+                      className={`font-mono text-[10px] uppercase tracking-wider px-1.5 py-0.5 rounded-sm border ${
+                        fieldSaver.active
+                          ? 'border-emerald-500/45 text-emerald-300'
+                          : 'border-[#9B8050]/40'
+                      }`}
+                    >
+                      {fieldSaver.active ? (fieldSaver.preference === 'auto' ? 'AUTO' : 'ON') : 'OFF'}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={openScreenSaverMode}
+                    className="flex w-full min-h-[40px] items-center justify-between text-left px-3 py-2 text-xs text-[#D8C7A3] hover:bg-[#9B8050]/15 rounded cursor-pointer"
+                  >
+                    <span className="inline-flex items-center gap-1.5">
+                      <Monitor className="w-3.5 h-3.5 text-[#9B8050] shrink-0" aria-hidden="true" />
+                      <span>Screen Saver Mode</span>
+                    </span>
+                    <span className="font-mono text-[10px] uppercase tracking-wider px-1.5 py-0.5 rounded-sm border border-[#9B8050]/40">
+                      IDLE
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={!pushOptedOut}
+                    onClick={handleTogglePushAlerts}
+                    className="flex w-full min-h-[40px] items-center justify-between text-left px-3 py-2 text-xs text-[#D8C7A3] hover:bg-[#9B8050]/15 rounded cursor-pointer"
+                  >
+                    <span>Push Dispatch Alerts</span>
+                    <span
+                      className={`font-mono text-[10px] uppercase tracking-wider px-1.5 py-0.5 rounded-sm border ${
+                        pushOptedOut
+                          ? 'border-red-500/45 text-red-300'
+                          : 'border-emerald-500/45 text-emerald-300'
+                      }`}
+                    >
+                      {pushOptedOut ? 'OFF' : 'ON'}
+                    </span>
+                  </button>
+                  <AppRefreshMenuItem />
+                  <PWAInstallMenuItem onAction={() => setQuickMenuOpen(false)} />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setQuickMenuOpen(false);
+                      setProfileTab('settings');
+                      navigateTab('profile');
+                    }}
+                    className="block w-full text-left px-3 py-2 text-xs font-mono text-[#C0A36A] hover:text-white hover:bg-[#9B8050]/15 rounded cursor-pointer"
+                  >
+                    All Profile Settings →
+                  </button>
+                </div>
+              </div>
             </nav>
           </>}
         <button
@@ -1315,8 +1577,14 @@ function AppInner() {
                 setHighlightedPushId(null);
               }}
               onOpenPushUrl={(url) => {
-                if (url === '/timeline/') openSubView('timeline');
-                else if (url === '/archive/') navigateTab('archive');
+                if (url === '/timeline/' || url === '/archive/') {
+                  navigateTab('archive');
+                  if (url === '/timeline/') {
+                    window.setTimeout(() => {
+                      document.getElementById('archive-timeline-filter')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    }, 120);
+                  }
+                } else if (url === '/podcast/' || url === '/podcast') openSubView('podcast');
                 else if (url === '/map/') navigateTab('map');
                 else if (url.startsWith('/')) window.location.assign(url);
               }}
@@ -1343,15 +1611,23 @@ function AppInner() {
           >
             <Gamepad2 className="w-[18px] h-[18px]" aria-hidden="true" />
           </button>
-          <a
-            href="./feed-lab.html"
+          <button
+            type="button"
+            onClick={() => {
+              setQuickMenuOpen(false);
+              openSubView('live-feeds');
+            }}
             aria-label="Live Feeds"
             title="Live Feeds"
-            className="min-w-[32px] sm:min-w-[36px] min-h-[40px] flex items-center justify-center gap-1.5 text-sm font-medium text-[#D8C7A3] hover:text-[#E5E5E5] lg:mr-1"
+            className={`min-w-[32px] sm:min-w-[36px] min-h-[40px] flex items-center justify-center gap-1.5 text-sm font-medium cursor-pointer transition-colors lg:mr-1 ${
+              subView === 'live-feeds'
+                ? 'text-[#E5E5E5] border-b border-[#B32632]'
+                : 'text-[#D8C7A3] hover:text-[#E5E5E5]'
+            }`}
           >
             <Video className="w-[18px] h-[18px]" aria-hidden="true" />
             <span className="hidden lg:inline">Live Feeds</span>
-          </a>
+          </button>
           <button
             type="button"
             onClick={() => {
@@ -1388,29 +1664,32 @@ function AppInner() {
         <MoonPhaseBadge variant="floating" onOpenAlmanac={() => openInteractive('almanac')} />
       )}
 
-      {/* Floating Night-Vision Red-Light Eye toggle — matches Splash page design across every page;
-          stacked directly underneath the Moon Phase icon on the landing page */}
-      <button
-        type="button"
-        onClick={() => {
-          setNightVision((v) => !v);
-          showToast(!nightVision ? 'Night-Vision Red-Light Mode enabled.' : 'Night-Vision Mode off.');
-        }}
-        aria-pressed={nightVision}
-        aria-label={nightVision ? 'Disable Night-Vision Red-Light Mode' : 'Enable Night-Vision Red-Light Mode'}
-        title={nightVision ? 'Night-Vision Red-Light: ON' : 'Night-Vision Red-Light Mode'}
+      {/* Floating Ghost Hunt Scanner Game emblem — anchored directly underneath the Moon Phase icon on Home */}
+      <a
+        href="./paranormal-watch-lab.html"
+        data-visitor-event="game_banner_click"
+        onClick={() => trackVisitor('investigation_game')}
+        aria-label="Launch Ghost Hunt paranormal scanner game"
+        title="Ghost Hunt Scanner Game"
         className={`fixed ${
           activeTab === 'home' && !subView
             ? 'top-[calc(118px+var(--header-top-pad))]'
             : 'top-[calc(66px+var(--header-top-pad))]'
-        } right-3.5 md:right-5 z-[54] w-11 h-11 rounded-full backdrop-blur-md flex items-center justify-center transition-all duration-200 cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D8C7A3] ${
-          nightVision
-            ? 'bg-[#2A0507]/85 border border-[#FF4D4D]/80 text-[#FF5E5E] shadow-[0_6px_22px_rgba(0,0,0,0.7),0_0_18px_rgba(255,60,60,0.3)]'
-            : 'bg-[#0D0F14]/70 hover:bg-[#1A150E]/90 border border-[#C0A36A]/55 hover:border-[#FF5E5E]/70 text-[#E4D5B4] hover:text-[#FF6B6B] shadow-[0_6px_20px_rgba(0,0,0,0.65)]'
-        }`}
+        } right-3.5 md:right-5 z-[54] w-11 h-11 rounded-full backdrop-blur-md flex items-center justify-center transition-all duration-200 cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D8C7A3] bg-[#0D0F14]/80 hover:bg-[#220B0E]/95 border border-[#B32632]/75 hover:border-[#F2A6AC] shadow-[0_6px_20px_rgba(0,0,0,0.7),0_0_14px_rgba(179,38,50,0.28)]`}
       >
-        <Eye className="w-[19px] h-[19px]" aria-hidden="true" />
-      </button>
+        <svg width="26" height="26" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+          <circle cx="32" cy="32" r="27" stroke="#9B8050" strokeOpacity=".55" strokeWidth="1.8" strokeDasharray="4 4" />
+          <circle cx="32" cy="32" r="18" stroke="#D8C7A3" strokeOpacity=".6" strokeWidth="1.4" />
+          <line x1="32" y1="32" x2="50" y2="16" stroke="#FF4D58" strokeWidth="2.2" strokeLinecap="round" />
+          <path
+            d="M23 35c0-6.2 4-11 9-11s9 4.8 9 11v7.5c0 1-1.1 1.5-1.9.9l-2.1-1.6-2.2 1.8a1.2 1.2 0 0 1-1.6 0L32 42l-1.2 1.6a1.2 1.2 0 0 1-1.6 0l-2.2-1.8-2.1 1.6c-.8.6-1.9.1-1.9-.9V35Z"
+            fill="#F5EFE3"
+            fillOpacity=".95"
+          />
+          <circle cx="29" cy="33" r="1.7" fill="#08090B" />
+          <circle cx="35" cy="33" r="1.7" fill="#08090B" />
+        </svg>
+      </a>
 
       {/* Floating Screen Saver Mode icon — directly underneath the Eye icon on every non-splash page;
           returns to the atmospheric Splash screen to idle and listen to ambient sounds */}
@@ -1483,7 +1762,7 @@ function AppInner() {
                 allCases={files}
                 isSaved={savedCases.some((s) => s.caseId === selectedCase.id)}
                 onToggleSave={handleToggleSave}
-                onOpenWorkspace={(c)=>{navigateTab('profile');setWorkspaceCaseId(c.id);}}
+                onOpenWorkspace={(c)=>{navigateTab('profile');setProfileTab('field-log');setShowWorkspace(true);setWorkspaceCaseId(c.id);}}
                 onBack={() => {
                   setSubView(null);
                   setSelectedCase(null);
@@ -1500,7 +1779,7 @@ function AppInner() {
               <p className="text-xs font-mono uppercase tracking-widest text-[#9B8050]">Temporarily Paused</p>
               <h2 className="text-2xl font-editorial text-[#F5EFE3]">The Archivist AI is briefly offline</h2>
               <p className="text-sm text-[#E5E5E5]/75">
-                An archive administrator has temporarily paused AI inquiries for maintenance. All 46 Chester County case files remain open for browsing.
+                An archive administrator has temporarily paused AI inquiries for maintenance. All {catalog.cases.length} Chester County case files remain open for browsing.
               </p>
             </div>
           ) : (
@@ -1586,7 +1865,33 @@ function AppInner() {
             <LiveChat />
           )
         ) : subView === 'community' ? (
-          <><CommunityHub accountCollections={collectionScope} /><FullArchive>{files => <ArchiveIntelligence cases={files} onOpenCase={openCaseFile}/>}</FullArchive></>
+          <FullArchive>
+            {(files) => (
+              <>
+                <CommunityHub
+                  cases={files}
+                  onOpenCase={openCaseFile}
+                  initialView={communityInitialView}
+                  onOpenProfileTab={(t) => {
+                    setProfileTab(t);
+                    navigateTab('profile');
+                  }}
+                />
+                <ArchiveIntelligence cases={files} onOpenCase={openCaseFile} />
+              </>
+            )}
+          </FullArchive>
+        ) : subView === 'podcast' ? (
+          <PodcastStudioView
+            cases={allCases}
+            onOpenCase={openCaseFile}
+            onBack={() => navigateTab('archive')}
+          />
+        ) : subView === 'live-feeds' ? (
+          <LiveFeedsView
+            onBack={() => navigateTab('archive')}
+            onOpenPodcast={() => openSubView('podcast')}
+          />
         ) : subView === 'tiktok' ? (
           <FullArchive>{files => (
             <TikTokPage
@@ -1607,27 +1912,21 @@ function AppInner() {
               reducedMotion={reducedMotion}
             />
           )}</FullArchive>
-        ) : subView === 'timeline' ? (
-          <FullArchive>{files => (
-            <ArchiveTimelineView
-              cases={files}
-              onOpenCase={openCaseFile}
-              onBackToArchive={() => navigateTab('archive')}
-            />
-          )}</FullArchive>
         ) : activeTab === 'home' ? (
           /* ================= HOME SCREEN ================= */
           <div className="space-y-12">
             {/* Cinematic Hero Banner */}
-            <section className="relative overflow-hidden border border-[#9B8050]/25 rounded-sm bg-[#15171B] min-h-[360px] sm:min-h-[410px] flex items-end">
-              <img
-                src={ARCHIVE_CONSTANTS.heroMistBg}
-                alt="Atmospheric midnight mist over rolling hills"
-                fetchPriority="high"
-                decoding="async"
-                className="absolute inset-0 w-full h-full object-cover opacity-55"
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-[#08090B] via-[#08090B]/70 to-[#08090B]/30" />
+            <section className="relative border border-[#9B8050]/25 rounded-sm bg-[#15171B] min-h-[360px] sm:min-h-[410px] flex items-end">
+              <div className="absolute inset-0 overflow-hidden rounded-sm pointer-events-none">
+                <img
+                  src={ARCHIVE_CONSTANTS.heroMistBg}
+                  alt="Atmospheric midnight mist over rolling hills"
+                  fetchPriority="high"
+                  decoding="async"
+                  className="absolute inset-0 w-full h-full object-cover opacity-55"
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-[#08090B] via-[#08090B]/70 to-[#08090B]/30" />
+              </div>
 
               <div className="relative z-10 w-full p-6 sm:p-10 lg:p-12 flex flex-col lg:flex-row lg:items-end justify-between gap-8">
                 <div className="max-w-2xl space-y-4">
@@ -1656,8 +1955,8 @@ function AppInner() {
                   </div>
                 </div>
 
-                {/* Live Search Card inside Hero */}
-                <div className="w-full lg:w-80 bg-[#08090B]/85 backdrop-blur-sm border border-[#9B8050]/30 p-4 rounded-sm space-y-2">
+                {/* Live Search Card inside Hero — exact original look, upgraded with typo-tolerant fuzzy case & field-tool dropdown */}
+                <div className="relative w-full lg:w-80 bg-[#08090B]/85 backdrop-blur-sm border border-[#9B8050]/30 p-4 rounded-sm space-y-2">
                   <label htmlFor="home-search" className="text-[11px] font-mono text-[#9B8050] uppercase tracking-wider">
                     Global Archive Search
                   </label>
@@ -1666,10 +1965,39 @@ function AppInner() {
                     <input
                       id="home-search"
                       value={searchQuery}
-                      onChange={(e) => setSearchQuery(e.target.value)}
+                      onFocus={() => setHomeSearchFocused(true)}
+                      onBlur={() => window.setTimeout(() => setHomeSearchFocused(false), 180)}
+                      onChange={(e) => {
+                        setSearchQuery(e.target.value);
+                        setHomeSearchFocused(true);
+                      }}
                       onKeyDown={(e) => {
+                        if (e.key === 'Escape') {
+                          setHomeSearchFocused(false);
+                          return;
+                        }
+                        if (e.key === 'ArrowDown' && unifiedSearchEntries.length > 0) {
+                          e.preventDefault();
+                          setSearchHighlightIdx((i) => (i + 1) % unifiedSearchEntries.length);
+                          return;
+                        }
+                        if (e.key === 'ArrowUp' && unifiedSearchEntries.length > 0) {
+                          e.preventDefault();
+                          setSearchHighlightIdx((i) => (i - 1 + unifiedSearchEntries.length) % unifiedSearchEntries.length);
+                          return;
+                        }
                         if (e.key === 'Enter' && searchQuery.trim()) {
-                          navigateTab('archive');
+                          e.preventDefault();
+                          const picked = unifiedSearchEntries[searchHighlightIdx];
+                          if (picked?.kind === 'case') {
+                            setHomeSearchFocused(false);
+                            void openCaseFile(picked.caseItem);
+                          } else if (picked?.kind === 'tool') {
+                            handleSearchToolAction(picked.tool.id);
+                          } else {
+                            setHomeSearchFocused(false);
+                            navigateTab('archive');
+                          }
                         }
                       }}
                       placeholder="Paoli, Duffy's Cut, West Chester..."
@@ -1679,6 +2007,76 @@ function AppInner() {
                   <p className="text-[11px] text-[#E5E5E5]/55">
                     Press Enter to filter {stats.publishedCases} published dossiers
                   </p>
+
+                  {/* Instant Fuzzy Results & Field Tools Dropdown (inherits Quick Search power while keeping hero box identical) */}
+                  {homeSearchFocused && searchQuery.trim().length > 0 && (
+                    <div className="absolute left-0 right-0 top-full mt-1.5 z-40 bg-[#0B0D12] border border-[#9B8050]/55 rounded-sm shadow-2xl max-h-80 overflow-y-auto divide-y divide-white/10">
+                      {unifiedSearchEntries.length === 0 ? (
+                        <p className="p-3 text-xs text-[#E5E5E5]/60">No matching case files or field tools.</p>
+                      ) : (
+                        unifiedSearchEntries.map((entry, idx) => {
+                          const active = idx === searchHighlightIdx;
+                          if (entry.kind === 'case') {
+                            return (
+                              <button
+                                key={entry.id}
+                                type="button"
+                                onMouseDown={(ev) => ev.preventDefault()}
+                                onMouseEnter={() => setSearchHighlightIdx(idx)}
+                                onClick={() => {
+                                  setHomeSearchFocused(false);
+                                  void openCaseFile(entry.caseItem);
+                                }}
+                                className={`w-full text-left px-3 py-2.5 cursor-pointer transition-colors ${
+                                  active ? 'bg-[#261215]' : 'hover:bg-[#151820]'
+                                }`}
+                              >
+                                <p className="text-[10px] font-mono text-[#C0A36A] truncate">
+                                  {entry.caseItem.caseNumber} · {entry.caseItem.municipality}
+                                </p>
+                                <p className="text-xs font-medium text-[#F5EFE3] truncate">
+                                  {entry.caseItem.title}
+                                </p>
+                              </button>
+                            );
+                          }
+                          return (
+                            <button
+                              key={entry.id}
+                              type="button"
+                              onMouseDown={(ev) => ev.preventDefault()}
+                              onMouseEnter={() => setSearchHighlightIdx(idx)}
+                              onClick={() => handleSearchToolAction(entry.tool.id)}
+                              className={`w-full text-left px-3 py-2.5 cursor-pointer transition-colors ${
+                                active ? 'bg-[#211B11]' : 'hover:bg-[#151820]'
+                              }`}
+                            >
+                              <p className="text-[10px] font-mono uppercase text-[#9B8050]">
+                                Field Tool
+                              </p>
+                              <p className="text-xs font-medium text-[#EFE3C8] truncate">
+                                {entry.tool.label}
+                              </p>
+                              <p className="text-[11px] text-[#E5E5E5]/60 truncate">
+                                {entry.tool.subtitle}
+                              </p>
+                            </button>
+                          );
+                        })
+                      )}
+                      <button
+                        type="button"
+                        onMouseDown={(ev) => ev.preventDefault()}
+                        onClick={() => {
+                          setHomeSearchFocused(false);
+                          navigateTab('archive');
+                        }}
+                        className="w-full text-left px-3 py-2 text-[11px] font-mono text-[#D8C7A3] hover:bg-[#151820] cursor-pointer"
+                      >
+                        Filter full archive for “{searchQuery.trim()}” →
+                      </button>
+                    </div>
+                  )}
                 </div>
               </div>
             </section>
@@ -1693,40 +2091,50 @@ function AppInner() {
               <div className="min-w-0"><p className="text-xs font-mono uppercase tracking-wider text-[#D8C7A3]">Case of the Day · {dailyCase.caseNumber}</p><h2 className="font-editorial text-xl sm:text-2xl text-[#E5E5E5] mt-1">{dailyCase.title}</h2><p className="text-sm text-[#E5E5E5]/75 mt-1">{dailyCase.municipality} · {dailyCase.category}</p></div>
               <div className="flex flex-wrap gap-2"><button type="button" onClick={()=>openCaseFile(dailyCase)} className="min-h-[44px] px-4 border border-[#9B8050]/50 text-[#D8C7A3] text-sm rounded-sm focus-visible:outline focus-visible:outline-2">Explore today's case</button><button type="button" onClick={()=>{const pool=allCases.filter(c=>c.caseNumber!==dailyCase.caseNumber);openCaseFile(pool[Math.floor(Math.random()*pool.length)]||dailyCase);}} className="min-h-[44px] px-4 bg-[#8B0000] text-white text-sm rounded-sm focus-visible:outline focus-visible:outline-2">Discover a random case</button></div>
             </section>}
-            {/* Ghost Hunt — immediate access directly below the featured case */}
-            <section aria-label="Ghost Hunt paranormal scanner game">
-              <a
-                href="./paranormal-watch-lab.html"
-                data-visitor-event="game_banner_click"
-                aria-label="Launch Ghost Hunt device-camera paranormal scanner game"
-                className="group relative block overflow-hidden rounded-md border border-[#B32632]/45 bg-[#15171B] p-5 sm:p-7 hover:border-[#D8C7A3]/70 hover:shadow-[0_12px_36px_rgba(0,0,0,0.5)] transition-all focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D8C7A3]"
-                style={{ backgroundImage: 'linear-gradient(120deg, rgba(139,0,0,0.22) 0%, rgba(18,20,24,0.96) 55%, rgba(155,128,80,0.12) 100%)' }}
+            {/* The After Dark Podcast Studio Banner — immediate access directly below the featured case */}
+            <section aria-label="The After Dark Podcast Broadcast Studio">
+              <button
+                type="button"
+                onClick={() => openSubView('podcast')}
+                aria-label="Open The After Dark Podcast Studio"
+                className="group relative w-full text-left block overflow-hidden rounded-sm border border-[#9B8050]/45 bg-[#0D0F14] p-5 sm:p-8 hover:border-[#D8C7A3]/80 hover:shadow-[0_14px_40px_rgba(0,0,0,0.6)] transition-all cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D8C7A3]"
               >
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-5">
+                <img
+                  src={`${import.meta.env.BASE_URL}assets/podcast-studio-backdrop.jpg`}
+                  alt=""
+                  aria-hidden="true"
+                  loading="lazy"
+                  decoding="async"
+                  className="absolute inset-0 w-full h-full object-cover opacity-45 group-hover:opacity-55 transition-opacity"
+                />
+                <div className="absolute inset-0 bg-gradient-to-r from-[#08090B]/95 via-[#08090B]/82 to-[#08090B]/50 pointer-events-none" />
+                <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-5">
                   <div className="flex items-center gap-4 min-w-0">
-                    <div className="relative flex h-[68px] w-[68px] shrink-0 items-center justify-center rounded-full border border-[#D8C7A3]/45 bg-[#08090B] shadow-[0_0_24px_rgba(179,38,50,0.22)]" aria-hidden="true">
-                      <svg width="46" height="46" viewBox="0 0 64 64" fill="none">
-                        <circle cx="32" cy="32" r="28" stroke="#9B8050" strokeOpacity=".45" strokeWidth="1.2" strokeDasharray="4 4" />
-                        <circle cx="32" cy="32" r="20" stroke="#D8C7A3" strokeOpacity=".55" strokeWidth="1.1" />
-                        <circle cx="32" cy="32" r="12" stroke="#B32632" strokeOpacity=".7" strokeWidth="1.1" />
-                        <line x1="32" y1="32" x2="50" y2="16" stroke="#B32632" strokeWidth="1.6" strokeLinecap="round" />
-                        <path d="M23 35c0-6.2 4-11 9-11s9 4.8 9 11v7.5c0 1-1.1 1.5-1.9.9l-2.1-1.6-2.2 1.8a1.2 1.2 0 0 1-1.6 0L32 42l-1.2 1.6a1.2 1.2 0 0 1-1.6 0l-2.2-1.8-2.1 1.6c-.8.6-1.9.1-1.9-.9V35Z" fill="#E5E5E5" fillOpacity=".92" />
-                        <circle cx="29" cy="33" r="1.4" fill="#08090B" />
-                        <circle cx="35" cy="33" r="1.4" fill="#08090B" />
-                      </svg>
+                    <div
+                      className="relative flex h-[64px] w-[64px] shrink-0 items-center justify-center rounded-sm border border-[#C0A36A]/55 bg-[#0A0C10]/90 shadow-[0_0_24px_rgba(192,163,106,0.2)]"
+                      aria-hidden="true"
+                    >
+                      <Headphones className="w-7 h-7 text-[#E4D5B4]" />
                     </div>
-                    <div className="min-w-0">
-                      <p className="mb-1 text-[10px] sm:text-xs font-mono uppercase tracking-[0.16em] text-[#F2A6AC]">Interactive Device-Camera Game</p>
-                      <h2 className="text-3xl sm:text-4xl font-editorial font-semibold tracking-wide text-[#F5EFE3]">GHOST HUNT</h2>
-                      <p className="mt-1 text-sm text-[#D8C7A3]">Turn your camera into a paranormal scanner.</p>
+                    <div className="min-w-0 space-y-1">
+                      <p className="text-[10px] sm:text-xs font-mono uppercase tracking-[0.18em] text-[#D8C7A3] flex items-center gap-1.5">
+                        <Radio className="w-3.5 h-3.5 text-[#B32632] shrink-0" />
+                        Audio Archive Broadcast Studio · {allCases.length} Full Episodes
+                      </p>
+                      <h2 className="text-3xl sm:text-4xl font-editorial font-semibold tracking-wide text-[#F5EFE3] leading-tight">
+                        The After Dark Podcast
+                      </h2>
+                      <p className="text-sm text-[#E5E5E5]/80 max-w-xl">
+                        Listen to chaptered investigations of every Chester County case file with dual narrators and linked case artwork.
+                      </p>
                     </div>
                   </div>
-                  <span className="flex min-h-[48px] w-full sm:w-auto shrink-0 items-center justify-center gap-3 rounded-sm border border-[#B32632] bg-[#8B0000] px-6 py-3 text-sm font-semibold uppercase tracking-wider text-white transition-colors group-hover:bg-[#B32632]">
-                    Launch Scanner
-                    <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12h14" /><path d="m12 5 7 7-7 7" /></svg>
+                  <span className="flex min-h-[48px] w-full sm:w-auto shrink-0 items-center justify-center gap-2.5 rounded-sm border border-[#B32632] bg-[#8B0000] px-6 py-3 text-xs font-mono font-semibold uppercase tracking-wider text-white transition-colors group-hover:bg-[#B32632] whitespace-nowrap">
+                    Open Podcast Studio
+                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12h14" /><path d="m12 5 7 7-7 7" /></svg>
                   </span>
                 </div>
-              </a>
+              </button>
             </section>
 
             {/* Live Database Statistics (strictly calculated from actual content) */}
@@ -1874,7 +2282,7 @@ function AppInner() {
               </h2>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-3 bg-[#15171B] p-4 border border-[#9B8050]/20 rounded-sm">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 bg-[#15171B] p-4 border border-[#9B8050]/20 rounded-sm">
               <div className="relative">
                 <Search className="w-4 h-4 text-[#9B8050] absolute left-3 top-1/2 -translate-y-1/2" />
                 <input
@@ -1887,6 +2295,7 @@ function AppInner() {
               <select
                 value={archiveCategory}
                 onChange={(e) => setArchiveCategory(e.target.value as 'All' | ArchiveCategory)}
+                aria-label="Filter by category"
                 className="min-h-[42px] bg-[#08090B] border border-white/15 rounded-sm px-3 text-sm text-[#E5E5E5]"
               >
                 <option value="All">All Categories</option>
@@ -1897,6 +2306,7 @@ function AppInner() {
               <select
                 value={archiveMunicipality}
                 onChange={(e) => setArchiveMunicipality(e.target.value)}
+                aria-label="Filter by municipality"
                 className="min-h-[42px] bg-[#08090B] border border-white/15 rounded-sm px-3 text-sm text-[#E5E5E5]"
               >
                 <option value="All">All 73 Municipalities</option>
@@ -1904,15 +2314,137 @@ function AppInner() {
                   <option key={m.name} value={m.name}>{m.name}</option>
                 ))}
               </select>
+              <select
+                value={archiveSort}
+                onChange={(e) => setArchiveSort(e.target.value as typeof archiveSort)}
+                aria-label="Sort archive entries"
+                className="min-h-[42px] bg-[#08090B] border border-white/15 rounded-sm px-3 text-sm text-[#E5E5E5]"
+              >
+                <option value="newest">Newest → Oldest Entries</option>
+                <option value="oldest">Oldest → Newest Entries</option>
+                <option value="era-newest">Historical Era: Newest → Oldest</option>
+                <option value="era-oldest">Historical Era: Oldest → Newest</option>
+                <option value="title">Title (A–Z)</option>
+              </select>
             </div>
+
+            {/* Case Connection Web — embedded right underneath the search / category / municipality bar */}
+            <section
+              aria-label="Chester County Case Connection Web"
+              className="rounded-sm border border-[#9B8050]/30 bg-[#12141A] overflow-hidden"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 border-b border-[#9B8050]/20 bg-[#0D0F14]">
+                <div className="flex items-center gap-2">
+                  <GitBranch className="w-4 h-4 text-[#C0A36A]" aria-hidden="true" />
+                  <span className="text-xs font-mono uppercase tracking-[0.18em] text-[#EFE3C8]">
+                    Case Connection Web
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setArchiveWebOpen((v) => !v)}
+                  aria-expanded={archiveWebOpen}
+                  className="text-xs font-mono text-[#D8C7A3] hover:text-white inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <span>{archiveWebOpen ? 'Collapse Web' : 'Expand Web'}</span>
+                  <ChevronDown
+                    className={`w-3.5 h-3.5 transition-transform ${archiveWebOpen ? 'rotate-180' : ''}`}
+                    aria-hidden="true"
+                  />
+                </button>
+              </div>
+              {archiveWebOpen && (
+                <div className="p-3 sm:p-4">
+                  <FullArchive>
+                    {(files) => (
+                      <CaseConnectionWeb
+                        cases={files}
+                        onOpenCase={openCaseFile}
+                        reducedMotion={reducedMotion}
+                      />
+                    )}
+                  </FullArchive>
+                </div>
+              )}
+            </section>
+
+            {/* Interactive Timeline Slider & Era Tabs — live-filters the Chester County Case Archive */}
+            <section
+              id="archive-timeline-filter"
+              aria-label="Filter Archive by Historical Era and Timeline Year"
+              className="bg-[#15171B] border border-[#9B8050]/25 rounded-sm p-4 space-y-3"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-[11px] font-mono uppercase tracking-[0.16em] text-[#C0A36A] inline-flex items-center gap-1.5">
+                  <Clock className="w-3.5 h-3.5" aria-hidden="true" />
+                  Interactive Timeline Filter (1725–Now)
+                </span>
+                <span className="text-xs font-mono text-[#D8C7A3] tabular-nums">
+                  Through <strong className="text-[#F5EFE3]">{archiveMaxYear}</strong>
+                </span>
+              </div>
+
+              <div className="flex flex-wrap gap-1.5" role="group" aria-label="Historical era tabs">
+                {(
+                  [
+                    { id: 'all', label: 'All Eras (1725–Now)' },
+                    { id: 'colonial', label: 'Colonial & Rev. (1700–1799)' },
+                    { id: 'nineteenth', label: '19th Century (1800–1899)' },
+                    { id: 'twentieth', label: '20th Century (1900–1999)' },
+                    { id: 'modern', label: '21st Century (2000–Now)' },
+                  ] as const
+                ).map((era) => {
+                  const active = archiveEra === era.id;
+                  return (
+                    <button
+                      key={era.id}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => setArchiveEra(era.id)}
+                      className={`min-h-[36px] px-3 py-1.5 rounded-sm border text-xs font-mono cursor-pointer whitespace-nowrap transition-colors ${
+                        active
+                          ? 'bg-[#8B0000] border-[#B32632] text-white'
+                          : 'bg-[#08090B] border-white/15 text-[#D8C7A3] hover:border-[#C0A36A]/60 hover:text-white'
+                      }`}
+                    >
+                      {era.label}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="flex flex-col sm:flex-row sm:items-center gap-3 pt-1">
+                <label htmlFor="archive-timeline-slider" className="text-xs font-mono text-[#9B8050] shrink-0">
+                  Timeline Year Ceiling
+                </label>
+                <input
+                  id="archive-timeline-slider"
+                  type="range"
+                  min={1725}
+                  max={2026}
+                  value={archiveMaxYear}
+                  onChange={(e) => setArchiveMaxYear(Number(e.target.value))}
+                  aria-label="Filter case archive by maximum historical year"
+                  className="flex-1 accent-[#B32632] cursor-pointer"
+                />
+                <span className="text-xs font-mono text-[#9B8050] shrink-0 tabular-nums">1725 — 2026</span>
+              </div>
+            </section>
 
             <p className="text-xs text-[#D8C7A3]/80 tabular-nums">
               Showing {filteredCases.length} of {allCases.length} published case files
-              {(archiveCategory !== 'All' || archiveMunicipality !== 'All' || searchQuery) && (
+              {(archiveCategory !== 'All' ||
+                archiveMunicipality !== 'All' ||
+                archiveEra !== 'all' ||
+                archiveMaxYear < 2026 ||
+                searchQuery) && (
                 <button
+                  type="button"
                   onClick={() => {
                     setArchiveCategory('All');
                     setArchiveMunicipality('All');
+                    setArchiveEra('all');
+                    setArchiveMaxYear(2026);
                     setSearchQuery('');
                   }}
                   className="ml-3 text-[#B32632] underline cursor-pointer"
@@ -1964,80 +2496,36 @@ function AppInner() {
               </div>
             )}
 
-            {/* Atmospheric Interactive Archive Timeline (1725–Now) Banner at the bottom of the stories */}
-            <section
-              aria-label="Interactive Archive Timeline 1725 to Present"
-              className="relative overflow-hidden rounded-sm border border-[#9B8050]/40 bg-gradient-to-br from-[#191612] via-[#13151A] to-[#08090B] p-6 sm:p-8 shadow-[0_12px_32px_rgba(0,0,0,0.45)]"
-            >
-              <img
-                src={ARCHIVE_CONSTANTS.creekFogBg}
-                alt=""
-                aria-hidden="true"
-                loading="lazy"
-                decoding="async"
-                referrerPolicy="no-referrer"
-                className="absolute inset-0 w-full h-full object-cover opacity-25 pointer-events-none"
-              />
-              <div className="absolute inset-0 bg-gradient-to-r from-[#08090B]/95 via-[#08090B]/80 to-[#08090B]/45 pointer-events-none" />
-              <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-                <div className="space-y-2.5 max-w-2xl">
-                  <p className="text-[11px] font-mono uppercase tracking-[0.22em] text-[#D8C7A3] inline-flex items-center gap-2">
-                    <Clock className="w-3.5 h-3.5 text-[#9B8050]" aria-hidden="true" />
-                    <span>Chronological Archive Index · 1725 – Present</span>
-                  </p>
-                  <h3 className="text-3xl sm:text-4xl font-editorial text-[#E5E5E5] leading-tight">
-                    Interactive Timeline (1725–Now)
-                  </h3>
-                  <p className="text-sm text-[#E5E5E5]/75 leading-relaxed">
-                    Scrub across three centuries of Chester County history — from Revolutionary War battlefields and 19th-century rail tragedies to modern eyewitness dossiers. Filter by era, slide the year ceiling, and jump straight into any case file.
-                  </p>
-                </div>
-                <div className="shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => openSubView('timeline')}
-                    className="min-h-[46px] px-6 py-3 bg-[#8B0000] hover:bg-[#B32632] text-xs font-mono uppercase tracking-[0.18em] text-[#E5E5E5] rounded-sm transition-colors cursor-pointer inline-flex items-center gap-2 shadow-[0_6px_20px_rgba(139,0,0,0.35)]"
-                  >
-                    <Clock className="w-4 h-4" aria-hidden="true" />
-                    <span>Explore Timeline 1725–Now</span>
-                  </button>
-                </div>
-              </div>
-            </section>
-
             <section aria-label="Explore cases by municipality" className="space-y-4 pt-6 border-t border-white/10">
               <h2 className="text-3xl font-editorial text-[#E5E5E5] border-b border-white/10 pb-2">
                 Explore by Municipality
               </h2>
               <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
-                {Array.from(new Set(allCases.map((c) => c.municipality)))
-                  .filter(Boolean)
-                  .sort((a, b) => a.localeCompare(b))
-                  .map((name) => {
-                    const isActive = archiveMunicipality === name;
-                    return (
-                      <button
-                        key={name}
-                        type="button"
-                        onClick={() => {
-                          setSearchQuery('');
-                          setArchiveCategory('All');
-                          setArchiveMunicipality(name);
-                          window.scrollTo({ top: 0, behavior: 'smooth' });
-                        }}
-                        className={`text-left min-h-[64px] p-3 rounded-sm transition-colors cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#D8C7A3] border ${
-                          isActive
-                            ? 'bg-[#211C15] border-[#C0A36A]'
-                            : 'bg-[#15171B] hover:bg-[#1D2026] border-[#9B8050]/25'
-                        }`}
-                      >
-                        <span className="block text-sm text-[#E5E5E5]">{name}</span>
-                        <span className="block text-xs text-[#D8C7A3] mt-1 tabular-nums">
-                          {allCases.filter((c) => c.municipality === name).length} case files
-                        </span>
-                      </button>
-                    );
-                  })}
+                {ARCHIVE_MUNICIPALITIES.map((name) => {
+                  const isActive = archiveMunicipality === name;
+                  return (
+                    <button
+                      key={name}
+                      type="button"
+                      onClick={() => {
+                        setSearchQuery('');
+                        setArchiveCategory('All');
+                        setArchiveMunicipality(name);
+                        window.scrollTo({ top: 0, behavior: 'smooth' });
+                      }}
+                      className={`text-left min-h-[64px] p-3 rounded-sm transition-colors cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#D8C7A3] border ${
+                        isActive
+                          ? 'bg-[#211C15] border-[#C0A36A]'
+                          : 'bg-[#15171B] hover:bg-[#1D2026] border-[#9B8050]/25'
+                      }`}
+                    >
+                      <span className="block text-sm text-[#E5E5E5]">{name}</span>
+                      <span className="block text-xs text-[#D8C7A3] mt-1 tabular-nums">
+                        {MUNICIPALITY_CASE_COUNTS[name]} case files
+                      </span>
+                    </button>
+                  );
+                })}
               </div>
             </section>
 
@@ -2087,12 +2575,21 @@ function AppInner() {
               </p>
             </div>
           ) : (
-            <SubmitSightingView user={user} onRequireSignIn={handleSignIn} />
+            <FullArchive>
+              {(files) => (
+                <SubmitSightingView
+                  user={user}
+                  onRequireSignIn={handleSignIn}
+                  cases={files}
+                  onOpenCase={openCaseFile}
+                />
+              )}
+            </FullArchive>
           )
         ) : (
-          /* ================= PROFILE / COLLECTIONS / ADMIN ENTRY ================= */
+          /* ================= PROFILE / FIELD LOG / MESSAGES / SETTINGS ================= */
           <AdminCockpitContext.Provider value={isAdmin}>
-          <div className="space-y-8 max-w-4xl mx-auto pb-10">
+          <div className="space-y-6 max-w-4xl mx-auto pb-10">
             <ProfileCard
               key={user?.uid||'guest'}
               user={user}
@@ -2109,12 +2606,9 @@ function AppInner() {
               <div className="relative overflow-hidden p-5 sm:p-6 bg-gradient-to-br from-[#2B0A0F] via-[#190609] to-[#0C0305] border border-[#EF4444]/70 rounded-sm shadow-[0_0_28px_rgba(220,38,38,0.18)] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div className="absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-[#EF4444] via-[#FF6B78] to-[#991B1B]" />
                 <div className="min-w-0">
-                  <div className="flex items-center gap-2 mb-1.5">
-                    <span className="h-2 w-2 rounded-full bg-[#FF4D5A] shadow-[0_0_8px_#FF4D5A] animate-pulse shrink-0" />
-                    <p className="text-[10px] font-mono uppercase tracking-[0.22em] text-[#FF7A85]">
-                      Verified Administrator Command Bridge · Red Clearance
-                    </p>
-                  </div>
+                  <p className="text-[10px] font-mono uppercase tracking-[0.22em] text-[#FF7A85] mb-1.5">
+                    Verified Administrator Command Bridge · Red Clearance
+                  </p>
                   <h3 className="text-2xl font-editorial text-[#FFF1F2] flex items-center gap-2">
                     <Shield className="w-5 h-5 text-[#FF4D5A] shrink-0" />
                     Administrator Research Portal
@@ -2132,104 +2626,328 @@ function AppInner() {
               </div>
             )}
 
-            <div id="profile-messaging" tabIndex={-1} className="scroll-mt-24"><MessagingCenter key={user?.uid || 'guest'} user={user} profile={userProfile} openRequest={sectionRequests.messaging} cockpitTheme={isAdmin} /></div>
-
-            <AppUpdatePanel />
-
-            <OfflineManagerPanel onOpenCase={openCaseFile} cockpitTheme={isAdmin} />
-
-            <FullArchive>{files => <InvestigatorDashboard user={user} cases={files} accountCollections={collectionScope} community={dashboardScope} cockpitTheme={isAdmin} onOpenCase={openCaseFile} onSection={openDashboardSection} onNotifications={()=>setNotificationOpen(true)} onCommunity={()=>openSubView('community')} onArchive={()=>navigateTab('archive')} onRefreshCommunity={()=>setDashboardRequest(r=>r+1)} />}</FullArchive>
-
-            {(!user?.emailVerified||user.isAnonymous)&&<section className="rounded-lg border border-[#9B8050]/30 bg-[#15171B] p-5 flex flex-wrap gap-3 items-center justify-between"><div><h3 className="text-xl font-editorial text-[#D8C7A3]">Notifications</h3><p className="mt-1 text-sm text-[#E5E5E5]/70">Research updates, achievements and community announcements.</p></div><button type="button" className="min-h-[44px] px-4 py-2 border border-[#9B8050]/40 text-[#D8C7A3] rounded-md hover:bg-[#9B8050]/15" onClick={()=>setNotificationOpen(true)}>Open notifications</button></section>}
-
-            <div id="profile-progression" tabIndex={-1} className="scroll-mt-24"><InvestigatorProgression user={user} accountCollections={collectionScope} openRequest={sectionRequests.progression} sharedCommunity={dashboardScope?.community??null} sharedLoading={dashboardScope?.loading} sharedError={dashboardScope?.error} onRefreshCommunity={()=>setDashboardRequest(r=>r+1)} cockpitTheme={isAdmin} /></div>
-
-            <div id="profile-workspace" tabIndex={-1} className="scroll-mt-24"><FullArchive>{files => <InvestigatorWorkspace key={'workspace:'+ (user?.uid || 'guest')} user={user} cases={files} requestedCaseId={workspaceCaseId} onOpenCase={openCaseFile} openRequest={sectionRequests.workspace} cockpitTheme={isAdmin} />}</FullArchive></div>
-
-            {/* Saved Collections */}
-            <section id="profile-saved" tabIndex={-1} className="space-y-3 scroll-mt-24">
-              <h3 className={isAdmin ? 'text-xs font-mono uppercase tracking-[0.18em] text-[#6EE7FF]' : 'text-2xl font-editorial text-[#D8C7A3]'}>
-                Saved Case Files
-              </h3>
-              {savedCases.length === 0 ? (
-                <p className={isAdmin ? 'text-xs font-mono text-[#7EA3B8] p-5 bg-[#0A1016] border border-[#1E3B4D] rounded-sm' : 'text-sm text-[#E5E5E5]/60 p-5 bg-[#15171B] border border-[#9B8050]/15 rounded-sm'}>
-                  {user
-                    ? (collectionScope ? 'You have not bookmarked any case files yet.' : 'Saved collections are not available yet.')
-                    : 'Sign in to save personal collections across devices.'}
-                </p>
-              ) : (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  {savedCases.map((sc) => {
-                    const cf = allCases.find((c) => c.id === sc.caseId);
-                    return (
-                      <button
-                        key={sc.caseId}
-                        onClick={() => cf && openCaseFile(cf)}
-                        className={
-                          isAdmin
-                            ? 'text-left p-4 bg-[#0A1016] hover:bg-[#0D1A24] border border-[#1E3B4D] hover:border-[#34D8F8]/60 rounded-sm cursor-pointer'
-                            : 'text-left p-4 bg-[#15171B] hover:bg-[#1D2026] border border-[#9B8050]/20 rounded-sm cursor-pointer'
-                        }
-                      >
-                        <p className={isAdmin ? 'text-[11px] font-mono text-[#6EE7FF]' : 'text-xs font-mono text-[#9B8050]'}>
-                          {sc.caseNumber} · {sc.municipality}
-                        </p>
-                        <p className={isAdmin ? 'text-lg font-editorial text-[#EAF7FF]' : 'text-lg font-editorial text-[#E5E5E5]'}>
-                          {sc.title}
-                        </p>
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
-            </section>
-
-            {/* Quick Preferences & Legal */}
-            <section
-              className={
-                isAdmin
-                  ? 'p-5 bg-[#0A1016] border border-[#1E3B4D] rounded-sm space-y-3 text-xs font-mono text-[#8FB1C6]'
-                  : 'p-5 bg-[#15171B] border border-[#9B8050]/20 rounded-sm space-y-3 text-xs text-[#E5E5E5]/75'
-              }
+            {/* Clean 4-Tab Profile Organizer */}
+            <nav
+              aria-label="Profile sections"
+              className="flex flex-wrap gap-1.5 p-1.5 bg-[#12141A] border border-[#9B8050]/30 rounded-sm"
             >
-              <div className="flex items-center justify-between">
-                <span>Reduced Animations</span>
-                <button
-                  onClick={() => setReducedMotion((v) => !v)}
-                  className={
-                    isAdmin
-                      ? 'px-3 py-1.5 bg-[#04080D] border border-[#25546D] text-[#7CEBFF] rounded-[2px] cursor-pointer'
-                      : 'px-3 py-1.5 bg-[#08090B] border border-[#9B8050]/35 text-[#D8C7A3] rounded-sm cursor-pointer'
-                  }
-                >
-                  {reducedMotion ? 'On' : 'Off'}
-                </button>
-              </div>
-              <div className={isAdmin ? 'flex items-center justify-between pt-2 border-t border-[#142D3C]' : 'flex items-center justify-between pt-2 border-t border-white/10'}>
-                <span>Intro Sequence</span>
-                <button
-                  onClick={() => setShowSplash(true)}
-                  className={
-                    isAdmin
-                      ? 'px-3 py-1.5 bg-[#04080D] border border-[#25546D] text-[#7CEBFF] rounded-[2px] cursor-pointer'
-                      : 'px-3 py-1.5 bg-[#08090B] border border-[#9B8050]/35 text-[#D8C7A3] rounded-sm cursor-pointer'
-                  }
-                >
-                  Replay Intro
-                </button>
-              </div>
-              <p className={isAdmin ? 'pt-2 border-t border-[#142D3C] leading-relaxed text-[#6E92A8]' : 'pt-2 border-t border-white/10 leading-relaxed'}>
-                ChestCo. After Dark ({ARCHIVE_CONSTANTS.tiktokHandle}) is an independent research archive. Citations to museums, libraries, government databases, or historical societies never imply endorsement. Paranormal claims are presented strictly as documented folklore or attributed testimony—never as scientifically established fact.
-              </p>
-            </section>
+              {(
+                [
+                  { id: 'profile', label: 'Profile', icon: UserIcon },
+                  { id: 'field-log', label: 'Field Log & Badges', icon: Award },
+                  { id: 'messages', label: 'Messages', icon: MessageSquare },
+                  { id: 'settings', label: 'Settings', icon: Settings },
+                ] as const
+              ).map((tabItem) => {
+                const Icon = tabItem.icon;
+                const active = profileTab === tabItem.id;
+                return (
+                  <button
+                    key={tabItem.id}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => setProfileTab(tabItem.id)}
+                    className={`min-h-[42px] px-4 py-2 text-xs font-medium rounded-sm inline-flex items-center gap-2 cursor-pointer whitespace-nowrap transition-colors ${
+                      active
+                        ? 'bg-[#8B0000] text-white'
+                        : 'text-[#D8C7A3]/80 hover:text-white hover:bg-white/5'
+                    }`}
+                  >
+                    <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
+                    <span>{tabItem.label}</span>
+                  </button>
+                );
+              })}
+            </nav>
 
-            <InvestigatorFieldPass
-              user={user}
-              isAdmin={isAdmin}
-              profile={userProfile}
-              accountCollections={collectionScope}
-              sharedCommunity={dashboardScope?.community ?? null}
-            />
+            {/* TAB 1: PROFILE OVERVIEW */}
+            {profileTab === 'profile' && (
+              <div className="space-y-6">
+                <FullArchive>{files => <InvestigatorDashboard user={user} cases={files} accountCollections={collectionScope} community={dashboardScope} cockpitTheme={isAdmin} onOpenCase={openCaseFile} onSection={openDashboardSection} onNotifications={()=>setNotificationOpen(true)} onCommunity={()=>openSubView('community')} onArchive={()=>navigateTab('archive')} onRefreshCommunity={()=>setDashboardRequest(r=>r+1)} />}</FullArchive>
+
+                {/* Collapsible Investigator Field Pass */}
+                <section className="bg-[#15171B] border border-[#9B8050]/25 rounded-sm overflow-hidden">
+                  <button
+                    type="button"
+                    aria-expanded={showFieldPass}
+                    onClick={() => setShowFieldPass((v) => !v)}
+                    className="w-full min-h-[52px] px-5 py-3.5 flex items-center justify-between text-left hover:bg-white/5 cursor-pointer transition-colors"
+                  >
+                    <div>
+                      <p className="text-[11px] font-mono uppercase tracking-wider text-[#9B8050]">Credential Card</p>
+                      <h3 className="font-editorial text-xl text-[#F5EFE3]">Investigator Field Pass</h3>
+                    </div>
+                    <ChevronDown className={`w-4 h-4 text-[#D8C7A3] transition-transform ${showFieldPass ? 'rotate-180' : ''}`} />
+                  </button>
+                  {showFieldPass && (
+                    <div className="p-4 pt-0 border-t border-white/10">
+                      <InvestigatorFieldPass
+                        user={user}
+                        isAdmin={isAdmin}
+                        profile={userProfile}
+                        accountCollections={collectionScope}
+                        sharedCommunity={dashboardScope?.community ?? null}
+                      />
+                    </div>
+                  )}
+                </section>
+              </div>
+            )}
+
+            {/* TAB 2: FIELD LOG, SAVED CASES, BADGES & WORKSPACE */}
+            {profileTab === 'field-log' && (
+              <div className="space-y-6">
+                {/* Saved Collections */}
+                <section id="profile-saved" tabIndex={-1} className="space-y-3 scroll-mt-24">
+                  <h3 className={isAdmin ? 'text-xs font-mono uppercase tracking-[0.18em] text-[#6EE7FF]' : 'text-2xl font-editorial text-[#D8C7A3]'}>
+                    Saved Case Files
+                  </h3>
+                  {savedCases.length === 0 ? (
+                    <p className={isAdmin ? 'text-xs font-mono text-[#7EA3B8] p-5 bg-[#0A1016] border border-[#1E3B4D] rounded-sm' : 'text-sm text-[#E5E5E5]/60 p-5 bg-[#15171B] border border-[#9B8050]/15 rounded-sm'}>
+                      {user
+                        ? (collectionScope ? 'You have not bookmarked any case files yet.' : 'Saved collections are not available yet.')
+                        : 'Sign in to save personal collections across devices.'}
+                    </p>
+                  ) : (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      {savedCases.map((sc) => {
+                        const cf = allCases.find((c) => c.id === sc.caseId);
+                        return (
+                          <button
+                            key={sc.caseId}
+                            onClick={() => cf && openCaseFile(cf)}
+                            className={
+                              isAdmin
+                                ? 'text-left p-4 bg-[#0A1016] hover:bg-[#0D1A24] border border-[#1E3B4D] hover:border-[#34D8F8]/60 rounded-sm cursor-pointer'
+                                : 'text-left p-4 bg-[#15171B] hover:bg-[#1D2026] border border-[#9B8050]/20 rounded-sm cursor-pointer'
+                            }
+                          >
+                            <p className={isAdmin ? 'text-[11px] font-mono text-[#6EE7FF]' : 'text-xs font-mono text-[#9B8050]'}>
+                              {sc.caseNumber} · {sc.municipality}
+                            </p>
+                            <p className={isAdmin ? 'text-lg font-editorial text-[#EAF7FF]' : 'text-lg font-editorial text-[#E5E5E5]'}>
+                              {sc.title}
+                            </p>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </section>
+
+                {/* Investigator Rank & Badges */}
+                <div id="profile-progression" tabIndex={-1} className="scroll-mt-24"><InvestigatorProgression user={user} accountCollections={collectionScope} openRequest={sectionRequests.progression} sharedCommunity={dashboardScope?.community??null} sharedLoading={dashboardScope?.loading} sharedError={dashboardScope?.error} onRefreshCommunity={()=>setDashboardRequest(r=>r+1)} cockpitTheme={isAdmin} /></div>
+
+                {/* Collapsible Research Workspace */}
+                <section id="profile-workspace" tabIndex={-1} className="bg-[#15171B] border border-[#9B8050]/25 rounded-sm overflow-hidden scroll-mt-24">
+                  <button
+                    type="button"
+                    aria-expanded={showWorkspace}
+                    onClick={() => setShowWorkspace((v) => !v)}
+                    className="w-full min-h-[52px] px-5 py-3.5 flex items-center justify-between text-left hover:bg-white/5 cursor-pointer transition-colors"
+                  >
+                    <div>
+                      <p className="text-[11px] font-mono uppercase tracking-wider text-[#9B8050]">Personal Research Notes</p>
+                      <h3 className="font-editorial text-xl text-[#F5EFE3]">Investigator Workspace</h3>
+                    </div>
+                    <ChevronDown className={`w-4 h-4 text-[#D8C7A3] transition-transform ${showWorkspace ? 'rotate-180' : ''}`} />
+                  </button>
+                  {showWorkspace && (
+                    <div className="p-4 pt-2 border-t border-white/10">
+                      <FullArchive>{files => <InvestigatorWorkspace key={'workspace:'+ (user?.uid || 'guest')} user={user} cases={files} requestedCaseId={workspaceCaseId} onOpenCase={openCaseFile} openRequest={sectionRequests.workspace} cockpitTheme={isAdmin} />}</FullArchive>
+                    </div>
+                  )}
+                </section>
+              </div>
+            )}
+
+            {/* TAB 3: MESSAGES & NOTIFICATIONS */}
+            {profileTab === 'messages' && (
+              <div className="space-y-6">
+                <div id="profile-messaging" tabIndex={-1} className="scroll-mt-24">
+                  <MessagingCenter key={user?.uid || 'guest'} user={user} profile={userProfile} openRequest={sectionRequests.messaging} cockpitTheme={isAdmin} />
+                </div>
+
+                <section className="rounded-sm border border-[#9B8050]/30 bg-[#15171B] p-5 flex flex-wrap gap-3 items-center justify-between">
+                  <div>
+                    <h3 className="text-xl font-editorial text-[#D8C7A3]">Notification Center</h3>
+                    <p className="mt-1 text-sm text-[#E5E5E5]/70">
+                      Research updates, achievements, push dispatches, and community announcements.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    className="min-h-[44px] px-4 py-2 border border-[#9B8050]/40 text-[#D8C7A3] rounded-sm hover:bg-[#9B8050]/15 cursor-pointer"
+                    onClick={() => setNotificationOpen(true)}
+                  >
+                    Open notifications
+                  </button>
+                </section>
+              </div>
+            )}
+
+            {/* TAB 4: ALL SETTINGS, TOGGLES, DISPATCH & OFFLINE STORAGE */}
+            {profileTab === 'settings' && (
+              <div className="space-y-6">
+                {/* Unified Toggles & Field Preferences */}
+                <section
+                  className={
+                    isAdmin
+                      ? 'p-5 bg-[#0A1016] border border-[#1E3B4D] rounded-sm space-y-3 text-xs font-mono text-[#8FB1C6]'
+                      : 'p-5 bg-[#15171B] border border-[#9B8050]/25 rounded-sm space-y-3 text-sm text-[#E5E5E5]/85'
+                  }
+                >
+                  <div className="pb-2 border-b border-white/10">
+                    <p className="text-[11px] font-mono uppercase tracking-wider text-[#9B8050]">
+                      Device &amp; Field Controls
+                    </p>
+                    <h3 className="font-editorial text-2xl text-[#F5EFE3]">Display, Power &amp; Alert Settings</h3>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-3 py-1">
+                    <div>
+                      <p className="font-medium text-[#F5EFE3]">Night-Vision Red-Light Mode</p>
+                      <p className="text-xs text-[#E5E5E5]/60">Preserves dark-adapted eyes during late-night reading.</p>
+                    </div>
+                    <button
+                      type="button"
+                      aria-pressed={nightVision}
+                      onClick={() => {
+                        setNightVision((v) => !v);
+                        showToast(!nightVision ? 'Night-Vision Red-Light Mode enabled.' : 'Night-Vision Mode off.');
+                      }}
+                      className="min-h-[38px] px-3.5 bg-[#08090B] border border-[#9B8050]/45 text-xs font-mono text-[#D8C7A3] rounded-sm cursor-pointer shrink-0"
+                    >
+                      {nightVision ? 'ON' : 'OFF'}
+                    </button>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-3 pt-3 border-t border-white/10">
+                    <div>
+                      <p className="font-medium text-[#F5EFE3]">Field Saver (Data &amp; Battery)</p>
+                      <p className="text-xs text-[#E5E5E5]/60">Reduces background fetches, animations, and image overhead on weak rural signal.</p>
+                    </div>
+                    <button
+                      type="button"
+                      aria-pressed={fieldSaver.active}
+                      onClick={() => {
+                        const next = !fieldSaver.active;
+                        fieldSaver.toggle();
+                        showToast(
+                          next
+                            ? 'Field Saver Mode ON — reduced data, battery & animation load.'
+                            : 'Field Saver Mode OFF — full archive fidelity restored.'
+                        );
+                      }}
+                      className={`min-h-[38px] px-3.5 bg-[#08090B] border text-xs font-mono rounded-sm cursor-pointer shrink-0 ${
+                        fieldSaver.active ? 'border-emerald-500/55 text-emerald-300' : 'border-[#9B8050]/45 text-[#D8C7A3]'
+                      }`}
+                    >
+                      {fieldSaver.active ? (fieldSaver.preference === 'auto' ? 'AUTO' : 'ON') : 'OFF'}
+                    </button>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-3 pt-3 border-t border-white/10">
+                    <div>
+                      <p className="font-medium text-[#F5EFE3]">Push Dispatch Alerts</p>
+                      <p className="text-xs text-[#E5E5E5]/60">Receive breaking archive updates and new Chester County dossiers on this device.</p>
+                    </div>
+                    <button
+                      type="button"
+                      aria-pressed={!pushOptedOut}
+                      onClick={handleTogglePushAlerts}
+                      className={`min-h-[38px] px-3.5 bg-[#08090B] border text-xs font-mono rounded-sm cursor-pointer shrink-0 ${
+                        pushOptedOut ? 'border-red-500/45 text-red-300' : 'border-emerald-500/55 text-emerald-300'
+                      }`}
+                    >
+                      {pushOptedOut ? 'OPTED OUT' : 'OPTED IN'}
+                    </button>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-3 pt-3 border-t border-white/10">
+                    <div>
+                      <p className="font-medium text-[#F5EFE3]">Screen Saver Mode</p>
+                      <p className="text-xs text-[#E5E5E5]/60">Open the ambient Chester County splash screen with night soundscapes.</p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={openScreenSaverMode}
+                      className="min-h-[38px] px-3.5 bg-[#08090B] border border-[#9B8050]/45 text-xs font-mono text-[#D8C7A3] rounded-sm cursor-pointer shrink-0"
+                    >
+                      Launch
+                    </button>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-3 pt-3 border-t border-white/10">
+                    <div>
+                      <p className="font-medium text-[#F5EFE3]">Reduced Animations</p>
+                      <p className="text-xs text-[#E5E5E5]/60">Minimize motion transitions across the interface.</p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setReducedMotion((v) => !v)}
+                      className="min-h-[38px] px-3.5 bg-[#08090B] border border-[#9B8050]/45 text-xs font-mono text-[#D8C7A3] rounded-sm cursor-pointer shrink-0"
+                    >
+                      {reducedMotion ? 'ON' : 'OFF'}
+                    </button>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-3 pt-3 border-t border-white/10">
+                    <div>
+                      <p className="font-medium text-[#F5EFE3]">Intro Sequence</p>
+                      <p className="text-xs text-[#E5E5E5]/60">Replay the opening ChestCo. After Dark welcome screen.</p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setShowSplash(true)}
+                      className="min-h-[38px] px-3.5 bg-[#08090B] border border-[#9B8050]/45 text-xs font-mono text-[#D8C7A3] rounded-sm cursor-pointer shrink-0"
+                    >
+                      Replay Intro
+                    </button>
+                  </div>
+                </section>
+
+                {/* Newsletter Dispatch Preference (moved cleanly from Community into Profile Settings) */}
+                {user?.emailVerified && !user.isAnonymous ? (
+                  <NewsletterPreference key={user.uid} user={user} />
+                ) : (
+                  <section className="p-5 bg-[#15171B] border border-[#9B8050]/25 rounded-sm space-y-1.5">
+                    <p className="text-[11px] font-mono uppercase tracking-wider text-[#9B8050]">Email Dispatch</p>
+                    <h3 className="font-editorial text-xl text-[#D8C7A3]">The After Dark Dispatch</h3>
+                    <p className="text-xs text-[#E5E5E5]/70">
+                      Sign in with Google above to manage weekly Chester County research dispatch preferences.
+                    </p>
+                  </section>
+                )}
+
+                <AppUpdatePanel />
+
+                {/* Collapsible Offline Archive Manager */}
+                <section className="bg-[#15171B] border border-[#9B8050]/25 rounded-sm overflow-hidden">
+                  <button
+                    type="button"
+                    aria-expanded={showOfflineManager}
+                    onClick={() => setShowOfflineManager((v) => !v)}
+                    className="w-full min-h-[52px] px-5 py-3.5 flex items-center justify-between text-left hover:bg-white/5 cursor-pointer transition-colors"
+                  >
+                    <div>
+                      <p className="text-[11px] font-mono uppercase tracking-wider text-[#9B8050]">Device Storage</p>
+                      <h3 className="font-editorial text-xl text-[#F5EFE3]">Offline Archive Manager</h3>
+                    </div>
+                    <ChevronDown className={`w-4 h-4 text-[#D8C7A3] transition-transform ${showOfflineManager ? 'rotate-180' : ''}`} />
+                  </button>
+                  {showOfflineManager && (
+                    <div className="p-4 pt-2 border-t border-white/10">
+                      <OfflineManagerPanel onOpenCase={openCaseFile} cockpitTheme={isAdmin} />
+                    </div>
+                  )}
+                </section>
+
+                <p className="p-4 bg-[#12141A] border border-white/10 rounded-sm text-xs text-[#E5E5E5]/65 leading-relaxed">
+                  ChestCo. After Dark ({ARCHIVE_CONSTANTS.tiktokHandle}) is an independent research archive. Citations to museums, libraries, government databases, or historical societies never imply endorsement. Paranormal claims are presented strictly as documented folklore or attributed testimony—never as scientifically established fact.
+                </p>
+              </div>
+            )}
           </div>
           </AdminCockpitContext.Provider>
         )}
@@ -2286,41 +3004,91 @@ function AppInner() {
         })}
       </nav>
 
-      {/* Mobile Search Modal */}
+      {/* Unified Global Archive Search Dialog (triggered by / or Cmd/Ctrl+K) */}
       {searchOpen && (
-        <div role="dialog" aria-modal="true" aria-label="Search archive" className="fixed inset-0 z-[70] bg-black/80 p-4 flex items-start justify-center pt-[calc(4rem+var(--header-top-pad))]">
-          <div className="w-full max-w-md bg-[#15171B] border border-[#9B8050]/35 rounded-sm p-4 space-y-3">
+        <div role="dialog" aria-modal="true" aria-label="Search archive" onClick={() => setSearchOpen(false)} className="fixed inset-0 z-[70] bg-black/80 backdrop-blur-sm p-4 flex items-start justify-center pt-[calc(4rem+var(--header-top-pad))]">
+          <div onClick={(e) => e.stopPropagation()} className="w-full max-w-lg bg-[#15171B] border border-[#9B8050]/45 rounded-sm p-4 space-y-3 shadow-2xl">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-mono text-[#9B8050] uppercase">Search Archive</span>
+              <span className="text-xs font-mono text-[#9B8050] uppercase tracking-wider">Global Archive Search</span>
               <button onClick={() => setSearchOpen(false)} aria-label="Close archive search" className="min-h-11 min-w-11 flex items-center justify-center text-[#D8C7A3] cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#D8C7A3]">
                 <X className="w-4 h-4" />
               </button>
             </div>
-            <input
-              autoFocus
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search case files, towns, legends..."
-              className="w-full min-h-[44px] bg-[#08090B] border border-white/15 rounded-sm px-3 text-sm text-[#E5E5E5]"
-            />
-            <div className="max-h-60 overflow-y-auto divide-y divide-white/10">
-              {searchResults.map((r) => (
-                <button
-                  key={r.id}
-                  onClick={() => {
-                    setSearchOpen(false);
-                    openCaseFile(r);
-                  }}
-                  className="w-full text-left py-2.5 hover:text-[#D8C7A3] cursor-pointer"
-                >
-                  <p className="text-[11px] font-mono text-[#9B8050]">{r.caseNumber} · {r.municipality}</p>
-                  <p className="text-sm">{r.title}</p>
-                </button>
-              ))}
-              {searchQuery && searchResults.length === 0 && (
-                <p className="text-xs text-[#E5E5E5]/55 py-4">No matching case files found.</p>
+            <div className="relative">
+              <Search className="w-4 h-4 text-[#9B8050] absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                autoFocus
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'ArrowDown' && unifiedSearchEntries.length > 0) {
+                    e.preventDefault();
+                    setSearchHighlightIdx((i) => (i + 1) % unifiedSearchEntries.length);
+                  } else if (e.key === 'ArrowUp' && unifiedSearchEntries.length > 0) {
+                    e.preventDefault();
+                    setSearchHighlightIdx((i) => (i - 1 + unifiedSearchEntries.length) % unifiedSearchEntries.length);
+                  } else if (e.key === 'Enter') {
+                    e.preventDefault();
+                    const picked = unifiedSearchEntries[searchHighlightIdx];
+                    if (picked?.kind === 'case') {
+                      setSearchOpen(false);
+                      void openCaseFile(picked.caseItem);
+                    } else if (picked?.kind === 'tool') {
+                      handleSearchToolAction(picked.tool.id);
+                    } else if (searchQuery.trim()) {
+                      setSearchOpen(false);
+                      navigateTab('archive');
+                    }
+                  }
+                }}
+                placeholder="Search case files, towns, legends, or field tools..."
+                className="w-full min-h-[44px] bg-[#08090B] border border-white/15 rounded-sm pl-9 pr-3 text-sm text-[#E5E5E5] focus:outline-none focus:border-[#B32632]"
+              />
+            </div>
+            <div className="max-h-80 overflow-y-auto divide-y divide-white/10">
+              {unifiedSearchEntries.map((entry, idx) => {
+                const active = idx === searchHighlightIdx;
+                if (entry.kind === 'case') {
+                  return (
+                    <button
+                      key={entry.id}
+                      onMouseEnter={() => setSearchHighlightIdx(idx)}
+                      onClick={() => {
+                        setSearchOpen(false);
+                        void openCaseFile(entry.caseItem);
+                      }}
+                      className={`w-full text-left px-2.5 py-2.5 cursor-pointer transition-colors ${
+                        active ? 'bg-[#261215] text-white' : 'hover:bg-white/5'
+                      }`}
+                    >
+                      <p className="text-[11px] font-mono text-[#9B8050]">{entry.caseItem.caseNumber} · {entry.caseItem.municipality}</p>
+                      <p className="text-sm text-[#F5EFE3]">{entry.caseItem.title}</p>
+                    </button>
+                  );
+                }
+                return (
+                  <button
+                    key={entry.id}
+                    onMouseEnter={() => setSearchHighlightIdx(idx)}
+                    onClick={() => handleSearchToolAction(entry.tool.id)}
+                    className={`w-full text-left px-2.5 py-2.5 cursor-pointer transition-colors ${
+                      active ? 'bg-[#211B11] text-white' : 'hover:bg-white/5'
+                    }`}
+                  >
+                    <p className="text-[10px] font-mono uppercase text-[#C0A36A]">Field Tool</p>
+                    <p className="text-sm text-[#EFE3C8]">{entry.tool.label}</p>
+                    <p className="text-xs text-[#E5E5E5]/60">{entry.tool.subtitle}</p>
+                  </button>
+                );
+              })}
+              {searchQuery && unifiedSearchEntries.length === 0 && (
+                <p className="text-xs text-[#E5E5E5]/55 py-4">No matching case files or field tools found.</p>
               )}
             </div>
+            <p className="text-[11px] font-mono text-[#9B8050]/80 flex items-center justify-between pt-1 border-t border-white/10">
+              <span>↑↓ Navigate · Enter Open · Esc Close</span>
+              <span>Typo-tolerant fuzzy match</span>
+            </p>
           </div>
         </div>
       )}
@@ -2335,40 +3103,14 @@ function AppInner() {
       <Suspense fallback={null}>
         <PushDeliveryBridge onOpenNotificationCenter={openNotificationCenterFromPush} />
       </Suspense>
-      {quickSearchOpen && (
-        <Suspense fallback={null}>
-          <QuickSearchPalette
-            open={quickSearchOpen}
-            onClose={() => setQuickSearchOpen(false)}
-            cases={allCases}
-            onSelectCase={(caseItem) => {
-              setQuickSearchOpen(false);
-              void openCaseFile(caseItem);
-            }}
-            onTriggerAction={handleQuickCommand}
-          />
-        </Suspense>
-      )}
-      {redTorchOpen && (
-        <Suspense fallback={null}>
-          <FullArchive>
-            {(files) => (
-              <RedLightFieldTorch
-                open={redTorchOpen}
-                onClose={() => setRedTorchOpen(false)}
-                cases={files}
-                onOpenCase={(caseItem) => {
-                  setRedTorchOpen(false);
-                  void openCaseFile(caseItem);
-                }}
-              />
-            )}
-          </FullArchive>
-        </Suspense>
-      )}
       <FloatingAmbienceButton
         avoidMobileBottomComposer={subView === 'archivist'}
         reducedMotion={reducedMotion}
+        nightVision={nightVision}
+        onToggleNightVision={() => {
+          setNightVision((v) => !v);
+          showToast(!nightVision ? 'Night-Vision Red-Light Mode enabled.' : 'Night-Vision Mode off.');
+        }}
       />
       <OfflineIndicator />
       <PWAInstallGuideModal />
