@@ -70,10 +70,15 @@ jobs:
               if(await app.getByRole('button',{name:'Send message',exact:true}).count())throw Error('Unexpected anonymous chat send control');
               await app.getByRole('button',{name:'Open archive menu'}).click();
               await app.locator('#archive-quick-menu').getByRole('button',{name:'Profile',exact:true}).click();
+              await app.locator('nav[aria-label="Profile sections"]').getByRole('button',{name:'Messages',exact:true}).click();
               await app.getByRole('heading',{name:'Investigator Messenger',exact:true}).waitFor({state:'visible'});
               await app.getByText('Sign in with a verified ChestCo. profile to access your private inbox.',{exact:true}).waitFor({state:'visible'});
               if(await app.getByRole('button',{name:'Open inbox',exact:true}).count())throw Error('Guest messaging inbox unexpectedly available');
-              await app.getByRole('heading',{name:'Investigator Workspace',exact:true}).waitFor({state:'visible'});
+              await app.locator('nav[aria-label="Profile sections"]').getByRole('button',{name:'Field Log & Badges',exact:true}).click();
+              const wsToggle=app.locator('#profile-workspace > button').first();
+              await wsToggle.waitFor({state:'visible'});
+              if(await wsToggle.getAttribute('aria-expanded')!=='true')await wsToggle.click();
+              await app.getByRole('heading',{name:'Investigator Workspace',exact:true}).first().waitFor({state:'visible'});
               await app.getByText('Sign in with a verified ChestCo. profile to open your personal investigator workspace.',{exact:true}).waitFor({state:'visible'});
               if(await app.getByRole('button',{name:'Open workspace',exact:true}).count())throw Error('Guest investigator workspace unexpectedly available');
               console.log('PASS rendered launch, case dossier, anonymous chat and private messaging guest gate: '+engine.name());
@@ -91,7 +96,7 @@ jobs:
                 ['cases/cada-0001/',/^Paoli Battlefield & Memorial Grounds$/i],
                 ['podcast/',/ChestCo\. After Dark podcast/i],
                 ['discover/',/Discover ChestCo\. After Dark/i],
-                ['feed-lab.html',/^Field Surveillance Station$/i],
+                ['feed-lab.html',/^(Live Field Surveillance Feeds|Field Surveillance Station)$/i],
                 ['paranormal-watch-lab.html',/^GHOST HUNT$/i]
               ];
               for(const [route,heading] of routes){
