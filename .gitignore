@@ -8,4 +8,5 @@ coverage/
 !.env.example
 .audio-tools/
 .audio-tmp/
+.ci-missing-audio/
 

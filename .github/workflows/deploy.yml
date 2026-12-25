@@ -115,6 +115,117 @@ jobs:
       - name: Validate TypeScript
         run: npm run lint
 
+      - name: Check for missing prerecorded audio tracks
+        id: check_audio
+        run: |
+          npm run generate:scripts
+          MISSING=$(node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          import path from 'node:path';
+          const dir = 'audio/scripts';
+          let missing = 0;
+          for (const f of fs.readdirSync(dir).filter((n) => n.endsWith('.json'))) {
+            const doc = JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8'));
+            for (const slug of Object.keys(doc.sections || {})) {
+              for (const v of ['michael', 'heart']) {
+                if (!fs.existsSync(path.join('public', 'audio', doc.caseNumber, v, `${slug}.mp3`))) {
+                  missing++;
+                }
+              }
+            }
+          }
+          console.log(missing);
+          NODE
+          )
+          echo "missing=${MISSING}" >> "$GITHUB_OUTPUT"
+          echo "Missing MP3 recordings in repository: ${MISSING}"
+
+      - name: Restore cached auto-rendered audio tracks
+        if: steps.check_audio.outputs.missing != '0'
+        uses: actions/cache@v6
+        with:
+          path: .ci-missing-audio
+          key: ci-missing-audio-v1-${{ runner.os }}-${{ hashFiles('audio/scripts/*.json') }}
+          restore-keys: ci-missing-audio-v1-${{ runner.os }}-
+
+      - name: Apply cached audio tracks and re-check missing count
+        if: steps.check_audio.outputs.missing != '0'
+        id: apply_audio_cache
+        run: |
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          import path from 'node:path';
+          function copyMissing(src, dst) {
+            if (!fs.existsSync(src)) return;
+            for (const entry of fs.readdirSync(src, { withFileTypes: true })) {
+              const s = path.join(src, entry.name);
+              const d = path.join(dst, entry.name);
+              if (entry.isDirectory()) {
+                fs.mkdirSync(d, { recursive: true });
+                copyMissing(s, d);
+              } else if (!fs.existsSync(d)) {
+                fs.mkdirSync(path.dirname(d), { recursive: true });
+                fs.copyFileSync(s, d);
+              }
+            }
+          }
+          copyMissing('.ci-missing-audio', 'public/audio');
+          NODE
+          MISSING=$(node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          import path from 'node:path';
+          const dir = 'audio/scripts';
+          let missing = 0;
+          for (const f of fs.readdirSync(dir).filter((n) => n.endsWith('.json'))) {
+            const doc = JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8'));
+            for (const slug of Object.keys(doc.sections || {})) {
+              for (const v of ['michael', 'heart']) {
+                if (!fs.existsSync(path.join('public', 'audio', doc.caseNumber, v, `${slug}.mp3`))) {
+                  missing++;
+                }
+              }
+            }
+          }
+          console.log(missing);
+          NODE
+          )
+          echo "missing=${MISSING}" >> "$GITHUB_OUTPUT"
+          echo "Missing MP3 recordings after cache restore: ${MISSING}"
+
+      - name: Cache Kokoro model and audio tools
+        if: steps.check_audio.outputs.missing != '0' && steps.apply_audio_cache.outputs.missing != '0'
+        uses: actions/cache@v6
+        with:
+          path: |
+            .audio-tools
+            ~/.cache/huggingface
+          key: kokoro-audio-tools-v1-${{ runner.os }}
+
+      - name: Render missing prerecorded audio tracks with Kokoro
+        if: steps.check_audio.outputs.missing != '0' && steps.apply_audio_cache.outputs.missing != '0'
+        run: |
+          if ! command -v ffmpeg >/dev/null; then
+            sudo apt-get update && sudo apt-get install -y ffmpeg
+          fi
+          npm run generate:audio -- --install-tools
+          npm run generate:audio -- --voice both --bitrate 64k
+          mkdir -p .ci-missing-audio
+          for dir in public/audio/CADA-*; do
+            base=$(basename "$dir")
+            if [ -n "$(git status --porcelain "$dir" 2>/dev/null)" ]; then
+              mkdir -p ".ci-missing-audio/$base"
+              cp -r "$dir"/* ".ci-missing-audio/$base/"
+            fi
+          done
+
+      - name: Refresh audio manifest after auto-heal
+        if: steps.check_audio.outputs.missing != '0'
+        run: |
+          if ! command -v ffmpeg >/dev/null; then
+            sudo apt-get update && sudo apt-get install -y ffmpeg
+          fi
+          npm run validate:audio
+
       - name: Build production bundle for GitHub Pages
         env:
           VITE_BASE_PATH: /
