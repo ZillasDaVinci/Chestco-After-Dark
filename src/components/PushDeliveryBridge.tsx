@@ -305,7 +305,7 @@ export const PushDeliveryBridge: React.FC<PushDeliveryBridgeProps> = ({
     <aside
       role="region"
       aria-label="Live archive dispatch alert"
-      className="fixed top-[calc(64px+var(--header-top-pad))] left-1/2 -translate-x-1/2 z-[70] w-[calc(100%-1.5rem)] max-w-xl"
+      className="fixed top-[calc(64px+var(--header-top-pad))] left-1/2 -translate-x-1/2 z-[55] w-[calc(100%-1.5rem)] max-w-xl"
     >
       <div
         className={`rounded-sm border shadow-[0_14px_38px_rgba(0,0,0,0.78)] backdrop-blur-md p-4 space-y-3 transition-colors ${
